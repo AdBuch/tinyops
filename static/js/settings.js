@@ -298,7 +298,8 @@ async function loadSettings() {
     <div class="small quiet">Nur gekoppelte Geräte sehen tinyops von aussen. Ein Gerät darf keine Einstellungen ändern und keine weiteren koppeln; entfernen geht jederzeit hier.</div>
     <div class="row" style="margin-top:8px"><button id="app-code" ${S.demo ? 'disabled title="Im Demo-Modus aus"' : ''}>Code erzeugen</button></div>
     <div id="app-codebox"></div>
-    <div id="app-devs" style="margin-top:12px"></div>`)}
+    <div id="app-devs" style="margin-top:12px"></div>
+    ${accessHtml()}`)}
 
   ${sect('update', 'Update und Dienst', 'Neue Versionen erkennt tinyops selbst und holt sie auf deinen Klick. Unter Linux läuft es auf Wunsch als Dienst.', `
     <div id="upd-box"><div class="small quiet">Sehe nach …</div></div>`)}
@@ -829,6 +830,7 @@ function collect() {
     ux: { enabled: $('ux-on').checked, days: val('ux-days') },
     workspaces: { enabled: $('ws-on').checked, roots: val('ws-roots'), depth: val('ws-depth'), stale_days: val('ws-stale'), scan_minutes: val('ws-scan') },
     app: { phone_url: val('app-phone'), origins: val('app-origins') },
+    access: { network: $('acc-net').checked, allowed_hosts: val('acc-hosts') },
     m365: { enabled: $('m3-on').checked, tenant: val('m3-tenant'), client_id: val('m3-client'), mail: $('m3-mail').checked, calendar: $('m3-cal').checked,
       teams: $('m3-teams').checked, calendar_write: $('m3-write').checked, reply_days: val('m3-days'), refresh_minutes: val('m3-every') },
     helpdesk: { enabled: $('hd-on').checked, url: val('hd-url'), name: val('hd-name'), auth: val('hd-auth'), username: val('hd-user'), assigned_jql: val('hd-jql'),

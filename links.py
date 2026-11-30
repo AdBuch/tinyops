@@ -447,6 +447,19 @@ class _PinMixin:
             r = c.execute("select key from pin where id=1").fetchone()
             return r["key"] if r else None
 
+    def names(self):
+        """0.46: eigene Namen für Aufgaben, Schlüssel → Name."""
+        with self._conn() as c:
+            return {} if c is None else {r["key"]: r["name"] for r in c.execute("select key, name from task_names")}
+
+    def name_set(self, key, name):
+        with self._conn(True) as c:
+            if name:
+                c.execute("insert into task_names(key, name, ts) values(?,?,?) on conflict(key) do update set name=excluded.name, ts=excluded.ts",
+                          (key, name, time.time()))
+            else:
+                c.execute("delete from task_names where key=?", (key,))
+
     def pin_set(self, key):
         with self._conn(True) as c:
             if key:

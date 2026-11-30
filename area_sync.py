@@ -583,6 +583,7 @@ class SyncArea:
                 it["ide_wt"] = {"sha": w["sha"], "path": w["path"], "stale": bool(it.get("sha") and w["sha"] != it["sha"])} if w else None
         data["board"] = self._board(data)
         self._cards = {c["id"]: c for c in data["board"]["cards"]}
+        data["names"] = self.store.names()                  # 0.46: deine Namen für Aufgaben
         agents_v = self.agents_view()
         by_ticket = {}
         for r in agents_v["runs"]:

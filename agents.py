@@ -848,12 +848,15 @@ class Service(ConversationMixin):
                     files = []
                 if files:
                     raise AgentError("Die Änderungen des Agenten (%d Dateien) sind noch nicht übernommen. Erst «Übernehmen», oder «Trotzdem entfernen»." % len(files))
+            left = ""
             try:
                 a = self.agent(r["agent"])
                 conn = self.conn_of(a)
                 if r.get("mode") in ("worktree", "export") and r.get("wt"):
                     repo, _root = self._paths(a, r["project_id"])
-                    self._sh(a, conn, cleanup_script(r["mode"], self._q(a, repo), r["wt"], run_id), run_id)
+                    rc, _o, err = self._sh(a, conn, cleanup_script(r["mode"], self._q(a, repo), r["wt"], run_id), run_id)
+                    if "WT-LEFT" in (_o or "") or rc:          # 0.46: nicht mehr still schlucken
+                        left = (err or _o or "").replace("WT-LEFT", "").strip()[:200] or "Worktree blieb liegen"
                 if conn is None:
                     for f in self.run_dir.glob("%d.*" % run_id) if self.run_dir.is_dir() else []:
                         try:
@@ -862,10 +865,11 @@ class Service(ConversationMixin):
                             pass
                 elif r["status"] != "zugewiesen":
                     run_remote(conn, 'R="$HOME/.tinyops/runs"; rm -f "$R/%d."*; true' % int(run_id), timeout=15)
-            except AgentError:
-                pass     # Aufräumen ist Beiwerk; der Eintrag verschwindet trotzdem
-            self._ev("agent.remove", r, status=r["status"], force=bool(force), taken=r.get("taken") or "")
+            except AgentError as e:
+                left = str(e)[:200]    # der Eintrag verschwindet trotzdem; was liegen blieb, sagt die Antwort
+            self._ev("agent.remove", r, status=r["status"], force=bool(force), taken=r.get("taken") or "", left=left or None)
             self.store.agent_run_delete(run_id)
+            return {"ok": True, "left": left, "wt": r.get("wt") or ""}
 
     # -- Aufbewahrung: alte Logs, Prompts und Patches auf allen Rechnern löschen. Die Läufe in der Liste bleiben, nur ihre Dateien gehen.
     def retention(self, days, now=None):

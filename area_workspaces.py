@@ -3,16 +3,21 @@
 Bereich von App (0.38 aus server.py gelöst). Gemeinsames (cfg, store, Audit, Cache) kommt von App;
 Aufrufe in andere Bereiche stehen in USES und werden von tests/test_areas.py geprüft."""
 
+import shutil
+import subprocess
 import threading
 import time
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import agent_ssh
 import github
 import tlog
 import workspaces
+import wtclean
 from common import UserError
-from demo import demo_workspaces
+from demo import demo_workspaces, demo_worktrees
 from secretstore import scrub
 
 log = tlog.get("app")
@@ -20,7 +25,7 @@ log = tlog.get("app")
 
 class WorkspaceArea:
     # Aufrufe in andere Bereiche (tests/test_areas.py prüft, dass genau diese benutzt werden)
-    USES = {"area_tickets": ("board_action",)}
+    USES = {"area_tickets": ("board_action",), "area_ide": ("_repo_of",)}
 
     # -- Workspaces (0.25): lokale Repos, ungepushte Arbeit, Worktrees der Agenten
     def _ws_projects(self):
@@ -127,6 +132,116 @@ class WorkspaceArea:
                 raise UserError(msg)
             return dict(self.workspaces_state(True), message=msg)
         raise UserError("Unbekannte Aktion.")
+
+    # -- 0.46: Worktrees aufräumen, hier und auf den Agenten-Rechnern (Wunsch vom 25.11.)
+    def _wt_locations(self):
+        """Orte mit ihren Repos: dieser Rechner (Agenten mit «lokal», Checkouts für IntelliJ und Testen) und je SSH-Verbindung."""
+        svc = self.agents
+        locs = {"local": {"id": "local", "name": "Dieser Rechner", "conn": None, "repos": {}, "agents": []}}
+        for a in (svc.agent_list() if svc else []):
+            cid = a.get("connection") or "local"
+            if cid not in locs:
+                try:
+                    conn = svc.conn_of(a)
+                except Exception:                      # noqa: BLE001  Verbindung fehlt: der Agent fällt hier weg
+                    continue
+                locs[cid] = {"id": cid, "name": "%s (%s)" % (conn.get("name") or cid, conn.get("host") or "SSH"), "conn": conn, "repos": {}, "agents": []}
+            locs[cid]["agents"].append(a.get("name") or a["id"])
+            for p in svc.projects():
+                try:
+                    repo = svc.workdir(a, p["id"])
+                except Exception:                      # noqa: BLE001
+                    continue
+                locs[cid]["repos"][repo] = svc._q(a, repo)
+        for p in (self.cfg.get("projects") or []):
+            path = self._repo_of("gitlab", p["id"])
+            if path:
+                locs["local"]["repos"].setdefault(path, path)
+        for r in (self.ghc.get("repos") or []):
+            path = self._repo_of("github", github.pid_of(r.get("id") or 0))
+            if path:
+                locs["local"]["repos"].setdefault(path, path)
+        return [x for x in locs.values() if x["repos"] or x["id"] == "local"]
+
+    def _wt_run(self, loc, script, timeout=90):
+        if loc["conn"] is not None:
+            return agent_ssh.run_remote(loc["conn"], script, timeout=timeout)
+        shx = shutil.which("sh")
+        if not shx:
+            raise UserError("Dafür braucht tinyops «sh» (Windows: Git for Windows im PATH).")
+        r = subprocess.run([shx, "-c", script], capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+
+    def worktrees(self):
+        """Alle Worktrees von tinyops je Ort, mit «kann weg» und Grund. Lesend; ein SSH-Aufruf je Agenten-Rechner, parallel."""
+        if self.demo:
+            return demo_worktrees()
+        runs = {}
+        if self.agents:
+            for r in self.agents.store.agent_runs(limit=5000):
+                runs[r["id"]] = r
+        names = self.store.names()
+        locs = self._wt_locations()
+
+        def one(loc):
+            out = {"id": loc["id"], "name": loc["name"], "agents": loc["agents"], "repos": len(loc["repos"]), "error": "", "items": []}
+            if not loc["repos"]:
+                return out
+            try:
+                rc, so, se = self._wt_run(loc, wtclean.scan_script(list(loc["repos"].values()), quote=lambda x: x))
+                rows, missing = wtclean.parse_scan(so)
+                if rc and not rows:
+                    out["error"] = (se or "Skript fehlgeschlagen").strip()[:300]
+            except Exception as e:                     # noqa: BLE001  ein Ort ohne Verbindung hält die anderen nicht auf
+                out["error"] = scrub(str(e))[:300]
+                return out
+            out["missing_repos"] = len(missing)
+            for w in rows:
+                kind, rid = wtclean.kind_of(w["path"])
+                run = runs.get(rid) if rid else None
+                ok, why = wtclean.verdict(w, run)
+                w.update(kind=kind, run=rid, can=ok, why=why)
+                if run:
+                    w["run_status"], w["ticket"] = run["status"], run["ticket"]
+                    w["name"] = names.get(run["ticket"]) or run["title"] or ""
+                out["items"].append(w)
+            out["items"].sort(key=lambda w: (not w["can"], -w["age_s"]))
+            return out
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            res = list(ex.map(one, locs))
+        self._wt_seen = {(x["id"], w["path"]): (w["repo"], w["can"]) for x in res for w in x["items"]}
+        return {"locations": res, "total": sum(len(x["items"]) for x in res), "can": sum(1 for x in res for w in x["items"] if w["can"])}
+
+    def worktrees_clean(self, b):
+        """Entfernt die gewählten (oder alle, die weg können) eines Orts. Geprüft wird beim Entfernen noch einmal, am Ort selbst."""
+        loc_id = str(b.get("loc") or "")
+        seen = getattr(self, "_wt_seen", None) or {}
+        if self.demo:
+            return {"removed": 0, "kept": [], "message": "Demo: nichts entfernt."}
+        loc = next((x for x in self._wt_locations() if x["id"] == loc_id), None)
+        if not loc:
+            raise UserError("Diesen Ort kennt tinyops nicht (mehr). Einmal neu einlesen.")
+        paths = [str(p) for p in (b.get("paths") or [])] if not b.get("all") else [p for (lid, p), (_, can) in seen.items() if lid == loc_id and can]
+        items = []
+        for p in paths[:500]:
+            hit = seen.get((loc_id, p))
+            if not hit:
+                raise UserError("«%s» kennt tinyops aus dem letzten Einlesen nicht. Einmal neu einlesen." % p)
+            if wtclean.MARK not in p.replace("\\", "/"):
+                raise UserError("Nur Worktrees unter .tinyops-wt räumt tinyops auf.")
+            items.append((hit[0], p))
+        if not items:
+            return {"removed": 0, "kept": [], "message": "Nichts zum Aufräumen."}
+        rc, so, se = self._wt_run(loc, wtclean.clean_script(items), timeout=180)
+        res = wtclean.parse_clean(so)
+        removed = [p for _, p in items if (res.get(p) or {}).get("ok")]
+        kept = [{"path": p, "why": (res.get(p) or {}).get("msg") or (se or "keine Antwort").strip()[:200]} for _, p in items if p not in removed]
+        for w in self.store.ide_all().values():        # IntelliJ- und Test-Worktrees: den Eintrag in tinyops mit entfernen
+            if w["path"] in removed:
+                self.store.ide_delete(w["ref"])
+        self.audit("worktree.clean", loc_id, removed=len(removed), kept=len(kept))
+        return {"removed": len(removed), "kept": kept,
+                "message": "%d entfernt%s." % (len(removed), ", %d bleiben" % len(kept) if kept else "")}
 
     def _ws_repo_for(self, host, pid):
         """Ohne eingetragenen Pfad: den Checkout aus Workspaces nehmen, dessen Remote zum Projekt passt (0.34, «automatisch verbunden»).

@@ -191,7 +191,8 @@ def cleanup_script(mode, repo_sh, wt, rid):
     if mode == "worktree":
         return ('REPO=%s; WD=%s; if [ -d "$WD" ]; then cd "$WD" && git add -A && '
                 '(git diff --cached --quiet || git -c user.name=tinyops -c user.email=tinyops@localhost commit -qm "tinyops: offener Stand von Lauf %d gesichert" --no-verify); '
-                'cd / && git -C "$REPO" worktree remove --force "$WD"; fi; git -C "$REPO" worktree prune; true') % (repo_sh, w, int(rid))
+                'cd / && git -C "$REPO" worktree remove --force "$WD"; fi; git -C "$REPO" worktree prune; '
+                '[ -d "$WD" ] && echo WT-LEFT; true') % (repo_sh, w, int(rid))
     if mode == "export":
         return 'rm -rf %s; true' % w
     return "true"

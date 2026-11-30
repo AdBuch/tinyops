@@ -318,7 +318,7 @@
   .brief h3 { margin: 0 0 4px; font-size: 15px; }
   .brief .bshort { padding: 0; max-height: none; font-size: 14.5px; }
   .bfacts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; color: var(--quiet); }
-  .warn-t { color: var(--warn); } .bad-t { color: var(--bad); }
+  .warn-t { color: var(--warn); } .bad-t { color: var(--bad); } .ok-t { color: var(--ok); }
   .bfiles { list-style: none; padding: 0; margin: 6px 0; }
   .bfiles li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
   .bfiles .fst { font: 600 12px var(--mono); text-align: center; border-radius: 4px; background: var(--raised); height: 20px; line-height: 20px; }
@@ -1005,7 +1005,21 @@
   .rvrow textarea { resize: vertical; }
   .rvinfo { margin-left: 74px; } .rvinfo .bad { color: var(--bad); }
   @media (max-width: 600px) { .rvrow { grid-template-columns: 1fr; gap: 4px; } .rvinfo { margin-left: 0; } }
-  /* 0.45.1: Co-Review, MR wählen */
+  /* 0.46: Worktrees aufräumen */
+  .wtloc { border-top: 1px solid var(--line); padding: 10px 0 4px; }
+  .wtlochead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .wtitem { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; } .wtitem.keep { opacity: .8; }
+  .wtitem input { margin-top: 3px; } .wtitem code { overflow-wrap: anywhere; }
+  /* 0.46: eigene Namen für Aufgaben */
+  .ftitle.named { flex: 0 1 auto; max-width: 72%; }
+  .forig { color: var(--quiet); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 0; }
+  .horig, .fxorig { color: var(--quiet); font-size: 13px; margin-top: 2px; }
+  .bcard .borig { color: var(--quiet); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+  .fxname h2 { display: flex; gap: 6px; align-items: baseline; }
+  .fxname .fxren { opacity: .45; padding: 2px 4px; } .fxname h2:hover .fxren, .fxname .fxren:focus-visible { opacity: 1; }
+  .fxname.edit input { width: 100%; box-sizing: border-box; font-size: 18px; font-weight: 650; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--focus); background: var(--surface); color: var(--ink); }
+  .fxname.edit .row { margin-top: 8px; gap: 8px; flex-wrap: wrap; align-items: center; }
+/* 0.45.1: Co-Review, MR wählen */
   .rvpick { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
   .rvpick .chip.on { background: var(--focus-bg); color: var(--focus); border-color: var(--focus); }
   /* 0.44.1: Befunde bearbeiten */

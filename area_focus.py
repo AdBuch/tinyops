@@ -51,6 +51,8 @@ class FocusArea:
                 return self._flow_tiny(b)
             if action == "accept":
                 return self._flow_accept(b)
+            if action == "name":
+                return self._flow_name(b)
             if action == "pin":
                 cid = b.get("id") or None
                 if cid and str(cid).startswith("hd:"):
@@ -115,6 +117,17 @@ class FocusArea:
         self.board_action("stage", {"key": cid, "stage": stage})
         self.audit_note(stage=stage)
         return {"stage": stage}
+
+    def _flow_name(self, b):
+        """0.46: eigener Name für eine Aufgabe, nur in tinyops (Jira, GitLab und Helpdesk bleiben unverändert). Leer: Name weg."""
+        key = str(b.get("id") or "").strip()
+        if not key or len(key) > 300:
+            raise UserError("Welche Aufgabe? (id fehlt)")
+        name = " ".join(str(b.get("name") or "").split())
+        if len(name) > 80:
+            raise UserError("Höchstens 80 Zeichen; der Name soll kurz sein.")
+        self.store.name_set(key, name)
+        return {"id": key, "name": name}
 
     def _flow_tiny(self, b):
         """Ein tiny-Ticket für einen Branch oder MR ohne Ticket: Aufgabe in «Umsetzung», Kategorie = Projekt, Branch verknüpft."""

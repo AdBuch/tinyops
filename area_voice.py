@@ -35,6 +35,8 @@ def _norm(s):
     return re.sub(r"[^a-z0-9äöü]+", " ", s.lower()).strip()
 
 
+VOICE_LLM_SECS = 15     # 0.46: der Rückfall aufs lokale Modell bei Sprachbefehlen bricht danach ab und zeigt die Beispiele
+
 class VoiceArea:
     USES = {"area_agents": ("agent_action",), "area_review": ("review_start",)}
 
@@ -144,7 +146,8 @@ class VoiceArea:
         lists += ["MRs:"] + ["- %d: %s" % (it["iid"], (it.get("title") or "")[:80]) for it in mrs[:40]]
         lists += ["Agenten:"] + ["- %s: %s (Rollen: %s)" % (a["id"], a["name"], ", ".join(agents.agent_roles(a))) for a in ags]
         try:
-            raw = llm.ask(self.lc, self.llm_key, COMMAND_SYSTEM, "\n".join(lists) + "\n\nSatz: " + text[:600], self.ssl_ctx, what="Sprachbefehl")
+            quick = dict(self.lc, timeout=min(int(self.lc.get("timeout") or 120), VOICE_LLM_SECS), deadline=VOICE_LLM_SECS)   # 0.46: Bericht 75 s
+            raw = llm.ask(quick, self.llm_key, COMMAND_SYSTEM, "\n".join(lists) + "\n\nSatz: " + text[:600], self.ssl_ctx, what="Sprachbefehl")
             m = re.search(r"\{.*\}", raw, re.S)
             d = json.loads(m.group(0)) if m else {}
         except (llm.LlmError, ValueError, AttributeError):

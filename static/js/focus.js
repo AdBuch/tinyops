@@ -32,7 +32,10 @@ const hdName = () => ((state.flow && state.flow.hd_info) || {}).name || 'Helpdes
 const hAge = h => h == null ? '' : h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' d';
 const mrNo = x => (x.host === 'github' ? '#' : '!') + x.iid;
 function eKey(e) { return e.t === 'hd' ? e.h.key : e.t === 'review' ? mrNo(e.r) : (e.c.key || (e.c.idea_id ? 'Idee' : 'ohne Ticket')); }
-function eTitle(e) { return e.t === 'hd' ? e.h.title : e.t === 'review' ? e.r.title : (e.c.title || '(ohne Titel)'); }
+// 0.46: eigene Namen für Aufgaben (nur in tinyops). eTitle zeigt deinen Namen, eOrig den Titel aus Jira, GitLab oder Helpdesk.
+function nameOf(id) { return ((state && state.names) || {})[id] || ''; }
+function eOrig(e) { return e.t === 'hd' ? e.h.title : e.t === 'review' ? e.r.title : (e.c.title || '(ohne Titel)'); }
+function eTitle(e) { return nameOf(e.id) || eOrig(e); }
 function eUrl(e) { return e.t === 'hd' ? e.h.url : e.t === 'review' ? e.r.url : (e.c.url || ''); }
 function srcTags(e) {
   const t = [];
@@ -95,7 +98,7 @@ function fRow(e) {
   const n = e.d.next;
   return `<div class="frow k-${esc(n.kind)} ${e.t === 'hd' ? 'hdrow' : ''}" data-fid="${esc(e.id)}">
     ${e.t === 'hd' ? `<span class="hdprio p${Math.min(5, e.h.prio_rank)}" title="Priorität ${esc(e.h.priority || 'ohne')}"></span>` : trackHtml(e.d)}
-    <div class="fmain"><div class="fl1"><span class="fkey">${esc(eKey(e))}</span><span class="ftitle" title="${esc(eTitle(e))}">${esc(eTitle(e))}</span></div><div class="fl2">${srcTags(e)}${metaOf(e)}</div></div>
+    <div class="fmain"><div class="fl1"><span class="fkey">${esc(eKey(e))}</span><span class="ftitle${nameOf(e.id) ? ' named' : ''}" title="${esc(eOrig(e))}">${esc(eTitle(e))}</span>${nameOf(e.id) ? `<span class="forig">${esc(eOrig(e))}</span>` : ''}</div><div class="fl2">${srcTags(e)}${metaOf(e)}</div></div>
     <div class="fnext" title="${esc(OWNER_T[n.owner] || '')}"><span class="fown">${OWNER[n.owner] ? ic(OWNER[n.owner]) : ''}</span><div><b>${esc(n.label)}</b><small title="${esc(n.why)}">${esc(n.why)}</small></div></div>
     <div class="fbtns">${doneBtn(e)}${e.t === 'review' ? rvBtn(e) : ''}${goBtn(e)}</div></div>`;
 }
@@ -145,7 +148,7 @@ function heroHtml(e, g) {
   const lead = pin ? `Dein Fokus${n.kind === 'blocked' ? ' · blockiert' : n.kind === 'wait' ? ' · wartet' : ''}` : n.kind === 'blocked' ? `${ic('alert')} Blockiert: zuerst das` : e.t === 'review' ? `${ic('users')} Jemand wartet auf dich` : 'Jetzt dran';
   const bl = pin && g.blockers.length ? `<button class="quiet-btn fblk" data-fopen="${esc(g.blockers[0].id)}" title="${esc(g.blockers.map(b => eKey(b) + ': ' + b.d.next.label).join('\n'))}">${ic('alert')} ${g.blockers.length} Blocker anderswo</button>` : '';
   return `<section class="hero k-${esc(n.kind)}" data-fid="${esc(e.id)}">
-    <div class="hhead">${srcTags(e)}<span class="fkey">${esc(eKey(e))}</span>${url ? `<a class="htitle" href="${esc(url)}" target="_blank" rel="noopener">${esc(eTitle(e))}</a>` : `<span class="htitle">${esc(eTitle(e))}</span>`}</div>
+    <div class="hhead">${srcTags(e)}<span class="fkey">${esc(eKey(e))}</span>${url ? `<a class="htitle" href="${esc(url)}" target="_blank" rel="noopener">${esc(eTitle(e))}</a>` : `<span class="htitle">${esc(eTitle(e))}</span>`}</div>${nameOf(e.id) ? `<div class="horig">${esc(eOrig(e))}</div>` : ''}
     ${e.t === 'card' && (e.c.items || []).length ? `<div class="hpics">${picLine(e.c, 26)}</div>` : e.t === 'review' ? `<div class="hpics"><span class="picn">${repoIcon(e.r.project, 26)}<span>${esc(e.r.project)}</span></span>${e.r.branch ? `<span class="picn">${branchIcon(e.r.branch, 26)}<code>${esc(short(e.r.branch, 44))}</code></span>` : ''}</div>` : ''}
     ${trackHtml(e.d, true)}
     ${pin ? timeChip(e) : ''}

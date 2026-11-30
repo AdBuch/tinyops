@@ -103,6 +103,17 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 0.46.0
+
+Eigene Namen, Worktrees aufräumen, Zugriff aus dem Netz. Damit es unter 60 Punkten von Hand bleibt: `r35-01` (einzelne Worktrees in Workspaces) geht in `r46-02` auf, `r29-11` in `r29-10`, `r28-09` in `r28-08`.
+
+- [ ] `r46-01` Eine Aufgabe im Detail-Panel umbenennen (Stift neben dem Titel, Enter) → im Fokus, im Hero, im Board und im Agenten-Dialog steht dein Name, der Titel aus Jira klein daneben; nach «Neu laden» noch da; «Eigenen Namen entfernen» → wieder der Jira-Titel; in Jira hat sich nichts geändert
+- [ ] `r46-02` Workspaces → «Worktrees aufräumen» → «Dieser Rechner» und dein Agenten-Rechner (devops) mit ihren Worktrees, Lauf und Ticket; «Angehakte entfernen» → saubere sind weg (`git worktree list` dort), geänderte und laufende stehen mit Grund da, die Branches `agent/…` gibt es noch
+- [ ] `r46-03` Einstellungen → App und Handy → «Schlüssel erzeugen», «Aus dem Netz erreichbar», Speichern, «Jetzt neu starten» → Handy im selben WLAN: QR-Code scannen → tinyops geht auf; ohne `?token=` aus einem anderen Browser → «Zugriffstoken fehlt»; am Rechner selbst geht es ohne Schlüssel
+- [ ] `r46-04` Namen: setzen, leeren, zu lang, im Verlauf, in der Übersicht und in der Oberfläche [auto: test_v46.Names]
+- [ ] `r46-05` Worktrees: nur unter .tinyops-wt, sauber und auf einem Branch weg, geändert, losgelöst und laufend bleiben, am Ort neu geprüft, nur Pfade aus dem letzten Einlesen, IntelliJ-Eintrag mit weg [auto: test_v46.Worktrees]
+- [ ] `r46-06` Zugriff aus dem Netz: nur mit Schlüssel, dieser Rechner frei, von der Netz-Adresse nur mit Schlüssel, fremder Hostname abgewiesen [auto: test_v46.AccessServer]
+
 ## 0.45.0
 
 Refactoring (Einstellungen und Datenbank); 0.45.1: Co-Review deines eigenen MR, von Hand in `r42-03`. Abgelöst: `r39-01` (Arbeitstag nach dem Umbau 0.39) durch `r45-01`, damit die Liste unter 60 Punkten von Hand bleibt.
@@ -207,7 +218,6 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 
 ## 0.35.0
 
-- [ ] `r35-01` Workspaces → Zahl «Worktrees» anklicken → nur Repos mit Worktrees; ein sauberer, alter Worktree eines Agenten → «Entfernen» → weg, `git worktree list` zeigt ihn nicht mehr; ein Worktree mit offenen Dateien hat keinen Knopf
 - [ ] `r35-02` Board: ein tiny-Ticket aus seiner einzigen Kategorie nehmen → Frage «zurück in den Ideenpool?» → ja: es steht bei den Ideen, nein: nichts ändert sich
 - [ ] `r35-03` Einstellungen → Fokus → «Spielstand im Fokus zeigen» aus, speichern → im Fokus keine Punkte-Karte, beim Abhaken und Sitzungsende keine XP; wieder an → alles wie vorher
 - [ ] `r35-04` Workspaces → «Fetch» bei einem Repo ohne Zugriff → eine kurze Meldung mit dem nächsten Schritt statt der rohen git-Ausgabe [auto: test_v35.FetchHint]
@@ -269,8 +279,7 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 - [ ] `r29-06` Entwurf nach dem Prüfen ändern, dann buchen → tinyops verlangt eine neue Prüfung [auto: test_v29.Flow]
 - [ ] `r29-08` Middleware im Probelauf: «In BCS buchen» meldet «Probelauf», die Entwürfe bleiben bestätigt [auto: test_v29.Flow]
 - [ ] `r29-09` Middleware während «In BCS buchen» stoppen → Entwürfe «unklar», gesperrt; nach dem Neustart «Mit BCS abgleichen» → gebucht oder zurück auf bestätigt, nichts doppelt [auto: test_v29.Flow]
-- [ ] `r29-10` «Lernende» aufklappen → Wochen-, Jahressaldo und Ferien übrig wie in BCS
-- [ ] `r29-11` «Texte vorschlagen» mit dem lokalen Modell → Vorschläge je Entwurf, «Vorschlag übernehmen» setzt den Text, sonst bleibt er
+- [ ] `r29-10` «Lernende» aufklappen → Wochen-, Jahressaldo und Ferien übrig wie in BCS; «Texte vorschlagen» mit dem lokalen Modell → Vorschläge je Entwurf, «Vorschlag übernehmen» setzt den Text, sonst bleibt er (seit 0.46 mit `r29-11`)
 - [ ] `r29-12` Protokoll: «BCS: Aufgabe zugeordnet», «BCS: Buchungen geprüft», «BCS: Buchungen bestätigt» [auto: test_v29.Flow]
 
 ## 0.28.0
@@ -278,8 +287,7 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 - [ ] `r28-01` Einstellungen → Microsoft 365: Tenant und Client-ID speichern, «Anmelden» (oder «Mit Code anmelden») mit 2FA → «Angemeldet als …», im Log «Microsoft 365: angemeldet»
 - [ ] `r28-04` Fokus mit echtem Konto: «Heute» zeigt die Termine von heute in der richtigen Uhrzeit, abgesagte fehlen, «Beitreten» kurz vor Beginn; «Wartet auf dich» zeigt eine Mail direkt an dich, die du noch nicht beantwortet hast, nach dem Antworten verschwindet sie; ein ungelesener Teams-Chat steht unter «Teams, ungelesen» und verschwindet nach dem Lesen (seit 0.43 mit `r28-05` und `r28-06`)
 - [ ] `r28-07` Vergangener Termin → «als Zeit» → auf ein Ticket übernehmen → steht in der Zeiterfassung; ein zweites Mal wird abgelehnt [auto: test_v28.AppM365]
-- [ ] `r28-08` «Fokuszeit im Kalender eintragen dürfen» an, neu anmelden, Sitzung mit Haken starten → Termin «Fokus: …» im Outlook-Kalender
-- [ ] `r28-09` Tags darauf ohne neue Anmeldung kommen die Daten weiter; «Abmelden» → «Nicht angemeldet», das gespeicherte Token ist weg
+- [ ] `r28-08` «Fokuszeit im Kalender eintragen dürfen» an, neu anmelden, Sitzung mit Haken starten → Termin «Fokus: …» im Outlook-Kalender; tags darauf ohne neue Anmeldung kommen die Daten weiter; «Abmelden» → «Nicht angemeldet», das gespeicherte Token ist weg (seit 0.46 mit `r28-09`)
 - [ ] `r28-11` MR in der Review-Liste freigeben → nach dem nächsten Auffrischen +20 XP, nur einmal [auto: test_v28.ReviewXp]
 - [ ] `r28-13` Vibe ohne `--auto-approve` → Warnung im Zuweisen-Dialog [auto: test_v28.Streaming]
 - [ ] `r28-14` KI-Kontingent: «Mistral-Abo öffnen» öffnet admin.mistral.ai/subscription [auto: test_v28.Ui]

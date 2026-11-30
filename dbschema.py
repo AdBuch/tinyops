@@ -111,9 +111,15 @@ def _m1_baseline(c):
     _add_columns(c, "ideas", ("assessment", "ticket", "draft"))                # 0.20: Bewertung, Ticket aus der Idee
 
 
+def _m2_task_names(c):
+    """0.46: eigene Namen für Aufgaben (Schlüssel wie im Fokus: Karten-ID, «rv:…» für Reviews, Helpdesk-ID)."""
+    c.execute("create table if not exists task_names(key text primary key, name text not null, ts real not null)")
+
+
 # (Nummer, was sie tut, Funktion). Nur anhängen, nie ändern.
 MIGRATIONS = (
     (1, "Stand 0.44: alle Tabellen an einer Stelle, fehlende Spalten älterer Versionen", _m1_baseline),
+    (2, "0.46: eigene Namen für Aufgaben", _m2_task_names),
 )
 LATEST = MIGRATIONS[-1][0]
 

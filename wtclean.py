@@ -1,0 +1,123 @@
+"""Worktrees aufräumen, auf diesem Rechner und auf den Agenten-Rechnern (0.46, Wunsch vom 25.11.).
+
+tinyops legt Worktrees nur unter `.tinyops-wt/` an: Agenten-Läufe (`<Arbeitsordner>/.tinyops-wt/<Lauf>`), IntelliJ und
+«Jetzt testen» (`<Checkout>/../.tinyops-wt/<repo>-mr<iid>-<sha>`, `…-run<Lauf>`), Übernehmen (`…/.tinyops-wt/integrate-…`).
+- `scan_script(repos)` listet je Repo genau diese Worktrees: Ordner da, Branch, Commit, geänderte Dateien, Alter,
+  ob der Commit auf einem Branch oder Remote liegt. Ein Skript je Ort, ein SSH-Aufruf je Agenten-Rechner.
+- `clean_script(items)` entfernt nur, was beim Entfernen noch sauber ist und dessen Commit nicht verloren geht
+  (`git worktree remove` ohne --force); fehlt der Ordner, räumt `git worktree prune` den Eintrag weg. Branches bleiben.
+- Geänderte Worktrees bleiben stehen, mit Grund. Laufende Agenten fasst tinyops nicht an.
+"""
+import re
+import shlex
+
+MARK = "/.tinyops-wt/"
+
+_SCAN = r'''now=$(date +%s)
+emit() {
+  case "$P" in *"/.tinyops-wt/"*) ;; *) return ;; esac
+  if [ -d "$P" ]; then E=1; D=$(git -C "$P" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+    M=$(stat -c %Y "$P" 2>/dev/null || stat -f %m "$P" 2>/dev/null || echo "$now")
+  else E=0; D=0; M=$now; fi
+  O=1
+  if [ -z "$B" ] && [ -n "$H" ]; then [ -n "$(git -C "$REPO" for-each-ref --contains "$H" --count=1 --format=x refs/heads refs/remotes 2>/dev/null)" ] || O=0; fi
+  printf 'W\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$REPO" "$P" "$B" "$H" "$E" "$D" "$((now - M))" "$O"
+}
+for REPO in "$@"; do
+  git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || { printf 'N\t%s\n' "$REPO"; continue; }
+  P=""; B=""; H=""
+  git -C "$REPO" worktree list --porcelain 2>/dev/null > "${TMPDIR:-/tmp}/tinyops-wt.$$"
+  echo >> "${TMPDIR:-/tmp}/tinyops-wt.$$"
+  while IFS= read -r L; do
+    case "$L" in
+      "worktree "*) P="${L#worktree }"; B=""; H="" ;;
+      "HEAD "*) H="${L#HEAD }" ;;
+      "branch "*) B="${L#branch refs/heads/}" ;;
+      "") [ -n "$P" ] && emit; P="" ;;
+    esac
+  done < "${TMPDIR:-/tmp}/tinyops-wt.$$"
+  rm -f "${TMPDIR:-/tmp}/tinyops-wt.$$"
+done
+'''
+
+_CLEAN = r'''clean() {
+  REPO=$1; P=$2
+  case "$P" in *"/.tinyops-wt/"*) ;; *) printf 'R\t%s\tkeep\tnicht von tinyops\n' "$P"; return ;; esac
+  if [ ! -d "$P" ]; then
+    if git -C "$REPO" worktree prune 2>/dev/null; then printf 'R\t%s\tok\tEintrag entfernt (Ordner fehlte)\n' "$P"; else printf 'R\t%s\tkeep\tprune ging nicht\n' "$P"; fi
+    return
+  fi
+  D=$(git -C "$P" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+  if [ "$D" != "0" ]; then printf 'R\t%s\tkeep\t%s geänderte Dateien\n' "$P" "$D"; return; fi
+  B=$(git -C "$P" symbolic-ref -q --short HEAD 2>/dev/null); H=$(git -C "$P" rev-parse HEAD 2>/dev/null)
+  if [ -z "$B" ] && [ -z "$(git -C "$REPO" for-each-ref --contains "$H" --count=1 --format=x refs/heads refs/remotes 2>/dev/null)" ]; then
+    printf 'R\t%s\tkeep\tCommit liegt auf keinem Branch und keinem Remote\n' "$P"; return
+  fi
+  if E=$(cd / && git -C "$REPO" worktree remove "$P" 2>&1); then printf 'R\t%s\tok\tentfernt\n' "$P"
+  else printf 'R\t%s\tkeep\t%s\n' "$P" "$(printf '%s' "$E" | tr '\t\n' '  ' | cut -c1-200)"; fi
+}
+'''
+
+
+def scan_script(repos, quote=shlex.quote):
+    """Ein Skript für einen Ort. `repos`: Pfade (lokal) oder Shell-Ausdrücke (`quote` wie agents._q, auf SSH mit $HOME)."""
+    return "set -- %s\n%s" % (" ".join(quote(r) for r in repos), _SCAN)
+
+
+def clean_script(items):
+    """items: [(repo, pfad)] mit den Pfaden, wie git sie gemeldet hat (absolut)."""
+    calls = "\n".join("clean %s %s" % (shlex.quote(r), shlex.quote(p)) for r, p in items)
+    return _CLEAN + calls + "\n"
+
+
+def parse_scan(out):
+    rows, missing = [], []
+    for line in (out or "").splitlines():
+        f = line.split("\t")
+        if f[0] == "N" and len(f) >= 2:
+            missing.append(f[1])
+        elif f[0] == "W" and len(f) >= 9:
+            try:
+                rows.append({"repo": f[1], "path": f[2], "branch": f[3], "sha": f[4][:12], "exists": f[5] == "1",
+                             "dirty": int(f[6] or 0), "age_s": max(0, int(f[7] or 0)), "on_ref": f[8] == "1"})
+            except ValueError:
+                continue
+    return rows, missing
+
+
+def parse_clean(out):
+    res = {}
+    for line in (out or "").splitlines():
+        f = line.split("\t")
+        if f[0] == "R" and len(f) >= 4:
+            res[f[1]] = {"ok": f[2] == "ok", "msg": f[3]}
+    return res
+
+
+def kind_of(path):
+    """Woher ein Worktree kommt, aus seinem Namen: (art, lauf)."""
+    name = path.rstrip("/").rsplit("/", 1)[-1]
+    m = re.fullmatch(r"(\d+)(-apply)?", name)
+    if m:
+        return ("agent" if not m.group(2) else "apply"), int(m.group(1))
+    m = re.search(r"-run(\d+)$", name)
+    if m:
+        return "test", int(m.group(1))
+    if re.search(r"-(mr|pr)\d+-[0-9a-f]{6,}$", name):
+        return "ide", None
+    if name.startswith("integrate"):
+        return "integrate", None
+    return "other", None
+
+
+def verdict(w, run=None):
+    """(kann weg, Grund). Laufende Agenten nie; geänderte nie; ein Commit ohne Branch nie."""
+    if run and run.get("status") in ("läuft", "zugewiesen"):
+        return False, "Lauf %d %s" % (run["id"], run["status"])
+    if not w["exists"]:
+        return True, "Ordner fehlt, nur der Eintrag"
+    if w["dirty"]:
+        return False, "%d geänderte Dateien" % w["dirty"]
+    if not w["branch"] and not w["on_ref"]:
+        return False, "Commit liegt auf keinem Branch"
+    return True, ""

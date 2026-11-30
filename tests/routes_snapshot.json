@@ -116,6 +116,7 @@
  },
  "GET /api/settings": {
   "keys": [
+   "access",
    "agent_guards",
    "agent_kinds",
    "agent_log_days",
@@ -135,6 +136,7 @@
    "ide_command",
    "jira",
    "jql_default",
+   "listen",
    "llm",
    "m365",
    "problems",

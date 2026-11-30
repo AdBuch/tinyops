@@ -136,6 +136,7 @@ function field(id, label, value, opts = {}) {
 // ================================================================ Fokus: jede Aufgabe fährt dieselbe Strecke, genau ein nächster Schritt
 const ICONS = {
   ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>',
   chat: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>',
   down: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
   ide: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M7 16.5h5M7.5 7.5l3 3-3 3"/>',

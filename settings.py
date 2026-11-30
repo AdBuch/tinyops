@@ -27,6 +27,7 @@ import timesheet
 import tlog
 import reviewenv
 import settings_schema as S
+from common import LOOPBACK
 from settings_schema import int_ as _int, lst as _lst
 from conntest import (JQL_DEFAULT, _base, search_github, search_projects, suggest_identity, test_agent,  # noqa: F401
                       test_github, test_gitlab, test_llm, test_sonar, test_voice)
@@ -78,6 +79,8 @@ def view(cfg, config_path, features_default=None):
         "workspaces": dict(workspaces.cfg(cfg), found=workspaces.roots_of(cfg)),
         "app": {"phone_url": (cfg.get("app") or {}).get("phone_url", ""), "origins": list((cfg.get("app") or {}).get("origins") or []),
                 "bind": cfg.get("bind") or "127.0.0.1"},
+        "access": {"network": (cfg.get("bind") or "127.0.0.1") not in LOOPBACK, "bind": cfg.get("bind") or "127.0.0.1",     # 0.46
+                   "allowed_hosts": list(cfg.get("allowed_hosts") or []), "key": secret_state(cfg, "access_token")},
         "focus": _focus_view(cfg),
         "agent_kinds": [{"id": k, "label": v["label"], "provider": v["provider"], "local": bool(v.get("local"))} for k, v in agents.KINDS.items()],
         "data_classes": [{"id": c, "label": agents.CLASS_LABEL[c]} for c in agents.CLASSES],
@@ -467,6 +470,21 @@ def build_config(current, p):
         cfg["m365"] = mc
     if isinstance(p.get("focus"), dict):
         cfg["focus"] = _clean_focus(p["focus"], errors)
+    if isinstance(p.get("access"), dict):       # 0.46: aus dem Netz erreichbar, nur mit Zugangsschlüssel
+        acc = p["access"]
+        if acc.get("network"):
+            if (cfg.get("bind") or "127.0.0.1") in LOOPBACK:
+                cfg["bind"] = "0.0.0.0"
+            if not secret_state(cfg, "access_token")["set"]:
+                errors["access.network"] = "Erst einen Zugangsschlüssel erzeugen; ohne ihn bleibt tinyops nur auf diesem Rechner."
+        else:
+            cfg["bind"] = "127.0.0.1"
+        if "allowed_hosts" in acc:
+            hosts = [h.lower() for h in _lst(acc.get("allowed_hosts"), "access.allowed_hosts", errors, limit=20)]
+            bad = [h for h in hosts if not re.fullmatch(r"[a-z0-9.-]{1,253}|\[[0-9a-f:]+\]", h)]
+            if bad:
+                errors["access.allowed_hosts"] = "Nur Rechnernamen oder IP-Adressen, ohne http:// und Port: %s" % ", ".join(bad[:3])
+            cfg["allowed_hosts"] = hosts
     if isinstance(p.get("app"), dict):          # 0.36: Adresse fürs Handy (ihr Host gilt dann als erlaubter Host)
         url, _, err = devices.phone_url(p["app"].get("phone_url"))
         if err:

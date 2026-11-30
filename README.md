@@ -449,6 +449,14 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 
 **Review-App:** Hat ein Projekt GitLab-Environments, zeigt das Panel den Link der Review-App, wenn deren Name auf den Branch-Slug endet (`review/$CI_COMMIT_REF_SLUG`) oder die letzte Bereitstellung den Branch hat. Ein GET je Projekt und Minute, nur lesend; tinyops deployt dafür nichts.
 
+## 5m. Eigene Namen, Worktrees aufräumen, Zugriff aus dem Netz (neu in 0.46.0)
+
+**Eigene Namen:** Im Detail-Panel gibst du einer Aufgabe mit dem Stift neben dem Titel einen kurzen Namen, z. B. «Export Umlaute». Er steht dann im Fokus, im Hero, im Board und im Agenten-Dialog; der Titel aus Jira, GitLab oder dem Helpdesk klein daneben. Der Name gilt nur in tinyops; Jira und GitLab bleiben unverändert, und der Auftrag an einen Agenten nimmt weiter den Titel aus dem Ticket.
+
+**Worktrees aufräumen:** Workspaces → «Worktrees aufräumen» zeigt alles, was tinyops unter `.tinyops-wt` angelegt hat (Agenten-Läufe, IntelliJ, «Jetzt testen», «Übernehmen»), auf diesem Rechner und auf jedem Agenten-Rechner über SSH, mit Lauf, Ticket und Alter. «Angehakte entfernen» nimmt nur saubere, deren Commit auf einem Branch liegt; geprüft wird beim Entfernen noch einmal am Ort. Branches bleiben. Geänderte und laufende bleiben stehen, mit Grund. Bleibt beim Entfernen eines Laufs sein Worktree liegen, sagt tinyops das jetzt (bisher still).
+
+**Zugriff aus dem Netz:** Einstellungen → App und Handy → «Zugriff aus dem Netz». «Schlüssel erzeugen» zeigt den Zugangsschlüssel mit Link und QR-Code fürs Handy; «Aus dem Netz erreichbar» lässt tinyops auf allen Adressen dieses Rechners lauschen (statt nur 127.0.0.1), nur mit gespeichertem Schlüssel. Gilt nach dem Neustart («Jetzt neu starten»). Von aussen braucht jede Anfrage den Schlüssel (einmal per Link, danach ein Cookie) oder ein gekoppeltes Gerät; dieser Rechner selbst braucht keinen. Die Adresse, über die das Handy kommt, ist von selbst erlaubt; für einen Rechnernamen gibt es «Weitere Namen».
+
 ## 5l. Einstellungen und Datenbank aufgeräumt (neu in 0.45.0)
 
 Für dich ändert sich fast nichts. Neu sichtbar: Zahlenfelder in den Einstellungen nennen ihren erlaubten Bereich und den Standard, und der Browser lässt nur diesen Bereich zu. Ein falscher Wert ergibt überall denselben Hinweis («Ganze Zahl von 1 bis 200.»), direkt am Feld.
@@ -843,7 +851,8 @@ Die Ideenbox fasst höchstens 25 Ideen, unbehandelte verfallen nach 30 Tagen. Si
     area_time.py         Bereich Zeit und BCS
     area_focus.py        Bereich Fokus (Schritte, Sitzung, Arbeitsfläche)
     area_qa.py           Bereich Prüfen und Nutzungsbericht
-    area_workspaces.py   Bereich Workspaces
+    area_workspaces.py   Bereich Workspaces, mit «Worktrees aufräumen» (0.46)
+    wtclean.py           Worktrees von tinyops finden und sicher entfernen, lokal und über SSH (Skripte und Regeln)
     area_m365.py         Bereich Microsoft 365
     area_ide.py          Bereich IntelliJ und Review-Umgebung
     area_test.py         Bereich Testen von Hand: Prüfliste je Ticket, Jetzt testen, Fehler zurück, Abnahme

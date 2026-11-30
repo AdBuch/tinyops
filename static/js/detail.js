@@ -5,7 +5,7 @@ function renderFx() {
   if (!e) { closeFx(); return; }
   const n = e.d.next, url = eUrl(e);
   const keep = ['fxCkNew', 'fxNote', 'fxEnv', 'tcNew', 'tcNote', 'tcBackNote', 'rvGoal', 'rvTicket'].filter(id => $(id)).map(id => ({ id, v: $(id).value, f: document.activeElement === $(id) }));
-  const head = `<div class="fxtop">${srcTags(e)}<span class="fkey">${esc(eKey(e))}</span>${url ? `<a class="ibtn" href="${esc(url)}" target="_blank" rel="noopener">${ic('ext')} ${e.t === 'review' ? 'MR' : e.t === 'hd' ? 'Helpdesk' : 'Ticket'} öffnen</a>` : ''}<span class="sp"></span><button class="quiet-btn" data-fxclose="1" aria-label="Schliessen" title="Schliessen (Esc)">${ic('x')}</button></div><h2>${esc(eTitle(e))}</h2>`;
+  const head = `<div class="fxtop">${srcTags(e)}<span class="fkey">${esc(eKey(e))}</span>${url ? `<a class="ibtn" href="${esc(url)}" target="_blank" rel="noopener">${ic('ext')} ${e.t === 'review' ? 'MR' : e.t === 'hd' ? 'Helpdesk' : 'Ticket'} öffnen</a>` : ''}<span class="sp"></span><button class="quiet-btn" data-fxclose="1" aria-label="Schliessen" title="Schliessen (Esc)">${ic('x')}</button></div>${fxNameHtml(e)}`;
   let body = `<div>${trackHtml(e.d, true, e.t === 'card' && !e.c.idea_id)}${e.t === 'card' && e.d.override && !e.c.local ? `<div class="small quiet" style="margin-top:8px">Von Hand gesetzt (aus den Daten: ${esc(state.flow.phases[e.d.data_phase].label)}). <button class="quiet-btn" data-fxauto="1">Automatisch</button></div>` : e.t === 'card' && !e.c.idea_id ? '<div class="small quiet" style="margin-top:8px">Klick auf eine Station setzt sie von Hand. Branch und MR ergeben sich aus GitLab.</div>' : ''}</div>
     <div class="fxnext k-${esc(n.kind)}"><div><b>${esc(n.label)}</b><span>${esc(n.why)}</span></div><div class="hbtns">${n.kind === 'done' ? '' : e.t === 'hd' ? `<a class="ibtn big" href="${esc(e.h.url)}" target="_blank" rel="noopener">${ic('ext')} Im Helpdesk öffnen</a>` : goBtn(e, 'primary big')}${rvBtn(e, 'big')}${testBtns(e, 'big')}${doneBtn(e, true)}</div>
       ${(n.action || {}).accept ? `<div class="fxacc"><input id="fxNote" maxlength="500" placeholder="Was hast du getestet? (optional)" autocomplete="off"><input id="fxEnv" maxlength="120" placeholder="Umgebung (optional)" autocomplete="off"></div>` : ''}</div>
@@ -189,6 +189,10 @@ document.addEventListener('click', async ev => {
   if (st && e && e.t === 'card') { try { await fStage(e.c, st.dataset.st); burstAt(st); await load(); } catch (err) { toast(err.message); } return; }
   if (t.closest('[data-fxauto]') && e) { await act(() => post('/api/board/remove', { key: e.c.id }), 'Station wieder aus den Daten'); return; }
   if (t.closest('[data-fxboard]')) { closeFx(); setView('board'); return; }
+  if (t.closest('[data-fxname]') && e) { FX_NAME = e.id; $('fx').querySelector('.fxname').outerHTML = fxNameHtml(e); const i = $('fxNameIn'); if (i) { i.focus(); i.select(); } return; }
+  if (t.closest('[data-fxnamecancel]') && e) { FX_NAME = null; $('fx').querySelector('.fxname').outerHTML = fxNameHtml(e); return; }
+  const ns = t.closest('[data-fxnamesave]');
+  if (ns && e) { await fxNameSave(e, ns.dataset.fxnamesave === 'reset' ? '' : $('fxNameIn').value); return; }
   if (t.closest('[data-fxdel]') && e) { if (confirm(`Aufgabe ${e.c.key} «${e.c.title}» löschen?`)) { closeFx(); await act(() => post('/api/board/remove', { key: e.c.key }), 'Gelöscht'); } return; }
   const ckd = t.closest('[data-fckdel]'); if (ckd) { await act(() => post('/api/flow/delete', { id: +ckd.dataset.fckdel })); return; }
   if (t.closest('[data-fckadd]') && e) { const v = $('fxCkNew').value.trim(); if (!v) return; $('fxCkNew').value = ''; await act(() => post('/api/flow/add', { key: e.c.id, text: v })); $('fxCkNew') && $('fxCkNew').focus(); return; }
@@ -216,3 +220,30 @@ document.addEventListener('keydown', ev => {
   else if (ev.key === 'a') { const r = rows[Math.max(0, fSel)]; const e = r && fEntry(r.dataset.fid); if (e) { ev.preventDefault(); doNext(e, r.querySelector('[data-fgo]') || r); } }
   else if (ev.key === 'n') { ev.preventDefault(); $('fAdd').focus(); }
 });
+
+// 0.46: eigener Name für die Aufgabe, nur in tinyops. Der Titel aus Jira, GitLab oder Helpdesk steht darunter.
+let FX_NAME = null;
+function fxNameHtml(e) {
+  const nm = nameOf(e.id);
+  if (FX_NAME === e.id) return `<div class="fxname edit"><input id="fxNameIn" maxlength="80" value="${esc(nm || eOrig(e))}" placeholder="Kurzer Name, z. B. «Export Umlaute»" autocomplete="off" aria-label="Eigener Name">
+    <div class="row"><button class="primary" data-fxnamesave="1">Speichern</button>${nm ? '<button data-fxnamesave="reset" title="Wieder den Titel aus dem Ticket zeigen">Eigenen Namen entfernen</button>' : ''}<button class="quiet-btn" data-fxnamecancel="1">Abbrechen</button>
+    <span class="small quiet">Nur in tinyops; ${e.t === 'hd' ? 'das Helpdesk' : e.t === 'review' ? 'GitLab' : 'Jira'} bleibt unverändert.</span></div></div>`;
+  return `<div class="fxname"><h2>${esc(eTitle(e))}<button class="quiet-btn fxren" data-fxname="1" title="Eigenen Namen geben (nur in tinyops)" aria-label="Umbenennen">${ic('edit')}</button></h2>${nm ? `<div class="fxorig">${esc(eOrig(e))}</div>` : ''}</div>`;
+}
+async function fxNameSave(e, v) {
+  const name = (v || '').trim().replace(/\s+/g, ' ');
+  const same = !name || name === eOrig(e);
+  try {
+    await post('/api/flow/name', { id: e.id, name: same ? '' : name });
+    state.names = state.names || {};
+    if (same) delete state.names[e.id]; else state.names[e.id] = name;
+    FX_NAME = null; renderFocus(); openFx(e.id);
+    toast(same ? 'Wieder der Titel aus dem Ticket' : `Heisst jetzt «${name}»`);
+  } catch (err) { toast(err.message); }
+}
+document.addEventListener('keydown', ev => {
+  if (ev.target && ev.target.id === 'fxNameIn') {
+    if (ev.key === 'Enter') { ev.preventDefault(); const e = fEntry(FX_NAME); if (e) fxNameSave(e, ev.target.value); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); const e = fEntry(FX_NAME); FX_NAME = null; if (e) $('fx').querySelector('.fxname').outerHTML = fxNameHtml(e); }
+  }
+}, true);

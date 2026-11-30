@@ -25,6 +25,11 @@ import timesheet  # noqa: E402
 import ux  # noqa: E402
 
 SNAP = json.loads((ROOT / "tests" / "db_schema_044.json").read_text(encoding="utf-8"))
+# Was die Migrationen nach 1 dazubringen (je Migration ein Eintrag): der neueste Stand ist SNAP plus das hier
+LATER = {
+    2: {"table task_names": [["key", "TEXT", 0, None, 1], ["name", "TEXT", 1, None, 0], ["ts", "REAL", 1, None, 0]]},
+}
+NOW = dict(SNAP, **{k: v for m in LATER.values() for k, v in m.items()})
 
 
 def schema(path):
@@ -54,10 +59,18 @@ class Migrations(unittest.TestCase):
         self.d = Path(tempfile.mkdtemp())
         self.db = self.d / "tinyops.db"
 
-    def test_fresh_file_matches_044(self):
-        self.assertEqual(dbschema.ensure(self.db), dbschema.LATEST)
+    def test_migration_1_is_044(self):
+        orig = dbschema.MIGRATIONS
+        dbschema.MIGRATIONS = orig[:1]
+        self.addCleanup(setattr, dbschema, "MIGRATIONS", orig)
+        dbschema.ensure(self.db)
         self.assertEqual(schema(self.db), SNAP)
+
+    def test_fresh_file_is_latest(self):
+        self.assertEqual(dbschema.ensure(self.db), dbschema.LATEST)
+        self.assertEqual(schema(self.db), NOW)
         self.assertEqual(dbschema.version(self.db), dbschema.LATEST)
+        self.assertEqual(sorted(LATER), list(range(2, dbschema.LATEST + 1)), "jede neue Migration hat ihren Eintrag in LATER")
 
     def test_upgrade_from_025_keeps_data(self):
         c = sqlite3.connect(str(self.db))
@@ -67,8 +80,8 @@ class Migrations(unittest.TestCase):
         self.assertNotIn("findings", cols(self.db, "agent_runs"))
         dbschema.ensure(self.db)
         got = schema(self.db)
-        self.assertEqual(sorted(got), sorted(SNAP), "dieselben Tabellen, Indizes und Trigger")
-        for name, columns in SNAP.items():                  # Spalten gleich; die Reihenfolge darf abweichen
+        self.assertEqual(sorted(got), sorted(NOW), "dieselben Tabellen, Indizes und Trigger")
+        for name, columns in NOW.items():                  # Spalten gleich; die Reihenfolge darf abweichen
             if name.startswith("table "):
                 self.assertEqual(sorted(map(tuple, got[name])), sorted(map(tuple, columns)), name)
         st = links.Store(self.db)
@@ -94,7 +107,7 @@ class Migrations(unittest.TestCase):
         self.assertNotIn("table hd_seen", schema(self.db))
         self.db.unlink()                                    # neue Datei am selben Ort (Test, Neuanfang): wird wieder angelegt
         dbschema.ensure(self.db)
-        self.assertEqual(schema(self.db), SNAP)
+        self.assertEqual(schema(self.db), NOW)
 
     def test_newer_file_is_used_as_is(self):
         dbschema.ensure(self.db)

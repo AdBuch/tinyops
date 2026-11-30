@@ -119,7 +119,7 @@ async function openAgentDlg(o) {
       : info.phase === 'review' ? `Prompt: Review von Lauf ${info.parent} auf <code>${esc(info.branch)}</code> (der Agent ändert nichts)` : info.phase === 'test' ? `Prompt: Test von Lauf ${info.parent} auf <code>${esc(info.branch)}</code>`
       : info.phase === 'plan' ? 'Prompt: Plan (der Agent ändert nichts)' : info.parent ? `Prompt: Umsetzen nach Plan aus Lauf ${info.parent}` : 'Prompt';
     box.innerHTML = `<div class="row" style="justify-content:space-between"><strong>${esc(ctx.key || 'Aufgabe')} an ${esc(a.name)}</strong><span class="quiet small">${esc(info.kind)}</span></div>
-      <div class="quiet small" style="margin:4px 0 4px">${esc(ctx.title)}</div>
+      <div class="quiet small" style="margin:4px 0 4px">${nameOf(o.ticket) ? `<b>${esc(nameOf(o.ticket))}</b> · ` : ''}${esc(ctx.title)}</div>
       ${agCycleHtml(o.ticket)}
       ${phaseSel}
       <div class="agbox"><div class="grid3">${projSel}<div class="quiet small">Ziel: ${esc(info.where)}<br>Repository: <code>${esc(info.workdir || '—')}</code><br>Datenklasse: <b>${esc(info.data_class || '?')}</b>${info.model ? `<br>Modell: <code>${esc(info.model)}</code>` : ''}</div>
@@ -514,10 +514,10 @@ async function openRunDlg(id) {
     if ($('agStop')) $('agStop').onclick = async () => { if (!confirm('Den Agenten wirklich stoppen? Die Sitzung wird beendet.')) return; try { await post('/api/agents/stop', { run: id }); await load(); await draw(); } catch (e) { toast(e.message); } };
     if ($('agTake')) $('agTake').onclick = async () => { try { const t = await post('/api/agents/takeover', { run: id }); toast(`Übernommen: Branch ${t.branch} (${t.files.length} Dateien)`); await load(); await draw(); } catch (e) { toast(e.message); } };
     if ($('agRemove')) $('agRemove').onclick = async () => {
-      try { await post('/api/agents/remove', { run: id }); agClose(); await load(); }
+      try { const r = await post('/api/agents/remove', { run: id }); agClose(); if (r && r.message) toast(r.message); await load(); }
       catch (e) {
         if (/noch nicht übernommen/.test(e.message) && confirm(e.message + '\n\nTrotzdem entfernen? Die Änderungen gehen verloren.')) {
-          try { await post('/api/agents/remove', { run: id, force: true }); agClose(); await load(); } catch (e2) { toast(e2.message); }
+          try { const r = await post('/api/agents/remove', { run: id, force: true }); agClose(); if (r && r.message) toast(r.message); await load(); } catch (e2) { toast(e2.message); }
         } else toast(e.message);
       }
     };

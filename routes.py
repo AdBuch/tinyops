@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import re
+import secrets as pysecrets
 import time
 import urllib.parse
 from html import escape as html_escape
@@ -183,6 +184,8 @@ EXACT = {
     ("POST", "/api/review/copy"): lambda app, cfg, r: app.review_copy(r.body()),
     ("POST", "/api/review/drafts"): lambda app, cfg, r: app.review_drafts(r.body()),        # E14: nur Entwürfe, nie abschicken
     ("POST", "/api/review/findings"): lambda app, cfg, r: app.review_findings(r.body()),    # 0.44.1: Befunde vor dem Anlegen bearbeiten
+    ("GET", "/api/worktrees"): lambda app, cfg, r: app.worktrees(),                          # 0.46: Worktrees je Ort (lesend)
+    ("POST", "/api/worktrees/clean"): lambda app, cfg, r: app.worktrees_clean(r.body()),     # 0.46: saubere entfernen, nur am Rechner
     ("GET", "/api/apicalls"): lambda app, cfg, r: apicalls.view(),                           # 0.42: was tinyops nach aussen aufruft
 }
 
@@ -295,6 +298,11 @@ def make_handler(app, base, version, load_config):
             host = host.rsplit(":", 1)[0] if not host.endswith("]") else host
             phone_host = devices.phone_url((cfg.get("app") or {}).get("phone_url"))[1]
             allowed = {"localhost", "127.0.0.1", "[::1]"} | {h.lower() for h in cfg["allowed_hosts"]} | ({phone_host} if phone_host else set())
+            try:                                # 0.46: die Adresse, über die die Anfrage kam (Handy im WLAN: http://192.168.…), ist kein DNS-Rebinding
+                sock_ip = self.connection.getsockname()[0].lower()
+                allowed |= {sock_ip, "[%s]" % sock_ip} if sock_ip not in ("0.0.0.0", "::") else set()
+            except (OSError, AttributeError, IndexError):
+                pass
             if host not in allowed:
                 alog.warning("Abgelehnt: Host %r von %s nicht in allowed_hosts", host, self.client_address[0])
                 self._err(403, "Host nicht erlaubt (allowed_hosts in der config.json).")
@@ -317,7 +325,7 @@ def make_handler(app, base, version, load_config):
                 else:
                     self._err(401, "Dieses Gerät ist nicht gekoppelt. Am Rechner: Einstellungen → App und Handy.")
                 return None
-            if token and self._dev is None:
+            if token and self._dev is None and self._remote:    # 0.46: der Schlüssel gilt für Anfragen von aussen, dieser Rechner bleibt frei
                 given = (urllib.parse.parse_qs(parsed.query).get("token") or [""])[0]
                 if given and _eq(given, token):
                     # Token einmal gegen ein Cookie tauschen und aus der Adresszeile entfernen
@@ -422,7 +430,7 @@ def make_handler(app, base, version, load_config):
                     return self._public_get(path)
                 if path.startswith("/api/pair/"):
                     return self._pair_route(method, path)
-                if self._dev is not None and method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit") or path.startswith("/api/branch/")):
+                if self._dev is not None and method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean") or path.startswith("/api/branch/")):
                     return self._err(403, "Einstellungen ändern geht nur am Rechner, nicht vom gekoppelten Gerät.")
                 if method == "GET" and path == "/":
                     return self._send(200, html, "text/html", extra)
@@ -467,7 +475,9 @@ def make_handler(app, base, version, load_config):
             stored = _stored(app)
             if method == "GET" and path == "/api/settings":
                 return self._send(200, dict(settings.view(app.cfg if not app.demo else load_config(None), app.config_path),
-                                            demo=app.demo, problems=list(app.problems), configured=app.configured, hints=app.settings_hints()))
+                                            demo=app.demo, problems=list(app.problems), configured=app.configured, hints=app.settings_hints(),
+                                            listen={"bind": getattr(app, "listen_bind", "127.0.0.1"), "key": bool(token),
+                                                    "lan": devices.lan_addresses()}))
             if method != "POST":
                 return self._err(404, "Nicht gefunden.")
             body = self._body()
@@ -487,6 +497,21 @@ def make_handler(app, base, version, load_config):
                 return self._send(200, settings.search_projects(body, stored))
             if path == "/api/settings/identity":
                 return self._send(200, settings.suggest_identity(body, stored))
+            if path == "/api/settings/access_key":      # 0.46: Zugangsschlüssel für den Zugriff aus dem Netz erzeugen
+                if app.demo:
+                    return self._err(400, "Im Demo-Modus aus.")
+                key = pysecrets.token_urlsafe(24)
+                where = store.set_secret("access_token", key)
+                app.audit("settings.access_key", "", stored=where)
+                urls = ["http://%s:%d/?token=%s" % (h, app.cfg["port"], key) for h in devices.lan_addresses()]
+                return self._send(200, {"key": key, "where": where, "urls": urls, "qr": qr.svg(urls[0]) if urls else "",
+                                        "active": bool(token) and _eq(key, token)})
+            if path == "/api/settings/restart":         # 0.46: neu starten, damit Adresse und Schlüssel gelten
+                if app.demo:
+                    return self._err(400, "Im Demo-Modus aus.")
+                app.audit("settings.restart", "", bind=app.cfg.get("bind"))
+                app.updater.restart()
+                return self._send(200, {"restarting": True})
             if path == "/api/settings/save":
                 if app.demo:
                     return self._err(400, "Im Demo-Modus werden keine Einstellungen gespeichert.")

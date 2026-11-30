@@ -76,13 +76,35 @@ function rvFormHtml() {
     : `${esc(tk.title || '')}${tk.status ? ' · ' + esc(tk.status) : ''} · ${tk.criteria ? tk.criteria + ' Akzeptanzkriterien, je eines wird geprüft' : 'keine Akzeptanzkriterien'}${tk.desc ? ' · Beschreibung geht mit' : ''}`;
   const keys = o.keys.length > 1 ? `<span class="small">Im MR erkannt: ${o.keys.map(k => `<button class="linkish" data-rvkey="${esc(k)}">${esc(k)}</button>`).join(' ')}</span>` : '';
   return `<div class="rvform">
-    <label class="rvrow"><span>Agent</span><select id="rvAgent">${opts || '<option value="">Kein Agent eingerichtet</option>'}</select></label>${self}
+    <label class="rvrow"><span>Agent</span><select id="rvAgent">${opts || '<option value="">Kein Agent eingerichtet</option>'}</select></label>${self}${rvRepoHtml(v)}
     <label class="rvrow"><span>Ticket</span><input id="rvTicket" value="${esc(v.ticket || '')}" placeholder="z. B. DLP-123, leer für keins" autocomplete="off" spellcheck="false"></label>
     <div class="small quiet rvinfo">${tkInfo} ${keys}</div>
     <label class="rvrow top"><span>Ziel</span><textarea id="rvGoal" rows="3" maxlength="2000" placeholder="Worum geht es im MR, worauf soll der Reviewer achten? Geht wörtlich an ihn (optional)">${esc(v.goal || '')}</textarea></label>
     <div class="small quiet rvinfo">${o.mr_desc ? 'Die Beschreibung des MR geht mit (' + o.mr_desc + ' Zeichen).' : 'Der MR hat keine Beschreibung.'}${o.target ? ' Verglichen wird mit <code>' + esc(o.target) + '</code>.' : ''}</div>
-    <div class="tcfoot"><button class="primary" data-rvrun="1" ${v.agent ? '' : 'disabled'}>${ic('play')} Review starten</button><button data-rvcancel="1">Abbrechen</button></div></div>`;
+    <div class="tcfoot"><button class="primary" data-rvrun="1" ${v.agent && rvRepoReady(v) ? '' : 'disabled'}>${ic('play')} Review starten</button><button data-rvcancel="1">Abbrechen</button></div></div>`;
 }
+// 0.46: Liegt das Projekt beim gewählten Agenten? Sonst «Jetzt klonen» wie beim Zuweisen (Bericht: 8× «Arbeitsverzeichnis gibt es nicht»).
+function rvRepoLoad(agent, fresh) {
+  const f = RV.form, pid = +String(RV.k).split(':')[0];
+  f.repo = f.repo || {}; f.repo[agent] = f.repo[agent] || null;
+  post('/api/agents/access', { agent, project_id: pid, fresh: !!fresh }).then(r => { if (RV.form === f) { f.repo[agent] = r.repo || {}; rvDraw(); } })
+    .catch(e => { if (RV.form === f) { f.repo[agent] = { error: e.message }; rvDraw(); } });
+}
+function rvRepoHtml(v) {
+  const f = RV.form; if (!v.agent) return '';
+  const rp = (f.repo || {})[v.agent];
+  if (rp === undefined) { rvRepoLoad(v.agent); return '<div class="small quiet rvinfo">Sehe nach, ob das Projekt beim Agenten liegt …</div>'; }
+  if (rp === null) return '<div class="small quiet rvinfo">Sehe nach, ob das Projekt beim Agenten liegt …</div>';
+  const cl = rp.clone || {};
+  if (rp.error) return `<div class="small quiet rvinfo">Ob das Projekt beim Agenten liegt, liess sich nicht prüfen: ${esc(rp.error)}</div>`;
+  if (cl.state === 'läuft') { setTimeout(() => { if (RV.form === f && f.v.agent === v.agent) rvRepoLoad(v.agent, true); }, 5000);
+    return '<div class="banner warn small rvinfo">Das Projekt wird beim Agenten geklont … Bei grossen Repos dauert das einige Minuten.</div>'; }
+  if (rp.state === 'missing') return `<div class="banner warn small rvinfo"><b>Das Projekt liegt bei diesem Agenten noch nicht.</b>${cl.state === 'fehler' ? ` Klonen fehlgeschlagen: ${esc(cl.msg)}` : ''}
+    <div class="row" style="margin-top:6px"><button class="primary" data-rvclone="1">Jetzt klonen</button><span>nach <code>${esc(rp.path || '')}</code>, mit den Git-Zugangsdaten des Agenten-Rechners.</span></div></div>`;
+  if (rp.state === 'dir') return '<div class="banner bad small rvinfo">Am Zielpfad liegt ein Ordner, aber kein Git-Repository. tinyops überschreibt nichts.</div>';
+  return '';
+}
+function rvRepoReady(v) { const rp = ((RV.form || {}).repo || {})[v.agent]; return !rp || !!rp.error || (rp.state !== 'missing' && rp.state !== 'dir' && (rp.clone || {}).state !== 'läuft'); }
 const SEV_CHIP = { hoch: 'warn', mittel: '', klein: 'tk' };
 function rvInner(d) {
   if (d.error) return `<div class="banner bad">${esc(d.error)}</div>`;
@@ -121,6 +143,11 @@ document.addEventListener('click', async ev => {
     const k = `${m.project_id}:${m.iid}`;
     if (FXID === e.id && RV.k === k) rvOpenForm(m); else { RV.pending = k; openFx(e.id); }
     setTimeout(() => { const s = document.querySelector('#fx .rvsec'); if (s) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 250);
+    return;
+  }
+  if (t.closest && t.closest('[data-rvclone]') && RV.form && RV.form.v) {
+    const f = RV.form, agent = f.v.agent, pid = +String(RV.k).split(':')[0];
+    try { const r = await post('/api/agents/clone', { agent, project_id: pid }); f.repo[agent] = r.repo || {}; rvDraw(); toast('Klonen gestartet'); } catch (e) { toast(e.message); }
     return;
   }
   const pk = t.closest && t.closest('[data-rvpick]');

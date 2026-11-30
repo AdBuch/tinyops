@@ -17,7 +17,7 @@ function boardCard(c) {
   const key = c.key ? `<span class="bkey ${c.local ? 'loc' : 'jira'}">${esc(c.key)}</span>` : `<span class="bkey loc">${c.orphan ? 'ohne Ticket' : 'Idee'}</span>`;
   const chips = [c.status && !c.local ? `<span class="chip" title="Status in Jira">${esc(c.status)}</span>` : '',
     ...c.pools.map(p => `<span class="chip tk" title="Kategorie">${esc(p.name)}${c.idea_id ? '' : `<button class="x" data-bpoolrem="${esc(c.id)}" data-pool="${p.id}" title="Aus der Kategorie nehmen" aria-label="Aus der Kategorie nehmen">×</button>`}</span>`)].join('');
-  const title = c.title || (c.known === false ? '(Ticket nicht lesbar)' : '');
+  const title = nameOf(c.id) || c.title || (c.known === false ? '(Ticket nicht lesbar)' : '');   // 0.46: dein Name zuerst
   const refs = c.items.map(x => `<span class="mrchip" draggable="true" data-rp="${x.project_id}" data-rb="${esc(x.branch)}" title="${esc(x.project)} · ${esc(x.branch)}${x.draft ? ' · Draft' : ''} (ziehen = mit einer anderen Karte verknüpfen)"><span class="pd ${esc(x.pipeline)}"></span>${x.iid ? '!' + esc(x.iid) : esc(short(x.branch, 24))}${x.sonar === 'ERROR' ? ' <span class="sqdot bad" title="Quality Gate rot">●</span>' : ''}</span>`).join('');
   const runs = ((state.agents && state.agents.runs) || []).filter(r => r.ticket === c.id && (r.active || r.status === 'zugewiesen')).slice(0, 2)
     .map(r => `<button class="chip ${AG_ST[r.status] || ''}" data-arun="${r.id}">${r.active ? '<span class="agspin"></span>' : ''}${esc(r.agent_name)}</button>`).join('');
@@ -25,7 +25,7 @@ function boardCard(c) {
   const act = isIdea ? `<div class="bplan"><select data-bplansel="${c.idea_id}" aria-label="Kategorie wählen">${poolOptions(selPool, true)}</select><button data-bplan="${c.idea_id}" title="Als Aufgabe in «Geplant» übernehmen (braucht eine Kategorie)">Planen</button></div>` : '';
   const comps = (c.companions || []).map(x => `<span class="comp" title="${esc(x.summary)}${x.why ? ' · ' + esc(x.why) : ''}">+ ${esc(x.key)} ${typeChip(x.type)}</span>`).join('');
   return `<div class="bcard ${n ? 'k-' + esc(n.kind) : ''}" draggable="true" data-bid="${esc(c.id)}" ${c.key ? `data-bkey="${esc(c.key)}"` : ''} title="Klick: Details · Ziehen: andere Station">
-    <div class="btop">${key}${c.type && c.type !== 'Idee' && !c.local ? typeChip(c.type) : ''}${chips}</div><div class="bsum">${esc(title)}</div>${comps ? `<div class="comps">${comps}</div>` : ''}${refs || runs ? `<div class="links">${refs}${runs}</div>` : ''}${nx}${act ? `<div class="bact">${act}</div>` : ''}</div>`;
+    <div class="btop">${key}${c.type && c.type !== 'Idee' && !c.local ? typeChip(c.type) : ''}${chips}</div><div class="bsum">${esc(title)}</div>${nameOf(c.id) && c.title ? `<div class="borig">${esc(c.title)}</div>` : ''}${comps ? `<div class="comps">${comps}</div>` : ''}${refs || runs ? `<div class="links">${refs}${runs}</div>` : ''}${nx}${act ? `<div class="bact">${act}</div>` : ''}</div>`;
 }
 document.addEventListener('click', ev => {
   const b = ev.target.closest && ev.target.closest('.bcard[data-bid]');

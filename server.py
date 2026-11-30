@@ -62,7 +62,7 @@ from httpclient import Http  # noqa: F401
 from ideas import Ideas, similar  # noqa: F401
 from jira_client import JiraClient, jira_auth_header  # noqa: F401
 
-VERSION = "0.45.1"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
+VERSION = "0.46.0"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
 BASE = Path(__file__).resolve().parent
 
 
@@ -747,6 +747,7 @@ def main():
     warn_plain_http(cfg["gitlab_url"], "GitLab")
     warn_plain_http(jira_cfg(cfg)["url"], "Jira")
     app = App(cfg, args.demo, secrets, config_path)
+    app.listen_bind = cfg["bind"]                  # 0.46: was gerade gilt (die Einstellungen zeigen, wenn ein Neustart fehlt)
     srv = ThreadingHTTPServer((cfg["bind"], cfg["port"]), make_handler(app))
     log.info("Lauscht auf http://%s:%d (Zugriffstoken: %s, erlaubte Hosts: %s)", cfg["bind"], cfg["port"],
              "ja" if secrets.get("access_token") else "nein", ", ".join(cfg["allowed_hosts"]) or "nur lokal")

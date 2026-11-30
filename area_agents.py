@@ -143,8 +143,10 @@ class AgentArea:
                 svc.stop(self._rid(b))
                 return {"ok": True}
             if action == "remove":
-                svc.remove(self._rid(b), force=bool(b.get("force")))
-                return {"ok": True}
+                res = svc.remove(self._rid(b), force=bool(b.get("force"))) or {"ok": True}
+                if res.get("left"):
+                    res["message"] = "Lauf entfernt, aber sein Worktree blieb liegen (%s). Workspaces → «Worktrees aufräumen» zeigt ihn." % res["left"]
+                return res
             if action == "takeover":
                 return svc.takeover(self._rid(b))
             if action == "changes":

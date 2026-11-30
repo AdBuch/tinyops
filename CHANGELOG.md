@@ -5,6 +5,41 @@ Solange die Hauptversion 0 ist, kann sich auch bei einer minor-Version noch etwa
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [0.46.0]
+
+Aufräumen und Zugang aus der Roadmap (deine Wünsche vom 25.11.), dazu dein Wunsch vom 30.11.: «mehr Ordnung auf der Übersicht», mit eigenen Namen für Aufgaben.
+
+### Neu
+- **Eigene Namen für Aufgaben:** Im Detail-Panel neben dem Titel ein Stift: kurzen Namen eingeben, Enter. Er steht im Fokus (Liste und Hero), im Board und im Agenten-Dialog; der Titel aus Jira, GitLab oder Helpdesk klein daneben oder darunter. Gilt für Aufgaben, fremde MRs und Helpdesk-Tickets. Nur in tinyops gespeichert; Jira und GitLab bleiben unverändert, der Auftrag an einen Agenten nimmt weiter den Titel aus dem Ticket. «Eigenen Namen entfernen» zeigt wieder den Titel. Im Verlauf: «Aufgabe benannt».
+- **Worktrees aufräumen, hier und auf den Agenten-Rechnern** (Wunsch: «cleanup von work trees muss funktionieren»): Workspaces → «Worktrees aufräumen».
+  - Je Ort (dieser Rechner, jede SSH-Verbindung eines Agenten) alle Worktrees unter `.tinyops-wt`: Agenten-Lauf mit Ticket und deinem Namen, IntelliJ, «Jetzt testen», «Übernehmen»; Branch, Alter, ob sauber.
+  - «Angehakte entfernen» nimmt nur, was beim Entfernen noch sauber ist und dessen Commit auf einem Branch oder Remote liegt (`git worktree remove` ohne --force). Fehlt der Ordner, räumt `git worktree prune` den Eintrag weg. Branches bleiben.
+  - Geänderte, losgelöste ohne Branch und Worktrees laufender Agenten bleiben stehen, mit Grund. Gekoppelte Geräte dürfen das nicht.
+- **Zugriff aus dem Netz** (Wunsch: «alles, was nicht 127.0.0.1 ist, vorerst nur mit Accesskey»): Einstellungen → App und Handy → «Zugriff aus dem Netz».
+  - «Schlüssel erzeugen» speichert einen Zugangsschlüssel und zeigt ihn einmal, mit Link und QR-Code für das Handy.
+  - «Aus dem Netz erreichbar» lässt tinyops auf allen Adressen lauschen, nur mit Schlüssel; ohne Schlüssel lässt es sich nicht speichern.
+  - «Jetzt neu starten» übernimmt Adresse und Schlüssel; die Seite verbindet sich danach von selbst wieder.
+  - Bisher ging das nur über die `config.json` und `--set-secret access_token`.
+
+### Geändert
+- **Der Zugangsschlüssel gilt nur für Anfragen von aussen.** Bisher brauchte mit gesetztem `access_token` auch der Browser auf diesem Rechner einmal `?token=…`.
+- Die Adresse, über die eine Anfrage kommt (z. B. `http://192.168.1.20:8765` vom Handy), gilt von selbst als erlaubter Host. Fremde Namen bleiben abgewiesen (Schutz vor DNS-Rebinding).
+- «Review mit Agent»: Liegt das Projekt beim gewählten Agenten nicht, steht im Start «Jetzt klonen», und «Review starten» wartet, bis es da ist (Bericht: 8× «Arbeitsverzeichnis gibt es nicht»).
+
+### Behoben
+- **Lauf entfernen:** Blieb sein Worktree liegen (z. B. weil git ihn nicht entfernen konnte), verschwand der Lauf trotzdem still aus der Liste. Jetzt sagt tinyops, dass der Worktree liegen blieb, und «Worktrees aufräumen» zeigt ihn.
+- Sprachbefehle: Der Rückfall auf das lokale Modell bricht nach 15 s ab (Bericht: einmal 75 s).
+- «Als Dienst einrichten»: Läuft für deinen Benutzer kein systemd (Sitzung nur über SSH, WSL ohne systemd), sagt die Meldung jetzt, was zu tun ist, statt «Process org.freedesktop.systemd1 exited».
+
+### Intern
+- Datenbank: Migration 2 (`task_names`).
+- Prüfliste: `r35-01` geht in `r46-02` auf, `r29-11` in `r29-10`, `r28-09` in `r28-08`.
+
+### Grenzen
+- Gegen echte Agenten-Rechner über SSH ist «Worktrees aufräumen» hier nicht gelaufen. Geprüft habe ich mit echtem git lokal; das Skript ist dasselbe, nur per SSH ausgeführt.
+- Zugriff aus dem Netz geht über http. Fürs Installieren als App auf dem Handy braucht es weiter https (Tailscale serve oder ein Proxy).
+- Die eigenen Namen nutzen die Sprachbefehle noch nicht («Export Umlaute an Qwen» kennt tinyops nicht).
+
 ## [0.45.1]
 
 Dein Wunsch vom 27.11.: «Review mit Agent» auch für deine eigenen MRs, auch als Draft, damit ein anderer Agent eine zweite Meinung zu deinem KI-Gebastel gibt.

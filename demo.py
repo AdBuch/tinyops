@@ -294,3 +294,22 @@ class DemoJira:
         DemoJira._n = getattr(DemoJira, "_n", 200) + 1
         key = "%s-%d" % (project_key, DemoJira._n)
         return {"key": key, "url": "%s/browse/%s" % (self.base, key)}
+
+
+def demo_worktrees():
+    """0.46: Worktrees aufräumen, wie es mit einem lokalen Rechner und einem Agenten-Rechner aussieht."""
+    def W(**k):
+        return dict({"repo": "", "branch": "", "sha": "a1b2c3d4e5f6", "exists": True, "dirty": 0, "age_s": 3 * 86400, "on_ref": True,
+                     "kind": "agent", "run": None, "can": True, "why": ""}, **k)
+    loc = [{"id": "local", "name": "Dieser Rechner", "agents": ["Qwen"], "repos": 3, "error": "", "items": [
+        W(repo="/home/demo/work/dlp-core", path="/home/demo/work/.tinyops-wt/dlp-core-mr29-a1b2c3d4", kind="ide", age_s=6 * 86400),
+        W(repo="/home/demo/agents/dlp-core", path="/home/demo/agents/.tinyops-wt/7", branch="agent/dlp-120-7", run=7, run_status="fertig",
+          ticket="DLP-120", name="Quartalsexport"),
+        W(repo="/home/demo/agents/dlp-core", path="/home/demo/agents/.tinyops-wt/9", branch="agent/dlp-103-9", run=9, run_status="fertig",
+          ticket="DLP-103", name="Labelo Graph-Client", dirty=3, can=False, why="3 geänderte Dateien", age_s=4 * 3600)]},
+        {"id": "devops", "name": "devops (devops.example)", "agents": ["Vibe"], "repos": 2, "error": "", "items": [
+        W(repo="/home/agent/work/dlp-mailhandler", path="/home/agent/work/.tinyops-wt/12", branch="agent/dlp-101-12", run=12, run_status="fertig",
+          ticket="DLP-101", name="Retry im Vendex", age_s=9 * 86400),
+        W(repo="/home/agent/work/dlp-mailhandler", path="/home/agent/work/.tinyops-wt/14", branch="agent/dlp-102-14", run=14, run_status="läuft",
+          ticket="DLP-102", name="Helm Resource Limits", can=False, why="Lauf 14 läuft", age_s=600)]}]
+    return {"locations": loc, "total": 5, "can": 3}

@@ -246,3 +246,29 @@ self.addEventListener('fetch', e => {
   if (SHELL.includes(u.pathname)) e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
 });
 """
+
+
+def lan_addresses():
+    """0.46: IPv4-Adressen dieses Rechners im eigenen Netz (für den Link aufs Handy). Nur lokal nachgesehen, keine Anfrage nach draussen."""
+    import socket
+    import subprocess
+    found = []
+    try:
+        for fam, _, _, _, sa in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            found.append(sa[0])
+    except OSError:
+        pass
+    try:
+        r = subprocess.run(["hostname", "-I"], capture_output=True, text=True, timeout=3)
+        found += r.stdout.split() if r.returncode == 0 else []
+    except (OSError, subprocess.SubprocessError):
+        pass
+    out = []
+    for a in found:
+        try:
+            ip = ipaddress.ip_address(a)
+        except ValueError:
+            continue
+        if ip.version == 4 and not ip.is_loopback and not ip.is_link_local and a not in out:
+            out.append(a)
+    return sorted(out, key=lambda a: (not ipaddress.ip_address(a).is_private, a))[:6]

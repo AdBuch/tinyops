@@ -208,7 +208,7 @@ class Updater:
         for args in (("daemon-reload",), ("enable", UNIT)):
             rc, msg = self._ctl(*args)
             if rc:
-                raise RuntimeError("systemctl --user %s: %s" % (" ".join(args), msg[:300]))
+                raise RuntimeError(service_hint(" ".join(args), msg))
         if now and os.environ.get("TINYOPS_SERVICE") != "1":
             # erst diesen Prozess beenden (Port frei), dann übernimmt der Dienst; RestartSec fängt einen zu frühen Start ab
             subprocess.Popen(["sh", "-c", "sleep 2; systemctl --user restart %s" % UNIT], start_new_session=True,
@@ -228,3 +228,14 @@ class Updater:
         if shutil.which("systemctl"):
             self._ctl("daemon-reload")
         return self.service()
+
+
+def service_hint(what, msg):
+    """0.46: verständliche Meldung, wenn systemctl --user scheitert (Bericht: «Reload daemon failed: Process org.freedesktop.systemd1 exited»)."""
+    m = (msg or "").lower()
+    if "org.freedesktop.systemd1" in m or "failed to connect to bus" in m or "no medium found" in m or "dbus" in m:
+        return ("Für deinen Benutzer läuft kein systemd (systemctl --user %s: %s). Das passiert in einer Sitzung ohne Anmeldung (z. B. nur SSH) "
+                "oder unter WSL ohne systemd. Abhilfe: einmal normal anmelden, oder `loginctl enable-linger $USER`; unter WSL in /etc/wsl.conf "
+                "`[boot]` `systemd=true` eintragen und WSL neu starten. Bis dahin startet der Launcher tinyops." % (what, (msg or "").strip()[:160]))
+    return "systemctl --user %s: %s" % (what, (msg or "").strip()[:300])
+
