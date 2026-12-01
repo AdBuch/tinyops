@@ -1,8 +1,10 @@
 # tinyops Roadmap
 
-**Stand:** 2026-11-25. Ab hier gilt der Plan 0.33–0.53. Der frühere Plan 0.15–0.20 und alle Releases bis 0.32 stehen weiter unten.
+**Stand:** 2026-12-01. Ab hier gilt der Plan 0.33–0.55. Der frühere Plan 0.15–0.20 und alle Releases bis 0.32 stehen weiter unten.
 
-## Plan 0.33 – 0.53: aufräumen, entscheiden, dann wenig Neues
+## Plan 0.33 – 0.55: aufräumen, entscheiden, dann wenig Neues
+
+**01.12.:** 0.47 wie geplant, dazu mehr Daten im Nutzungsbericht (dein Wunsch). Neu nach deinen Berichten zu 0.46.0: **0.48 Dashboard** (dein Konzept: Aufgaben links gestapelt, in der Mitte gross die offene Aktion mit Timeline, rechts Werkzeuge und Tagesstand; Entwurf als Design-Artefakt) und **0.49 Sauber abschliessen** (dein Wunsch: Abschluss im Jira-Ticket dokumentieren, tinyops schlägt den Kommentar vor und schreibt ihn auf deinen Klick; dafür Entscheid E16). Alles ab «Commits einzeln» rückt um zwei Versionen nach hinten; der Plan endet mit 0.55.
 
 **17.11.:** Auf deinen Wunsch kam vor dem Umbau noch 0.36.0 mit deinen Wünschen und dem Bericht vom 17.11. Alles ab «Server zerlegen» rückt um eine Version nach hinten. Die App (PWA) mit Handy-Kopplung ist aus dem letzten Release vorgezogen; dort bleibt der zweite Bereich.
 
@@ -55,13 +57,15 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 | **0.44.0/0.44.1** ✓ | Eingebautes Whisper: tinyops baut whisper.cpp für deinen Prozessor, lädt das Modell (small, base, turbo) mit Prüfsumme und startet den Server selbst, nur auf 127.0.0.1; ohne Grafikkarte (geliefert 2026-11-25). 0.44.1: Review-Befunde auch von Agenten ohne `tinyops-finding` (aus dem Bericht gelesen) und vor dem Anlegen bearbeitbar (Rückmeldung vom 25.11.) | Wunsch + Korrektur | E15 ✓ |
 | **0.45.0/0.45.1** ✓ | Einstellungen und Datenbank: Datenbank mit Version und nummerierten Migrationen (`dbschema.py`), Zahlenfelder nach Schema, veraltete Einstellungen fallen weg, `settings.py` 1'630 → 600 Zeilen (geliefert 2026-11-25). 0.45.1: Co-Review deiner eigenen MRs (auch Draft) von einem Agenten, der nicht mitgebaut hat (Wunsch vom 27.11.) | Refactoring + Wunsch | – |
 | **0.46.0** ✓ | Aufräumen und Zugang: Worktrees aufräumen, lokal und auf den Agenten-Rechnern; Zugriff von aussen (Handy) in den Einstellungen, nur mit Zugangsschlüssel; Review-Start ohne Ordner bietet Klonen an; dazu eigene Namen für Aufgaben (Wunsch vom 30.11.) (geliefert 2026-11-30) | Wünsche + Korrekturen | – |
-| 0.47.0 | Agentenpanel neu: Gespräch, Akzeptanzkriterien, Review-Punkte und Log klar getrennt; die vier Vorlagen direkt erreichbar; im Auftrag wählst du, welche Kriterien und Review-Punkte jetzt drankommen | Wunsch (Redesign, Teil 1) | – |
-| 0.48.0 | Commits einzeln: Liste je Commit mit dem, was passiert ist; Review je Commit, auch Zeilen-Review auf eigene Tickets | Wunsch | – |
-| 0.49.0 | Tests und Doku neu ordnen: nach Modul statt nach Version, README als Handbuch | Aufräumen | – |
-| 0.50.0 | Echte Anbindungen härten: BCS, M365, Helpdesk, Agent auf der devops-Maschine | Korrekturen | – |
-| 0.51.0 | Neu: weitere Projekte tracken (ausserhalb von Jira/GitLab), tinyops ohne Code-Plattform nutzbar | Neu, klein | – |
-| 0.52.0 | Neu: angefangene Projekte aus Claude, ChatGPT und Mistral tracken | Neu, klein | E8 |
-| 0.53.0 | Neu: zweiter Bereich (Privat/Geschäft) mit eigenem Worker; die App gibt es seit 0.36 | Neu | E7 |
+| **0.47.0** ✓ | Agentenpanel neu: oben «Jetzt», darunter Gespräch, Kriterien, Review-Punkte, Änderungen und Log als Reiter; Log lesbar mit Suche; Review-Punkte für eine Runde wählen; Vorlagen je Phase bearbeiten; Rückmeldung auf jeden Klick; mehr Daten im Nutzungsbericht (geliefert 2026-12-01). Nicht gemacht: Kriterien schon im Auftrag wählen (jetzt 0.50) | Wunsch (Redesign, Teil 1) | – |
+| 0.48.0 | Dashboard (Redesign, Teil 2): Fokus in drei Spalten, Aufgaben links gestapelt, in der Mitte die offene Aktion mit Timeline (wer macht wann was, was steht an), rechts Werkzeuge und Tagesstand; dazu Befehlsleiste (Ctrl+K) und Aktualisieren ohne Neuladen | Wunsch | – |
+| 0.49.0 | Sauber abschliessen: beim Abschluss den Jira-Kommentar aus Lauf, MR und Prüfliste vorschlagen und auf deinen Klick schreiben | Wunsch | E16 |
+| 0.50.0 | Commits einzeln: Liste je Commit mit dem, was passiert ist; Review je Commit, auch Zeilen-Review auf eigene Tickets; Kriterien schon im Auftrag wählen | Wunsch | – |
+| 0.51.0 | Tests und Doku neu ordnen: nach Modul statt nach Version, README als Handbuch | Aufräumen | – |
+| 0.52.0 | Echte Anbindungen härten: BCS, M365, Helpdesk, Agent auf der devops-Maschine | Korrekturen | – |
+| 0.53.0 | Neu: weitere Projekte tracken (ausserhalb von Jira/GitLab), tinyops ohne Code-Plattform nutzbar | Neu, klein | – |
+| 0.54.0 | Neu: angefangene Projekte aus Claude, ChatGPT und Mistral tracken | Neu, klein | E8 |
+| 0.55.0 | Neu: zweiter Bereich (Privat/Geschäft) mit eigenem Worker; die App gibt es seit 0.36 | Neu | E7 |
 
 ### Entscheide (mit meiner Empfehlung)
 
@@ -73,13 +77,14 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 | E4 | Fokus: Fokusbereiche, Wochenziel, Fokus-Sitzung, Fokus-Modus, Fokus-Leiste? | **Entschieden 2026-11-16:** **Fokus** (mit Sitzung) und **Bereiche** (Wochenziel); «Fokus-Modus» heisst «Vollbild» | 0.35 |
 | E5 | Standard-Zyklus der Agenten? | **Entschieden 2026-11-16:** Umsetzen → Review, Planen und Test je Ticket zuschaltbar | 0.40 |
 | E6 | Oberfläche mit oder ohne Build-Schritt? | **Entschieden 2026-11-16:** Build (React) nur für die eigene Privat-App; die tinyops-Seite bleibt ohne Build | 0.39 |
-| E7 | Privat und Geschäft? | **Entschieden 2026-11-16:** zwei lokale Instanzen; die Privat-App in eigenem Repo mit eigenem Release-Zyklus (E7a) | 0.53 |
-| E8 | KI-Projekte: woher kommen die Daten? | Lesezeichen und Daten-Export, dazu neu (18.11.): ein Prompt, mit dem die Chat-App deine offenen Themen als JSON liefert, und die lokalen Sitzungen der Coding-Agenten. Nie Browser-Cookies, kein Auslesen fremder Sitzungen | 0.52 |
-| E9–E11 | App: React-PWA, HTTPS mit echtem Namen, Heim- und Arbeitsadresse je Instanz | **Entschieden 2026-11-16** (siehe Entscheide) | 0.53 |
+| E7 | Privat und Geschäft? | **Entschieden 2026-11-16:** zwei lokale Instanzen; die Privat-App in eigenem Repo mit eigenem Release-Zyklus (E7a) | 0.55 |
+| E8 | KI-Projekte: woher kommen die Daten? | Lesezeichen und Daten-Export, dazu neu (18.11.): ein Prompt, mit dem die Chat-App deine offenen Themen als JSON liefert, und die lokalen Sitzungen der Coding-Agenten. Nie Browser-Cookies, kein Auslesen fremder Sitzungen | 0.54 |
+| E9–E11 | App: React-PWA, HTTPS mit echtem Namen, Heim- und Arbeitsadresse je Instanz | **Entschieden 2026-11-16** (siehe Entscheide) | 0.55 |
 | E12 | Dürfen Agenten pushen? | **Entschieden 2026-11-17:** je Agent einschaltbar; nur der eigene Lauf-Branch. tinyops selbst pusht nie | 0.36 |
 | E14 | Darf tinyops in GitLab Review-Kommentare anlegen? | **Entschieden 2026-11-20:** nur als deine Entwürfe (`draft_notes`) mit eigenem Token; abschicken, Approve und Merge nie | 0.42 |
 | E13 | Wie koppelt sich ein Gerät? | **Entschieden 2026-11-17:** Einmal-Code je Gerät; die tinyops-Seite per Cookie, die eigene React-App per Token und CORS | 0.36 |
 | E15 | Sprache: wo wird erkannt, was dürfen Sprachbefehle? | **Entschieden 2026-11-25:** nur ein Modell im eigenen Netz (whisper.cpp oder Voxtral Mini); Befehle dürfen zuweisen, starten und Review anstossen, immer erst nach deiner Bestätigung | 0.43 |
+| E16 | Darf tinyops beim Abschluss einen Kommentar ins Jira-Ticket schreiben? | **Empfehlung:** ja, nur einen Kommentar zum eigenen Ticket, nur auf deinen Klick nach Ansicht des Entwurfs, mit eigenem Schalter wie «Tickets anlegen» (`allow_create`); nie Status, Felder oder fremde Kommentare ändern. Bis dahin bleibt «Als Ticket-Kommentar kopieren» | 0.49 |
 
 ### Die Releases im Einzelnen
 
@@ -224,7 +229,7 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 - **Korrekturen aus dem Bericht:** «Review mit Agent» scheiterte 8× an «Arbeitsverzeichnis gibt es nicht»; der Start bietet dann «Jetzt klonen» an (wie beim Zuweisen seit 0.27). `systemctl --user daemon-reload` schlug einmal fehl; die Meldung sagt, was zu tun ist. Der Rückfall der Sprachbefehle aufs lokale Modell dauerte 75 s; nach 15 s bricht tinyops ab und zeigt die Beispiele.
 - **Fertig, wenn:** Nach einem Tag mit Agenten bleibt nach «Aufräumen» kein sauberer Worktree liegen, und das Handy erreicht tinyops nur mit Schlüssel.
 
-**0.47.0 – Agentenpanel neu** (Wünsche vom 25.11.; erster Teil des Redesigns)
+**0.47.0 – Agentenpanel neu** ✓ (Wünsche vom 25.11.; erster Teil des Redesigns. Geliefert wie unten, mit zwei Abweichungen: Die Vorlagen bearbeitest du in einem eigenen Dialog (aus den Einstellungen und aus dem Auftrag), nicht als Reiter im Auftrag; gewählt werden in 0.47 nur die Review-Punkte beim Zurückschicken, die Kriterien im Auftrag kommen mit 0.50. Dazu: Rückmeldung auf jeden Klick und mehr Daten im Nutzungsbericht, dein Wunsch vom 01.12.)
 - **Klare Trennung** («sehr kompliziert und unübersichtlich»): oben Rolle, Stand und nächster Schritt; darunter Reiter **Gespräch** (Auftrag, deine Nachrichten, Antworten), **Kriterien** (je AK Stand und Beleg), **Review-Punkte** (Befunde mit Datei:Zeile, offen oder erledigt), **Änderungen** (Commits, Dateien) und **Log**.
 - **Log lesbar:** Werkzeugaufrufe, Befehle und Fehler als Zeilen mit Symbol, lange Ausgaben zugeklappt, Suche.
 - **Vorlagen direkt** («klarer Zugriff auf alle 4 default prompts»): Planen, Entwickeln, Review und Test als Reiter im Auftrag, je mit «Ansehen», «Bearbeiten», «Zurücksetzen». Die Vorlage gilt für alle Tickets, deine Änderung für dieses eine.
@@ -232,19 +237,35 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 - Aus dem Bericht: 10 Wutklicks und 2.8 s Zögern im Agentenfenster; 35 tote Klicks auf den Hintergrund im Fokus.
 - **Fertig, wenn:** Du findest in einem fertigen Lauf ohne Suchen, was der Agent gesagt hat, welche Kriterien offen sind und welche Review-Punkte noch fehlen.
 
-**0.48.0 – Commits einzeln** (Wunsch vom 25.11.: «der ganze Workflow muss dynamischer, aber auch durchlässiger werden»)
+**0.48.0 – Dashboard** (dein Konzept vom 01.12., zweiter Teil des Redesigns; Entwurf als Design-Artefakt «tinyops Dashboard 0.48»)
+- **Drei Spalten im Fokus:** links die Aufgaben gestapelt, zuerst was auf dich wartet, je mit deinem Namen, Stand und den vier Phasen als Balken; in der Mitte gross die eine Aktion der gewählten Aufgabe, schon offen (Review-Punkte wählen, Freigabe, Frage beantworten, Abschluss); rechts die Werkzeuge der Aufgabe (Branch, IntelliJ, Jetzt testen, Zeit buchen, Agent fragen, Idee) und dein Tag (Tagesziel, Serie, Fokuszeit).
+- **Timeline «Heute»:** eine Zeile je Agent und eine für dich; was gelaufen ist, was läuft, was geplant oder geschätzt ist (aus den letzten Läufen), dazu eine Linie für jetzt. Die gewählte Aufgabe ist hervorgehoben. Darunter «Als Nächstes» mit Uhrzeit.
+- **Neue Kennzahl:** wie lange fertige Läufe auf dich warten (Median heute und gestern), aus den Daten von 0.47. Sie soll sinken.
+- **Befehlsleiste (Ctrl+K):** jede Aktion und jede Aufgabe per Tastatur, ohne zu suchen.
+- **Aktualisieren ohne Neuladen:** Läufe und Timeline kommen per Server-Push (SSE), statt dass die Seite alle paar Sekunden alles neu holt.
+- Detail-Panel und Agentenpanel bleiben für das Ganze; die Mitte zeigt nur die eine nächste Aktion.
+- **Fertig, wenn:** Du siehst im Fokus ohne Klick, was jetzt von dir gebraucht wird und wann welcher Agent fertig ist, und die Wartezeit der Agenten auf dich sinkt im Bericht.
+
+**0.49.0 – Sauber abschliessen** (dein Wunsch vom 01.12.: «wenn ein Ticket abgeschlossen ist, braucht es noch Dokumentation im Jira-Ticket, bitte für einen sauberen Abschluss aufdrängen, gerne auch selbst einen Kommentar schreiben»; nach E16)
+- **Beim Abschluss aufdrängen:** Ist eine Aufgabe getestet und der MR gemergt, steht im Fokus «Abschluss dokumentieren» als nächste Aktion; erst danach zählt sie fürs Tagesziel.
+- **Kommentar-Entwurf:** aus Lauf (Kurz, Bewusst nicht gemacht), MR (Link, gemergt), Prüfliste (was von Hand getestet) und Entscheidungen; bearbeitbar.
+- **Schreiben auf deinen Klick** (E16): ein Kommentar ins eigene Ticket, mit Vorschau und Bestätigung, über `apicalls`; ohne Schalter bleibt «Als Ticket-Kommentar kopieren».
+- **Fertig, wenn:** Ein abgeschlossenes Ticket hat in Jira einen Kommentar mit Umsetzung, Test und MR, und tinyops hat sonst nichts am Ticket geändert.
+
+**0.50.0 – Commits einzeln** (Wunsch vom 25.11.: «der ganze Workflow muss dynamischer, aber auch durchlässiger werden»)
 - **Liste je Commit** im Detail-Panel und im Lauf: Nachricht, Autor (Agent oder Mensch), Dateien mit +/−, und was der Bericht des Agenten dazu sagt.
 - **Review je Commit:** «Review mit Agent» für einen oder mehrere Commits statt für den ganzen MR; die Befunde hängen am Commit.
 - **Zeilen-Review auf eigene Tickets:** für eigene MRs seit 0.45.1 (Co-Review); hier kommt dazu: auch Branches ohne MR und die Branches deiner Agenten, und die Befunde gehen mit einem Klick zurück ans Entwickeln statt als Entwurf in GitLab.
+- **Kriterien im Auftrag wählen** (aus 0.47 verschoben): Beim Planen, Entwickeln und Nachbessern stehen alle Kriterien als Haken; nur die angehakten gehen in den Auftrag, die anderen als «nicht in dieser Runde».
 - **Fertig, wenn:** Ein Commit eines Agenten lässt sich einzeln ansehen, reviewen und mit den Befunden zurückschicken.
 
-**0.49.0 – Tests und Doku**
+**0.51.0 – Tests und Doku**
 - 13 Testdateien `test_vNN.py` gehen in Testdateien je Modul auf.
 - Das README wird ein Handbuch nach Themen statt der Abschnitte «neu in 0.x».
 - Die Hilfe in der Oberfläche verweist auf dieselben Kapitel.
 - **Fertig, wenn:** Zu jedem Modul gibt es eine Testdatei, und das README hat höchstens 15 Kapitel.
 
-**0.50.0 – Echte Anbindungen härten**
+**0.52.0 – Echte Anbindungen härten**
 - Mit dir gemeinsam:
   - BCS gegen die echte Middleware
   - M365 nur, wenn du es dann brauchst (20.11.: kein Schwerpunkt)
@@ -254,24 +275,43 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 - Fehlerbilder, die dabei auftauchen, werden zu Tests mit Fault-Injection.
 - **Fertig, wenn:** Jede Anbindung ist einmal echt gelaufen oder hat einen klaren Blocker, den die IT lösen muss.
 
-**0.51.0 – Weitere Projekte tracken**
+**0.53.0 – Weitere Projekte tracken**
 - Ein «Vorhaben» ohne Jira und GitLab: Name, Ziel, nächster Schritt, Status, Links. Optional mit einem Ordner aus Workspaces oder einem GitHub-Repo.
 - Erscheint im Fokus und in den Listen wie ein Ticket.
 - **Ohne Code-Plattform nutzbar** (19.11.): tinyops läuft auch nur mit Workspaces, Ideen und Vorhaben, etwa zu Hause ohne GitLab. Die Meldung «GitLab-Adresse fehlt» erscheint nicht mehr, wenn GitHub oder gar keine Plattform eingerichtet ist.
 - **Forgejo** als dritte Quelle neben GitLab und GitHub, sobald du eines hast. Gehört nach E7a vielleicht eher in die Privat-App.
 - **Fertig, wenn:** Ein privates GitHub-Projekt und ein Projekt ohne Repo stehen mit nächstem Schritt in den Listen.
 
-**0.52.0 – KI-Projekte aus Claude, ChatGPT, Mistral**
-- Lesezeichen «In tinyops merken»: Es übernimmt Titel und Link des offenen Chats oder Projekts als Vorhaben aus 0.51, mit Anbieter-Piktogramm.
+**0.54.0 – KI-Projekte aus Claude, ChatGPT, Mistral**
+- Lesezeichen «In tinyops merken»: Es übernimmt Titel und Link des offenen Chats oder Projekts als Vorhaben aus 0.53, mit Anbieter-Piktogramm.
 - Import der offiziellen Daten-Exporte, lokal ausgewertet: Projekt- und Chatnamen und Datum, ohne Inhalte, falls du das willst.
 - Ehrlich: Die drei Anbieter haben keine offizielle Schnittstelle, die deine Chatliste herausgibt. Mehr als Lesezeichen und Export geht nicht, ohne Regeln zu umgehen.
 - **Fertig, wenn:** Ein Claude-Projekt, ein ChatGPT-Chat und ein Mistral-Chat stehen als Vorhaben mit nächstem Schritt in tinyops.
 
-**0.53.0 – Zweiter Bereich** (nach E7, E7a, E9–E11)
+**0.55.0 – Zweiter Bereich** (nach E7, E7a, E9–E11)
 - E7: Privat und Geschäft als zwei Instanzen mit eigenem Datenordner, eigenen Secrets und eigenem Audit. Jede hat eigene Agenten, also einen eigenen Worker.
 - Ein Umschalter oben wechselt zwischen den beiden. Der Launcher startet beide.
 - **App:** seit 0.36 da (PWA, Handy über Kopplung). Hier kommt nur der Umschalter dazu: Jede Instanz koppelt ihre Geräte selbst.
 - **Fertig, wenn:** Ein privates Vorhaben ist in der Geschäfts-Instanz nicht sichtbar, und das Handy kann zwischen beiden wechseln.
+
+### Auswertung 01.12.: Prüf- und Nutzungsbericht 0.46.0
+
+**Was die Berichte zeigen**
+- **Prüfliste:** 22 geprüft, 0 Fehler, 47 offen. Offen sind wie bisher vor allem echte Systeme (BCS, M365, SSH-Agenten) und die neuen Abläufe ab 0.43.
+- **Agentenfenster:** 19× geöffnet, 8× ohne Aktion zu, 3.5 s Zögern; im Auftrag 3.0 s. In 0.47 neu gebaut («Jetzt» und Reiter), dazu Rückmeldung auf jeden Klick.
+- **Übernehmen in …:** 5× geöffnet, 3× ohne Aktion zu, Wutklicks auf die Haken der Commits. Die waren ausser bei «Cherry-Pick» gesperrt; seit 0.47 stellt ein Haken auf «Cherry-Pick» um.
+- **Tote Klicks:** in Workspaces etwa 24× auf Zeilen veralteter Repos, im Detail-Panel auf Text (`div.det`, fett gedruckte Werte).
+- **Fehler und Langsames:** BCS-Zeitüberschreitung nach 8 s; «Review mit Agent» ohne Ordner 2×, beides aus älteren Versionen.
+- **Wunsch:** Abschluss im Jira-Ticket dokumentieren, gern von tinyops geschrieben (0.49, E16).
+- Ab 0.47 enthält der Bericht mehr: lange angesehen und nicht geklickt, Scrollen, markierter Text (nur wo), Kopieren, Zeit bis zur ersten Aktion, Agenten-Läufe je Phase mit Wartezeit auf dich und benutzte Funktionen.
+
+**Empfehlungen**
+
+| Wann | Empfehlung | Warum |
+|---|---|---|
+| 0.48 | Zeilen veralteter Repos in Workspaces klickbar machen (aufklappen, «Abholen» anbieten) oder sichtbar als nur Information zeigen. | Etwa 24 tote Klicks. |
+| 0.48 | Werte im Detail-Panel (Branch, MR, Ticket) mit einem Klick kopieren oder öffnen; im Dashboard gehören sie in die Werkzeuge rechts. | Tote Klicks auf Text im Detail-Panel. |
+| 0.48 | Mit den Daten aus 0.47 prüfen: Wo wird lange hingesehen und nicht geklickt, und wie lange warten fertige Läufe auf dich? Daran misst sich das Dashboard. | Bisher fehlten diese Messungen. |
 
 ### Auswertung 25.11.: Prüf- und Nutzungsbericht 0.44.1
 
@@ -357,10 +397,11 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 - **Wünsche:** vier neue (Review-Vorfilter, Sitzung fortsetzen, Git-User je Agent, Prüfliste je Ticket). Nachtrag 20.11.: Weiterführen heisst «in derselben Sitzung» (0.40). Der Review-Vorfilter wird ein Review als Entwurf in GitLab mit «Review starten» (0.43, E14). Die Prüfliste je Ticket kommt mit «Jetzt testen» in 0.42.
 - Die Versionsnummern in den Auswertungen 16.11. und 17.11. gelten vor den Verschiebungen vom 20. und 23.11. (ab 0.41 drei Versionen später).
 
-### Bewusst nicht im Plan bis 0.53
+### Bewusst nicht im Plan bis 0.55
 - Native App (iOS/Android; die Web-App seit 0.36 reicht), zentrale Datenbank, Agenten-Cluster über mehrere Rechner
 - Schreiben in GitLab ausser Review-Entwürfen (E14): kein Approve, Merge oder Abschicken eines Reviews. Confluence
-- Neue Anbindungen ausser denen in 0.51 bis 0.53
+- Schreiben in Jira ausser «Tickets anlegen» (`allow_create`) und dem Abschluss-Kommentar (0.49, E16): kein Status, keine Felder
+- Neue Anbindungen ausser denen in 0.53 bis 0.55
 
 ---
 

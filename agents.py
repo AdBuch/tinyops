@@ -266,9 +266,49 @@ class Service(ConversationMixin):
               "- **Pushen:** Am Ende pushst du genau deinen Arbeits-Branch: `git push -u origin HEAD`. Nie main, master, develop oder release/*.",
     }
 
+    # 0.47: die Vorlagen der Phasen direkt bearbeiten (Wunsch: «klarer Zugriff direkt auf alle 4 default prompts»).
+    # Deine Fassung liegt im Datenordner (prompts/<name>.md) und gilt für alle Tickets; ohne sie gilt die mitgelieferte.
+    TEMPLATES = (("plan", "agent-plan", "Planen"), ("develop", "agent-task", "Entwickeln"), ("review", "agent-prereview", "Review"),
+                 ("test", "agent-test", "Test"), ("mr-review", "agent-mr-review", "Review eines MR"))
+
+    def tpl_dir(self):
+        return Path(self.cfg.get("data_dir") or "data") / "prompts"
+
+    def tpl_path(self, name):
+        own = self.tpl_dir() / ("%s.md" % name)
+        return own if own.is_file() else self.base / "prompts" / ("%s.md" % name)
+
+    def templates(self):
+        out = []
+        for pid, name, label in self.TEMPLATES:
+            base = self.base / "prompts" / ("%s.md" % name)
+            default = base.read_text(encoding="utf-8") if base.is_file() else ""
+            own = self.tpl_dir() / ("%s.md" % name)
+            text = own.read_text(encoding="utf-8") if own.is_file() else default
+            out.append({"id": pid, "name": name, "label": label, "text": text, "default": default, "custom": own.is_file(),
+                        "missing": sorted(set(re.findall(r"\{(\w+)\}", default)) - set(re.findall(r"\{(\w+)\}", text)))})
+        return out
+
+    def template_save(self, name, text=None, reset=False):
+        if name not in {t[1] for t in self.TEMPLATES}:
+            raise AgentError("Diese Vorlage gibt es nicht.")
+        own = self.tpl_dir() / ("%s.md" % name)
+        if reset:
+            if own.is_file():
+                own.unlink()
+            return next(t for t in self.templates() if t["name"] == name)
+        text = str(text or "").replace("\r\n", "\n")
+        if not text.strip():
+            raise AgentError("Die Vorlage ist leer. «Auf Standard zurücksetzen» nimmt wieder die mitgelieferte.")
+        if len(text) > 30000:
+            raise AgentError("Die Vorlage ist zu lang (höchstens 30'000 Zeichen).")
+        own.parent.mkdir(parents=True, exist_ok=True)
+        own.write_text(text, encoding="utf-8")
+        return next(t for t in self.templates() if t["name"] == name)
+
     def default_prompt(self, title, key, project, branch, url="", mode="shared", paths=(), template="agent-task", extra=None, agent=None):
-        """Prompt aus prompts/<template>.md plus die Werkzeug-Hinweise aus prompts/agent-tools.md."""
-        f = self.base / "prompts" / ("%s.md" % template)
+        """Prompt aus prompts/<template>.md (0.47: oder deiner Fassung im Datenordner) plus die Werkzeug-Hinweise aus prompts/agent-tools.md."""
+        f = self.tpl_path(template)
         try:
             tpl = f.read_text(encoding="utf-8")
         except OSError:

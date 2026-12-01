@@ -10,6 +10,11 @@ Was erfasst wird, und was nicht:
 * Nie: Text aus Eingabefeldern, Inhalte von Zeilen und Karten (Ticket-Titel), Tastendrücke in Feldern (nur «getippt in»).
   Ausnahme: ein «Wunsch an tinyops», den du ausdrücklich dafür schreibst (0.30). Er steht als Text im Bericht, damit er zurückfindet.
 
+Seit 0.47 zusätzlich: lange angesehen ohne Klick, wie tief in einem Bereich gescrollt wird, wo Text markiert wird (nur wo und
+wie lang, nie der Text), Kopieren (Knopf mit seiner Bezeichnung oder Ctrl+C), Zeit bis zur ersten Aktion in Dialogen und im
+Detail-Panel. Dazu im Bericht aus tinyops selbst: Agenten-Läufe (Dauer, wie lange sie auf dich warten) und welche Funktionen
+du laut Verlauf benutzt hast.
+
 Seit 0.30 zusätzlich: Version je Sitzung (Auffälliges zählt nur für die neueste), Fehlermeldungen, die das Panel gezeigt hat
 (als Vorlage: Ticket-Keys und Zahlen ersetzt), langsame Antworten je Endpunkt, aufgeklappte Hilfen, nie geöffnete Ansichten.
 """
@@ -25,7 +30,8 @@ import briefing
 import dbschema
 import secretstore as store
 
-KINDS = {"click", "dead", "key", "type", "view", "dialog", "move", "env", "error", "wish", "fail", "slow", "help"}
+KINDS = {"click", "dead", "key", "type", "view", "dialog", "move", "env", "error", "wish", "fail", "slow", "help",
+         "linger", "scroll", "select", "copy"}      # 0.47
 SLOW_MS = 1500
 KEY_T = re.compile(r"\b[A-Z][A-Z0-9_]{1,15}-\d+\b")
 
@@ -198,7 +204,7 @@ def analyse(evs, now=None):
                 rage[cs[i]["target"]] += 1
             i = j + 1
     # Dialoge: aufgegangen und ohne Aktion darin wieder zu
-    dlg = defaultdict(lambda: {"open": 0, "abandoned": 0, "secs": []})
+    dlg = defaultdict(lambda: {"open": 0, "abandoned": 0, "secs": [], "first": []})
     for s, es in by_sess.items():
         opened = {}
         acted = defaultdict(bool)
@@ -214,6 +220,8 @@ def analyse(evs, now=None):
                     if not acted[e["target"]]:
                         dlg[e["target"]]["abandoned"] += 1
             elif e["kind"] == "click" and e["ctx"] in opened and not CLOSE_RE.search(e["target"]):
+                if not acted[e["ctx"]]:                    # 0.47: Zeit bis zur ersten Aktion nach dem Öffnen
+                    dlg[e["ctx"]]["first"].append(e["ts"] - opened[e["ctx"]])
                 acted[e["ctx"]] = True
     # Maus
     mouse = defaultdict(lambda: {"dist": 0.0, "grid": Counter()})
@@ -242,6 +250,17 @@ def analyse(evs, now=None):
         if e["kind"] == "slow" and isinstance(e["extra"], dict) and isinstance(e["extra"].get("ms"), (int, float)):
             slow[e["target"]].append(e["extra"]["ms"])
     helps = Counter(e["target"] for e in evs if e["kind"] == "help")
+    linger = defaultdict(list)                         # 0.47
+    for e in evs:
+        if e["kind"] == "linger" and isinstance(e["extra"], dict) and isinstance(e["extra"].get("ms"), (int, float)):
+            linger[(e["target"], e["ctx"])].append(e["extra"]["ms"])
+    scroll = defaultdict(lambda: {"n": 0, "max": []})
+    for e in evs:
+        if e["kind"] == "scroll" and isinstance(e["extra"], dict):
+            scroll[e["target"]]["n"] += int(e["extra"].get("n") or 1)
+            scroll[e["target"]]["max"].append(float(e["extra"].get("max") or 0))
+    selects = Counter((e["target"], e["ctx"]) for e in evs if e["kind"] == "select")
+    copies = Counter(e["target"] for e in evs if e["kind"] == "copy")
     offered = set()
     for x in envs:
         offered |= {str(v) for v in x.get("views") or []}
@@ -251,6 +270,7 @@ def analyse(evs, now=None):
     return {"sessions": len(by_sess), "events": len(evs), "active_min": round(active / 60), "views": view_time, "transitions": trans,
             "actions": act, "dead": dead, "rage": rage, "keys": keys, "typed": typed, "dialogs": dlg, "mouse": mouse, "envs": envs, "errors": errors,
             "versions": versions, "sess_ver": ver, "fails": fails, "slow": slow, "helps": helps, "unused": sorted(offered - seen), "wishes": wishes,
+            "linger": linger, "scroll": scroll, "selects": selects, "copies": copies,
             "first": min((e["ts"] for e in evs), default=None), "last": max((e["ts"] for e in evs), default=None)}
 
 
@@ -289,6 +309,18 @@ def hints(a):
         if n >= 5 and a["transitions"].get(back, 0) >= 5:
             out.append("Oft hin und her: %s (%d×) und zurück (%d×). Gehört die Information zusammen?" % (t, n, a["transitions"][back]))
             break
+    for (t, c), ms in sorted(a.get("linger", {}).items(), key=lambda kv: -len(kv[1]))[:2]:
+        if len(ms) >= 4:
+            out.append("«%s»%s: %d× lange angesehen und nicht geklickt (Median %.1f s). Unklar, ob klickbar oder was es tut?" % (t, (" in " + c) if c else "", len(ms), _median(ms) / 1000.0))
+    for (t, c), n in a.get("selects", Counter()).most_common(1):
+        if n >= 3:
+            out.append("%d× Text markiert bei «%s»%s. Fehlt dort ein Kopieren-Knopf?" % (n, t, (" in " + c) if c else ""))
+    for t, x in sorted(a.get("scroll", {}).items(), key=lambda kv: -kv[1]["n"])[:2]:
+        if x["n"] >= 6 and _median(x["max"]) >= 0.85:
+            out.append("In «%s» wird oft bis fast ganz unten gescrollt (%d×). Steht das Wichtige zu weit unten?" % (t, x["n"]))
+    for d, x in a["dialogs"].items():
+        if len(x.get("first") or []) >= 3 and _median(x["first"]) >= 4:
+            out.append("In %s dauert es im Median %.0f s bis zur ersten Aktion: Ist klar, was dort zu tun ist?" % (d, _median(x["first"])))
     if a["errors"]:
         out.append("%d JavaScript-Fehler, siehe unten." % sum(a["errors"].values()))
     for (t, m), n in a.get("fails", Counter()).most_common(2):
@@ -311,7 +343,53 @@ def latest_only(evs, a):
     return [e for e in evs if e["sess"] in keep], newest
 
 
-def report_md(a, days, version, cur=None, cur_ver=""):
+def agents_md(runs, since, now=None):
+    """0.47: Agenten-Läufe im Zeitraum aus tinyops selbst: je Phase wie viele, wie lange, wie oft fehlgeschlagen, und wie lange ein
+    fertiger Lauf auf dich gewartet hat (bis zum nächsten Lauf in der Kette oder deiner Freigabe)."""
+    now = now or time.time()
+    rs = [r for r in runs if (r.get("created") or 0) >= since]
+    if not rs:
+        return []
+    by_id = {r["id"]: r for r in runs}
+    ph = defaultdict(lambda: {"n": 0, "secs": [], "bad": 0, "wait": []})
+    agent_n = Counter()
+    waiting = 0
+    for r in rs:
+        p = ph[r.get("phase") or "develop"]
+        p["n"] += 1
+        agent_n[r.get("agent") or "?"] += 1
+        if r.get("started") and r.get("finished"):
+            p["secs"].append(r["finished"] - r["started"])
+        if r.get("status") in ("fehlgeschlagen", "abgelaufen", "verloren"):
+            p["bad"] += 1
+        nxt = by_id.get(int(r["next_run"])) if str(r.get("next_run") or "").isdigit() else None
+        if r.get("finished") and nxt and nxt.get("created"):
+            p["wait"].append(max(0, nxt["created"] - r["finished"]))
+        elif r.get("status") == "fertig" and not r.get("gate") and not nxt:
+            waiting += 1
+    lab = {"plan": "Planen", "develop": "Entwickeln", "review": "Review", "test": "Test"}
+
+    def fm(x):
+        return "–" if x is None else ("%d min" % round(x / 60) if x < 5400 else "%.1f h" % (x / 3600.0))
+    L = ["## Agenten-Läufe (aus tinyops)", "| Phase | Läufe | Dauer Median | fehlgeschlagen | wartete auf dich (Median) |", "|---|---|---|---|---|"]
+    for k in ("plan", "develop", "review", "test"):
+        if k in ph:
+            x = ph[k]
+            L.append("| %s | %d | %s | %d | %s |" % (lab[k], x["n"], fm(_median(x["secs"])), x["bad"], fm(_median(x["wait"]))))
+    L += ["", "Je Agent: " + ", ".join("%s %d" % kv for kv in agent_n.most_common()), "Fertig, aber noch ohne Freigabe und ohne nächsten Lauf: %d" % waiting, ""]
+    return L
+
+
+def features_md(audit_rows, since, labels=None):
+    """0.47: welche Funktionen du laut Verlauf benutzt hast (Aktion und Anzahl, ohne Ziele)."""
+    c = Counter(r.get("action") for r in audit_rows if (r.get("ts") or 0) >= since and r.get("ok"))
+    if not c:
+        return []
+    labels = labels or {}
+    return ["## Funktionen (aus dem Verlauf)"] + [", ".join("%s %d×" % (labels.get(k, k), n) for k, n in c.most_common(24)), ""]
+
+
+def report_md(a, days, version, cur=None, cur_ver="", extra=None):
     from datetime import datetime
     f = lambda ts: datetime.fromtimestamp(ts).strftime("%d.%m. %H:%M") if ts else "–"
     L = ["# tinyops UI-Nutzung %s" % version, "",
@@ -319,6 +397,8 @@ def report_md(a, days, version, cur=None, cur_ver=""):
          "Keine Eingaben, keine Ticket-Titel. Ziel: die Oberfläche verbessern.", ""]
     if a.get("versions"):
         L += ["Versionen: " + ", ".join("%s (%d Sitzung%s)" % (v, n, "" if n == 1 else "en") for v, n in sorted(a["versions"].items())), ""]
+    if extra:
+        L += list(extra)
     if a.get("wishes"):
         L += ["## Wünsche an tinyops (wörtlich, von dir geschrieben)"]
         for w in a["wishes"]:
@@ -354,11 +434,22 @@ def report_md(a, days, version, cur=None, cur_ver=""):
     if a["typed"]:
         L += ["## Eingaben (nur Anzahl Tasten, kein Inhalt)"] + ["- %s: %d" % kv for kv in a["typed"].most_common(8)] + [""]
     if a["dialogs"]:
-        L += ["## Dialoge", "| Dialog | geöffnet | ohne Aktion zu | Dauer Median |", "|---|---|---|---|"]
+        L += ["## Dialoge und Panels", "| Dialog | geöffnet | ohne Aktion zu | Dauer Median | erste Aktion nach |", "|---|---|---|---|---|"]
         for d, x in sorted(a["dialogs"].items(), key=lambda kv: -kv[1]["open"]):
-            m = _median(x["secs"])
-            L.append("| %s | %d | %d | %s |" % (d, x["open"], x["abandoned"], ("%d s" % m) if m is not None else "–"))
+            m, f1 = _median(x["secs"]), _median(x.get("first") or [])
+            L.append("| %s | %d | %d | %s | %s |" % (d, x["open"], x["abandoned"], ("%d s" % m) if m is not None else "–", ("%.1f s" % f1) if f1 is not None else "–"))
         L.append("")
+    lg = sorted(a.get("linger", {}).items(), key=lambda kv: -len(kv[1]))[:10]
+    if lg:
+        L += ["## Lange angesehen, nicht geklickt (ab 1.2 s)", "| Ziel | wo | wie oft | Median |", "|---|---|---|---|"]
+        L += ["| %s | %s | %d | %.1f s |" % (t, c or "–", len(ms), _median(ms) / 1000.0) for (t, c), ms in lg] + [""]
+    sc = sorted(a.get("scroll", {}).items(), key=lambda kv: -kv[1]["n"])[:8]
+    if sc:
+        L += ["## Gescrollt (wie oft, wie tief im Median)"] + ["- %s: %d×, bis %d %%" % (t, x["n"], round(100 * (_median(x["max"]) or 0))) for t, x in sc] + [""]
+    if a.get("selects"):
+        L += ["## Text markiert (nur wo, nie der Text)"] + ["- %s%s: %d×" % (t, (" in " + c) if c else "", n) for (t, c), n in a["selects"].most_common(8)] + [""]
+    if a.get("copies"):
+        L += ["## Kopiert"] + [", ".join("%s %d×" % kv for kv in a["copies"].most_common(12)), ""]
     mv = sorted(a["mouse"].items(), key=lambda kv: -kv[1]["dist"])
     if mv:
         L += ["## Maus (Weg in Bildschirmbreiten, Verteilung %d × %d, dunkel = oft)" % (GRID_W, GRID_H)]

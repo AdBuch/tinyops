@@ -103,6 +103,17 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 0.47.0
+
+Agentenpanel neu, Vorlagen, mehr Daten im Nutzungsbericht. Damit es unter 60 Punkten von Hand bleibt: `r39-03` (Seitenpanel) und `r40-02` (Rollen, zurück ans Entwickeln, erneut prüfen) gehen in `r47-01` auf, `r23-09` in `r23-07`.
+
+- [ ] `r47-01` Agenten mit Rollen (`/developer`, `/reviewer`), Lauf öffnen → Seitenpanel rechts, daneben im Fokus weiterklicken geht, × oder Esc schliesst; oben «Jetzt» (Freigabe, Frage oder letzte Log-Zeile), darunter die Reiter; ein fertiger Review mit Befunden öffnet «Review-Punkte» → einen Punkt abhaken, «Angehakte zurück ans Entwickeln» → der Entwickler bessert in seiner Sitzung nur den angehakten nach, der andere steht im Auftrag unter «Nicht in dieser Runde»; danach «Erneut prüfen lassen» → derselbe Reviewer prüft den neuen Stand; im Log sind Befehle und Fehler auf einen Blick zu finden
+- [ ] `r47-02` Einstellungen → Agenten → «Vorlagen ansehen und bearbeiten» → Reiter «Entwickeln», einen Satz ergänzen, «Für alle Tickets speichern» → Agent zuweisen: der Auftrag enthält den Satz; `{branch}` löschen → der Dialog nennt den fehlenden Platzhalter; «Auf Standard zurücksetzen» → wieder die mitgelieferte
+- [ ] `r47-03` Einen Tag normal arbeiten, dann Prüfen → UI-Nutzung → «Bericht kopieren» → neue Abschnitte «Lange angesehen», «Gescrollt», «Text markiert», «Kopiert», «Agenten-Läufe (aus tinyops)», «Funktionen»; nirgends ein markierter Text oder ein Ticket-Titel
+- [ ] `r47-04` Nutzungsdaten: neue Arten gespeichert und ausgewertet, Abschnitte im Bericht, Agenten-Läufe und Funktionen aus tinyops [auto: test_v47.Tracking]
+- [ ] `r47-05` Review-Punkte wählen: nur die angehakten im Auftrag, der Rest als «Nicht in dieser Runde», ungültige Auswahl abgewiesen [auto: test_v47.PickFindings]
+- [ ] `r47-06` Vorlagen: auflisten, speichern, im Auftrag benutzt, zurücksetzen, fehlende Platzhalter, ungültige Namen, Demo, gekoppelte Geräte [auto: test_v47.Templates]
+
 ## 0.46.0
 
 Eigene Namen, Worktrees aufräumen, Zugriff aus dem Netz. Damit es unter 60 Punkten von Hand bleibt: `r35-01` (einzelne Worktrees in Workspaces) geht in `r46-02` auf, `r29-11` in `r29-10`, `r28-09` in `r28-08`.
@@ -173,7 +184,6 @@ Agenten: Weiterführen in derselben Sitzung, Gespräch im Lauf, vier Rollen mit 
 Abgelöst: `r36-01` (Weiterführen) durch `r40-01`, `r28-12` (Ausgabe während des Laufs) geht in `r40-01` auf, `r36-02` (Rollen, Push) in `r40-02`. `r27-12` prüft jetzt ein Test.
 
 - [ ] `r40-01` Claude Code oder Codex auf dem Agenten-Rechner: Lauf fertig → unten «Nachricht an …» mit «gleiche Sitzung», eine Nachfrage zum Ergebnis senden → derselbe Ordner und Branch, die Antwort bezieht sich auf das, was der Agent vorher getan hat; «Gespräch» zeigt beide Runden; während des Laufs kommen Zeilen wie «▸ Bash: …»
-- [ ] `r40-02` Agenten mit Rollen (`/developer`, `/reviewer`), Entwickler pusht seinen Branch: oben stehen die vier Rollen mit Agent; Review-Lauf fertig → «↺ Zurück ans Entwickeln» → der Entwickler bessert in seiner Sitzung nach (Runde 2), danach «Erneut prüfen lassen» → derselbe Reviewer prüft den neuen Stand
 - [ ] `r40-03` Einstellungen → Update und Dienst → «Jetzt nachsehen» zeigt das neueste Release; ist eines neuer, steht oben «tinyops … ist da» → «Jetzt aktualisieren» → kurz «startet neu», Seite lädt von selbst, oben rechts die neue Version. Geht erst ab dem Update auf 0.41
 - [ ] `r40-04` Ubuntu: «Als Dienst einrichten und neu starten» → tinyops ist nach ein paar Sekunden wieder da, `systemctl --user status tinyops` zeigt «active»; nach Ab- und Anmelden startet es von selbst
 - [ ] `r40-05` Weiterführen in derselben Sitzung, zurück ans Entwickeln, erneut prüfen, Git-Benutzer je Agent, neue Sitzung wenn der Ordner fehlt [auto: test_v40.Conversation]
@@ -184,7 +194,6 @@ Abgelöst: `r36-01` (Weiterführen) durch `r40-01`, `r28-12` (Ausgabe während d
 Oberfläche zerlegt (sichtbar gleich), dazu QR-Code, Agentenfenster als Seitenpanel und Klicks im Detail-Panel. Abgelöst: `r37-01` und `r38-01` (Arbeitstag nach dem Umbau) durch `r39-01`, `r36-05` (Koppeln) durch `r39-02`. Seit 0.45 ist `r39-01` in `r45-01` aufgegangen.
 
 - [ ] `r39-02` Einstellungen → App und Handy: Adresse fürs Handy gespeichert, «Code erzeugen» → QR-Code neben dem Code; mit der Handy-Kamera scannen → Kopplungsseite mit eingesetztem Code, «Koppeln» → Panel auf dem Handy; «Entfernen» → Handy sieht «Noch nicht gekoppelt»
-- [ ] `r39-03` Agent zuweisen oder Lauf öffnen → Seitenpanel rechts; daneben im Fokus weiterklicken geht, das Panel bleibt offen; auf dem breiten Bildschirm steht es neben dem Detail-Panel; × oder Esc schliesst es. Im Detail-Panel öffnet ein Klick auf den Titel eines MR den MR
 - [ ] `r39-04` Detail-Panel: Klick auf Branch-Code, Repo- oder Branch-Namen kopiert ihn; Klick auf einen Chip mit Erklärung zeigt sie; das Agentenfenster ist ein Seitenpanel [auto: test_ui.SidePanel]
 - [ ] `r39-05` Jede Datei der Oberfläche steht in `ui.py`, keine hat 1'200 Zeilen oder mehr; die Seite ist ein Skript wie bisher [auto: test_v39.Parts]
 - [ ] `r39-06` QR-Code: Reed-Solomon, Suchmuster und Format nach Norm; ein Decoder liest Adresse und Code zurück [auto: test_v39.Qr]
@@ -354,9 +363,8 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 - [ ] `r23-03` Queue-JQL eintragen, speichern → «Queue …» zeigt neue Tickets fett; «Alle gesehen» → nichts mehr fett, nach dem nächsten Abgleich nur wirklich neue [auto: test_v23.AppFocus]
 - [ ] `r23-05` Einstellungen → Fokusbereiche: bei Berufsbildung einen Block für jetzt eintragen, speichern → über dem Fokus erscheint das Band «Berufsbildung-Block bis …» [auto: test_v23.Plan]
 - [ ] `r23-06` Seitenleiste «Fokuszeit diese Woche» → Berufsbildung mit Ziel, Strich «Soll bis jetzt» und «… h hinter Plan» [auto: test_v23.Plan]
-- [ ] `r23-07` «Berufsbildung-Block starten» → Tätigkeit «Betreuung Lernende», 25 min → Vollbild mit Uhr, Aufgabe und Tätigkeit; die Tasten j/k/i tun nichts
+- [ ] `r23-07` «Berufsbildung-Block starten» → Tätigkeit «Betreuung Lernende», 25 min → Vollbild mit Uhr, Aufgabe und Tätigkeit; die Tasten j/k/i tun nichts; Tätigkeit wechseln, dann «Klein machen» (oder Esc) → die Uhr läuft in der Kopfzeile weiter, Klick darauf öffnet das Vollbild wieder
 - [ ] `r23-08` Im Fokus-Modus einen Gedanken eintippen, Enter → «Geparkt in der Ideenbox», das Feld ist leer und behält den Cursor [auto: test_ui.FocusSession]
-- [ ] `r23-09` Tätigkeit wechseln, dann «Klein machen» (oder Esc) → die Uhr läuft in der Kopfzeile weiter; Klick darauf öffnet das Vollbild wieder
 - [ ] `r23-10` «Erledigt» nach mehr als 20 Minuten → Meldung mit +15 XP; Tab «Zeit» → der Entwurf für Berufsbildung nennt die Tätigkeiten im Text [auto: test_v23.AppFocus]
 - [ ] `r23-11` Fokusbereiche: Ziele über 100 % oder einen Block wie «Mo 9-10» speichern → verständliche Fehlermeldung am Feld [auto: test_v23.Config]
 - [ ] `r23-12` Log → Verlauf → «Fokus-Sitzung gestartet» und «beendet» mit Bereich, Minuten und Ergebnis [auto: test_v23.AppFocus]

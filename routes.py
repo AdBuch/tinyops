@@ -184,6 +184,8 @@ EXACT = {
     ("POST", "/api/review/copy"): lambda app, cfg, r: app.review_copy(r.body()),
     ("POST", "/api/review/drafts"): lambda app, cfg, r: app.review_drafts(r.body()),        # E14: nur Entwürfe, nie abschicken
     ("POST", "/api/review/findings"): lambda app, cfg, r: app.review_findings(r.body()),    # 0.44.1: Befunde vor dem Anlegen bearbeiten
+    ("GET", "/api/prompts/templates"): lambda app, cfg, r: app.prompt_templates(),            # 0.47: Vorlagen der Phasen
+    ("POST", "/api/prompts/template"): lambda app, cfg, r: app.prompt_templates(r.body()),     # 0.47: eigene Fassung speichern/zurücksetzen
     ("GET", "/api/worktrees"): lambda app, cfg, r: app.worktrees(),                          # 0.46: Worktrees je Ort (lesend)
     ("POST", "/api/worktrees/clean"): lambda app, cfg, r: app.worktrees_clean(r.body()),     # 0.46: saubere entfernen, nur am Rechner
     ("GET", "/api/apicalls"): lambda app, cfg, r: apicalls.view(),                           # 0.42: was tinyops nach aussen aufruft
@@ -430,7 +432,7 @@ def make_handler(app, base, version, load_config):
                     return self._public_get(path)
                 if path.startswith("/api/pair/"):
                     return self._pair_route(method, path)
-                if self._dev is not None and method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean") or path.startswith("/api/branch/")):
+                if self._dev is not None and method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/prompts/template") or path.startswith("/api/branch/")):
                     return self._err(403, "Einstellungen ändern geht nur am Rechner, nicht vom gekoppelten Gerät.")
                 if method == "GET" and path == "/":
                     return self._send(200, html, "text/html", extra)

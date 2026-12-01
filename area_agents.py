@@ -10,6 +10,7 @@ import agents
 import briefing
 import github
 import review
+import review_findings as rfind
 import reviewenv
 import tlog
 import workspaces
@@ -229,6 +230,21 @@ class AgentArea:
         self.audit("agent.continue", old["ticket"], run=old["id"], new_run=rid, agent=aid, answers=len(answers), chars=len(text), session="neu")
         return {"id": rid, "session": False, "why": why}
 
+    def prompt_templates(self, b=None):
+        """0.47: die Vorlagen der Phasen; mit name/text speichern, mit name/reset zurücksetzen. Gilt für alle Tickets."""
+        svc = self.agents
+        if b is None:
+            return {"templates": svc.templates(), "dir": str(svc.tpl_dir())}
+        if self.demo:
+            raise UserError("Im Demo-Modus aus.")
+        name = str(b.get("name") or "")
+        try:
+            t = svc.template_save(name, b.get("text"), reset=bool(b.get("reset")))
+        except agents.AgentError as e:
+            raise UserError(str(e))
+        self.audit("prompt.template", name, reset=bool(b.get("reset")), chars=len(t["text"]), missing=len(t["missing"]))
+        return t
+
     def _dev_of(self, svc, r):
         """Der jüngste Entwickeln-Lauf zu einem Lauf: über parent zurück bis Entwickeln, dann in dessen Gespräch nach vorne."""
         seen = set()
@@ -254,7 +270,11 @@ class AgentArea:
                 raise UserError("Was soll anders werden? Ein Satz reicht.")
             text = note
         else:
-            text = briefing.back_to_dev(svc.run_view(r), note)
+            pick = rfind.clean_list(b["pick"]) if isinstance(b.get("pick"), list) else None      # 0.47: gewählte Review-Punkte
+            rest = rfind.clean_list(b["rest"]) if isinstance(b.get("rest"), list) else None
+            if isinstance(b.get("pick"), list) and not pick:
+                raise UserError("Kein gültiger Review-Punkt gewählt.")
+            text = briefing.back_to_dev(svc.run_view(r), note, pick, rest)
         try:
             svc.gate(r["id"], "back", note or "Befund ans Entwickeln")
         except agents.AgentError:

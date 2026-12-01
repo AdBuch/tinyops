@@ -118,7 +118,8 @@ async function openAgentDlg(o) {
     const plab = o.review ? `Prompt: ${o.review.count} offene Review-Punkte auf <code>${esc(branch)}</code>` : info.followup ? `Prompt: Nachbessern von Lauf ${info.followup} auf <code>${esc(info.branch || 'Hauptbranch')}</code>`
       : info.phase === 'review' ? `Prompt: Review von Lauf ${info.parent} auf <code>${esc(info.branch)}</code> (der Agent ändert nichts)` : info.phase === 'test' ? `Prompt: Test von Lauf ${info.parent} auf <code>${esc(info.branch)}</code>`
       : info.phase === 'plan' ? 'Prompt: Plan (der Agent ändert nichts)' : info.parent ? `Prompt: Umsetzen nach Plan aus Lauf ${info.parent}` : 'Prompt';
-    box.innerHTML = `<div class="row" style="justify-content:space-between"><strong>${esc(ctx.key || 'Aufgabe')} an ${esc(a.name)}</strong><span class="quiet small">${esc(info.kind)}</span></div>
+    AG_REDRAW = () => { if (!dirty || confirm('Der Prompt wird mit der neuen Vorlage neu aufgebaut. Deine Änderungen am Text gehen verloren.')) draw(); };
+    box.innerHTML = `<div class="row" style="justify-content:space-between"><strong>${esc(ctx.key || 'Aufgabe')} an ${esc(a.name)}</strong><span class="row small" style="gap:8px"><span class="quiet">${esc(info.kind)}</span><button type="button" class="quiet-btn" data-tplopen="${esc(info.phase || 'develop')}" title="Die Vorlage dieser Phase für alle Tickets ansehen und ändern">Vorlage «${esc(PH_L[info.phase || 'develop'] || 'Entwickeln')}» bearbeiten</button></span></div>
       <div class="quiet small" style="margin:4px 0 4px">${nameOf(o.ticket) ? `<b>${esc(nameOf(o.ticket))}</b> · ` : ''}${esc(ctx.title)}</div>
       ${agCycleHtml(o.ticket)}
       ${phaseSel}
@@ -181,7 +182,7 @@ function agCycleHtml(ticket, curId) {
 // 0.40: Gespräch eines Laufs: dein Auftrag, deine Nachrichten, Rückfragen, was der Agent jeweils geantwortet hat
 function agThreadHtml(r) {
   const t = r.thread || [];
-  if (t.length <= 2) return '';
+  if (!t.length) return '';
   return `<div class="agthread" aria-label="Gespräch mit ${esc(r.agent_name)}"><div class="small"><b>${ic('chat')} Gespräch</b> <span class="quiet">${t.filter(m => m.who === 'du').length} Nachrichten von dir, Runde ${r.round || 1}</span></div>
     ${t.map(m => `<div class="msg ${m.who === 'du' ? 'me' : 'ag'}${m.busy ? ' busy' : ''}">${m.fresh ? '<div class="quiet small">neue Sitzung</div>' : ''}<div class="mdv">${m.who === 'du' ? esc(m.text).replace(/\n/g, '<br>') : mdHtml(m.text)}</div>
       <div class="meta">${m.who === 'du' ? 'du' : esc(r.agent_name)} · Lauf ${m.run}${m.run !== r.id && !m.busy ? ` <button type="button" class="linkish" data-arun="${m.run}">öffnen</button>` : ''}</div></div>`).join('')}</div>`;
@@ -211,7 +212,9 @@ function agGateHtml(r) {
   const what = r.phase === 'plan' ? 'Ist der Plan klein, klar und richtig? Erst dann wird entwickelt.' : r.phase === 'review' ? 'Gibt es etwas zu verbessern? Dann geht der Befund zurück ans Entwickeln. Sonst freigeben, dann folgt der Test.'
     : r.phase === 'test' ? 'Ist es im laufenden System wirklich erfüllt? Wenn nicht: zurück ans Entwickeln.' : 'Hast du den Code gelesen und verstanden? Dann prüft ein Review. Sonst zurück ans Entwickeln, in derselben Sitzung.';
   const toDev = r.phase === 'review' || r.phase === 'test';
-  return `<div class="gatebox"><h3>${esc(lab)}: deine Freigabe</h3><div class="small">${what}</div>${warn}
+  const goCrit = left > 0 ? `<div class="small" style="margin-top:4px">Noch ${left} Prüfpunkt${left === 1 ? '' : 'e'} von Hand: <button type="button" class="linkish" data-rtab="crit">im Reiter «Kriterien» abhaken</button></div>` : '';
+  const goFind = r.phase === 'review' && (r.findings || []).length ? `<div class="small" style="margin-top:4px">${r.findings.length} Befunde mit Datei und Zeile: <button type="button" class="linkish" data-rtab="find">im Reiter «Review-Punkte» auswählen, was jetzt zurückgeht</button></div>` : '';
+  return `<div class="gatebox"><h3>${esc(lab)}: deine Freigabe</h3><div class="small">${what}</div>${warn}${goCrit}${goFind}
     <textarea id="agGateNote" maxlength="1000" placeholder="${toDev ? 'Notiz an den Entwickler (optional, der Befund geht ohnehin mit)' : r.phase === 'plan' ? 'Notiz. Bei «Zurückgeben» Pflicht: was soll anders werden?' : 'Notiz. Für «Zurück ans Entwickeln» Pflicht: was soll anders werden?'}" aria-label="Notiz zur Freigabe"></textarea>
     <div class="row"><button class="primary" id="agGateOk" ${left > 0 || r.status !== 'fertig' ? 'disabled' : ''} title="${r.status !== 'fertig' ? 'Nur ein fertiger Lauf lässt sich freigeben' : left > 0 ? 'Erst alle Prüfpunkte abhaken' : 'Phase freigeben'}">${ic('check')} Freigeben${left > 0 ? ` (noch ${left} Prüfpunkt${left === 1 ? '' : 'e'})` : ''}</button>
       ${r.phase === 'plan' ? '<button id="agGateBack">Zurückgeben</button>' : `<button id="agToDev" title="${toDev ? 'Befund und deine Notiz gehen in die Sitzung des Entwicklers' : 'Deine Notiz geht in die Sitzung des Entwicklers'}">↺ Zurück ans Entwickeln</button>`}</div></div>`;
@@ -323,35 +326,47 @@ function agContinueHtml(r) {
     <textarea id="agCont" maxlength="4000" placeholder="${r.phase === 'review' ? 'z. B. «Warum ist Punkt 2 ein Problem?»' : 'Was soll als Nächstes passieren? Oder frag nach.'} (Ctrl+Enter sendet)" spellcheck="true"></textarea>
     <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="primary" id="agContGo">${ic('chat')} Senden</button></div></div>`;
 }
-function agReportHtml(r) {
-  const qa = (r.qa || []).map(x => `<li><span class="quiet">Frage ${x.id}:</span> ${esc(x.q)}<br><span class="quiet">Antwort:</span> ${esc(x.a)}</li>`).join('');
+// 0.47: der frühere Block «Ergebnis» ist auf die Reiter verteilt: Kriterien (AK, Belege, Prüfung von Hand, Entscheidungen),
+// Änderungen (Kurz vorab, Ausprobieren, Commits, Bericht, Kopieren), Gespräch (Verlauf, Nachricht, Rückfragen).
+const AKS = { ok: ['sq-ok', 'erfüllt'], open: ['sq-bad', 'offen'], unclear: ['warn', 'unklar'], '': ['sq-none', 'nicht gemeldet'] };
+function agCritHtml(r) {
   const ck = (r.checks || []).map(c => `<li><span class="chip ${c.exit === 0 ? 'sq-ok' : 'sq-bad'}">Exit ${c.exit}</span><code>${esc(c.cmd)}</code><span class="quiet">${c.secs} s</span></li>`).join('');
-  const AKS = { ok: ['sq-ok', 'erfüllt'], open: ['sq-bad', 'offen'], unclear: ['warn', 'unklar'], '': ['sq-none', 'nicht gemeldet'] };
   const crit = r.criteria || [];
   const ak = crit.map(c => `<li><span class="chip ${AKS[c.state][0]}">${AKS[c.state][1]}</span><span class="txt"><b>AK${c.n}</b> ${esc(c.text)}</span>${c.note ? `<span class="note">${esc(c.note)}</span>` : ''}</li>`).join('');
-  if (r.active && !qa && !ck && !ak) return '';
-  const parts = [], rb = !r.active ? r.review_brief : null;
-  if (!r.active) parts.push(`<div class="row" style="justify-content:space-between"><h3 style="margin:0">Ergebnis</h3><button class="quiet-btn" id="agRep" title="Bericht, Belege und Änderungen neu vom Zielrechner lesen">Neu lesen</button></div>`);
-  if (rb) parts.push(agBriefHtml(r, rb));
-  if (ak) parts.push(`<div class="small"><b>Akzeptanzkriterien</b> <span class="quiet">${r.active ? '(Stand bei Abschluss)' : `${r.ak.ok} von ${r.ak.total} als erfüllt gemeldet. Das sind Angaben des Agenten: Beleg prüfen.`}</span><ul class="aklist">${ak}</ul></div>`);
-  const res = r.result;
-  if (!r.active && res && res.secrets && res.secrets.length) parts.push(secretList(res.secrets, 'Vor dem Übernehmen ansehen'));
-  if (!r.active && res) parts.push(`<div class="small"><b>Änderungen</b> <span class="quiet">${res.stat ? esc(res.stat) : 'keine gegenüber dem Ausgangsstand'} · ${res.commits.length} Commit${res.commits.length === 1 ? '' : 's'}${res.dirty ? ` · ${res.dirty} Datei${res.dirty === 1 ? '' : 'en'} nicht committet` : ''}</span>
-    ${res.commits.length ? `<ul class="agfiles">${res.commits.map(c => `<li><code>${esc(c.sha)}</code><span>${esc(c.subject)}</span></li>`).join('')}</ul>` : ''}
-    ${res.files.length && !rb ? `<details><summary class="quiet">${res.files.length} Datei${res.files.length === 1 ? '' : 'en'}</summary><ul class="agfiles">${res.files.map(f => `<li><b title="A neu, M geändert, D gelöscht, R umbenannt">${esc(f.st)}</b><code>${esc(f.path)}</code></li>`).join('')}</ul></details>` : ''}</div>`);
+  const parts = [];
+  parts.push(ak ? `<div class="small"><b>Akzeptanzkriterien</b> <span class="quiet">${r.active ? '(Stand bei Abschluss)' : `${r.ak.ok} von ${r.ak.total} als erfüllt gemeldet. Das sind Angaben des Agenten: Beleg prüfen.`}</span><ul class="aklist">${ak}</ul></div>`
+    : '<div class="small quiet">Dieser Auftrag hatte keine Akzeptanzkriterien.</div>');
   parts.push(ck ? `<div class="small"><b>Belege</b> <span class="quiet">(mit tinyops-check gelaufen, Exit-Code zählt)</span><ul class="agchk">${ck}</ul></div>`
     : (!r.active ? '<div class="small quiet">Keine Belege: Der Agent hat keine Tests über <code>tinyops-check</code> laufen lassen. Was er im Bericht «getestet» nennt, ist nicht belegt.</div>' : ''));
-  if (!r.active) parts.push(r.summary ? `<details class="small" ${rb && r.phase !== 'review' ? '' : 'open'}><summary><b>${r.phase === 'plan' ? 'Plan des Agenten' : r.phase === 'review' ? 'Befund des Agenten' : 'Ganzer Bericht des Agenten'}</b> <span class="quiet">(seine Angaben, nicht geprüft)</span></summary><div class="mdv">${mdHtml(r.summary)}</div></details>`
-    : '<div class="small quiet">Kein Bericht (<code>tinyops-report</code> nicht benutzt). Das Log unten zeigt, was passiert ist.</div>');
-  if (qa) parts.push(`<details class="small"><summary>Rückfragen (${r.qa.length})</summary><ul class="agchk">${qa}</ul></details>`);
+  parts.push(agManualHtml(r));
   if ((r.decisions || []).length) parts.push(`<div class="small"><b>Entscheidungen</b> <span class="quiet">(von dir, gehen in Review und MR-Beschreibung)</span><ul class="agchk">${r.decisions.map(d => `<li>${esc(d.q)} → <b>${esc(d.a)}</b></li>`).join('')}</ul></div>`);
-  if (!r.active && r.status !== 'zugewiesen') parts.push(agContinueHtml(r));
-  if (!r.active && r.status !== 'zugewiesen') parts.push(`<div class="agfollow">
-    <button id="agFollow" title="Wie «Weiterführen», aber zuerst mit Vorschau und Bearbeiten des ganzen Prompts">Mit Vorschau …</button>
-    <button id="agComment" title="Ergebnis als Kommentar-Entwurf in die Zwischenablage. tinyops schreibt nichts ins Ticket.">Als Ticket-Kommentar kopieren</button>
-    ${rb ? '<button id="agMrDesc" title="Beschreibung für den MR: worum es geht, was und warum je Datei, wie testen. Für Reviewer im Team. tinyops erstellt keinen MR.">Als MR-Beschreibung kopieren</button>' : ''}</div>`);
-  parts.push(agManualHtml(r), agGateHtml(r));
   return `<div class="agrep">${parts.join('')}</div>`;
+}
+function agChgHtml(r) {
+  if (r.active) return '<div class="small quiet">Die Änderungen stehen hier, sobald der Lauf fertig ist.</div>';
+  if (r.status === 'zugewiesen') return '';
+  const parts = [], rb = r.review_brief, res = r.result;
+  parts.push(`<div class="row" style="justify-content:space-between"><h3 style="margin:0">Ergebnis</h3><button class="quiet-btn" id="agRep" title="Bericht, Belege und Änderungen neu vom Zielrechner lesen">Neu lesen</button></div>`);
+  if (rb) parts.push(agBriefHtml(r, rb));
+  if (res && res.secrets && res.secrets.length) parts.push(secretList(res.secrets, 'Vor dem Übernehmen ansehen'));
+  if (res) parts.push(`<div class="small"><b>Änderungen</b> <span class="quiet">${res.stat ? esc(res.stat) : 'keine gegenüber dem Ausgangsstand'} · ${res.commits.length} Commit${res.commits.length === 1 ? '' : 's'}${res.dirty ? ` · ${res.dirty} Datei${res.dirty === 1 ? '' : 'en'} nicht committet` : ''}</span>
+    ${res.commits.length ? `<ul class="agfiles">${res.commits.map(c => `<li><code>${esc(c.sha)}</code><span>${esc(c.subject)}</span></li>`).join('')}</ul>` : ''}
+    ${res.files.length && !rb ? `<details><summary class="quiet">${res.files.length} Datei${res.files.length === 1 ? '' : 'en'}</summary><ul class="agfiles">${res.files.map(f => `<li><b title="A neu, M geändert, D gelöscht, R umbenannt">${esc(f.st)}</b><code>${esc(f.path)}</code></li>`).join('')}</ul></details>` : ''}</div>`);
+  parts.push(r.summary ? `<details class="small" ${rb && r.phase !== 'review' ? '' : 'open'}><summary><b>${r.phase === 'plan' ? 'Plan des Agenten' : r.phase === 'review' ? 'Befund des Agenten' : 'Ganzer Bericht des Agenten'}</b> <span class="quiet">(seine Angaben, nicht geprüft)</span></summary><div class="mdv">${mdHtml(r.summary)}</div></details>`
+    : '<div class="small quiet">Kein Bericht (<code>tinyops-report</code> nicht benutzt). Der Reiter «Log» zeigt, was passiert ist.</div>');
+  parts.push(`<div class="agfollow"><button id="agComment" title="Ergebnis als Kommentar-Entwurf in die Zwischenablage. tinyops schreibt nichts ins Ticket.">Als Ticket-Kommentar kopieren</button>
+    ${rb ? '<button id="agMrDesc" title="Beschreibung für den MR: worum es geht, was und warum je Datei, wie testen. Für Reviewer im Team. tinyops erstellt keinen MR.">Als MR-Beschreibung kopieren</button>' : ''}</div>`);
+  return `<div class="agrep">${parts.join('')}</div>`;
+}
+function agTalkHtml(r) {
+  const qa = (r.qa || []).map(x => `<li><span class="quiet">Frage ${x.id}:</span> ${esc(x.q)}<br><span class="quiet">Antwort:</span> ${esc(x.a)}</li>`).join('');
+  const parts = [agThreadHtml(r) || `<div class="small quiet">Noch kein Gespräch: dein Auftrag steht unter «Log» → «Gesendeter Prompt».</div>`];
+  if (qa) parts.push(`<details class="small"><summary>Rückfragen (${r.qa.length})</summary><ul class="agchk">${qa}</ul></details>`);
+  if (!r.active && r.status !== 'zugewiesen') {
+    parts.push(agContinueHtml(r));
+    parts.push('<div class="agfollow"><button id="agFollow" title="Wie «Senden», aber zuerst mit Vorschau und Bearbeiten des ganzen Prompts">Mit Vorschau …</button></div>');
+  }
+  return parts.join('');
 }
 // ------------------------------------------------ Offene Review-Punkte: ansehen, als Prompt oder JSON exportieren, einem Agenten geben
 const RV_CLASS = { restricted: 'Kommentare können Code oder Kundendaten enthalten. Projekt ist restricted: nur an lokale Werkzeuge und lokale Agenten geben.',
@@ -434,23 +449,19 @@ async function openRunDlg(id) {
     const atBottom = !$('agLog') || $('agLog').scrollTop + $('agLog').clientHeight >= $('agLog').scrollHeight - 30;
     const gdraft = $('agGateNote') ? $('agGateNote').value : '';
     const cdraft = $('agCont') ? $('agCont').value : '', ddraft = [...document.querySelectorAll('#agBody [data-dec]')].map(x => [x.dataset.dec, x.value]);
-    box.innerHTML = `<div class="row" style="justify-content:space-between"><strong>${esc(r.phase_label || 'Entwickeln')} · ${esc(r.agent_name)} · ${esc(r.ticket)}</strong><span class="chip ${AG_ST[r.status] || ''}">${r.active ? '<span class="agspin"></span>' : ''}${esc(r.status)}${r.exit_code !== null && r.exit_code !== undefined && !r.active ? ' (Exit ' + r.exit_code + ')' : ''}</span></div>
-      <div class="quiet small" style="margin:4px 0">${esc(r.title)}</div>
+    box.innerHTML = `<div class="row" style="justify-content:space-between"><strong>${esc(r.phase_label || 'Entwickeln')} · ${esc(r.agent_name)} · ${esc(r.ticket)}${nameOf(r.ticket) ? ' «' + esc(nameOf(r.ticket)) + '»' : ''}</strong><span class="chip ${AG_ST[r.status] || ''}">${r.active ? '<span class="agspin"></span>' : ''}${esc(r.status)}${r.exit_code !== null && r.exit_code !== undefined && !r.active ? ' (Exit ' + r.exit_code + ')' : ''}</span></div>
+      <div class="quiet small" style="margin:4px 0">${esc(r.title)} · Lauf ${r.id} · ${esc(r.where)} · <code>${esc(r.out_branch || r.wt || r.workdir)}</code></div>
       ${agCycleHtml(r.ticket, r.id)}
-      <div class="quiet small">Ziel: ${esc(r.where)} · ${r.mode === 'export' ? 'Export' : r.mode === 'worktree' ? 'Worktree' : 'Ordner'}: <code>${esc(r.wt || r.workdir)}</code>${r.out_branch ? ' · Ergebnis-Branch: <code>' + esc(r.out_branch) + '</code>' + (r.mode === 'export' && !r.taken ? ' (nach «Übernehmen»)' : '') : ''} · Dauer: ${esc(fmtSecs(r.secs))}</div>
       ${r.note ? `<div class="banner warn">${esc(r.note)}</div>` : ''}
-      ${agThreadHtml(r)}
-      ${r.question ? agQuestionHtml(r) : ''}
-      ${agReportHtml(r)}
-      <pre class="log" id="agLog">${esc(text)}</pre>
-      <details style="margin-top:6px"><summary class="quiet small">Gesendeter Prompt</summary>${promptBoxHtml('agSent', 'So ging er an den Agenten', r.prompt_text || '(nur beim Start gesendet)', false)}</details>
-      <div class="row" style="margin-top:8px;justify-content:flex-end">
-        ${r.attach ? '<button id="agAttach" title="Im Terminal einfügen, um live mitzulesen und einzugreifen">Befehl zum Mitlesen kopieren</button>' : ''}
+      ${runNowHtml(r, text)}
+      ${runTabsHtml(r, { talk: agTalkHtml(r), crit: agCritHtml(r), find: runFindHtml(r), chg: agChgHtml(r), log: runLogHtml(r, text) })}
+      <div class="row rfoot">
         <button id="agReload">Aktualisieren</button>
         ${!r.active && r.mode === 'export' && !r.taken && r.status !== 'zugewiesen' ? '<button class="primary" id="agTake" title="Änderungen prüfen (nur freigegebene Pfade) und als Branch ins Repository übernehmen. Pushen machst du.">Übernehmen</button>' : ''}
         ${r.active ? '<button id="agStop">Stoppen</button>' : '<button id="agRemove">Entfernen</button>'}
-        <button class="primary" id="agClose">Schließen</button></div>`;
-    const lg = $('agLog'); if (lg && (first || atBottom)) lg.scrollTop = lg.scrollHeight;
+        <button class="primary" id="agClose">Schliessen</button></div>`;
+    box.dataset.run = r.id;
+    const lg = $('agLog'); if (lg) { lg.dataset.txt = text; logFilter(); } if (lg && (first || atBottom)) lg.scrollTop = lg.scrollHeight;
     $('agClose').onclick = agClose;
     const sendAnswer = async text => {
       if (!text.trim()) { toast('Die Antwort fehlt.'); return; }
@@ -476,10 +487,19 @@ async function openRunDlg(id) {
     if ($('agGateReset')) $('agGateReset').onclick = () => gate('', '');
     if ($('agNext')) $('agNext').onclick = () => { const nx = $('agNext').dataset.ph, aid = $('agNxA').value; agClose(); openAgentDlg({ ticket: r.ticket, agent: aid, phase: nx, parent: r.id, pid: r.project_id }); };
     const toDev = async (btn, note) => busy(btn, 'Sende …', async () => {
-      try { const x = await post('/api/agents/back', { run: id, note }); toast(x.session ? `Zurück ans Entwickeln: Lauf ${x.id}, gleiche Sitzung` : `Zurück ans Entwickeln: Lauf ${x.id}, neue Sitzung`); await load(); openRunDlg(x.id); }
+      try { const x = await post('/api/agents/back', { run: id, note }); toast(x.session ? `Zurück ans Entwickeln: Lauf ${x.id}, gleiche Sitzung` : `Zurück ans Entwickeln: Lauf ${x.id}, neue Sitzung`); RUNTAB[x.id] = 'talk'; await load(); openRunDlg(x.id); }
       catch (e) { toast(e.message); }
     });
     if ($('agBackGo')) $('agBackGo').onclick = () => toDev($('agBackGo'), r.gate_note);
+    if ($('agPickBack')) $('agPickBack').onclick = () => {        // 0.47: nur die angehakten Review-Punkte gehen in diese Runde
+      const off = RUNPICK[id] || new Set(), all = r.findings || [];
+      const pick = all.filter((f, i) => !off.has(i)), rest = all.filter((f, i) => off.has(i));
+      if (!pick.length) { toast('Nichts angehakt.'); return; }
+      busy($('agPickBack'), 'Sende …', async () => {
+        try { const x = await post('/api/agents/back', { run: id, note: $('agGateNote') ? $('agGateNote').value : '', pick, rest }); toast(`${pick.length} Punkte zurück ans Entwickeln: Lauf ${x.id}`); RUNTAB[x.id] = 'talk'; await load(); openRunDlg(x.id); }
+        catch (e) { toast(e.message); }
+      });
+    };
     if ($('agToDev')) $('agToDev').onclick = () => {
       const note = $('agGateNote').value;
       if (r.phase === 'develop' && !note.trim()) { toast('Schreib kurz, was anders werden soll.'); $('agGateNote').focus(); return; }
@@ -505,7 +525,7 @@ async function openRunDlg(id) {
       const text = $('agCont').value.trim(), answers = contAnswers();
       if (!text && !Object.keys(answers).length) { toast('Schreib, wie es weitergehen soll, oder beantworte eine Entscheidung.'); $('agCont').focus(); return; }
       await busy($('agContGo'), 'Starte …', async () => {
-        try { const x = await post('/api/agents/continue', { run: id, text, answers }); toast(x.session ? 'Gesendet: gleiche Sitzung, Lauf ' + x.id : 'Neue Sitzung, Lauf ' + x.id); await load(); openRunDlg(x.id); }
+        try { const x = await post('/api/agents/continue', { run: id, text, answers }); toast(x.session ? 'Gesendet: gleiche Sitzung, Lauf ' + x.id : 'Neue Sitzung, Lauf ' + x.id); RUNTAB[x.id] = 'talk'; await load(); openRunDlg(x.id); }   // du hast gerade geschrieben: das Gespräch bleibt offen
         catch (e) { toast(e.message); }
       });
     };
@@ -534,7 +554,7 @@ async function openRunDlg(id) {
     if (shape(cur) !== draw.shape) { draw.shape = shape(cur); draw(false); return; }      // nur bei echten Änderungen neu aufbauen
     if (!cur.active || !$('agLog')) return;
     const lg = $('agLog'), atB = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 30;   // sonst nur das Log nachführen, Klicks gehen nicht verloren
-    try { const tx = (await post('/api/agents/tail', { run: id, lines: 120 })).text; if (lg.textContent !== tx) { lg.textContent = tx; if (atB) lg.scrollTop = lg.scrollHeight; } } catch (e) { /* nächstes Mal */ }
+    try { const tx = (await post('/api/agents/tail', { run: id, lines: 120 })).text; if (lg.dataset.txt !== tx) { lg.dataset.txt = tx; lg.innerHTML = fmtLog(tx); logFilter(); if (atB) lg.scrollTop = lg.scrollHeight; } } catch (e) { /* nächstes Mal */ }
   }, 4000);
 }
 document.addEventListener('change', ev => {

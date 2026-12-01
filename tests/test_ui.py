@@ -334,11 +334,14 @@ class AgentCycle(UiCase):
         self.assertEqual(self.wait_run(), "fertig")
         rid = pg.evaluate("AG().runs[0].id")
         pg.evaluate("openRunDlg(%d)" % rid)
+        pg.wait_for_selector('.rtabs [data-rtab="crit"].on')                                  # 0.47: Reiter; offen ist, was die Freigabe braucht
+        pg.click('.rtabs [data-rtab="chg"]')
         pg.wait_for_selector(".brief")
         self.assertIn("Retry mit Backoff", pg.locator(".brief").inner_text())                  # «Kurz vorab» aus dem Bericht
         self.assertIn("RetryPolicy", pg.locator(".bfiles").inner_text())
         self.assertIn("Keine Begründung", pg.locator(".bfiles").inner_text())                   # notes.txt ohne Begründung
         self.assertTrue(pg.locator("#agGateOk").is_disabled())
+        pg.click('.rtabs [data-rtab="crit"]')
         n = pg.locator("[data-mck]").count()
         self.assertGreaterEqual(n, 5)
         for i in range(n):
@@ -348,9 +351,11 @@ class AgentCycle(UiCase):
         pg.click("#agGateOk")
         pg.wait_for_selector(".gatebox.ok")
         self.assertIn("Review", pg.locator(".gatebox.ok").inner_text())
+        pg.click('.rtabs [data-rtab="chg"]')
         pg.wait_for_selector("#agTry b")
         self.assertIn("Ausprobieren", pg.locator("#agTry").inner_text())
         # 0.36: direkt weiterführen, ohne Umweg über den Startdialog
+        pg.click('.rtabs [data-rtab="talk"]')
         pg.fill("#agCont", "Bitte noch einen Test für den Timeout.")
         before = pg.evaluate("AG().runs.length")
         pg.click("#agContGo")
@@ -515,6 +520,9 @@ class BranchInto(UiCase):
         self.assertIn("keine Konflikte erwartet", txt)
         self.assertTrue(pg.evaluate("document.querySelector('input[name=brhow][value=ff]').disabled"))
         self.assertEqual(pg.evaluate("document.querySelector('input[name=brhow]:checked').value"), "rebase")
+        pg.locator("[data-brc]").nth(1).uncheck()                       # 0.47: ein Haken heisst «nur diese», stellt auf Cherry-Pick
+        self.assertEqual(pg.evaluate("document.querySelector('input[name=brhow]:checked').value"), "pick")
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('[data-brc]')].map(x => x.checked)")[:2], [True, False])
         pg.check("input[name=brhow][value=pick]")
         self.assertFalse(pg.evaluate("document.querySelector('[data-brc]').disabled"))
         pg.click("#brGo")

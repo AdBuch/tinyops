@@ -135,6 +135,8 @@ async function loadSettings() {
     <h3>Agenten</h3>
     <div id="ag-list"></div><div class="row"><button id="ag-add">Agent hinzufügen</button></div>
     ${field('ag-days', 'Logs, Prompts und Patches der Läufe aufbewahren (Tage, 0 = nie löschen)', S.agent_log_days ?? 30, { type: 'number', err: 'agent_log_days' })}
+    <h3>Vorlagen</h3>
+    <div class="small quiet">Aus diesen Vorlagen baut tinyops den Auftrag je Phase (Planen, Entwickeln, Review, Test, Review eines MR). Deine Fassung gilt für alle Tickets. <button type="button" data-tplopen="develop">Vorlagen ansehen und bearbeiten</button></div>
     <h3>Leitplanken</h3>
     <div class="hint">Stehen in jedem Prompt, damit Änderungen klein bleiben und sich leicht reviewen lassen. Geht ein Ergebnis darüber, zeigt der Lauf einen Hinweis. Entscheiden tust du.</div>
     <div class="grid3">${field('ag-gf', 'Höchstens Dateien je Lauf', (S.agent_guards || {}).max_files ?? 8, { type: 'number', err: 'agent_guards.max_files' })}

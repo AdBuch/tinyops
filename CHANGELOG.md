@@ -5,6 +5,34 @@ Solange die Hauptversion 0 ist, kann sich auch bei einer minor-Version noch etwa
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [0.47.0]
+
+Agentenpanel neu aus der Roadmap (deine Wünsche vom 25.11.) und dein Wunsch vom 01.12.: mehr Daten im Nutzungsbericht, damit die nächsten Schritte auf Messungen stehen.
+
+### Neu
+- **Agentenpanel mit «Jetzt» und Reitern** («sehr kompliziert und unübersichtlich»): oben, was jetzt dran ist (Frage, Freigabe, laufender Agent mit letzter Log-Zeile); darunter Gespräch, Kriterien, Review-Punkte, Änderungen und Log. Die Reiter zeigen, wie viel darin steht. Offen ist, was gerade zählt; nach dem Abschicken bleibt das Gespräch offen.
+- **Log lesbar:** Werkzeugaufrufe, Befehle, Fehler und Meldungen des Agenten als eigene Zeilen mit Symbol; lange Ausgaben zugeklappt; Suche im Log.
+- **Review-Punkte für diese Runde wählen** («genau auswählen, welche Review-Punkte jetzt umgesetzt werden»): Haken im Reiter «Review-Punkte», dann «Angehakte zurück ans Entwickeln». Die anderen gehen als «Nicht in dieser Runde» mit.
+- **Vorlagen der Agenten bearbeiten** («klarer Zugriff auf alle default prompts»): Einstellungen → Agenten → «Vorlagen», oder im Auftragsdialog. Je Phase ansehen, ändern, zurücksetzen; gilt für alle Tickets. Fehlende Platzhalter werden angezeigt. Im Verlauf: «Vorlage geändert». Gekoppelte Geräte dürfen das nicht.
+- **Rückmeldung auf jeden Klick:** Knöpfe, die etwas abschicken, zeigen sofort einen Kreisel und nehmen bis zur Antwort keinen zweiten Klick (Bericht: Wutklicks im Agentenfenster).
+- **Nutzungsbericht mit mehr Daten** (dein Wunsch: «bau das tracking doch soweit aus, dass du weitere Daten erhältst»):
+  - lange angesehen und nicht geklickt (ab 1.2 s), Scrollen je Bereich (wie oft, wie tief), markierter Text (nur wo und wie lang, nie der Text), Kopieren (Knopf oder Ctrl+C);
+  - das Detail-Panel zählt wie ein Dialog; je Dialog die Zeit bis zur ersten Aktion;
+  - aus tinyops selbst: Agenten-Läufe je Phase (Anzahl, Dauer, Fehlschläge, wie lange ein fertiger Lauf auf dich wartete) und welche Funktionen du laut Verlauf benutzt hast;
+  - neue Hinweise unter «Auffällig» aus diesen Daten.
+
+### Geändert
+- «Übernehmen in …»: Ein Haken an einem Commit stellt auf «Cherry-Pick» um und übernimmt nur die angehakten (Bericht: Wutklicks auf die bisher gesperrten Haken).
+- «Kurz vorab» steht jetzt im Reiter «Änderungen», die Prüfpunkte von Hand im Reiter «Kriterien». Die Freigabe oben verlinkt beide.
+
+### Intern
+- Neues Skriptteil `static/js/runpanel.js`; `agents.js` wird kürzer.
+- Neue Aufrufe `GET /api/prompts/templates` und `POST /api/prompts/template`.
+
+### Grenzen
+- Nicht gemacht aus der Roadmap: Kriterien schon beim Auftrag (Planen, Entwickeln) einzeln anhaken. Das kommt mit «Commits einzeln» (jetzt 0.50), wo es um Runden geht.
+- Die Vorlagen sind je Phase, nicht je Agent. Was du im Auftragsdialog änderst, gilt wie bisher nur für diesen einen Lauf.
+
 ## [0.46.0]
 
 Aufräumen und Zugang aus der Roadmap (deine Wünsche vom 25.11.), dazu dein Wunsch vom 30.11.: «mehr Ordnung auf der Übersicht», mit eigenen Namen für Aufgaben.

@@ -2,7 +2,7 @@
 // ------------------------------------------------ UI-Nutzung (0.22): lokal erfassen, damit die Oberfläche besser wird
 // Erfasst Klicks (Element-Beschreibung, keine Inhalte), tote Klicks, Tasten ausserhalb von Feldern, Dialoge, Ansichten,
 // Mausweg und grobe Verteilung. Nie: Text aus Feldern, Titel von Zeilen und Karten. Ausschalten: Einstellungen → Weiteres.
-const UX = { q: [], sess: Math.random().toString(36).slice(2, 12), hover: null, hoverT: 0, move: {}, lastMove: null, lastMoveT: 0, typing: null, trail: [] };
+const UX = { q: [], sess: Math.random().toString(36).slice(2, 12), hover: null, hoverT: 0, hoverHit: false, move: {}, lastMove: null, lastMoveT: 0, typing: null, trail: [], scroll: {}, linger: {}, sel: 0 };
 const uxOn = () => !!(state && state.ux && state.ux.enabled);
 function uxPush(e) {
   if (!uxOn() && !(state === undefined || state === null)) return;
@@ -33,14 +33,50 @@ function uxCtx(el) {
 }
 document.addEventListener('pointerover', ev => {
   const el = ev.target.closest && ev.target.closest(UX_ACT);
-  if (el !== UX.hover) { UX.hover = el; UX.hoverT = performance.now(); }
+  if (el !== UX.hover) {
+    // 0.47: lange angesehen, aber nicht geklickt (unklar, ob klickbar oder was es tut). Dasselbe Ziel höchstens alle 10 s.
+    const prev = UX.hover, ms = performance.now() - UX.hoverT;
+    if (prev && !UX.hoverHit && ms >= 1200 && ms < 30000 && uxOn() && prev.tagName !== 'DIALOG') {
+      const t = uxDesc(prev), now = Date.now();
+      if (!UX.linger[t] || now - UX.linger[t] > 10000) { UX.linger[t] = now; uxPush({ k: 'linger', t, c: uxCtx(prev), e: { ms: Math.round(ms) } }); }
+    }
+    UX.hover = el; UX.hoverT = performance.now(); UX.hoverHit = false;
+  }
 }, { passive: true, capture: true });
+// 0.47: Scrollen je Bereich (wie tief, wie oft): Wichtiges, das zu weit unten steht, sucht man
+document.addEventListener('scroll', ev => {
+  if (!uxOn()) return;
+  const el = ev.target === document ? document.scrollingElement : ev.target;
+  if (!el || !el.scrollHeight || el.scrollHeight < el.clientHeight * 1.2) return;
+  const key = el === document.scrollingElement ? 'Seite ' + (typeof view !== 'undefined' ? view : '') : (el.id || uxCtx(el) || uxDesc(el));
+  const sc = UX.scroll[key] || (UX.scroll[key] = { max: 0, n: 0, last: 0 });
+  const now = performance.now();
+  if (now - sc.last > 1500) sc.n++;
+  sc.last = now;
+  sc.max = Math.max(sc.max, Math.min(1, (el.scrollTop + el.clientHeight) / el.scrollHeight));
+}, { passive: true, capture: true });
+// 0.47: Text markiert (nicht in Feldern): fehlt dort ein Kopieren-Knopf? Nur wo, nie der Text.
+document.addEventListener('pointerup', () => {
+  if (!uxOn()) return;
+  setTimeout(() => {
+    const s = window.getSelection && window.getSelection(); const n = s ? String(s).trim().length : 0;
+    if (n < 3 || n === UX.sel) return;
+    UX.sel = n;
+    const a = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement);
+    if (!a || a.closest('input,textarea,[contenteditable]')) return;
+    uxPush({ k: 'select', t: uxDesc(a.closest('code,pre,td,li,p,div,span') || a), c: uxCtx(a), e: { n: n < 20 ? 'kurz' : n < 200 ? 'mittel' : 'lang' } });
+  }, 0);
+}, { passive: true, capture: true });
+document.addEventListener('copy', ev => { if (uxOn() && !UX.copying) uxPush({ k: 'copy', t: 'Ctrl+C', c: uxCtx(ev.target && ev.target.nodeType === 1 ? ev.target : document.activeElement) }); }, true);
+function uxCopied(what) { if (uxOn()) uxPush({ k: 'copy', t: 'Knopf: ' + String(what || '').slice(0, 40) }); }   // aus copyText()
+function uxPanel(id, open) { if (uxOn()) uxPush({ k: 'dialog', t: id, e: { s: open ? 'open' : 'close' } }); }       // Detail-Panel wie ein Dialog
 document.addEventListener('click', ev => {
   if (!uxOn()) return;
   const el = ev.target.closest && ev.target.closest(UX_ACT);
   const x = ev.clientX / Math.max(1, innerWidth), y = ev.clientY / Math.max(1, innerHeight);
   if (!el) { uxPush({ k: 'dead', t: uxDesc(ev.target), c: uxCtx(ev.target), x, y }); return; }
   const h = el === UX.hover ? Math.round(performance.now() - UX.hoverT) : null;
+  if (el === UX.hover) UX.hoverHit = true;
   uxPush({ k: 'click', t: uxDesc(el), c: uxCtx(el), x, y, e: h != null && ev.detail ? { h } : (ev.detail ? {} : { kb: 1 }) });
 }, { capture: true });
 document.addEventListener('keydown', ev => {
@@ -87,6 +123,8 @@ async function uxFlush(keepalive) {
     views: [...document.querySelectorAll('.tab[data-view]')].filter(t => !t.hidden && t.offsetParent).map(t => t.dataset.view) } }); uxEnvSent = true; }
   for (const [v, m] of Object.entries(UX.move)) if (m.d || Object.keys(m.g).length) UX.q.push({ k: 'move', v, ts: Date.now() / 1000, e: { d: Math.round(m.d * 100) / 100, g: m.g } });
   UX.move = {};
+  for (const [t, sc] of Object.entries(UX.scroll)) if (sc.n) UX.q.push({ k: 'scroll', t: String(t).slice(0, 60), ts: Date.now() / 1000, e: { max: Math.round(sc.max * 100) / 100, n: sc.n } });
+  UX.scroll = {};
   if (!UX.q.length) return;
   const events = UX.q.splice(0, UX.q.length);
   try { await fetch('/api/ux/events', { method: 'POST', headers: H, body: JSON.stringify({ sess: UX.sess, events }), keepalive: !!keepalive }); }

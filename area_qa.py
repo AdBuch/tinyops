@@ -7,6 +7,7 @@ import json
 import re
 import time
 
+import audit
 import qa
 import secretstore as store
 import updater
@@ -37,7 +38,15 @@ class QaArea:
         a = ux.analyse(evs)
         sub, newest = ux.latest_only(evs, a)
         cur = ux.analyse(sub) if sub is not None else None
-        return {"text": ux.report_md(a, days, self.version, cur, newest), "sessions": a["sessions"], "events": a["events"], "active_min": a["active_min"],
+        since = time.time() - days * 86400
+        extra = []                                    # 0.47: aus tinyops selbst, nicht aus dem Browser
+        try:
+            if self.agents:
+                extra += ux.agents_md([dict(r) for r in self.agents.store.agent_runs(limit=5000)], since)
+            extra += ux.features_md(self.audit_log.export(), since, audit.LABELS)
+        except Exception:                             # noqa: BLE001  der Bericht soll auch ohne diese Teile kommen
+            pass
+        return {"text": ux.report_md(a, days, self.version, cur, newest, extra), "sessions": a["sessions"], "events": a["events"], "active_min": a["active_min"],
                 "hints": ux.hints(cur or a), "enabled": self._ux_cfg()["enabled"], "stored": self.uxlog.count(), "days": days, "wishes": len(a["wishes"])}
 
     def ux_wish(self, b):

@@ -241,17 +241,27 @@ def resume(run, note="", answers=None):
     return "\n".join(parts).strip() + "\n"
 
 
-def back_to_dev(run, note=""):
-    """0.40: Befund aus Review oder Test für den Entwickler, damit er in seiner Sitzung nachbessert. Nur Text, kein Code."""
+def _finding_line(f):
+    loc = "%s:%s" % (f["path"], f["line"]) if f.get("line") else f["path"]
+    return "- [%s] `%s`: %s" % (f.get("severity") or "mittel", loc, f["text"])
+
+
+def back_to_dev(run, note="", pick=None, rest=None):
+    """0.40: Befund aus Review oder Test für den Entwickler, damit er in seiner Sitzung nachbessert. Nur Text, kein Code.
+    0.47: Mit `pick` hat der Mensch die Review-Punkte für diese Runde gewählt; `rest` steht als «nicht in dieser Runde» dabei."""
     sec = report_sections(run.get("summary") or "")
     who = "%s von %s (Lauf %s)" % (run.get("phase_label") or "Review", run.get("agent_name") or "Agent", run.get("id"))
     parts = ["Zurück ans Entwickeln nach dem %s." % who]
     note = "\n".join(" ".join(ln.split()) for ln in str(note or "").splitlines()).strip()[:2000]
     if note:
         parts += ["", "## Was der Mensch dazu sagt", "", note]
+    if pick:
+        parts += ["", "## Review-Punkte für diese Runde (vom Menschen gewählt)", "", "Setz genau diese um:"] + [_finding_line(f) for f in pick[:60]]
+        if rest:
+            parts += ["", "## Nicht in dieser Runde", "", "Diese Punkte hat der Mensch bewusst zurückgestellt. Ändere dafür nichts:"] + [_finding_line(f) for f in rest[:60]]
     body = run.get("summary") or ""
     if body.strip():
-        parts += ["", "## Befund (Angaben des anderen Agenten, prüfe sie selbst)", "", body.strip()[:8000]]
+        parts += ["", "## Befund (Angaben des anderen Agenten, prüfe sie selbst)" + (": zum Nachlesen, umsetzen nur die Punkte oben" if pick else ""), "", body.strip()[:8000]]
     elif sec:
         parts += ["", "## Befund", "", "\n".join(sec.values())[:8000]]
     rows = [r for r in run.get("criteria") or [] if r.get("state") in ("open", "unclear")]

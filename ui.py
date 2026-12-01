@@ -6,7 +6,7 @@ nach Ansichten getrennt.
 Reihenfolge: Bausteine zuerst, «boot» als letztes. Eine neue Datei in static/js muss hier stehen (tests/test_v39.py)."""
 from pathlib import Path
 
-PARTS = ("core", "help", "lists", "board", "agents", "time", "qa", "shell", "settings", "update", "pair",
+PARTS = ("core", "help", "lists", "board", "agents", "runpanel", "time", "qa", "shell", "settings", "update", "pair",
          "focus", "detail", "test", "review", "voice", "branch", "session", "workspaces", "worktrees", "ux", "boot")
 CSS_MARK, JS_MARK = "<!-- tinyops:css -->", "<!-- tinyops:js -->"
 

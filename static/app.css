@@ -1005,6 +1005,27 @@
   .rvrow textarea { resize: vertical; }
   .rvinfo { margin-left: 74px; } .rvinfo .bad { color: var(--bad); }
   @media (max-width: 600px) { .rvrow { grid-template-columns: 1fr; gap: 4px; } .rvinfo { margin-left: 0; } }
+  /* 0.47: Rückmeldung auf jeden Klick */
+  button.is-busy { cursor: progress; opacity: .7; }
+  button.is-busy::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: spin .7s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { button.is-busy::before { animation: none; } }
+  /* 0.47: Agentenpanel mit «Jetzt» und Reitern */
+  .rnow { margin: 10px 0; } .rnow .gatebox, .rnow .agq { margin: 0; }
+  .rnow.live { padding: 10px 12px; border-radius: 10px; background: var(--raised); border-left: 3px solid var(--focus); }
+  .rnow .rlast { margin-top: 6px; overflow: hidden; } .rnow .rlast code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .rtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 12px 0 10px; overflow-x: auto; scrollbar-width: none; }
+  .rtab { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; color: var(--quiet); font-weight: 600; white-space: nowrap; }
+  .rtab:hover { color: var(--ink); } .rtab.on { color: var(--ink); border-bottom-color: var(--focus); }
+  .rbadge { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--raised); color: var(--ink); font-size: 12px; font-weight: 600; text-align: center; }
+  .rbadge.live { color: var(--focus); background: none; }
+  .rpane { min-height: 120px; }
+  .rfoot { margin-top: 12px; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 10px; }
+  .rfind ul.rvf li { display: flex; gap: 8px; align-items: flex-start; } .rfind ul.rvf li.off { opacity: .5; } .rfind ul.rvf li input { margin-top: 4px; }
+  .log.fmt { background: #0d1015; color: #d8dde6; padding: 10px 12px; border-radius: 8px; font: 12.5px/1.5 var(--mono); max-height: 52vh; overflow: auto; }
+  .log.fmt .ll { white-space: pre-wrap; overflow-wrap: anywhere; } .log.fmt .lt { font-weight: 700; color: #fff; }
+  .log.fmt .lo { color: #8b95a5; } .log.fmt .lb { color: #ff8a80; } .log.fmt .lm { color: #8ab4ff; }
+  .log.fmt details.lgrp > summary { color: #8b95a5; cursor: pointer; font-size: 12px; margin: 2px 0; }
+  #agLogQ { flex: 0 1 260px; padding: 5px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
   /* 0.46: Worktrees aufräumen */
   .wtloc { border-top: 1px solid var(--line); padding: 10px 0 4px; }
   .wtlochead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }

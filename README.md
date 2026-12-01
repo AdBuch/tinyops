@@ -449,6 +449,20 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 
 **Review-App:** Hat ein Projekt GitLab-Environments, zeigt das Panel den Link der Review-App, wenn deren Name auf den Branch-Slug endet (`review/$CI_COMMIT_REF_SLUG`) oder die letzte Bereitstellung den Branch hat. Ein GET je Projekt und Minute, nur lesend; tinyops deployt dafür nichts.
 
+## 5n. Agentenpanel mit Reitern, Vorlagen, Review-Punkte wählen (neu in 0.47.0)
+
+**Agentenpanel:** Oben steht, was jetzt dran ist: die Frage des Agenten, die Freigabe mit ihren Schritten oder bei einem laufenden Agenten die letzte Zeile aus dem Log. Darunter fünf Reiter: **Gespräch** (Auftrag, deine Nachrichten, Antworten, Weiterführen), **Kriterien** (je AK Stand, Belege, Prüfpunkte von Hand), **Review-Punkte** (Befunde mit Datei und Zeile), **Änderungen** («Kurz vorab», Commits, Dateien) und **Log**. Offen ist, was gerade zählt: bei einer Frage das Gespräch, bei einem Review mit Befunden die Review-Punkte, sonst die Kriterien. Schickst du etwas ab, bleibt das Gespräch offen.
+
+**Log lesbar:** Werkzeugaufrufe (▸), Befehle (`$`), Fehler und Meldungen des Agenten (●) als eigene Zeilen; lange Ausgaben sind zugeklappt, das Suchfeld filtert.
+
+**Review-Punkte wählen:** Im Reiter «Review-Punkte» hakst du an, was der Entwickler in dieser Runde umsetzt. «Angehakte zurück ans Entwickeln» schickt genau diese; die anderen stehen im Auftrag unter «Nicht in dieser Runde», damit er dort nichts ändert.
+
+**Vorlagen der Agenten:** Einstellungen → Agenten → «Vorlagen ansehen und bearbeiten», oder im Auftragsdialog «Vorlage bearbeiten». Je Phase (Planen, Entwickeln, Review, Test, Review eines MR) der Text, aus dem tinyops den Auftrag baut. Deine Fassung liegt im Datenordner unter `prompts/` und gilt für alle Tickets; «Auf Standard zurücksetzen» nimmt wieder die mitgelieferte. Fehlt ein Platzhalter wie `{branch}`, sagt der Dialog es.
+
+**Rückmeldung auf jeden Klick:** Ein Knopf, der etwas an tinyops schickt, zeigt sofort einen Kreisel und nimmt bis zur Antwort keinen zweiten Klick an.
+
+**Nutzungsbericht mit mehr Daten:** Lange angesehen und nicht geklickt, Scrollen (wie oft, wie tief), markierter Text (nur wo, nie der Text), Kopieren, das Detail-Panel wie ein Dialog, Zeit bis zur ersten Aktion je Dialog. Dazu aus tinyops selbst: Agenten-Läufe je Phase (Dauer, Fehlschläge, wie lange ein fertiger Lauf auf dich wartete) und welche Funktionen du laut Verlauf benutzt hast.
+
 ## 5m. Eigene Namen, Worktrees aufräumen, Zugriff aus dem Netz (neu in 0.46.0)
 
 **Eigene Namen:** Im Detail-Panel gibst du einer Aufgabe mit dem Stift neben dem Titel einen kurzen Namen, z. B. «Export Umlaute». Er steht dann im Fokus, im Hero, im Board und im Agenten-Dialog; der Titel aus Jira, GitLab oder dem Helpdesk klein daneben. Der Name gilt nur in tinyops; Jira und GitLab bleiben unverändert, und der Auftrag an einen Agenten nimmt weiter den Titel aus dem Ticket.
@@ -851,6 +865,7 @@ Die Ideenbox fasst höchstens 25 Ideen, unbehandelte verfallen nach 30 Tagen. Si
     area_time.py         Bereich Zeit und BCS
     area_focus.py        Bereich Fokus (Schritte, Sitzung, Arbeitsfläche)
     area_qa.py           Bereich Prüfen und Nutzungsbericht
+    ux.py                Nutzung der Oberfläche: Ereignisse, Auswertung, Bericht mit Agenten-Läufen und Funktionen (0.47)
     area_workspaces.py   Bereich Workspaces, mit «Worktrees aufräumen» (0.46)
     wtclean.py           Worktrees von tinyops finden und sicher entfernen, lokal und über SSH (Skripte und Regeln)
     area_m365.py         Bereich Microsoft 365
@@ -903,8 +918,8 @@ Die Ideenbox fasst höchstens 25 Ideen, unbehandelte verfallen nach 30 Tagen. Si
     qr.py                QR-Code als SVG für die Handy-Kopplung, ohne Fremdbibliothek
     static/index.html    Oberfläche: nur HTML, mit Platzhaltern für CSS und Skript
     static/app.css       alle Stile
-    static/js/*.js       Skript je Ansicht (lists, board, agents, time, qa, settings, focus, detail, session, workspaces …), Bausteine in core.js
-    prompts/*.md         Prompt-Vorlagen
+    static/js/*.js       Skript je Ansicht (lists, board, agents, runpanel, time, qa, settings, focus, detail, session, workspaces …), Bausteine in core.js
+    prompts/*.md         Prompt-Vorlagen; deine Fassung liegt im Datenordner unter prompts/ (0.47)
     tests/               Unit-Tests und Fake-GitLab/Jira: python3 -m unittest discover -s tests -v
 
 ## 11. Ehrliche Grenzen

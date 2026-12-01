@@ -60,7 +60,7 @@ function brDraw() {
     body = p.up_to_date ? `<div class="gatebox ok small">${esc(p.source)} ist schon ganz in ${esc(p.target)}. Nichts zu tun.</div>` : `
       <div class="small">${p.count} Commit${p.count === 1 ? '' : 's'} aus ${esc(p.source)}${p.stat ? ' · ' + esc(p.stat.trim()) : ''} · ${cf}</div>
       ${warn.map(w => `<div class="small warnline">${w}</div>`).join('')}
-      <div class="brcommits">${p.commits.map(c => `<label class="small${c.applied ? ' quiet' : ''}"><input type="checkbox" data-brc="${esc(c.sha)}" ${c.applied ? '' : 'checked'} ${BR.how === 'pick' ? '' : 'disabled'}>
+      <div class="brcommits">${p.commits.map(c => `<label class="small${c.applied ? ' quiet' : ''}"><input type="checkbox" data-brc="${esc(c.sha)}" ${(BR.picks && c.sha in BR.picks ? BR.picks[c.sha] : !c.applied) ? 'checked' : ''}>
         <code>${esc(c.short)}</code> ${esc(c.subject)} <span class="quiet">· ${esc(c.author)}, ${esc(c.when)}${c.applied ? ' · schon drin' : ''}</span></label>`).join('')}</div>
       <fieldset class="brhow"><legend class="small"><b>Wie?</b></legend>${BR_HOW.map(([k, l, d]) => `<label class="small${k === 'ff' && !p.can_ff ? ' quiet' : ''}"><input type="radio" name="brhow" value="${k}" ${BR.how === k ? 'checked' : ''} ${k === 'ff' && !p.can_ff ? 'disabled' : ''}>
         <b>${l}</b> <span class="quiet">${k === 'ff' && !p.can_ff ? `Geht nicht: ${esc(p.target)} hat Commits, die ${esc(p.source)} nicht kennt.` : d}</span></label>`).join('')}</fieldset>
@@ -71,6 +71,11 @@ function brDraw() {
   $('brDlgBody').innerHTML = head + `<div style="margin-top:10px">${body}</div>`;
   if ($('brTarget')) $('brTarget').onchange = ev => { BR.target = ev.target.value; brLoad(); };
   document.querySelectorAll('input[name=brhow]').forEach(r => r.onchange = () => { BR.how = r.value; brDraw(); });
+  // 0.47: Haken an einem Commit heisst «nur diese»: stellt auf Cherry-Pick um, statt still nichts zu tun (Bericht 0.46: Wutklicks auf die Haken)
+  document.querySelectorAll('[data-brc]').forEach(x => x.onchange = () => {
+    BR.picks = Object.fromEntries([...document.querySelectorAll('[data-brc]')].map(y => [y.dataset.brc, y.checked]));
+    if (BR.how !== 'pick') { BR.how = 'pick'; toast('Auf «Cherry-Pick» umgestellt: übernommen werden nur die angehakten Commits.'); brDraw(); }
+  });
   if ($('brGo')) $('brGo').onclick = () => busy($('brGo'), 'Übernehme …', async () => {
     const commits = [...document.querySelectorAll('[data-brc]:checked')].map(x => x.dataset.brc);
     if (BR.how === 'pick' && !commits.length) { toast('Mindestens einen Commit anhaken.'); return; }

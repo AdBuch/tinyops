@@ -2,7 +2,22 @@
 const H = { 'X-Requested-With': 'tinyops', 'Content-Type': 'application/json' };
 let state = null;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// 0.47: Rückmeldung auf jeden Klick. Löst ein Knopf eine Anfrage aus, zeigt er sofort «arbeitet» und nimmt bis zur Antwort keine
+// weiteren Klicks an (Bericht: Wutklicks im Agentenfenster, «reagiert zu langsam oder unklar»).
+let LASTBTN = null, LASTBTN_T = 0;
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('button');
+  if (!b) return;
+  if (b.classList.contains('is-busy')) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+  LASTBTN = b; LASTBTN_T = performance.now();
+}, true);
 async function api(method, path, body) {
+  const btn = method !== 'GET' && LASTBTN && performance.now() - LASTBTN_T < 400 && LASTBTN.isConnected && !LASTBTN.classList.contains('is-busy') ? LASTBTN : null;
+  if (btn) { btn.classList.add('is-busy'); btn.setAttribute('aria-busy', 'true'); LASTBTN = null; }
+  try { return await apiCall(method, path, body); }
+  finally { if (btn) { btn.classList.remove('is-busy'); btn.removeAttribute('aria-busy'); } }
+}
+async function apiCall(method, path, body) {
   const t0 = performance.now(), ep = method + ' ' + String(path).split('?')[0].replace(/\/\d+(?=\/|$)/g, '/#');
   const track = !/^\/api\/ux\//.test(path) && typeof uxPush === 'function';
   let r;
@@ -33,6 +48,7 @@ function toast(msg) {
   setTimeout(() => t.remove(), 3200);
 }
 async function copyText(text, title) {
+  if (typeof uxCopied === 'function') uxCopied(title || 'Text');            // 0.47: wie oft kopiert wird, und was (Bezeichnung, nie Inhalt)
   try { await navigator.clipboard.writeText(text); toast('Kopiert'); return; } catch (e) { /* Fallback unten */ }
   document.getElementById('dlgTitle').textContent = title || 'Prompt';
   document.getElementById('dlgText').value = text;
