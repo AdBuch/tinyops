@@ -1,8 +1,10 @@
 # tinyops Roadmap
 
-**Stand:** 2026-12-01. Ab hier gilt der Plan 0.33–0.57. Der frühere Plan 0.15–0.20 und alle Releases bis 0.32 stehen weiter unten.
+**Stand:** 2026-12-01. Ab hier gilt der Plan 0.33–0.58. Der frühere Plan 0.15–0.20 und alle Releases bis 0.32 stehen weiter unten.
 
-## Plan 0.33 – 0.57: aufräumen, entscheiden, dann wenig Neues
+## Plan 0.33 – 0.58: aufräumen, entscheiden, dann wenig Neues
+
+**01.12., mittags:** Dein Wunsch, wichtig für die Reviews: Sachen reviewen, für die es in tinyops kein Repo und kein Projekt gibt, und ein **Lern-Review** für Lernende, das Gutes benennt und lobt und die Funktion hinterfragt («viel wird auch von den Lernenden mit KI gemacht»). Das kommt als **0.50 Reviews ohne Projekt, Lern-Review**, vor den Prompts; so sammelt 0.48 länger Daten für die Prompts, und das Lern-Review ist dann schon eine Vorlage, die mitgemessen wird. Alles ab den Prompts rückt um eine Version; der Plan endet mit 0.58.
 
 **01.12., später:** Deine Wünsche: Prompts verbessern und nachverfolgen («was war ein Prompt und was musste geändert werden»), und Planen als Gespräch von 2 bis 3 Agenten, auch mehrmals derselbe (Goose) mit verschiedenen Prompts. Das kommt als **0.50 Prompts: Verlauf und Verbesserung** und **0.51 Planen im Gespräch**, in dieser Reihenfolge: Erst messen, dann sieht man, ob die Planungsrunde weniger Runden zurück ans Entwickeln bringt. Damit es bis 0.50 Daten gibt, sammelt schon 0.48 je Lauf Vorlage, vorgeschlagenen und gesendeten Prompt. «Commits einzeln» und alles danach rücken um zwei Versionen; der Plan endet mit 0.57.
 
@@ -59,17 +61,18 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 | **0.44.0/0.44.1** ✓ | Eingebautes Whisper: tinyops baut whisper.cpp für deinen Prozessor, lädt das Modell (small, base, turbo) mit Prüfsumme und startet den Server selbst, nur auf 127.0.0.1; ohne Grafikkarte (geliefert 2026-11-25). 0.44.1: Review-Befunde auch von Agenten ohne `tinyops-finding` (aus dem Bericht gelesen) und vor dem Anlegen bearbeitbar (Rückmeldung vom 25.11.) | Wunsch + Korrektur | E15 ✓ |
 | **0.45.0/0.45.1** ✓ | Einstellungen und Datenbank: Datenbank mit Version und nummerierten Migrationen (`dbschema.py`), Zahlenfelder nach Schema, veraltete Einstellungen fallen weg, `settings.py` 1'630 → 600 Zeilen (geliefert 2026-11-25). 0.45.1: Co-Review deiner eigenen MRs (auch Draft) von einem Agenten, der nicht mitgebaut hat (Wunsch vom 27.11.) | Refactoring + Wunsch | – |
 | **0.46.0** ✓ | Aufräumen und Zugang: Worktrees aufräumen, lokal und auf den Agenten-Rechnern; Zugriff von aussen (Handy) in den Einstellungen, nur mit Zugangsschlüssel; Review-Start ohne Ordner bietet Klonen an; dazu eigene Namen für Aufgaben (Wunsch vom 30.11.) (geliefert 2026-11-30) | Wünsche + Korrekturen | – |
-| **0.47.0** ✓ | Agentenpanel neu: oben «Jetzt», darunter Gespräch, Kriterien, Review-Punkte, Änderungen und Log als Reiter; Log lesbar mit Suche; Review-Punkte für eine Runde wählen; Vorlagen je Phase bearbeiten; Rückmeldung auf jeden Klick; mehr Daten im Nutzungsbericht (geliefert 2026-12-01). Nicht gemacht: Kriterien schon im Auftrag wählen (jetzt 0.52) | Wunsch (Redesign, Teil 1) | – |
-| 0.48.0 | Dashboard (Redesign, Teil 2): Fokus in drei Spalten, Aufgaben links gestapelt, in der Mitte die offene Aktion mit Timeline (wer macht wann was, was steht an), rechts Werkzeuge und Tagesstand; dazu Befehlsleiste (Ctrl+K) und Aktualisieren ohne Neuladen. Klein dazu: je Lauf Vorlage und vorgeschlagenen Prompt festhalten (Daten für 0.50) | Wunsch | – |
+| **0.47.0** ✓ | Agentenpanel neu: oben «Jetzt», darunter Gespräch, Kriterien, Review-Punkte, Änderungen und Log als Reiter; Log lesbar mit Suche; Review-Punkte für eine Runde wählen; Vorlagen je Phase bearbeiten; Rückmeldung auf jeden Klick; mehr Daten im Nutzungsbericht (geliefert 2026-12-01). Nicht gemacht: Kriterien schon im Auftrag wählen (jetzt 0.53) | Wunsch (Redesign, Teil 1) | – |
+| 0.48.0 | Dashboard (Redesign, Teil 2): Fokus in drei Spalten, Aufgaben links gestapelt, in der Mitte die offene Aktion mit Timeline (wer macht wann was, was steht an), rechts Werkzeuge und Tagesstand; dazu Befehlsleiste (Ctrl+K) und Aktualisieren ohne Neuladen. Klein dazu: je Lauf Vorlage und vorgeschlagenen Prompt festhalten (Daten für 0.51) | Wunsch | – |
 | 0.49.0 | Sauber abschliessen: beim Abschluss den Jira-Kommentar aus Lauf, MR und Prüfliste vorschlagen und auf deinen Klick schreiben | Wunsch | E16 |
-| 0.50.0 | Prompts: Verlauf und Verbesserung. Je Vorlage: was du von Hand geändert hast, was der Agent nachfragte, wie oft es zurück ans Entwickeln ging; Vorlagen mit Versionen; Verbesserungen als Vorschlag zum Übernehmen | Wunsch | – |
-| 0.51.0 | Planen im Gespräch: 2 bis 3 Teilnehmer (Agent und Rolle, auch mehrmals derselbe Agent mit anderem Prompt) planen unabhängig, lesen die anderen Pläne, antworten; Gemeinsames, Streitpunkte als deine Entscheidungen, ein Plan zur Freigabe | Wunsch | – |
-| 0.52.0 | Commits einzeln: Liste je Commit mit dem, was passiert ist; Review je Commit, auch Zeilen-Review auf eigene Tickets; Kriterien schon im Auftrag wählen | Wunsch | – |
-| 0.53.0 | Tests und Doku neu ordnen: nach Modul statt nach Version, README als Handbuch | Aufräumen | – |
-| 0.54.0 | Echte Anbindungen härten: BCS, M365, Helpdesk, Agent auf der devops-Maschine | Korrekturen | – |
-| 0.55.0 | Neu: weitere Projekte tracken (ausserhalb von Jira/GitLab), tinyops ohne Code-Plattform nutzbar | Neu, klein | – |
-| 0.56.0 | Neu: angefangene Projekte aus Claude, ChatGPT und Mistral tracken | Neu, klein | E8 |
-| 0.57.0 | Neu: zweiter Bereich (Privat/Geschäft) mit eigenem Worker; die App gibt es seit 0.36 | Neu | E7 |
+| 0.50.0 | Reviews ohne Projekt und Lern-Review: Review per Link auf einen MR, PR oder ein Repo, das in tinyops nicht eingerichtet ist, oder auf einen Ordner; «Lern-Review» für Lernende mit «Gut gemacht», Verständnisfragen und wenigen Vorschlägen, dazu ein Gesprächsleitfaden für dich | Wunsch | – |
+| 0.51.0 | Prompts: Verlauf und Verbesserung. Je Vorlage: was du von Hand geändert hast, was der Agent nachfragte, wie oft es zurück ans Entwickeln ging; Vorlagen mit Versionen; Verbesserungen als Vorschlag zum Übernehmen | Wunsch | – |
+| 0.52.0 | Planen im Gespräch: 2 bis 3 Teilnehmer (Agent und Rolle, auch mehrmals derselbe Agent mit anderem Prompt) planen unabhängig, lesen die anderen Pläne, antworten; Gemeinsames, Streitpunkte als deine Entscheidungen, ein Plan zur Freigabe | Wunsch | – |
+| 0.53.0 | Commits einzeln: Liste je Commit mit dem, was passiert ist; Review je Commit, auch Zeilen-Review auf eigene Tickets; Kriterien schon im Auftrag wählen | Wunsch | – |
+| 0.54.0 | Tests und Doku neu ordnen: nach Modul statt nach Version, README als Handbuch | Aufräumen | – |
+| 0.55.0 | Echte Anbindungen härten: BCS, M365, Helpdesk, Agent auf der devops-Maschine | Korrekturen | – |
+| 0.56.0 | Neu: weitere Projekte tracken (ausserhalb von Jira/GitLab), tinyops ohne Code-Plattform nutzbar | Neu, klein | – |
+| 0.57.0 | Neu: angefangene Projekte aus Claude, ChatGPT und Mistral tracken | Neu, klein | E8 |
+| 0.58.0 | Neu: zweiter Bereich (Privat/Geschäft) mit eigenem Worker; die App gibt es seit 0.36 | Neu | E7 |
 
 ### Entscheide (mit meiner Empfehlung)
 
@@ -81,9 +84,9 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 | E4 | Fokus: Fokusbereiche, Wochenziel, Fokus-Sitzung, Fokus-Modus, Fokus-Leiste? | **Entschieden 2026-11-16:** **Fokus** (mit Sitzung) und **Bereiche** (Wochenziel); «Fokus-Modus» heisst «Vollbild» | 0.35 |
 | E5 | Standard-Zyklus der Agenten? | **Entschieden 2026-11-16:** Umsetzen → Review, Planen und Test je Ticket zuschaltbar | 0.40 |
 | E6 | Oberfläche mit oder ohne Build-Schritt? | **Entschieden 2026-11-16:** Build (React) nur für die eigene Privat-App; die tinyops-Seite bleibt ohne Build | 0.39 |
-| E7 | Privat und Geschäft? | **Entschieden 2026-11-16:** zwei lokale Instanzen; die Privat-App in eigenem Repo mit eigenem Release-Zyklus (E7a) | 0.57 |
-| E8 | KI-Projekte: woher kommen die Daten? | Lesezeichen und Daten-Export, dazu neu (18.11.): ein Prompt, mit dem die Chat-App deine offenen Themen als JSON liefert, und die lokalen Sitzungen der Coding-Agenten. Nie Browser-Cookies, kein Auslesen fremder Sitzungen | 0.56 |
-| E9–E11 | App: React-PWA, HTTPS mit echtem Namen, Heim- und Arbeitsadresse je Instanz | **Entschieden 2026-11-16** (siehe Entscheide) | 0.57 |
+| E7 | Privat und Geschäft? | **Entschieden 2026-11-16:** zwei lokale Instanzen; die Privat-App in eigenem Repo mit eigenem Release-Zyklus (E7a) | 0.58 |
+| E8 | KI-Projekte: woher kommen die Daten? | Lesezeichen und Daten-Export, dazu neu (18.11.): ein Prompt, mit dem die Chat-App deine offenen Themen als JSON liefert, und die lokalen Sitzungen der Coding-Agenten. Nie Browser-Cookies, kein Auslesen fremder Sitzungen | 0.57 |
+| E9–E11 | App: React-PWA, HTTPS mit echtem Namen, Heim- und Arbeitsadresse je Instanz | **Entschieden 2026-11-16** (siehe Entscheide) | 0.58 |
 | E12 | Dürfen Agenten pushen? | **Entschieden 2026-11-17:** je Agent einschaltbar; nur der eigene Lauf-Branch. tinyops selbst pusht nie | 0.36 |
 | E14 | Darf tinyops in GitLab Review-Kommentare anlegen? | **Entschieden 2026-11-20:** nur als deine Entwürfe (`draft_notes`) mit eigenem Token; abschicken, Approve und Merge nie | 0.42 |
 | E13 | Wie koppelt sich ein Gerät? | **Entschieden 2026-11-17:** Einmal-Code je Gerät; die tinyops-Seite per Cookie, die eigene React-App per Token und CORS | 0.36 |
@@ -233,7 +236,7 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 - **Korrekturen aus dem Bericht:** «Review mit Agent» scheiterte 8× an «Arbeitsverzeichnis gibt es nicht»; der Start bietet dann «Jetzt klonen» an (wie beim Zuweisen seit 0.27). `systemctl --user daemon-reload` schlug einmal fehl; die Meldung sagt, was zu tun ist. Der Rückfall der Sprachbefehle aufs lokale Modell dauerte 75 s; nach 15 s bricht tinyops ab und zeigt die Beispiele.
 - **Fertig, wenn:** Nach einem Tag mit Agenten bleibt nach «Aufräumen» kein sauberer Worktree liegen, und das Handy erreicht tinyops nur mit Schlüssel.
 
-**0.47.0 – Agentenpanel neu** ✓ (Wünsche vom 25.11.; erster Teil des Redesigns. Geliefert wie unten, mit zwei Abweichungen: Die Vorlagen bearbeitest du in einem eigenen Dialog (aus den Einstellungen und aus dem Auftrag), nicht als Reiter im Auftrag; gewählt werden in 0.47 nur die Review-Punkte beim Zurückschicken, die Kriterien im Auftrag kommen mit 0.52. Dazu: Rückmeldung auf jeden Klick und mehr Daten im Nutzungsbericht, dein Wunsch vom 01.12.)
+**0.47.0 – Agentenpanel neu** ✓ (Wünsche vom 25.11.; erster Teil des Redesigns. Geliefert wie unten, mit zwei Abweichungen: Die Vorlagen bearbeitest du in einem eigenen Dialog (aus den Einstellungen und aus dem Auftrag), nicht als Reiter im Auftrag; gewählt werden in 0.47 nur die Review-Punkte beim Zurückschicken, die Kriterien im Auftrag kommen mit 0.53. Dazu: Rückmeldung auf jeden Klick und mehr Daten im Nutzungsbericht, dein Wunsch vom 01.12.)
 - **Klare Trennung** («sehr kompliziert und unübersichtlich»): oben Rolle, Stand und nächster Schritt; darunter Reiter **Gespräch** (Auftrag, deine Nachrichten, Antworten), **Kriterien** (je AK Stand und Beleg), **Review-Punkte** (Befunde mit Datei:Zeile, offen oder erledigt), **Änderungen** (Commits, Dateien) und **Log**.
 - **Log lesbar:** Werkzeugaufrufe, Befehle und Fehler als Zeilen mit Symbol, lange Ausgaben zugeklappt, Suche.
 - **Vorlagen direkt** («klarer Zugriff auf alle 4 default prompts»): Planen, Entwickeln, Review und Test als Reiter im Auftrag, je mit «Ansehen», «Bearbeiten», «Zurücksetzen». Die Vorlage gilt für alle Tickets, deine Änderung für dieses eine.
@@ -248,7 +251,7 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 - **Befehlsleiste (Ctrl+K):** jede Aktion und jede Aufgabe per Tastatur, ohne zu suchen.
 - **Aktualisieren ohne Neuladen:** Läufe und Timeline kommen per Server-Push (SSE), statt dass die Seite alle paar Sekunden alles neu holt.
 - Detail-Panel und Agentenpanel bleiben für das Ganze; die Mitte zeigt nur die eine nächste Aktion.
-- **Klein dazu, für 0.50:** Je Lauf speichert tinyops Vorlage, Version der Vorlage und den vorgeschlagenen Prompt neben dem gesendeten (eine Migration). Ausgewertet wird erst in 0.50, aber dann gibt es schon Daten.
+- **Klein dazu, für 0.51:** Je Lauf speichert tinyops Vorlage, Version der Vorlage und den vorgeschlagenen Prompt neben dem gesendeten (eine Migration). Ausgewertet wird erst in 0.51, aber dann gibt es schon Daten.
 - **Fertig, wenn:** Du siehst im Fokus ohne Klick, was jetzt von dir gebraucht wird und wann welcher Agent fertig ist, und die Wartezeit der Agenten auf dich sinkt im Bericht.
 
 **0.49.0 – Sauber abschliessen** (dein Wunsch vom 01.12.: «wenn ein Ticket abgeschlossen ist, braucht es noch Dokumentation im Jira-Ticket, bitte für einen sauberen Abschluss aufdrängen, gerne auch selbst einen Kommentar schreiben»; nach E16)
@@ -257,7 +260,24 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 - **Schreiben auf deinen Klick** (E16): ein Kommentar ins eigene Ticket, mit Vorschau und Bestätigung, über `apicalls`; ohne Schalter bleibt «Als Ticket-Kommentar kopieren».
 - **Fertig, wenn:** Ein abgeschlossenes Ticket hat in Jira einen Kommentar mit Umsetzung, Test und MR, und tinyops hat sonst nichts am Ticket geändert.
 
-**0.50.0 – Prompts: Verlauf und Verbesserung** (dein Wunsch vom 01.12.: «prompt tracking, was war ein Prompt und was musste geändert werden»)
+**0.50.0 – Reviews ohne Projekt, Lern-Review** (dein Wunsch vom 01.12.: «Sachen reviewen, für die ich kein Repo oder Projekt habe», «Edu-Review, das Gutes bemerkt und lobt und Funktionalität hinterfragt»)
+- **Review ohne Projekt:** Im Fokus, im Agentenpanel und über Ctrl+K «Review von …»: einen Link einfügen oder einen Ordner wählen.
+  - ein MR aus einem GitLab-Projekt, das in tinyops nicht eingerichtet ist (dein Lese-Token muss es sehen),
+  - ein GitHub-PR oder ein Git-Repo per Adresse (z. B. das Repo eines Lernenden),
+  - ein Ordner auf deinem Rechner oder ein ZIP.
+  - tinyops holt den Stand nur lesend in einen eigenen Review-Ordner beim gewählten Agenten (unter `.tinyops-wt`, «Worktrees aufräumen» räumt ihn weg). Bei einem MR wie bisher Ziel-Branch und Diff, sonst der ganze Stand.
+  - **Datenklasse:** Was tinyops nicht kennt, gilt als restricted, also nur lokale Agenten. Für ein einzelnes Review kannst du das mit Haken ändern; der Haken steht im Verlauf.
+  - **Ergebnis:** bei einem GitLab-MR wie seit 0.42 als deine Entwürfe (E14, dieselben erlaubten Pfade), sonst als Bericht zum Kopieren oder als Markdown-Datei.
+- **Lern-Review** (Knopf neben «Review mit Agent», auch für Quellen ohne Projekt): eigene Vorlage, bearbeitbar wie seit 0.47, in Du-Form an Lernende.
+  - **Gut gemacht:** zwei bis drei konkrete Stellen mit Datei und Zeile, und warum das gut ist. Nicht pauschal, sondern so, dass man es wieder so macht.
+  - **Fragen zur Funktion:** Was soll der Code tun, und wo steht das? Was passiert bei leerer Eingabe, bei einem Fehler, bei vielen Daten? Welcher Test zeigt, dass es geht? Warum diese Lösung und nicht die einfachere? Der Agent führt Programm und Tests aus, wo er kann (`tinyops-check`), und fragt nach, wo Verhalten und Beschreibung auseinandergehen.
+  - **Verbessern:** höchstens fünf Punkte, die wichtigsten zuerst, als Hinweis mit Begründung statt fertiger Lösung. Der Rest kommt gesammelt in einen Satz.
+  - **Gesprächsleitfaden nur für dich:** drei bis fünf Fragen fürs Gespräch mit dem oder der Lernenden, je mit dem, was eine gute Antwort enthält. Daran siehst du, ob jemand den eigenen Code erklären kann. Er bleibt in tinyops und geht nicht nach GitLab.
+  - **Ehrlich zur KI:** Ob Code von einer KI stammt, kann niemand verlässlich erkennen. Das Lern-Review behauptet es nicht und rät nicht; es prüft Verständnis und Funktion. Muster, die oft mit KI-Code kommen (unnötige Allgemeinheit, Kommentare, die den Code nacherzählen, ungenutzte Teile), nennt es als normale Befunde.
+  - In GitLab stehen die Entwürfe mit «Gut gemacht:», «Frage:» oder «Vorschlag:» am Anfang. Keine Noten, kein Profil je Lernendem in tinyops.
+- **Fertig, wenn:** Ein MR eines Lernenden aus einem Projekt, das tinyops nicht kennt, bekommt per Link ein Lern-Review mit Lob, Fragen und Vorschlägen als Entwürfe in GitLab, und du hast den Gesprächsleitfaden; ein Ordner ohne Git lässt sich genauso reviewen, mit Bericht zum Kopieren.
+
+**0.51.0 – Prompts: Verlauf und Verbesserung** (dein Wunsch vom 01.12.: «prompt tracking, was war ein Prompt und was musste geändert werden»)
 - **Je Lauf festgehalten** (ab 0.48, lokal in der Datenbank): Vorlage und ihre Version, der Prompt, den tinyops vorgeschlagen hat, und der, den du geschickt hast; daraus der Unterschied (was du von Hand ergänzt oder gestrichen hast). Heute speichert tinyops nur den gesendeten Prompt.
 - **Was danach passierte**, je Lauf: Rückfragen des Agenten, Runden zurück ans Entwickeln und deine Notizen dazu, offene Kriterien, Review-Punkte nach Schwere, fehlgeschlagene Belege, Freigabe beim ersten Mal ja oder nein.
 - **Ansicht «Prompts»** je Vorlage: wie oft benutzt, wie oft von Hand geändert, Freigabe beim ersten Mal, Median der Runden; die Sätze, die du immer wieder ergänzt; die Fragen, die Agenten immer wieder stellen. Vergleich von Vorlagen-Versionen («seit deiner Änderung vom 03.12.: 2 statt 3 Runden»). Dasselbe im Nutzungsbericht.
@@ -266,28 +286,28 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 - Grenzen: Prompts enthalten Tickettext. Alles bleibt lokal; Belege aus Prompts gehen nur an lokale Modelle, wie bei restricted.
 - **Fertig, wenn:** Du siehst je Vorlage, was du daran nachbesserst und was es bringt, und eine vorgeschlagene Änderung lässt sich mit einem Klick übernehmen und zurücknehmen.
 
-**0.51.0 – Planen im Gespräch** (dein Wunsch vom 01.12.: «multi agent discussion in planning, 2-3 Agenten, oder mehrmals derselbe (Goose) mit verschiedenen Prompts»)
+**0.52.0 – Planen im Gespräch** (dein Wunsch vom 01.12.: «multi agent discussion in planning, 2-3 Agenten, oder mehrmals derselbe (Goose) mit verschiedenen Prompts»)
 - **Teilnehmer:** 2 bis 3, je ein Agent mit einer Rolle für das Planen, zum Beispiel Architektur, Risiken und Einwände, Testbarkeit, so einfach wie möglich. Derselbe Agent darf mehrmals mit anderer Rolle teilnehmen. Rollen sind Vorlagen wie seit 0.47, bearbeitbar; Besetzungen lassen sich speichern («Planungsrunde klein: Goose als Architekt, Goose als Skeptiker»).
 - **Ablauf:** Runde 1: jeder plant für sich, parallel, nur lesend, jeder in seinem Worktree. Runde 2: jeder liest die anderen Pläne und antwortet: einverstanden, dagegen mit Grund, fehlt noch. Optional Runde 3. Jeder bleibt in seiner Sitzung (wie «Nachricht an …» seit 0.40), behält also seinen Stand.
 - **Ergebnis für dich:** Was alle sagen, steht als gemeinsamer Plan; wo sie sich widersprechen, wird es eine Entscheidung mit den Positionen (wie die Entscheidungsfelder seit 0.36). Dann der eine Plan zur Freigabe wie bisher, und er geht ins Entwickeln.
 - **Sichtbar:** Im Agentenpanel als Gespräch mit Sprechern, in der Timeline je Teilnehmer eine Zeile.
-- **Grenzen:** höchstens 3 Teilnehmer und 3 Runden, Zeitlimit je Runde, das Kontingent steht vor dem Start dabei. Bei restricted nur lokale Agenten, wie immer. Ob die Runde etwas bringt, zeigt 0.50: Runden zurück ans Entwickeln mit und ohne Planungsrunde.
+- **Grenzen:** höchstens 3 Teilnehmer und 3 Runden, Zeitlimit je Runde, das Kontingent steht vor dem Start dabei. Bei restricted nur lokale Agenten, wie immer. Ob die Runde etwas bringt, zeigt 0.51: Runden zurück ans Entwickeln mit und ohne Planungsrunde.
 - **Fertig, wenn:** Zwei Goose-Agenten mit verschiedenen Rollen planen ein Ticket, du entscheidest die Streitpunkte, und der freigegebene Plan geht mit einem Klick ins Entwickeln.
 
-**0.52.0 – Commits einzeln** (Wunsch vom 25.11.: «der ganze Workflow muss dynamischer, aber auch durchlässiger werden»)
+**0.53.0 – Commits einzeln** (Wunsch vom 25.11.: «der ganze Workflow muss dynamischer, aber auch durchlässiger werden»)
 - **Liste je Commit** im Detail-Panel und im Lauf: Nachricht, Autor (Agent oder Mensch), Dateien mit +/−, und was der Bericht des Agenten dazu sagt.
 - **Review je Commit:** «Review mit Agent» für einen oder mehrere Commits statt für den ganzen MR; die Befunde hängen am Commit.
 - **Zeilen-Review auf eigene Tickets:** für eigene MRs seit 0.45.1 (Co-Review); hier kommt dazu: auch Branches ohne MR und die Branches deiner Agenten, und die Befunde gehen mit einem Klick zurück ans Entwickeln statt als Entwurf in GitLab.
 - **Kriterien im Auftrag wählen** (aus 0.47 verschoben): Beim Planen, Entwickeln und Nachbessern stehen alle Kriterien als Haken; nur die angehakten gehen in den Auftrag, die anderen als «nicht in dieser Runde».
 - **Fertig, wenn:** Ein Commit eines Agenten lässt sich einzeln ansehen, reviewen und mit den Befunden zurückschicken.
 
-**0.53.0 – Tests und Doku**
+**0.54.0 – Tests und Doku**
 - 13 Testdateien `test_vNN.py` gehen in Testdateien je Modul auf.
 - Das README wird ein Handbuch nach Themen statt der Abschnitte «neu in 0.x».
 - Die Hilfe in der Oberfläche verweist auf dieselben Kapitel.
 - **Fertig, wenn:** Zu jedem Modul gibt es eine Testdatei, und das README hat höchstens 15 Kapitel.
 
-**0.54.0 – Echte Anbindungen härten**
+**0.55.0 – Echte Anbindungen härten**
 - Mit dir gemeinsam:
   - BCS gegen die echte Middleware
   - M365 nur, wenn du es dann brauchst (20.11.: kein Schwerpunkt)
@@ -297,20 +317,20 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 - Fehlerbilder, die dabei auftauchen, werden zu Tests mit Fault-Injection.
 - **Fertig, wenn:** Jede Anbindung ist einmal echt gelaufen oder hat einen klaren Blocker, den die IT lösen muss.
 
-**0.55.0 – Weitere Projekte tracken**
+**0.56.0 – Weitere Projekte tracken**
 - Ein «Vorhaben» ohne Jira und GitLab: Name, Ziel, nächster Schritt, Status, Links. Optional mit einem Ordner aus Workspaces oder einem GitHub-Repo.
 - Erscheint im Fokus und in den Listen wie ein Ticket.
 - **Ohne Code-Plattform nutzbar** (19.11.): tinyops läuft auch nur mit Workspaces, Ideen und Vorhaben, etwa zu Hause ohne GitLab. Die Meldung «GitLab-Adresse fehlt» erscheint nicht mehr, wenn GitHub oder gar keine Plattform eingerichtet ist.
 - **Forgejo** als dritte Quelle neben GitLab und GitHub, sobald du eines hast. Gehört nach E7a vielleicht eher in die Privat-App.
 - **Fertig, wenn:** Ein privates GitHub-Projekt und ein Projekt ohne Repo stehen mit nächstem Schritt in den Listen.
 
-**0.56.0 – KI-Projekte aus Claude, ChatGPT, Mistral**
-- Lesezeichen «In tinyops merken»: Es übernimmt Titel und Link des offenen Chats oder Projekts als Vorhaben aus 0.55, mit Anbieter-Piktogramm.
+**0.57.0 – KI-Projekte aus Claude, ChatGPT, Mistral**
+- Lesezeichen «In tinyops merken»: Es übernimmt Titel und Link des offenen Chats oder Projekts als Vorhaben aus 0.56, mit Anbieter-Piktogramm.
 - Import der offiziellen Daten-Exporte, lokal ausgewertet: Projekt- und Chatnamen und Datum, ohne Inhalte, falls du das willst.
 - Ehrlich: Die drei Anbieter haben keine offizielle Schnittstelle, die deine Chatliste herausgibt. Mehr als Lesezeichen und Export geht nicht, ohne Regeln zu umgehen.
 - **Fertig, wenn:** Ein Claude-Projekt, ein ChatGPT-Chat und ein Mistral-Chat stehen als Vorhaben mit nächstem Schritt in tinyops.
 
-**0.57.0 – Zweiter Bereich** (nach E7, E7a, E9–E11)
+**0.58.0 – Zweiter Bereich** (nach E7, E7a, E9–E11)
 - E7: Privat und Geschäft als zwei Instanzen mit eigenem Datenordner, eigenen Secrets und eigenem Audit. Jede hat eigene Agenten, also einen eigenen Worker.
 - Ein Umschalter oben wechselt zwischen den beiden. Der Launcher startet beide.
 - **App:** seit 0.36 da (PWA, Handy über Kopplung). Hier kommt nur der Umschalter dazu: Jede Instanz koppelt ihre Geräte selbst.
@@ -419,11 +439,11 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 - **Wünsche:** vier neue (Review-Vorfilter, Sitzung fortsetzen, Git-User je Agent, Prüfliste je Ticket). Nachtrag 20.11.: Weiterführen heisst «in derselben Sitzung» (0.40). Der Review-Vorfilter wird ein Review als Entwurf in GitLab mit «Review starten» (0.43, E14). Die Prüfliste je Ticket kommt mit «Jetzt testen» in 0.42.
 - Die Versionsnummern in den Auswertungen 16.11. und 17.11. gelten vor den Verschiebungen vom 20. und 23.11. (ab 0.41 drei Versionen später).
 
-### Bewusst nicht im Plan bis 0.57
+### Bewusst nicht im Plan bis 0.58
 - Native App (iOS/Android; die Web-App seit 0.36 reicht), zentrale Datenbank, Agenten-Cluster über mehrere Rechner
 - Schreiben in GitLab ausser Review-Entwürfen (E14): kein Approve, Merge oder Abschicken eines Reviews. Confluence
 - Schreiben in Jira ausser «Tickets anlegen» (`allow_create`) und dem Abschluss-Kommentar (0.49, E16): kein Status, keine Felder
-- Neue Anbindungen ausser denen in 0.55 bis 0.57
+- Neue Anbindungen ausser denen in 0.56 bis 0.58
 
 ---
 
