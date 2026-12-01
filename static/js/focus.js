@@ -94,13 +94,17 @@ function doneBtn(e, big) {
   const ph = state.flow.phases, cur = ph[e.d.phase].label;
   return `<button class="${big ? 'big' : 'fdone'}" data-fdone="${esc(e.id)}" title="Station «${esc(cur)}» abschliessen, weiter zu «${esc(STAGE_LABEL[to] || to)}»" aria-label="Schritt erledigt">${ic('check')}${big ? '<span>Schritt erledigt</span>' : ''}</button>`;
 }
-function fRow(e) {
-  const n = e.d.next;
-  return `<div class="frow k-${esc(n.kind)} ${e.t === 'hd' ? 'hdrow' : ''}" data-fid="${esc(e.id)}">
-    ${e.t === 'hd' ? `<span class="hdprio p${Math.min(5, e.h.prio_rank)}" title="Priorität ${esc(e.h.priority || 'ohne')}"></span>` : trackHtml(e.d)}
-    <div class="fmain"><div class="fl1"><span class="fkey">${esc(eKey(e))}</span><span class="ftitle${nameOf(e.id) ? ' named' : ''}" title="${esc(eOrig(e))}">${esc(eTitle(e))}</span>${nameOf(e.id) ? `<span class="forig">${esc(eOrig(e))}</span>` : ''}</div><div class="fl2">${srcTags(e)}${metaOf(e)}</div></div>
-    <div class="fnext" title="${esc(OWNER_T[n.owner] || '')}"><span class="fown">${OWNER[n.owner] ? ic(OWNER[n.owner]) : ''}</span><div><b>${esc(n.label)}</b><small title="${esc(n.why)}">${esc(n.why)}</small></div></div>
-    <div class="fbtns">${doneBtn(e)}${e.t === 'review' ? rvBtn(e) : ''}${goBtn(e)}</div></div>`;
+// 0.48: eine Aufgabe im Stapel links: Key und Stand, dein Name (Titel aus der Quelle klein), Strecke, nächster Schritt.
+// Klick holt sie in die Mitte. Die Knöpfe stehen in der Mitte; hier bleiben sie für die Taste «a» unsichtbar im DOM.
+function fRow(e, on) {
+  const n = e.d.next, [cl, cc] = stateChip(e);
+  return `<div class="frow fcard k-${esc(n.kind)} ${e.t === 'hd' ? 'hdrow' : ''}${on ? ' on' : ''}" data-fid="${esc(e.id)}" role="button" tabindex="-1" aria-current="${on ? 'true' : 'false'}"
+    title="${on ? 'In der Mitte. Klick: Details' : 'Klick: in die Mitte holen'}">
+    <div class="fc1"><span class="fkey">${esc(eKey(e))}</span>${srcTags(e)}<span class="sp"></span>${cl ? `<span class="fstate ${cc}">${esc(cl)}</span>` : ''}</div>
+    <div class="ftitle${nameOf(e.id) ? ' named' : ''}">${esc(eTitle(e))}</div>${nameOf(e.id) || e.t !== 'card' ? `<div class="forig" title="${esc(eOrig(e))}">${esc(nameOf(e.id) ? eOrig(e) : '')}</div>` : ''}
+    ${e.t === 'hd' ? `<div class="fl2"><span class="hdprio p${Math.min(5, e.h.prio_rank)}" title="Priorität ${esc(e.h.priority || 'ohne')}"></span>${metaOf(e)}</div>` : trackHtml(e.d)}
+    <div class="fnext" title="${esc(n.why)}"><b>${esc(n.label)}</b></div>
+    <div class="fbtns" hidden>${doneBtn(e)}${e.t === 'review' ? rvBtn(e) : ''}${goBtn(e)}</div></div>`;
 }
 // 0.36: Die Fokus-Aufgabe als Arbeitsfläche: worum es geht, wann es fertig ist, Teilschritte und Agenten direkt da
 // (Wunsch: «das Fokus-Ticket ist wie ein Titel, nicht etwas, um daran zu arbeiten»)
@@ -145,42 +149,47 @@ function heroHtml(e, g) {
   if (!e) return `<section class="hero calm"><div class="hcalm"><b>Nichts wartet gerade auf dich.</b><span>Was offen ist, liegt bei der CI, bei anderen oder bei einem Agenten. Gute Zeit für eine Idee aus dem Pool oder eine Pause.</span></div>${blockBanner()}</section>`;
   const n = e.d.next, url = eUrl(e);
   const pin = g && g.pinned;
-  const lead = pin ? `Dein Fokus${n.kind === 'blocked' ? ' · blockiert' : n.kind === 'wait' ? ' · wartet' : ''}` : n.kind === 'blocked' ? `${ic('alert')} Blockiert: zuerst das` : e.t === 'review' ? `${ic('users')} Jemand wartet auf dich` : 'Jetzt dran';
+  const back = g && g.picked && g.auto ? `<button type="button" class="quiet-btn hback" data-fpick="" title="Wieder automatisch das Wichtigste zeigen">${ic('x')} Zurück zu ${esc(eKey(g.auto))}</button>` : '';
+  const lead = g && g.picked ? 'Von dir gewählt' : pin ? `Dein Fokus${n.kind === 'blocked' ? ' · blockiert' : n.kind === 'wait' ? ' · wartet' : ''}` : n.kind === 'blocked' ? `${ic('alert')} Blockiert: zuerst das` : e.t === 'review' ? `${ic('users')} Jemand wartet auf dich` : 'Jetzt dran';
   const bl = pin && g.blockers.length ? `<button class="quiet-btn fblk" data-fopen="${esc(g.blockers[0].id)}" title="${esc(g.blockers.map(b => eKey(b) + ': ' + b.d.next.label).join('\n'))}">${ic('alert')} ${g.blockers.length} Blocker anderswo</button>` : '';
   return `<section class="hero k-${esc(n.kind)}" data-fid="${esc(e.id)}">
-    <div class="hhead">${srcTags(e)}<span class="fkey">${esc(eKey(e))}</span>${url ? `<a class="htitle" href="${esc(url)}" target="_blank" rel="noopener">${esc(eTitle(e))}</a>` : `<span class="htitle">${esc(eTitle(e))}</span>`}</div>${nameOf(e.id) ? `<div class="horig">${esc(eOrig(e))}</div>` : ''}
+    <div class="hhead">${back}${srcTags(e)}<span class="fkey">${esc(eKey(e))}</span>${url ? `<a class="htitle" href="${esc(url)}" target="_blank" rel="noopener">${esc(eTitle(e))}</a>` : `<span class="htitle">${esc(eTitle(e))}</span>`}</div>${nameOf(e.id) ? `<div class="horig">${esc(eOrig(e))}</div>` : ''}
     ${e.t === 'card' && (e.c.items || []).length ? `<div class="hpics">${picLine(e.c, 26)}</div>` : e.t === 'review' ? `<div class="hpics"><span class="picn">${repoIcon(e.r.project, 26)}<span>${esc(e.r.project)}</span></span>${e.r.branch ? `<span class="picn">${branchIcon(e.r.branch, 26)}<code>${esc(short(e.r.branch, 44))}</code></span>` : ''}</div>` : ''}
     ${trackHtml(e.d, true)}
     ${pin ? timeChip(e) : ''}
     <div class="hnext"><div class="hstep"><span class="hlabel">${lead}</span><h2>${esc(n.label)}</h2><p>${esc(n.why)}</p></div>
       <div class="hbtns">${goBtn(e, 'primary big')}${rvBtn(e, 'big')}${testBtns(e, 'big')}${doneBtn(e, true)}${state.focus && e.t !== 'review' ? `<button class="big" data-fsess="${esc(e.id)}" title="Fokus-Sitzung mit Zeitbox: Ablenkungen parken, Zeit läuft auf diese Aufgabe">${ic('clock')} Fokus</button>` : ''}<button class="big" data-fopen="${esc(e.id)}">Details</button>
-        ${pin ? `<button class="quiet-btn big" data-fpin="" title="Fokus lösen: wieder automatisch das Wichtigste zeigen">${ic('x')} Fokus lösen</button>` : `<button class="quiet-btn big" data-fskip="${esc(e.id)}" title="Nicht jetzt: die nächste Aufgabe zeigen (gilt bis du den Tab schliesst)">${ic('skip')} Nicht jetzt</button>`}</div></div>${bl}
+        ${pin ? `<button class="quiet-btn big" data-fpin="" title="Fokus lösen: wieder automatisch das Wichtigste zeigen">${ic('x')} Fokus lösen</button>` : g && g.picked ? '' : `<button class="quiet-btn big" data-fskip="${esc(e.id)}" title="Nicht jetzt: die nächste Aufgabe zeigen (gilt bis du den Tab schliesst)">${ic('skip')} Nicht jetzt</button>`}</div></div>${bl}
+    ${heroRunHtml(e)}
     ${heroWork(e)}
   </section>`;
 }
-function focusGroups() {
+function focusGroups(keepHero) {
   const all = focusEntries().filter(e => !e.side);   // beobachtete und Queue-Tickets haben eigene Listen
   const act = all.filter(e => ['do', 'blocked'].includes(e.d.next.kind)).sort((a, z) => z.prio - a.prio);
   const cand = act.filter(e => !(e.t === 'card' && (e.c.idea_id || (e.d.phase === 0 && !e.c.jira_in_progress))));
   const pinned = state.flow.pinned && all.find(e => e.id === state.flow.pinned);
-  const hero = pinned || cand.find(e => !fSkip.has(e.id)) || (cand.length && fSkip.size ? (fSkip.clear(), cand[0]) : null);
-  const rest = x => !hero || x.id !== hero.id;
+  const picked = FPICK && focusEntries().find(e => e.id === FPICK);       // 0.48: links gewählt
+  if (FPICK && !picked) setPick(null);
+  const auto = pinned || cand.find(e => !fSkip.has(e.id)) || (cand.length && fSkip.size ? (fSkip.clear(), cand[0]) : null);
+  const hero = picked || auto;
+  const rest = x => keepHero || !hero || x.id !== hero.id;
   return {
-    hero, all,
+    hero, all, auto, picked: !!picked && (!auto || picked.id !== auto.id),
     mine: cand.filter(e => e.t === 'card' && rest(e)),
     hd: cand.filter(e => e.t === 'hd' && rest(e)),
     reviews: cand.filter(e => e.t === 'review' && rest(e)),
-    wait: all.filter(e => e.d.next.kind === 'wait' && rest(e)), pinned: !!pinned,
+    wait: all.filter(e => e.d.next.kind === 'wait' && rest(e)), pinned: !!pinned && !!hero && hero.id === pinned.id,
     blockers: pinned ? act.filter(e => e.d.next.kind === 'blocked' && rest(e)) : [],
-    plan: act.filter(e => !cand.includes(e)),
+    plan: act.filter(e => !cand.includes(e) && rest(e)),
     done: all.filter(e => e.d.next.kind === 'done').length,
   };
 }
-function fGroup(title, hint, list, empty, collapsed) {
+function fGroup(title, hint, list, empty, collapsed, cur) {
   if (!list.length && !empty) return '';
-  const body = list.length ? `<div class="flist">${list.map(fRow).join('')}</div>` : `<div class="flist"><div class="fempty">${esc(empty)}</div></div>`;
-  if (collapsed) return `<div class="fgroup"><details ${LS.get('fopen.' + title, false) ? 'open' : ''} data-fgrp="${esc(title)}"><summary>${esc(title)} <span class="count">${list.length}</span>${hint ? `<small>${hint}</small>` : ''}</summary>${body}</details></div>`;
-  return `<div class="fgroup"><h3>${esc(title)} <span class="count">${list.length}</span>${hint ? `<small>${hint}</small>` : ''}</h3>${body}</div>`;
+  const body = list.length ? `<div class="flist">${list.map(e => fRow(e, cur && e.id === cur)).join('')}</div>` : `<div class="flist"><div class="fempty">${esc(empty)}</div></div>`;
+  if (collapsed) return `<div class="fgroup"><details ${LS.get('fopen.' + title, false) || list.some(e => e.id === cur) ? 'open' : ''} data-fgrp="${esc(title)}"><summary>${esc(title)} <span class="count">${list.length}</span></summary>${body}</details></div>`;
+  return `<div class="fgroup"><h3 title="${esc(hint)}">${esc(title)} <span class="count">${list.length}</span></h3>${body}</div>`;
 }
 function fAlerts() {
   const out = [];
@@ -199,24 +208,27 @@ function fSources() {
 function renderFocus() {
   if (!state) return;
   const box = $('fList');
-  if (!state.flow) { box.innerHTML = fAlerts() + (state.configured ? '<div class="flist"><div class="fempty">lädt …</div></div>' : ''); $('fHero').innerHTML = ''; renderRail(); return; }
+  if (!state.flow) { box.innerHTML = fAlerts() + (state.configured ? '<div class="flist"><div class="fempty">lädt …</div></div>' : ''); $('fHero').innerHTML = ''; $('fTl').innerHTML = ''; $('fTools').innerHTML = ''; renderRail(); return; }
   const g = focusGroups();
   $('fAlerts').innerHTML = fAlerts() + fSources();
   const hk = $('hCkNew'), hkv = hk ? [hk.dataset.hck, hk.value, document.activeElement === hk] : null;      // Eingabe im Hero über das Neuzeichnen retten
   $('fHero').innerHTML = heroHtml(g.hero, g);
   if (hkv && $('hCkNew') && $('hCkNew').dataset.hck === hkv[0]) { $('hCkNew').value = hkv[1]; if (hkv[2]) $('hCkNew').focus(); }
-  const tests = g.mine.filter(e => e.d.phase === 5 && e.d.next.kind === 'do'), mine = g.mine.filter(e => !tests.includes(e));      // 0.42: Testen bleibt nicht liegen
-  box.innerHTML = fGroup('Wartet auf deinen Test', 'Details → «Jetzt testen»: Stand in IntelliJ, Prüfliste, Abnahme', tests, '')
-    + fGroup('Du bist dran', 'Blocker zuerst, dann was am weitesten ist', mine, g.hero || tests.length ? '' : 'Nichts. Alles andere wartet auf CI, andere oder Agenten.')
-    + fGroup('Andere warten auf dich', 'Reviews und dir zugeteilte MRs', g.reviews, '')
-    + fGroup(hdName(), 'Dir zugewiesen, nach Priorität und SLA', g.hd, '')
+  const s = focusGroups(true), cur = g.hero ? g.hero.id : null;      // 0.48: der Stapel zeigt alles, die Mitte ist markiert
+  const tests = s.mine.filter(e => e.d.phase === 5 && e.d.next.kind === 'do'), mine = s.mine.filter(e => !tests.includes(e));      // 0.42: Testen bleibt nicht liegen
+  const waiting = tests.length + mine.length + s.reviews.length + s.hd.length;
+  $('fStackHead').innerHTML = `<h2>Aufgaben</h2><span class="small quiet">${waiting ? `${waiting} warten auf dich` : 'nichts wartet auf dich'}</span>`;
+  box.innerHTML = fGroup('Wartet auf deinen Test', 'Details → «Jetzt testen»: Stand in IntelliJ, Prüfliste, Abnahme', tests, '', false, cur)
+    + fGroup('Du bist dran', 'Blocker zuerst, dann was am weitesten ist', mine, tests.length ? '' : 'Nichts. Alles andere wartet auf CI, andere oder Agenten.', false, cur)
+    + fGroup('Andere warten auf dich', 'Reviews und dir zugeteilte MRs', s.reviews, '', false, cur)
+    + fGroup(hdName(), 'Dir zugewiesen, nach Priorität und SLA', s.hd, '', false, cur)
     + hdQueue()
-    + fGroup('Läuft gerade', 'CI, Review, Agent: nichts zu tun, nur im Blick', g.wait, '')
-    + fGroup('Geplant und Ideen', 'noch nicht begonnen', g.plan, '', true)
-    + `<div class="fkeys"><kbd>j</kbd> <kbd>k</kbd> auswählen · <kbd>Enter</kbd> Details · <kbd>a</kbd> nächsten Schritt ausführen · <kbd>n</kbd> neue Aufgabe · <kbd>i</kbd> Idee · <kbd>Esc</kbd> schliessen${g.done ? ` · ${g.done} erledigt im Board` : ''}</div>`;
-  const rows = [...document.querySelectorAll('#viewFocus [data-fid]')];
-  if (fSel >= rows.length) fSel = rows.length - 1;
-  if (fSel >= 0 && rows[fSel]) rows[fSel].classList.add('sel');
+    + fGroup('Läuft gerade', 'CI, Review, Agent: nichts zu tun, nur im Blick', s.wait, '', false, cur)
+    + fGroup('Geplant und Ideen', 'noch nicht begonnen', s.plan, '', true, cur)
+    + `<div class="fkeys"><kbd>j</kbd> <kbd>k</kbd> Aufgabe wählen · <kbd>Enter</kbd> Details · <kbd>a</kbd> nächster Schritt · <kbd>n</kbd> neu · <kbd>i</kbd> Idee · <kbd>Ctrl K</kbd> Befehl${s.done ? ` · ${s.done} erledigt im Board` : ''}</div>`;
+  $('fTl').innerHTML = tlHtml(state.timeline, g.hero);
+  $('fTools').innerHTML = toolsHtml(g.hero);
+  fSel = [...document.querySelectorAll('#fList [data-fid]')].findIndex(r => r.classList.contains('on'));      // 0.48: j/k gehen von der Aufgabe in der Mitte aus
   renderRail();
   celebrateNew();
   if (FXID) renderFx();
@@ -271,10 +283,11 @@ function renderRail() {
         <span class="streak ${s.streak ? '' : 'off'}" title="Tage in Folge mit mindestens einem Schritt">${ic('flame')} ${s.streak ? s.streak + (s.streak === 1 ? ' Tag' : ' Tage') + ' in Folge' : 'Noch keine Serie'}</span></div>
       <div class="week" aria-label="Schritte der letzten 7 Tage">${s.week.map(w => `<i class="${w.n ? '' : 'zero'} ${w.day === today ? 'today' : ''}" style="--h:${(w.n / mx).toFixed(2)}" title="${esc(w.day)}: ${w.n} Schritt${w.n === 1 ? '' : 'e'}"></i>`).join('')}</div>
       <div class="wdays">${s.week.map(w => `<span>${wd(w.day)}</span>`).join('')}</div>
+      ${dayHtml(state.timeline)}
       ${s.recent.length ? `<ul class="recent">${s.recent.slice(0, LS.get('scoreOpen', false) ? 12 : 4).map(r => `<li><b class="xp">+${r.xp}</b><span title="${esc(eventText(r))}">${esc(eventText(r))}</span></li>`).join('')}</ul>` : ''}
       <div class="small quiet">${LS.get('scoreOpen', false) ? 'XP gibt es für erledigte Schritte, Teilschritte, Abnahmen, Reviews und Fokus-Sitzungen ab 20 min. Abschalten: Einstellungen → Fokus. Klick: weniger zeigen.' : 'Klick: mehr vom Verlauf'}</div>
     </section>`;
-  }
+  } else if (state.timeline) h += `<section class="rcard"><h3>Dein Tag</h3>${dayHtml(state.timeline)}</section>`;
   h += m365Rail();
   h += focusRail();
   h += wsRail();

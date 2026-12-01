@@ -5,6 +5,40 @@ Solange die Hauptversion 0 ist, kann sich auch bei einer minor-Version noch etwa
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [0.48.0]
+
+Dein Dashboard-Konzept vom 01.12. («Tickets links gestapelt, in der Mitte gross die Aktion, bereits offen, mit Timeline, wann macht welcher Agent was, was steht an, rechts die Toolbox und Gamification»), dazu Befehlsleiste und Aktualisieren ohne Neuladen.
+
+### Neu
+- **Fokus in drei Spalten:**
+  - **Links die Aufgaben**, gestapelt nach «Wartet auf deinen Test», «Du bist dran», «Andere warten auf dich», Helpdesk, «Läuft gerade», «Geplant». Je Karte Key, dein Name, Stand («du bist dran», «Claude arbeitet», «blockiert»), die Strecke und der nächste Schritt. Oben: wie viele auf dich warten.
+  - **Klick links holt die Aufgabe in die Mitte**, ein zweiter Klick öffnet die Details. j und k wählen links, die Mitte folgt. «Zurück zu …» holt wieder die Aufgabe, die tinyops selbst gewählt hätte.
+  - **In der Mitte die offene Aktion:** nächster Schritt mit Knöpfen wie bisher. Wartet ein Lauf auf dich, steht er hier mit «Kurz», den Review-Punkten und den Kriterien, und ein Knopf öffnet den passenden Reiter im Agentenpanel.
+  - **Timeline «Heute»** unter der Aktion: eine Zeile je Agent und eine für dich, mit Uhrzeit. Fertig, läuft (gestreift), geschätzt (gestrichelt, aus den letzten Läufen desselben Agenten in derselben Phase), wartet auf dich (orange), nicht fertig geworden (rot), dazu eine Linie für jetzt. Die gewählte Aufgabe ist hervorgehoben, ein Klick auf einen Block öffnet den Lauf. Darunter «Als Nächstes» mit Uhrzeit.
+  - **Rechts die Werkzeuge** der Aufgabe in der Mitte: Branch kopieren, In IntelliJ öffnen, Jetzt testen, Review mit Agent, Zeit starten, Fokus-Sitzung, Details, Idee, Befehl suchen. Darunter **dein Tag**: Tagesziel, Serie, Woche wie bisher, neu **Fokuszeit heute** und **wie lange fertige Agenten heute auf dich warteten** (Median, mit gestern). Die zweite Zahl soll sinken.
+- **Befehlsleiste (Ctrl+K, Mac Cmd+K):** jede Aufgabe, jeder Lauf, jede Ansicht und die Aktionen der Aufgabe in der Mitte (nächster Schritt, Details, Branch, IntelliJ, Review, Zeit, Agent zuweisen). Tippen filtert, Pfeile wählen, Enter führt aus. Auch oben als «Befehl».
+- **Aktualisieren ohne Neuladen:** Der Server meldet über `/api/events` (Server-Sent Events), wenn sich ein Lauf ändert; erst dann holt die Seite den Stand. Solange ein Agent läuft und jemand zuschaut, fragt der Server selbst dessen Stand ab. Bisher fragte die Seite dafür alle 5 s alles neu an. Bricht die Verbindung ab, gilt wieder das alte Nachfragen.
+- **Prompt-Daten je Lauf** (für den Prompt-Verlauf in 0.51): tinyops speichert beim Start, aus welcher Vorlage und welcher Fassung davon der Auftrag kam und was es vorgeschlagen hat; hast du nichts geändert, nur «=». Nur in der Datenbank von tinyops. Zu sehen ist das erst in 0.51.
+
+### Geändert
+- **Ein Klick auf eine Aufgabe im Fokus öffnet nicht mehr sofort die Details**, sondern holt sie in die Mitte. Details: zweiter Klick, Klick in die Mitte, Enter oder «Details».
+- Die Taste «a» führt den nächsten Schritt der Aufgabe in der Mitte aus.
+- Workspaces: Klick auf einen Branch, Pfad oder Ordner kopiert ihn (Bericht 0.46: tote Klicks).
+- Verlauf: Einträge zu einem Agenten-Lauf öffnen ihn beim Klick (Bericht 0.46: tote Klicks im Detail-Panel).
+
+### Behoben
+- Die Piktogramme «plus» und «suchen» fehlten; Knöpfe wie «Jira-Ticket daraus anlegen» standen ohne Symbol da.
+
+### Intern
+- Neue Module `timeline.py`, `events.py`, `prompt_log.py`, Skriptteile `dashboard.js`, `cmdbar.js`, `live.js`.
+- Datenbank: Migration 3 (`agent_runs`: `tpl`, `tpl_ver`, `prompt_default`).
+- Ein Lauf meldet eine Änderung nur, wenn sich wirklich etwas geändert hat; gleiche Werte schreibt der Speicher nicht mehr.
+
+### Grenzen
+- Die Schätzung braucht mindestens zwei fertige Läufe derselben Phase; vorher steht «arbeitet seit …». Sie ist ein Median, keine Zusage.
+- Die Timeline zeigt nur heute. Zeit, die du ohne angeheftete Aufgabe arbeitest, kennt tinyops nicht.
+- Live-Aktualisierung gibt es für Läufe der Agenten. GitLab, Jira und Helpdesk gleicht tinyops weiter im bisherigen Takt ab.
+
 ## [0.47.0]
 
 Agentenpanel neu aus der Roadmap (deine Wünsche vom 25.11.) und dein Wunsch vom 01.12.: mehr Daten im Nutzungsbericht, damit die nächsten Schritte auf Messungen stehen.

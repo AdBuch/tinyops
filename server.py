@@ -35,6 +35,7 @@ import briefing
 import m365
 import bcs
 import devices
+import events
 import qa
 import review
 import timesheet
@@ -62,7 +63,7 @@ from httpclient import Http  # noqa: F401
 from ideas import Ideas, similar  # noqa: F401
 from jira_client import JiraClient, jira_auth_header  # noqa: F401
 
-VERSION = "0.47.0"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
+VERSION = "0.48.0"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
 BASE = Path(__file__).resolve().parent
 
 
@@ -155,6 +156,8 @@ class App(SyncArea, TicketArea, AgentArea, TimeArea, FocusArea, QaArea, Workspac
         self.hd_lock = threading.Lock()
         self.ws_lock, self.ws_cache, self.ws_busy = threading.Lock(), None, False
         self.ideas = None
+        self.hub = events.Hub()             # 0.48: Live-Aktualisierung; Läufe melden Änderungen hierher
+        links.ON_RUNS = self.hub.publish
         self.apply(cfg, secrets)
         if watchdog and not os.environ.get("TINYOPS_NO_WATCHDOG"):
             threading.Thread(target=self._watchdog, name="agent-watchdog", daemon=True).start()

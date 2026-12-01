@@ -30,7 +30,7 @@ slog_u = tlog.get("usage")
 class SyncArea:
     # Aufrufe in andere Bereiche (tests/test_areas.py prüft, dass genau diese benutzt werden)
     USES = {
-        "area_agents": ("agents_view", "prompt_names"),
+        "area_agents": ("agents_view", "prompt_names", "timeline_today"),
         "area_focus": ("focus_state",),
         "area_ide": ("_repo_of",),
         "area_m365": ("_m365_fetch", "m365_state"),
@@ -642,6 +642,7 @@ class SyncArea:
             "pools": self.pools_view(data),
             "ai": self.store.ai_accounts() if self.has("ai") else [],
             "agents": agents_v,
+            "timeline": self.timeline_today(),                         # 0.48: Dashboard, wer macht wann was
             "voice": {"enabled": voice.ready(voice.cfg_of(self.cfg)), "max": int(voice.cfg_of(self.cfg).get("max_seconds") or 120)},   # 0.43
         })
         return data

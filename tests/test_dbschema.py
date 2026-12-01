@@ -28,6 +28,7 @@ SNAP = json.loads((ROOT / "tests" / "db_schema_044.json").read_text(encoding="ut
 # Was die Migrationen nach 1 dazubringen (je Migration ein Eintrag): der neueste Stand ist SNAP plus das hier
 LATER = {
     2: {"table task_names": [["key", "TEXT", 0, None, 1], ["name", "TEXT", 1, None, 0], ["ts", "REAL", 1, None, 0]]},
+    3: {"table agent_runs": SNAP["table agent_runs"] + [[c, "TEXT", 1, "''", 0] for c in ("tpl", "tpl_ver", "prompt_default")]},
 }
 NOW = dict(SNAP, **{k: v for m in LATER.values() for k, v in m.items()})
 

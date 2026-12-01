@@ -444,6 +444,9 @@ def make_handler(app, base, version, load_config):
                         if f.is_file() and f.stat().st_size < 262144:
                             return self._send(200, f.read_bytes(), ctype, extra)
                     return self._err(404, "kein Logo hinterlegt")
+                # -- 0.48: Live-Aktualisierung (Server-Sent Events): nur «etwas ist neu», Inhalte holt die Seite wie bisher
+                if method == "GET" and path == "/api/events":
+                    return self._events()
                 # -- Einstellungen: Anzeigen, Verbindung testen, Speichern
                 if path.startswith("/api/settings"):
                     return self._settings(method, path)
@@ -472,6 +475,45 @@ def make_handler(app, base, version, load_config):
             except Exception as e:  # nie den Server abstürzen lassen
                 hlog.exception("Unbehandelter Fehler bei %s %s", method, scrub(path))
                 return self._err(500, "Interner Fehler, siehe Konsole.")
+
+        def _events(self, minutes=10, tick=5.0):
+            """Hält die Verbindung höchstens `minutes` offen (der Browser verbindet sich dann neu), meldet jede Änderung als
+            «change». Läuft ein Agent, fragt der Server alle `tick` Sekunden dessen Stand ab (wie bisher die Seite alle 5 s)."""
+            hub = getattr(app, "hub", None)
+            if hub is None or not hub.join():
+                return self._err(503, "Zu viele offene Live-Verbindungen.")
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("X-Accel-Buffering", "no")
+                self.end_headers()
+                self.close_connection = True
+                seen = hub.version
+                self.wfile.write(("retry: 3000\nevent: hello\ndata: {\"v\": %d}\n\n" % seen).encode())
+                self.wfile.flush()
+                end, quiet = time.time() + minutes * 60, 0.0
+                while time.time() < end:
+                    v, topics = hub.wait(seen, tick)
+                    if v != seen:
+                        seen, quiet = v, 0.0
+                        self.wfile.write(("event: change\ndata: %s\n\n" % json.dumps({"v": v, "topics": topics})).encode())
+                    else:
+                        quiet += tick
+                        try:
+                            if app.agents and app.store.agent_runs(status="läuft", limit=1):
+                                app.agents.poll()          # Änderungen melden sich über links.ON_RUNS selbst
+                        except Exception as e:             # noqa: BLE001  der Strom darf daran nicht sterben
+                            hlog.debug("Live: Agenten abfragen: %s", scrub(e))
+                        if quiet >= 20:
+                            quiet = 0.0
+                            self.wfile.write(b": ping\n\n")
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                pass
+            finally:
+                hub.leave()
 
         def _settings(self, method, path):
             stored = _stored(app)

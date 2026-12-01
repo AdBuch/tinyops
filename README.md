@@ -449,6 +449,18 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 
 **Review-App:** Hat ein Projekt GitLab-Environments, zeigt das Panel den Link der Review-App, wenn deren Name auf den Branch-Slug endet (`review/$CI_COMMIT_REF_SLUG`) oder die letzte Bereitstellung den Branch hat. Ein GET je Projekt und Minute, nur lesend; tinyops deployt dafür nichts.
 
+## 5o. Fokus als Dashboard, Befehlsleiste, Live (neu in 0.48.0)
+
+**Drei Spalten:** Links die Aufgaben, gestapelt, zuerst was auf dich wartet. Ein Klick holt eine Aufgabe in die Mitte, ein zweiter öffnet die Details; j und k wählen. In der Mitte die offene Aktion der Aufgabe: nächster Schritt mit Knöpfen, ein wartender Lauf mit seinen Review-Punkten und Kriterien, darunter «Worum es geht» und Teilschritte. Rechts die Werkzeuge der Aufgabe und dein Tag.
+
+**Timeline «Heute»:** eine Zeile je Agent und eine für dich. Gestreift läuft, gestrichelt ist geschätzt (Median der letzten Läufe desselben Agenten in derselben Phase), orange wartet auf dich, rot wurde nicht fertig. Klick auf einen Block öffnet den Lauf. «Als Nächstes» sagt, was jetzt bei dir liegt und wann welcher Agent fertig sein dürfte.
+
+**Dein Tag:** Tagesziel, Serie, Woche, Fokuszeit heute und wie lange fertige Agenten heute auf dich warteten (Median, mit gestern). Weniger Warten heisst: die Agenten arbeiten, statt auf dich zu warten.
+
+**Befehlsleiste:** <kbd>Ctrl</kbd>+<kbd>K</kbd> (Mac <kbd>Cmd</kbd>+<kbd>K</kbd>) in jeder Ansicht. Aufgaben, Läufe, Ansichten und Aktionen der Aufgabe in der Mitte; tippen, Pfeile, Enter.
+
+**Live:** Die Seite hält `/api/events` offen und holt den Stand, sobald sich ein Lauf ändert. Nur «etwas ist neu», keine Inhalte; dieselben Zugangsregeln wie jede Abfrage.
+
 ## 5n. Agentenpanel mit Reitern, Vorlagen, Review-Punkte wählen (neu in 0.47.0)
 
 **Agentenpanel:** Oben steht, was jetzt dran ist: die Frage des Agenten, die Freigabe mit ihren Schritten oder bei einem laufenden Agenten die letzte Zeile aus dem Log. Darunter fünf Reiter: **Gespräch** (Auftrag, deine Nachrichten, Antworten, Weiterführen), **Kriterien** (je AK Stand, Belege, Prüfpunkte von Hand), **Review-Punkte** (Befunde mit Datei und Zeile), **Änderungen** («Kurz vorab», Commits, Dateien) und **Log**. Offen ist, was gerade zählt: bei einer Frage das Gespräch, bei einem Review mit Befunden die Review-Punkte, sonst die Kriterien. Schickst du etwas ab, bleibt das Gespräch offen.
@@ -865,6 +877,9 @@ Die Ideenbox fasst höchstens 25 Ideen, unbehandelte verfallen nach 30 Tagen. Si
     area_time.py         Bereich Zeit und BCS
     area_focus.py        Bereich Fokus (Schritte, Sitzung, Arbeitsfläche)
     area_qa.py           Bereich Prüfen und Nutzungsbericht
+    timeline.py          Timeline «Heute» fürs Dashboard: Läufe, deine Zeit, Schätzung, als Nächstes (0.48)
+    events.py            Live-Aktualisierung: Meldungen an /api/events (0.48)
+    prompt_log.py        je Lauf Vorlage, Fassung und vorgeschlagener Prompt (0.48)
     ux.py                Nutzung der Oberfläche: Ereignisse, Auswertung, Bericht mit Agenten-Läufen und Funktionen (0.47)
     area_workspaces.py   Bereich Workspaces, mit «Worktrees aufräumen» (0.46)
     wtclean.py           Worktrees von tinyops finden und sicher entfernen, lokal und über SSH (Skripte und Regeln)
@@ -918,7 +933,7 @@ Die Ideenbox fasst höchstens 25 Ideen, unbehandelte verfallen nach 30 Tagen. Si
     qr.py                QR-Code als SVG für die Handy-Kopplung, ohne Fremdbibliothek
     static/index.html    Oberfläche: nur HTML, mit Platzhaltern für CSS und Skript
     static/app.css       alle Stile
-    static/js/*.js       Skript je Ansicht (lists, board, agents, runpanel, time, qa, settings, focus, detail, session, workspaces …), Bausteine in core.js
+    static/js/*.js       Skript je Ansicht (lists, board, agents, runpanel, time, qa, settings, focus, dashboard, cmdbar, live, detail, session, workspaces …), Bausteine in core.js
     prompts/*.md         Prompt-Vorlagen; deine Fassung liegt im Datenordner unter prompts/ (0.47)
     tests/               Unit-Tests und Fake-GitLab/Jira: python3 -m unittest discover -s tests -v
 

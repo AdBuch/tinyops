@@ -254,11 +254,23 @@ class _SnapMixin:
         return [(r["ts"], json.loads(r["vals"])) for r in reversed(rows)]
 
 
+ON_RUNS = None      # 0.48: wird aufgerufen, wenn sich Läufe ändern (Live-Aktualisierung, events.Hub.publish)
+
+
+def _runs_changed():
+    f = ON_RUNS
+    if f:
+        try:
+            f("runs")
+        except Exception:      # noqa: BLE001  melden darf nie eine Änderung verhindern
+            pass
+
+
 class _AgentMixin:
     """Zuweisungen und Läufe von Coding-Agenten an Tickets (siehe agents.py). Der Prompt wird mitgespeichert, damit man sieht, was beauftragt wurde."""
     _COLS = ("agent", "ticket", "project_id", "branch", "title", "status", "workdir", "prompt", "note", "exit_code", "created", "started", "finished",
              "mode", "out_branch", "wt", "taken", "question", "answered", "qa", "summary", "checks", "ack", "criteria", "ak", "result",
-             "phase", "parent", "gate", "gate_note", "msteps", "mchecks", "renv", "session", "resume_of", "next_run", "ask", "reply", "fresh", "mr", "findings")
+             "phase", "parent", "gate", "gate_note", "msteps", "mchecks", "renv", "session", "resume_of", "next_run", "ask", "reply", "fresh", "mr", "findings", "tpl", "tpl_ver", "prompt_default")
 
     def agent_run_add(self, agent, ticket, project_id, branch, title):
         with self._conn(True) as c:
@@ -266,7 +278,9 @@ class _AgentMixin:
                 c.execute("delete from agent_runs where status not in ('zugewiesen','l\u00e4uft') and id in (select id from agent_runs order by id limit 500)")
             cur = c.execute("insert into agent_runs(agent, ticket, project_id, branch, title, status, created) values(?,?,?,?,?,'zugewiesen',?)",
                             (agent, ticket, project_id, branch, title, time.time()))
-            return cur.lastrowid
+            rid = cur.lastrowid
+        _runs_changed()
+        return rid
 
     def agent_run(self, rid):
         with self._conn() as c:
@@ -298,11 +312,16 @@ class _AgentMixin:
         if not kw:
             return
         with self._conn(True) as c:
+            old = c.execute("select %s from agent_runs where id=?" % ", ".join(kw), (rid,)).fetchone()
+            if old is not None and all(old[k] == v for k, v in kw.items()):
+                return                       # 0.48: nichts geändert, also auch nichts melden (sonst holt die Seite dauernd neu)
             c.execute("update agent_runs set %s where id=?" % ", ".join("%s=?" % k for k in kw), list(kw.values()) + [rid])
+        _runs_changed()
 
     def agent_run_delete(self, rid):
         with self._conn(True) as c:
             c.execute("delete from agent_runs where id=?", (rid,))
+        _runs_changed()
 
     def agent_run_drop_ticket(self, ticket):
         with self._conn(True) as c:

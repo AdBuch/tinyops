@@ -78,10 +78,9 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 
 ## 0.20.0
 
-- [ ] `r20-01` Idee festhalten, im Board öffnen, «Mit dem lokalen Modell bewerten» → Empfehlung, Kategorie, Nutzen, Aufwand; bei einer ähnlichen Idee erscheint «Ähnlich»
+- [ ] `r20-01` Idee festhalten, im Board öffnen, «Mit dem lokalen Modell bewerten» → Empfehlung, Kategorie, Nutzen, Aufwand; bei einer ähnlichen Idee erscheint «Ähnlich»; dann «Ticket daraus» → «Entwurf mit KI» → Text vom Modell, die Idee ist die Quelle (seit 0.48 mit `r20-04`)
 - [ ] `r20-02` «Selbst bewerten» und speichern → Bewertung «von dir», auch ohne Modell [auto: test_v20.Ideas]
 - [ ] `r20-03` «Ticket daraus» → Entwurf mit Story, Akzeptanzkriterien, Risiken, Tests, Abhängigkeiten [auto: test_v20.Ideas]
-- [ ] `r20-04` «Entwurf mit KI» im selben Dialog → Text vom Modell, die Idee ist die Quelle
 - [ ] `r20-05` «Als tiny-Ticket» mit Kategorie → LOC-Aufgabe in «Geplant», Akzeptanzkriterien als Teilschritte, Idee erledigt [auto: test_v20.Ideas]
 - [ ] `r20-06` Mit `allow_create`: «In Jira anlegen» aus einer Idee → Jira-Ticket, Teilschritte am Ticket, Verlauf «Ticket aus Idee» [auto: test_v20.JiraFromIdea]
 - [ ] `r20-09` Danach «Getestet» → Abnahme zeigt den SHA des Worktrees [auto: test_v20.Ide]
@@ -102,6 +101,17 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-03` Launcher für dein System herunterladen und starten (ohne bestehende Installation) → lädt nach `~/.local/share/tinyops/app` bzw. `%LOCALAPPDATA%\tinyops\app`, Browser geht auf; unter Windows auch Doppelklick auf `start.cmd`, SmartScreen mit «Weitere Informationen → Trotzdem ausführen» übergehen (früher `r21-06`)
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
+
+## 0.48.0
+
+Fokus als Dashboard, Befehlsleiste, Aktualisieren ohne Neuladen. Damit es unter 60 Punkten von Hand bleibt: `r35-03` (Spielstand abschalten) geht in `r48-01` auf, `r24-08` in `r23-07`, `r20-04` in `r20-01`.
+
+- [ ] `r48-01` Einen Vormittag mit dem neuen Fokus arbeiten: links die Aufgaben, die Mitte zeigt die gewählte mit nächstem Schritt; links eine andere anklicken → sie steht in der Mitte, «Zurück zu …» holt die automatische; ein zweiter Klick öffnet die Details; ein fertiger Review-Lauf zeigt seine Punkte in der Mitte, «Review-Punkte wählen» öffnet den Reiter; rechts «Branch kopieren» und «In IntelliJ öffnen» tun es; unter «Heute» stehen deine Agenten mit Uhrzeit, was läuft, ist geschätzt bis …, was auf dich wartet, ist orange; «Dein Tag» zeigt Fokuszeit und «Agenten warteten auf dich»; Einstellungen → Fokus → Spielstand aus → keine Punkte-Karte, «Dein Tag» bleibt
+- [ ] `r48-02` Ctrl+K (Mac: Cmd+K) in jeder Ansicht → Befehlsleiste; «101» tippen → die Aufgabe, Enter holt sie in die Mitte; «review» → «Review mit Agent» der Aufgabe in der Mitte; «zeit» → Ansicht Zeit; Esc schliesst
+- [ ] `r48-03` Agent starten und die Seite offen lassen, ohne zu klicken → die Aufgabe springt bei Ende oder Frage innert Sekunden um (ohne Neu laden); im Netzwerk-Tab des Browsers läuft `/api/events` offen und `/api/overview` nur noch bei einer Änderung
+- [ ] `r48-04` Timeline: Zeilen je Agent, Schätzung aus den letzten Läufen, zu lang ohne Schätzung, was auf dich wartet, als Nächstes, Wartezeit heute und gestern [auto: test_v48.Timeline]
+- [ ] `r48-05` Live: Meldung nur bei echter Änderung, höchstens 8 Verbindungen, `/api/events` meldet eine neue Zuweisung [auto: test_v48.Live]
+- [ ] `r48-06` Je Lauf Vorlage, ihre Fassung und der vorgeschlagene Prompt; «=» wenn unverändert; alte oder fremde Vorschläge zählen nicht [auto: test_v48.PromptLog]
 
 ## 0.47.0
 
@@ -228,7 +238,6 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 ## 0.35.0
 
 - [ ] `r35-02` Board: ein tiny-Ticket aus seiner einzigen Kategorie nehmen → Frage «zurück in den Ideenpool?» → ja: es steht bei den Ideen, nein: nichts ändert sich
-- [ ] `r35-03` Einstellungen → Fokus → «Spielstand im Fokus zeigen» aus, speichern → im Fokus keine Punkte-Karte, beim Abhaken und Sitzungsende keine XP; wieder an → alles wie vorher
 - [ ] `r35-04` Workspaces → «Fetch» bei einem Repo ohne Zugriff → eine kurze Meldung mit dem nächsten Schritt statt der rohen git-Ausgabe [auto: test_v35.FetchHint]
 - [ ] `r35-05` Prüfen → Klick auf den Text eines Punkts → Notizfeld; Klick auf einen Befehl im Text → kopiert [auto: test_ui.QaSession]
 - [ ] `r35-06` tinyops neu starten, während das Panel offen ist → oben «Keine Verbindung … Neuer Versuch in …», danach verschwindet der Hinweis von selbst [auto: test_ui.Offline]
@@ -353,7 +362,6 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 - [ ] `r24-05` Einstellungen → Helpdesk: Vorschlag unter «Queue» anklicken → Abfrage steht im Feld; «Verbindung testen» zeigt die Schritte «Queue» und «Ich beobachte»
 - [ ] `r24-06` Fokus-Sitzung starten, «Klein machen» → breite Leiste mit Aufgabe, Restzeit und Fortschritt; sie bleibt in Board, Zeit und Einstellungen sichtbar [auto: test_ui.FocusSession]
 - [ ] `r24-07` Klick auf die Leiste → Fokus-Modus öffnet sich wieder [auto: test_ui.FocusSession]
-- [ ] `r24-08` Während eines festen Blocks ohne Sitzung → Leiste «Jetzt wäre: …-Block bis …» mit «Block starten»
 - [ ] `r24-09` Details offen, neben das Panel ins Leere klicken → Panel schliesst sich [auto: test_ui.Detail]
 
 ## 0.23.0
@@ -363,7 +371,7 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 - [ ] `r23-03` Queue-JQL eintragen, speichern → «Queue …» zeigt neue Tickets fett; «Alle gesehen» → nichts mehr fett, nach dem nächsten Abgleich nur wirklich neue [auto: test_v23.AppFocus]
 - [ ] `r23-05` Einstellungen → Fokusbereiche: bei Berufsbildung einen Block für jetzt eintragen, speichern → über dem Fokus erscheint das Band «Berufsbildung-Block bis …» [auto: test_v23.Plan]
 - [ ] `r23-06` Seitenleiste «Fokuszeit diese Woche» → Berufsbildung mit Ziel, Strich «Soll bis jetzt» und «… h hinter Plan» [auto: test_v23.Plan]
-- [ ] `r23-07` «Berufsbildung-Block starten» → Tätigkeit «Betreuung Lernende», 25 min → Vollbild mit Uhr, Aufgabe und Tätigkeit; die Tasten j/k/i tun nichts; Tätigkeit wechseln, dann «Klein machen» (oder Esc) → die Uhr läuft in der Kopfzeile weiter, Klick darauf öffnet das Vollbild wieder
+- [ ] `r23-07` Während eines Berufsbildung-Blocks ohne Sitzung zeigt die Leiste «Jetzt wäre: …-Block bis …» → «Block starten» → Tätigkeit «Betreuung Lernende», 25 min → Vollbild mit Uhr, Aufgabe und Tätigkeit; die Tasten j/k/i tun nichts; Tätigkeit wechseln, dann «Klein machen» (oder Esc) → die Uhr läuft in der Kopfzeile weiter, Klick darauf öffnet das Vollbild wieder (seit 0.48 mit `r24-08`)
 - [ ] `r23-08` Im Fokus-Modus einen Gedanken eintippen, Enter → «Geparkt in der Ideenbox», das Feld ist leer und behält den Cursor [auto: test_ui.FocusSession]
 - [ ] `r23-10` «Erledigt» nach mehr als 20 Minuten → Meldung mit +15 XP; Tab «Zeit» → der Entwurf für Berufsbildung nennt die Tätigkeiten im Text [auto: test_v23.AppFocus]
 - [ ] `r23-11` Fokusbereiche: Ziele über 100 % oder einen Block wie «Mo 9-10» speichern → verständliche Fehlermeldung am Feld [auto: test_v23.Config]

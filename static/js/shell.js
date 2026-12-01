@@ -26,7 +26,8 @@ function audRows(rows, short) {
   return rows.map(r => {
     const det = audDetail(r.detail || {});
     const by = r.actor && r.actor !== 'du' ? `<span class="by">${esc(r.actor)}</span>` : '';
-    return `<li class="${r.ok ? '' : 'fail'}"><time datetime="${new Date(r.ts * 1000).toISOString()}" title="#${r.id} · ${esc(r.hash.slice(0, 12))}">${audWhen(r.ts, short)}</time><div class="what"><b>${esc(r.label)}</b>${short ? '' : `<span class="tg">${esc(r.target)}</span>`}${by}</div>${det ? `<div class="det">${det}</div>` : ''}</li>`;
+    const run = r.detail && Number.isInteger(r.detail.run) ? r.detail.run : null;      // 0.48: Einträge zu einem Lauf öffnen ihn (Bericht: tote Klicks im Verlauf)
+    return `<li class="${r.ok ? '' : 'fail'}${run ? ' hasrun' : ''}"${run ? ` data-arun="${run}" title="Lauf ${run} öffnen"` : ''}><time datetime="${new Date(r.ts * 1000).toISOString()}" title="#${r.id} · ${esc(r.hash.slice(0, 12))}">${audWhen(r.ts, short)}</time><div class="what"><b>${esc(r.label)}</b>${short ? '' : `<span class="tg">${esc(r.target)}</span>`}${by}</div>${det ? `<div class="det">${det}</div>` : ''}</li>`;
   }).join('');
 }
 function setLogView(v) {

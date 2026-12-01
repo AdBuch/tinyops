@@ -181,6 +181,8 @@ document.addEventListener('click', async ev => {
   const fe = t.closest('[data-wsfetch]');
   if (fe) { ev.preventDefault(); const r = WS.repos[+fe.dataset.wsfetch]; fe.disabled = true; fe.textContent = 'Hole …';
     try { WS = await post('/api/workspaces/fetch', { path: r.path }); toast(`${r.name}: abgeholt`); } catch (e) { toast(e.message); } renderWs(); return; }
+  const cd = t.closest('.wsbr code, .wsplain code');       // 0.48: Branch, Pfad und Ordner kopieren beim Klick (Bericht 0.46: tote Klicks in Workspaces)
+  if (cd) { await copyText(cd.title || cd.textContent.trim(), 'Kopiert'); return; }
   if (t.closest('select')) ev.stopPropagation();
 });
 document.addEventListener('change', ev => {

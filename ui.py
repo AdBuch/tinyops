@@ -7,7 +7,7 @@ Reihenfolge: Bausteine zuerst, «boot» als letztes. Eine neue Datei in static/j
 from pathlib import Path
 
 PARTS = ("core", "help", "lists", "board", "agents", "runpanel", "time", "qa", "shell", "settings", "update", "pair",
-         "focus", "detail", "test", "review", "voice", "branch", "session", "workspaces", "worktrees", "ux", "boot")
+         "focus", "dashboard", "cmdbar", "live", "detail", "test", "review", "voice", "branch", "session", "workspaces", "worktrees", "ux", "boot")
 CSS_MARK, JS_MARK = "<!-- tinyops:css -->", "<!-- tinyops:js -->"
 
 

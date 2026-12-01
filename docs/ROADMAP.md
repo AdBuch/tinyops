@@ -62,7 +62,7 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 | **0.45.0/0.45.1** ✓ | Einstellungen und Datenbank: Datenbank mit Version und nummerierten Migrationen (`dbschema.py`), Zahlenfelder nach Schema, veraltete Einstellungen fallen weg, `settings.py` 1'630 → 600 Zeilen (geliefert 2026-11-25). 0.45.1: Co-Review deiner eigenen MRs (auch Draft) von einem Agenten, der nicht mitgebaut hat (Wunsch vom 27.11.) | Refactoring + Wunsch | – |
 | **0.46.0** ✓ | Aufräumen und Zugang: Worktrees aufräumen, lokal und auf den Agenten-Rechnern; Zugriff von aussen (Handy) in den Einstellungen, nur mit Zugangsschlüssel; Review-Start ohne Ordner bietet Klonen an; dazu eigene Namen für Aufgaben (Wunsch vom 30.11.) (geliefert 2026-11-30) | Wünsche + Korrekturen | – |
 | **0.47.0** ✓ | Agentenpanel neu: oben «Jetzt», darunter Gespräch, Kriterien, Review-Punkte, Änderungen und Log als Reiter; Log lesbar mit Suche; Review-Punkte für eine Runde wählen; Vorlagen je Phase bearbeiten; Rückmeldung auf jeden Klick; mehr Daten im Nutzungsbericht (geliefert 2026-12-01). Nicht gemacht: Kriterien schon im Auftrag wählen (jetzt 0.53) | Wunsch (Redesign, Teil 1) | – |
-| 0.48.0 | Dashboard (Redesign, Teil 2): Fokus in drei Spalten, Aufgaben links gestapelt, in der Mitte die offene Aktion mit Timeline (wer macht wann was, was steht an), rechts Werkzeuge und Tagesstand; dazu Befehlsleiste (Ctrl+K) und Aktualisieren ohne Neuladen. Klein dazu: je Lauf Vorlage und vorgeschlagenen Prompt festhalten (Daten für 0.51) | Wunsch | – |
+| **0.48.0** ✓ | (geliefert 2026-12-01) Dashboard (Redesign, Teil 2): Fokus in drei Spalten, Aufgaben links gestapelt, in der Mitte die offene Aktion mit Timeline (wer macht wann was, was steht an), rechts Werkzeuge und Tagesstand; dazu Befehlsleiste (Ctrl+K) und Aktualisieren ohne Neuladen. Klein dazu: je Lauf Vorlage und vorgeschlagenen Prompt festhalten (Daten für 0.51) | Wunsch | – |
 | 0.49.0 | Sauber abschliessen: beim Abschluss den Jira-Kommentar aus Lauf, MR und Prüfliste vorschlagen und auf deinen Klick schreiben | Wunsch | E16 |
 | 0.50.0 | Reviews ohne Projekt und Lern-Review: Review per Link auf einen MR, PR oder ein Repo, das in tinyops nicht eingerichtet ist, oder auf einen Ordner; «Lern-Review» für Lernende mit «Gut gemacht», Verständnisfragen und wenigen Vorschlägen, dazu ein Gesprächsleitfaden für dich | Wunsch | – |
 | 0.51.0 | Prompts: Verlauf und Verbesserung. Je Vorlage: was du von Hand geändert hast, was der Agent nachfragte, wie oft es zurück ans Entwickeln ging; Vorlagen mit Versionen; Verbesserungen als Vorschlag zum Übernehmen | Wunsch | – |
@@ -244,7 +244,7 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 - Aus dem Bericht: 10 Wutklicks und 2.8 s Zögern im Agentenfenster; 35 tote Klicks auf den Hintergrund im Fokus.
 - **Fertig, wenn:** Du findest in einem fertigen Lauf ohne Suchen, was der Agent gesagt hat, welche Kriterien offen sind und welche Review-Punkte noch fehlen.
 
-**0.48.0 – Dashboard** (dein Konzept vom 01.12., zweiter Teil des Redesigns; Entwurf als Design-Artefakt «tinyops Dashboard 0.48»)
+**0.48.0 – Dashboard** ✓ (geliefert 2026-12-01 wie unten, mit zwei Abweichungen: Ein Klick links holt die Aufgabe in die Mitte statt die Details zu öffnen, erst der zweite öffnet sie; die Live-Meldungen gibt es für Läufe der Agenten, GitLab, Jira und Helpdesk bleiben im bisherigen Takt. Dein Konzept vom 01.12., zweiter Teil des Redesigns; Entwurf als Design-Artefakt «tinyops Dashboard 0.48»)
 - **Drei Spalten im Fokus:** links die Aufgaben gestapelt, zuerst was auf dich wartet, je mit deinem Namen, Stand und den vier Phasen als Balken; in der Mitte gross die eine Aktion der gewählten Aufgabe, schon offen (Review-Punkte wählen, Freigabe, Frage beantworten, Abschluss); rechts die Werkzeuge der Aufgabe (Branch, IntelliJ, Jetzt testen, Zeit buchen, Agent fragen, Idee) und dein Tag (Tagesziel, Serie, Fokuszeit).
 - **Timeline «Heute»:** eine Zeile je Agent und eine für dich; was gelaufen ist, was läuft, was geplant oder geschätzt ist (aus den letzten Läufen), dazu eine Linie für jetzt. Die gewählte Aufgabe ist hervorgehoben. Darunter «Als Nächstes» mit Uhrzeit.
 - **Neue Kennzahl:** wie lange fertige Läufe auf dich warten (Median heute und gestern), aus den Daten von 0.47. Sie soll sinken.
@@ -351,8 +351,8 @@ Dafür kamen zwei Releases dazu (0.42 und 0.43). Alles ab «Einstellungen und Da
 
 | Wann | Empfehlung | Warum |
 |---|---|---|
-| 0.48 | Zeilen veralteter Repos in Workspaces klickbar machen (aufklappen, «Abholen» anbieten) oder sichtbar als nur Information zeigen. | Etwa 24 tote Klicks. |
-| 0.48 | Werte im Detail-Panel (Branch, MR, Ticket) mit einem Klick kopieren oder öffnen; im Dashboard gehören sie in die Werkzeuge rechts. | Tote Klicks auf Text im Detail-Panel. |
+| 0.48 ✓ teils | Zeilen veralteter Repos in Workspaces klickbar machen (aufklappen, «Abholen» anbieten) oder sichtbar als nur Information zeigen. Gemacht: Klick auf Branch, Pfad oder Ordner kopiert ihn. | Etwa 24 tote Klicks. |
+| 0.48 ✓ | Werte im Detail-Panel (Branch, MR, Ticket) mit einem Klick kopieren oder öffnen; im Dashboard gehören sie in die Werkzeuge rechts. Gemacht: Werkzeuge rechts, Verlaufseinträge öffnen ihren Lauf. | Tote Klicks auf Text im Detail-Panel. |
 | 0.48 | Mit den Daten aus 0.47 prüfen: Wo wird lange hingesehen und nicht geklickt, und wie lange warten fertige Läufe auf dich? Daran misst sich das Dashboard. | Bisher fehlten diese Messungen. |
 
 ### Auswertung 25.11.: Prüf- und Nutzungsbericht 0.44.1

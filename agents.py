@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 
 import briefing
+import prompt_log
 import review_findings
 import secretscan
 import secretstore as store
@@ -354,7 +355,9 @@ class Service(ConversationMixin):
         if KINDS[a["kind"]].get("local") and not a.get("cloud", True) and looks_cloud(a.get("model", "")):
             hints.append("Das Modell «%s» sieht nach einem Cloud-Modell aus, der Agent ist aber als lokal eingetragen. Stimmt das nicht, unter "
                          "Einstellungen → Agenten «sendet Daten an einen Cloud-Anbieter» anhaken." % a.get("model"))
-        return {"prompt": self.default_prompt(title, key, p.get("name", ""), branch, url, mode, p.get("cloud_paths") or [], template, extra, agent=a), "workdir": wd,
+        prompt = self.default_prompt(title, key, p.get("name", ""), branch, url, mode, p.get("cloud_paths") or [], template, extra, agent=a)
+        prompt_log.remember(self, aid, ticket, template, prompt)        # 0.48: Vorschlag merken, beim Start an den Lauf
+        return {"prompt": prompt, "workdir": wd,
                 "hints": hints, "model": a.get("model", ""),
                 "where": "lokal auf diesem Rechner" if conn is None else "%s (%s)" % (conn["name"], ("%s@%s" % (conn["user"], conn["host"])) if conn["user"] else conn["host"]),
                 "cloud": bool(a.get("cloud", True)), "provider": KINDS[a["kind"]]["provider"], "kind": KINDS[a["kind"]]["label"],
@@ -460,6 +463,7 @@ class Service(ConversationMixin):
             prompt = str(prompt or "").replace("\r\n", "\n").strip()
             if not prompt or len(prompt) > MAX_PROMPT or "\0" in prompt:
                 raise AgentError("Der Prompt fehlt oder ist länger als %d Zeichen." % MAX_PROMPT)
+            prompt_log.apply(self, r, prompt)
             wd = self.workdir(a, pid)
             mode = self.mode(a, pid) if not resume else (resume.get("mode") or "shared")
             if mode == "shared" and not resume:

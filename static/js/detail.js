@@ -203,7 +203,11 @@ document.addEventListener('click', async ev => {
 
   const row = t.closest('#viewFocus .frow, #viewFocus .hero');
   if (!row && FXID && !t.closest('#fx, header, #fbar, dialog, #fmode, a, button, input, select, textarea, summary, label, [data-fopen], .rcard, .bcard[data-bid], .slot[data-skey]')) { closeFx(); return; }   // 0.30: Klick auf eine Board-Karte öffnet, statt sofort wieder zu schliessen
-  if (row && !t.closest('a, button, select, input, textarea, .hwork')) { fSel = [...document.querySelectorAll('#viewFocus [data-fid]')].indexOf(row); openFx(row.dataset.fid); }
+  if (row && !t.closest('a, button, select, input, textarea, .hwork, .hrun')) {
+    // 0.48: Klick links holt die Aufgabe in die Mitte; ein zweiter Klick (oder ein Klick in der Mitte) öffnet die Details
+    if (row.classList.contains('frow') && !row.classList.contains('on')) { fSel = [...document.querySelectorAll('#fList [data-fid]')].indexOf(row); setPick(row.dataset.fid); if (FXID) openFx(row.dataset.fid); renderFocus(); return; }
+    openFx(row.dataset.fid);
+  }
 });
 document.addEventListener('change', ev => { const c = ev.target.closest && ev.target.closest('[data-fck]'); if (c) fCheck(+c.dataset.fck, c.checked, c); });
 document.addEventListener('keydown', ev => {
@@ -212,12 +216,16 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && FXID && !document.querySelector('dialog[open]')) { closeFx(); return; }
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || ev.ctrlKey || ev.metaKey || ev.altKey || document.querySelector('dialog[open]')) return;
   if (view !== 'focus') return;
-  const rows = [...document.querySelectorAll('#viewFocus [data-fid]')];
-  const sel = i => { fSel = Math.max(0, Math.min(rows.length - 1, i)); rows.forEach((r, k) => r.classList.toggle('sel', k === fSel)); rows[fSel] && rows[fSel].scrollIntoView({ block: 'nearest' }); if (FXID && rows[fSel]) openFx(rows[fSel].dataset.fid); };
+  const rows = [...document.querySelectorAll('#fList [data-fid]')];
+  const sel = i => {        // 0.48: j/k wählt links und holt die Aufgabe in die Mitte
+    fSel = Math.max(0, Math.min(rows.length - 1, i)); if (!rows[fSel]) return;
+    setPick(rows[fSel].dataset.fid); if (FXID) openFx(rows[fSel].dataset.fid); renderFocus();
+    const r = document.querySelectorAll('#fList [data-fid]')[fSel]; r && r.scrollIntoView({ block: 'nearest' });
+  };
   if (ev.key === 'j' || ev.key === 'ArrowDown') { ev.preventDefault(); sel(fSel + 1); }
   else if (ev.key === 'k' || ev.key === 'ArrowUp') { ev.preventDefault(); sel(fSel - 1); }
-  else if (ev.key === 'Enter' && rows[Math.max(0, fSel)]) { ev.preventDefault(); openFx(rows[Math.max(0, fSel)].dataset.fid); }
-  else if (ev.key === 'a') { const r = rows[Math.max(0, fSel)]; const e = r && fEntry(r.dataset.fid); if (e) { ev.preventDefault(); doNext(e, r.querySelector('[data-fgo]') || r); } }
+  else if (ev.key === 'Enter') { const h = fSel >= 0 && rows[fSel] ? rows[fSel].dataset.fid : (focusGroups().hero || {}).id; if (h) { ev.preventDefault(); openFx(h); } }
+  else if (ev.key === 'a') { const h = $('fHero').querySelector('[data-fid]'), e = h && fEntry(h.dataset.fid); if (e) { ev.preventDefault(); doNext(e, h.querySelector('[data-fgo]') || h); } }
   else if (ev.key === 'n') { ev.preventDefault(); $('fAdd').focus(); }
 });
 

@@ -8,8 +8,9 @@ if (!location.hash || location.hash === '#focus') setTimeout(() => setView('focu
 $('fRailUsage').appendChild($('usageBox'));
 load();
 setInterval(() => { if (!(state && state.sync && state.sync.running)) load(); }, 300000);   // der Server gleicht ohnehin nur alle cache_seconds ab
-setInterval(() => {   // laufende Agenten: Stand nachfragen, aber keine offene Auswahl wegrendern
+setInterval(() => {   // laufende Agenten: Stand nachfragen, aber keine offene Auswahl wegrendern. Seit 0.48 nur ohne Live-Verbindung.
   const ae = document.activeElement;
-  if (state && state.agents && state.agents.runs.some(r => r.active) && !$('agDlg').open && !(ae && ae.dataset && ae.dataset.aassign)) load();
+  if (!LIVE && state && state.agents && state.agents.runs.some(r => r.active) && !$('agDlg').open && !(ae && ae.dataset && ae.dataset.aassign)) load();
 }, 5000);
+liveStart();
 checkUpdate(false); setInterval(() => checkUpdate(false), 6 * 3600 * 1000);   // 0.40: neue Version?

@@ -23,6 +23,7 @@
   <span id="ver" class="quiet small" title="tinyops-Version"></span>
   <button id="voiceBtn" class="quiet-btn" title="Sprachbefehl an einen Agenten (Taste v), z. B. «DLP-123 an Qwen zum Entwickeln»" hidden></button>
   <button id="ideaBtn" class="idea-btn" title="Idee festhalten (Taste i)" hidden>+ Idee</button>
+  <button id="cmdBtn" class="quiet-btn" data-cmd="1" title="Befehl suchen: Aufgaben, Läufe, Ansichten, Aktionen (Ctrl+K)">Befehl <kbd>Ctrl K</kbd></button>
   <button id="logBtn" class="quiet-btn">Log</button>
   <button id="refresh" title="GitLab, Jira und Sonar jetzt abgleichen">Neu laden</button>
 </header>
@@ -31,13 +32,17 @@
 <div id="updBanner" hidden></div>
 <div id="updAvail" hidden></div>
 <div id="viewFocus">
+  <aside id="fStack" aria-label="Aufgaben">
+    <div id="fStackHead" class="fstackh"><h2>Aufgaben</h2></div>
+    <div class="fadd"><input id="fAdd" type="text" maxlength="200" autocomplete="off" placeholder="Neue Aufgabe, Idee oder DLP-123 … (n)" aria-label="Neue Aufgabe"><button id="fAddBtn" title="Festhalten (Enter)">Hinzufügen</button></div>
+    <div id="fList"></div>
+  </aside>
   <section id="fMain">
     <div id="fAlerts"></div>
     <div id="fHero"></div>
-    <div class="fadd"><input id="fAdd" type="text" maxlength="200" autocomplete="off" placeholder="Neue Aufgabe, Idee oder Jira-Key (DLP-123) festhalten … (n)" aria-label="Neue Aufgabe"><button id="fAddBtn">Hinzufügen</button></div>
-    <div id="fList"></div>
+    <div id="fTl"></div>
   </section>
-  <aside id="fRail"><div id="fRailCards"></div><div id="fRailUsage"></div></aside>
+  <aside id="fRail"><div id="fTools"></div><div id="fRailCards"></div><div id="fRailUsage"></div></aside>
 </div>
 <aside id="fx" hidden aria-label="Details"></aside>
 <dialog id="fsDlg" style="width:min(560px,94vw)"><div id="fsBody"></div></dialog>
@@ -95,6 +100,7 @@
 <dialog id="wsDlg" style="width:min(560px,94vw)"><div id="wsDlgBody"></div></dialog>
 <dialog id="brDlg" style="width:min(640px,94vw)"><div id="brDlgBody"></div></dialog>
 <dialog id="wtDlg" style="width:min(760px,94vw)"><div id="wtDlgBody"></div></dialog>
+<dialog id="cmdDlg" class="cmddlg" aria-label="Befehl suchen"><input id="cmdQ" type="search" autocomplete="off" spellcheck="false" placeholder="Aufgabe, Lauf, Ansicht oder Aktion …" role="combobox" aria-controls="cmdList" aria-expanded="true" aria-label="Befehl suchen"><ul id="cmdList" role="listbox"></ul></dialog>
 <dialog id="tplDlg" style="width:min(900px,96vw)"><div id="tplDlgBody"></div></dialog>
 
 <nav id="bottomnav" aria-label="Hauptmenü">

@@ -12,6 +12,8 @@ import github
 import review
 import review_findings as rfind
 import reviewenv
+import timeline
+import timesheet
 import tlog
 import workspaces
 from common import HttpStatus, UserError, extract_keys, render
@@ -25,6 +27,18 @@ class AgentArea:
     USES = {"area_ide": ("run_checkout", "run_env", "run_try"), "area_tickets": ("ticket_brief",), "area_workspaces": ("_ws_hosts", "_ws_projects")}
 
     # -- Coding-Agenten an Tickets
+    def timeline_today(self, now=None):
+        """0.48: Timeline «Heute» fürs Dashboard: Läufe der Agenten, deine Zeit, was auf dich wartet, was als Nächstes kommt."""
+        try:
+            now = now or time.time()
+            runs = self.store.agent_runs(limit=400)
+            names = {a["id"]: a["name"] for a in (self.agents.agent_list() if self.agents else [])}
+            segs = self.timebook.segments(timesheet.today(now), now=now, idle=self.tc["idle_minutes"])
+            return timeline.build(runs, segs, names, now, order=list(names))
+        except Exception as e:      # eine Ansicht; sie darf die Übersicht nie verhindern
+            log.warning("Timeline: %s", scrub(e))
+            return None
+
     def agents_view(self):
         """Agenten und Läufe für die Oberfläche. Der Stand der laufenden Läufe wird im Hintergrund abgefragt (SSH kann dauern)."""
         v = self.agents.view()

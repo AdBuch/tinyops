@@ -116,10 +116,16 @@ def _m2_task_names(c):
     c.execute("create table if not exists task_names(key text primary key, name text not null, ts real not null)")
 
 
+def _m3_prompt_log(c):
+    """0.48: je Lauf die Vorlage, ihre Fassung und der Prompt, den tinyops vorgeschlagen hat (für den Prompt-Verlauf in 0.51)."""
+    _add_columns(c, "agent_runs", ("tpl", "tpl_ver", "prompt_default"))
+
+
 # (Nummer, was sie tut, Funktion). Nur anhängen, nie ändern.
 MIGRATIONS = (
     (1, "Stand 0.44: alle Tabellen an einer Stelle, fehlende Spalten älterer Versionen", _m1_baseline),
     (2, "0.46: eigene Namen für Aufgaben", _m2_task_names),
+    (3, "0.48: Vorlage und vorgeschlagener Prompt je Lauf", _m3_prompt_log),
 )
 LATEST = MIGRATIONS[-1][0]
 

@@ -185,10 +185,13 @@ class Detail(UiCase):
         pg = self.pg
         pg.wait_for_selector("#viewFocus [data-fid]")
         pg.locator("body").click(position={"x": 5, "y": 300})
+        on = "[...document.querySelectorAll('#fList [data-fid]')].findIndex(r => r.classList.contains('on'))"
+        i0 = pg.evaluate(on)
         pg.keyboard.press("j")
         pg.keyboard.press("j")
         pg.keyboard.press("k")
-        self.assertEqual(pg.evaluate("[...document.querySelectorAll('#viewFocus [data-fid]')].findIndex(r => r.classList.contains('sel'))"), 0)   # j/k wählen
+        self.assertEqual(pg.evaluate(on), i0 + 1)                                           # 0.48: j/k wählen links, die Mitte folgt
+        self.assertEqual(pg.evaluate("document.querySelector('#fList .frow.on').dataset.fid"), pg.evaluate("document.querySelector('#fHero [data-fid]').dataset.fid"))
         pg.keyboard.press("i")
         pg.wait_for_selector("#ideaDlg[open]")                                               # i: Idee festhalten
         self.assertEqual(pg.evaluate("document.activeElement.id"), "ideaQuick")
@@ -207,8 +210,8 @@ class Detail(UiCase):
             self.assertIn(w, txt)
         pg.keyboard.press("Escape")
         self.wait_js("document.getElementById('fx').hidden")                                # Esc schliesst
-        pg.locator("#viewFocus [data-fid]").first.click()
-        self.wait_js("!document.getElementById('fx').hidden")
+        pg.locator("#fHero .hero .hnext p").first.click()
+        self.wait_js("!document.getElementById('fx').hidden")                               # Klick in die Mitte öffnet die Details
         pg.mouse.click(5, 600)                                                               # ins Leere neben dem Panel
         self.wait_js("document.getElementById('fx').hidden")
 
@@ -217,10 +220,13 @@ class PinAndTime(UiCase):
     def test_pin_starts_time_and_pause(self):
         pg = self.pg
         pg.wait_for_selector("#viewFocus [data-fid]")
-        pg.locator("#viewFocus .frow[data-fid]").first.click()
+        pg.locator("#fList .frow[data-fid]:not(.on)").first.click()                          # 0.48: erst in die Mitte holen,
+        pg.locator("#fList .frow.on").first.click()                                          # ein zweiter Klick öffnet die Details
         self.wait_js("!document.getElementById('fx').hidden")
         pg.locator("#fx [data-fpin]:not([data-fpin=''])").first.click()
         pg.wait_for_selector(".htime:has-text('Zeit läuft')")                             # Zeit läuft im Fokus-Kopf
+        pg.keyboard.press("Escape")                                                       # 0.48: die Aufgabe steht in der Mitte, das Panel liegt darüber
+        self.wait_js("document.getElementById('fx').hidden")
         pg.click("[data-tpause]")
         self.wait_js("!document.querySelector('.htime') || !/Zeit läuft/.test(document.querySelector('.htime').innerText)")
 
