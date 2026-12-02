@@ -30,6 +30,8 @@ function cmdItems() {
   if (typeof voiceOn === 'function' && voiceOn()) add('Sprachbefehl', 'v', () => vcOpen(), 'voice sprache mikrofon');
   if (AG().enabled) add('Vorlagen der Agenten', 'Prompts je Phase', () => openTplDlg('develop'), 'prompt vorlage template');
   add('Worktrees aufräumen', 'Workspaces', () => openWtDlg(), 'worktree cleanup');
+  if (typeof openUniVarDlg === 'function') add('Universen: Varianten', 'Workspaces', () => openUniVarDlg(), 'universum universe compose testen');
+  if (typeof themeSet === 'function') THEMES.forEach(([k, l]) => add(`Darstellung: ${l}`, k === themeGet() ? 'aktiv' : 'Design', () => themeSet(k), 'design theme dunkel hell dark light bahnhof farbe'));
   add('GitLab, Jira und Sonar abgleichen', 'Neu laden', () => $('refresh').click(), 'refresh sync reload');
   add('Nutzungsbericht und Prüfliste', 'Prüfen', () => setView('qa'), 'bericht report qa');
   return out;

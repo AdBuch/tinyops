@@ -121,11 +121,17 @@ def _m3_prompt_log(c):
     _add_columns(c, "agent_runs", ("tpl", "tpl_ver", "prompt_default"))
 
 
+def _m4_universes(c):
+    """0.49: Universen zum Testen (Name, Angaben als JSON, angelegt)."""
+    c.execute("create table if not exists universes(name text primary key, data text not null, created real not null)")
+
+
 # (Nummer, was sie tut, Funktion). Nur anhängen, nie ändern.
 MIGRATIONS = (
     (1, "Stand 0.44: alle Tabellen an einer Stelle, fehlende Spalten älterer Versionen", _m1_baseline),
     (2, "0.46: eigene Namen für Aufgaben", _m2_task_names),
     (3, "0.48: Vorlage und vorgeschlagener Prompt je Lauf", _m3_prompt_log),
+    (4, "0.49: Universen zum Testen", _m4_universes),
 )
 LATEST = MIGRATIONS[-1][0]
 

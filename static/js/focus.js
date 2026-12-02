@@ -84,6 +84,7 @@ function testBtns(e, cls) {   // Testen: Review-App und IntelliJ auf dem Head-Co
   const a = (e.d.next || {}).action || {};
   const out = [];
   if (a.ide) out.push(`<button class="${cls || ''}" data-ide="${esc(JSON.stringify(a.ide))}" title="Worktree genau auf dem Commit des MR anlegen und in IntelliJ öffnen">${ic('ide')}<span>In IntelliJ öffnen</span></button>`);
+  if (a.ide) out.push(`<button class="${cls || ''}" data-uni="${esc(JSON.stringify(Object.assign({ kind: 'mr', key: e.t === 'card' ? e.c.key || '' : '' }, a.ide)))}" title="Universum: dieser Stand mit seinen Anwendungen und Umsystemen, eigene Ports, in IntelliJ">${ic('planet')}<span>Universum</span></button>`);
   if (a.ide) out.push(`<button class="${cls || ''}" data-mrtry="${esc(JSON.stringify(a.ide))}" title="Prompts, git-Befehle und Review-Umgebung für diesen MR">${ic('flask')}<span>Ausprobieren</span></button>`);
   if (a.review_app) out.push(`<a class="btn ${cls || ''}" href="${esc(a.review_app)}" target="_blank" rel="noopener" title="Review-App aus GitLab">${ic('globe')}<span>Review-App</span></a>`);
   return out.join('');
@@ -291,6 +292,7 @@ function renderRail() {
   h += m365Rail();
   h += focusRail();
   h += wsRail();
+  if (typeof uniRail === 'function') h += uniRail();
   const j = state.jira;
   if (j && j.ok) {
     const n = Math.max(j.limit, j.count);

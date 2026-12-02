@@ -1,0 +1,61 @@
+  /* 0.49: Darstellung wählen */
+  .thwrap { position: relative; display: inline-flex; }
+  header button, header #fetched { white-space: nowrap; }
+  .icon-only { padding: 5px 7px; } .icon-only .ic { width: 17px; height: 17px; }
+  #themeMenu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+               box-shadow: 0 10px 30px rgba(0, 0, 0, .14); padding: 5px; display: grid; min-width: 190px; }
+  #themeMenu button { border: 0; background: none; text-align: left; display: flex; gap: 10px; align-items: center; padding: 7px 9px; border-radius: 6px; }
+  #themeMenu button:hover, #themeMenu button:focus-visible { background: var(--raised); }
+  #themeMenu button[aria-checked=true] { font-weight: 700; }
+  #themeMenu button[aria-checked=true]::after { content: '✓'; margin-left: auto; color: var(--focus); }
+  .sw { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); flex: none; }
+  .sw-auto { background: linear-gradient(135deg, #eceef1 50%, #171b22 50%); } .sw-light { background: #ffffff; } .sw-dark { background: #171b22; }
+  .sw-bahnhof { background: linear-gradient(#0d0d0d, #0d0d0d) center / 100% 3px no-repeat, #efede8; border-radius: 0; }
+
+  /* 0.49: Darstellung «Bahnhof». Eine Abfahrtstafel als Arbeitsplatz: Papier und Tinte, eine schwere Linie statt Kästen,
+     Zuricc (aus Inter Tight, OFL, static/fonts), Rauten statt Punkte. Farbe nur, wo sie etwas sagt: Kobalt für deinen nächsten
+     Schritt, Messing für «wartet», Schweizer Rot für Fehler. Inspiriert von «Leave Now» (24times26, Tür 4). */
+  @font-face { font-family: Zuricc; font-weight: 400; font-display: swap; src: url(/fonts/Zuricc-Regular.woff2) format("woff2"); }
+  @font-face { font-family: Zuricc; font-weight: 500 700; font-display: swap; src: url(/fonts/Zuricc-Bold.woff2) format("woff2"); }
+  @font-face { font-family: Zuricc; font-weight: 800 900; font-display: swap; src: url(/fonts/Zuricc-Black.woff2) format("woff2"); }
+  @font-face { font-family: "Zuricc Display"; font-weight: 900; font-display: swap; src: url(/fonts/ZuriccDisplay-Black.woff2) format("woff2"); }
+  :root[data-theme=bahnhof] {
+    --ground: #efede8; --surface: #f7f6f2; --raised: #e4e1d9; --ink: #0d0d0d; --quiet: #57524a; --line: #c9c4b9;
+    --focus: #2340b8; --focus-bg: #dde2f4;
+    --ok: #146b3a; --ok-bg: #dbe8dd; --bad: #c80a1c; --bad-bg: #f6d8d3; --warn: #7a5200; --warn-bg: #f2dfa2;
+    --k-wait: #57524a; --xp: #7a5200; --xp-bg: #f2dfa2; --tiny: #0d0d0d; --tiny-bg: #e4e1d9;
+    --lane0: #2340b8; --lane1: #0d0d0d; --lane2: #c80a1c; --lane3: #7a5200; --lane4: #57524a; --lane5: #146b3a; --laneme: #0d0d0d;
+    --sans: Zuricc, "Helvetica Neue", Helvetica, Arial, sans-serif; --heavy: 3px;
+  }
+  [data-theme=bahnhof] *, [data-theme=bahnhof] *::before, [data-theme=bahnhof] *::after { border-radius: 0 !important; }
+  [data-theme=bahnhof] body { -webkit-font-smoothing: antialiased; }
+  [data-theme=bahnhof] header { border-bottom: var(--heavy) solid var(--ink); background: var(--ground); backdrop-filter: none; }
+  [data-theme=bahnhof] header h1 { font-weight: 900; font-size: 17px; letter-spacing: -.03em; }
+  [data-theme=bahnhof] .tab { font-weight: 700; } [data-theme=bahnhof] .tab.on { border-bottom: var(--heavy) solid var(--ink); margin-bottom: -3px; }
+  [data-theme=bahnhof] h2, [data-theme=bahnhof] h3, [data-theme=bahnhof] .secthead h2 { font-weight: 900; letter-spacing: -.03em; }
+  [data-theme=bahnhof] .dot, [data-theme=bahnhof] .unidot { transform: rotate(45deg) scale(.85); }
+  [data-theme=bahnhof] button, [data-theme=bahnhof] .btn { font-weight: 700; }
+  [data-theme=bahnhof] :is(.hbtns, .wsfilter, .wshead, .unibtns, .univtabs, dialog .row, .secthead) > :is(button, .btn):not(.quiet-btn):not(.primary),
+  [data-theme=bahnhof] .ibtn, [data-theme=bahnhof] header > button:not(.quiet-btn):not(.idea-btn) { border-color: var(--ink); }
+  [data-theme=bahnhof] .tab { border-color: transparent; }
+  [data-theme=bahnhof] button.quiet-btn { border-color: transparent; }
+  [data-theme=bahnhof] button.primary { background: var(--ink); border-color: var(--ink); color: var(--ground); font-weight: 900; }
+  [data-theme=bahnhof] button.primary:hover { background: var(--focus); border-color: var(--focus); }
+  [data-theme=bahnhof] :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  [data-theme=bahnhof] .hero { border: 0; border-top: 6px solid var(--kc, var(--ink)); background: var(--surface); box-shadow: none; }
+  [data-theme=bahnhof] .hero h2 { font-weight: 900; font-size: 40px; line-height: .95; letter-spacing: -.04em; }
+  [data-theme=bahnhof] .hero .htitle { font-weight: 700; }
+  [data-theme=bahnhof] .rcard, [data-theme=bahnhof] .uni { border: 0; border-top: var(--heavy) solid var(--ink); background: transparent; padding-left: 0; padding-right: 0; }
+  [data-theme=bahnhof] .rcard .uni { border-top: 0; } [data-theme=bahnhof] .uni.up { border-top-color: var(--focus); } [data-theme=bahnhof] .uni.err { border-top-color: var(--bad); }
+  [data-theme=bahnhof] .wssum b, [data-theme=bahnhof] .tlclock, [data-theme=bahnhof] .bigtime { font-family: "Zuricc Display", Zuricc, sans-serif; font-weight: 900; letter-spacing: -.04em; }
+  [data-theme=bahnhof] dialog { border: 0; border-top: 6px solid var(--ink); background: var(--ground); }
+  [data-theme=bahnhof] dialog::backdrop { background: rgba(13, 13, 13, .78); }
+  [data-theme=bahnhof] .chip { font-weight: 700; }
+  [data-theme=bahnhof] .banner { border-left: var(--heavy) solid currentColor; }
+  [data-theme=bahnhof] input, [data-theme=bahnhof] select, [data-theme=bahnhof] textarea { border-color: var(--ink); }
+  [data-theme=bahnhof] .toast { background: var(--ink); color: var(--ground); font-weight: 700; }
+  [data-theme=bahnhof] #themeMenu { border: 2px solid var(--ink); box-shadow: none; }
+  [data-theme=bahnhof] .tool { border: 0; border-bottom: 1px solid var(--line); font-weight: 700; }
+  [data-theme=bahnhof] .tool:hover { background: var(--raised); }
+  @media (max-width: 1500px) { header { gap: 14px; } #ver { display: none; } }
+  @media (max-width: 1500px) { [data-theme=bahnhof] .tabs { gap: 12px; } [data-theme=bahnhof] header #fetched { display: none; } }

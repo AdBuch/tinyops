@@ -77,7 +77,7 @@ Die Erhebung selbst liegt nur im Projekt, nicht im Repo, weil sie interne Namen 
   3. dann Dataimport,
   4. dann der Rest.
 - **Datenbanken:** H2 ist die schnellste Variante und Standard. Oracle und MSSQL laufen als vorbereitete Images aus der Registry im vorhandenen Compose, PostgreSQL für den Mailhandler. Die Profile «…-minikube» zeigen heute auf eine Minikube-Infrastruktur; das Profil `tinyops` biegt sie auf die Dienste des Universums um.
-- **Umgebung und Zugänge:** `APPLICATION_DIR`, `TENANT_ID` und die Keystore-Profile bleiben, wie du sie hast. Das Universum verweist auf deinen Keystore-Ordner und kopiert ihn nicht. Klartext-Passwörter, die in einigen Dateien stehen, übernimmt tinyops nicht in Universen, Logs oder Berichte.
+- **Umgebung und Zugänge:** `APPLICATION_DIR`, `TENANT_ID` und die Keystore-Profile bleiben, wie du sie hast. Das Universum verweist auf deinen Keystore-Ordner und kopiert ihn nicht. Klartext-Passwörter, die in einigen Dateien stehen, kommen nicht in Logs, Berichte oder den Verlauf. Die gerenderte `compose.yaml` eines Universums enthält sie (Compose braucht die Werte); sie bleibt in dessen Ordner.
 - **JDK:** Die Aggregatoren setzen JDK 21 (einer 23) und unterschiedliche Sprachlevel. Das Universum übernimmt die Einstellung seines Vorbilds.
 - **Image-Tags der Pipeline:** gebaut wird mit `CURRENT_VERSION` und `latest`, im Release mit Versionsnummer, **nicht je Commit**. Für einen Feature-Branch gibt es also kein eigenes Image. Für Kubernetes (0.50) heisst das:
   - Entweder die Pipeline setzt zusätzlich den Commit als Tag; das ist eine Zeile im gemeinsamen Template, empfohlen.
@@ -152,6 +152,13 @@ tinyops-env down      # stoppen und wegräumen
 - Geänderte Worktrees bleiben beim Wegräumen stehen, mit Grund.
 - Restricted-Projekte: Was der Agent startet, läuft nur dort, wo er selbst laufen darf (lokale Agenten).
 
+## Umgesetzt in 0.49
+
+- `universe.py` liest einen Aggregator (pom.xml mit `../`-Modulen und Run-Configs in `.idea/runConfigurations` oder `.run`), vergibt Ports aus dem Block `21000 + 40 × Nummer` und schreibt `.tinyops-wt/u-<name>`: POM mit Worktree, `.idea` ohne Persönliches, Run-Configs der Variante, `spring/application-tinyops.properties`, `compose.yaml`, `wd/<config>/conf` (z. B. James), `fe/<config>/proxy.conf.json`, `universe.env`, Markierung `.tinyops-universe.json`.
+- Spring: Profile der Variante plus `tinyops` zuletzt, `additional-location` ergänzt um `optional:file:$PROJECT_DIR$/spring/`, `SERVER_PORT` (und `MANAGEMENT_SERVER_PORT`), «Umsysteme hoch» vor dem Start. Adressen `localhost:<alt>` aus den Profilen zeigen im Profil `tinyops` auf die Ports des Universums.
+- Compose: je Datei `docker compose config --format json` im Ordner der Datei, dann nur die gewählten Dienste und ihre Abhängigkeiten, ohne `container_name`, Ports aus dem Block auf 127.0.0.1, Projekt `tinyops-<name>`.
+- Noch nicht: Dev-Schema statt Container-DB, Debug-Varianten mit released Artefakten als eigene Config, Kubernetes (0.50).
+
 ## Vorschlag für die Umsetzung
 
 1. **Universen lokal und mit Compose:** Name und Port-Block, Umgebungsdatei, IntelliJ-Fenster mit Run-Configs, Übersicht, Wegräumen als Ganzes. «Jetzt testen» mit Auswahl des Orts.
@@ -163,5 +170,5 @@ tinyops-env down      # stoppen und wegräumen
 2. **Deploy im Repo:** Kustomize, Helm oder eigene Manifeste? Darf in deinem Namespace mehr als ein Universum gleichzeitig stehen (Ressourcen, Quota)?
 3. ~~Stack~~ **Geklärt 02.12.:** Java mit Maven und Spring Boot, Frontend mit npm. Hilfreich wäre ein Beispiel: wie startet ihr lokal (Profil, `application-local.yml`, Umgebungsvariablen für DB und Redis)?
 5. **Commit-Tag in der Pipeline:** Lässt sich im gemeinsamen CI-Template zusätzlich der Commit als Image-Tag setzen? Ohne das gibt es Branch-Stände in Kubernetes nur über lokal bauen und pushen.
-6. **Welche Varianten zuerst?** Zum Beispiel «Backend + Frontend mit H2», «Mailhandler mit PostgreSQL, Redis, ActiveMQ», «Mailhandler released mit Debug». Mit den zwei oder drei, die du täglich brauchst, fängt 0.49 an.
+6. ~~Welche Varianten zuerst?~~ **Geklärt 02.12.:** «Backend und Frontend mit H2, Oracle oder MSSQL (dein persönliches Profil)», «Mailhandler mit PostgreSQL, Redis und ActiveMQ, Synctool-Mock als Scanner», «Synctools mit ActiveMQ». In 0.49 als Varianten (Workspaces → Universen → Varianten).
 4. **Agent-Zugang zum Cluster:** Gibt es den ServiceAccount für den Agent-Namespace schon, oder soll tinyops dir die Anleitung (Role, RoleBinding, Kubeconfig) für die IT erzeugen?

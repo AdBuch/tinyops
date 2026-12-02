@@ -321,7 +321,8 @@ function renderHeader() {
   ub.hidden = !u;
   if (u) ub.innerHTML = `<div class="banner ${u.ok ? '' : 'warn'} upd">${u.ok
       ? `<b>Aktualisiert auf ${esc(u.to)}</b> <span class="quiet">(vorher ${esc(u.from)})</span>${u.qa_new ? ` · ${u.qa_new === 1 ? '1 neuer Prüfpunkt' : u.qa_new + ' neue Prüfpunkte'}` : ''} <button class="quiet-btn" data-upd="qa">${u.qa_new ? 'Jetzt prüfen' : 'Prüfliste'}</button><button class="quiet-btn" data-upd="log">Was ist neu?</button>`
-      : `<b>Update nicht übernommen.</b> ${esc(u.message)}`}<button class="x" data-upd="seen" aria-label="Hinweis schliessen">×</button></div>`;
+      : `<b>Update nicht übernommen.</b> ${esc(u.message)}`}<button class="x" data-upd="seen" aria-label="Hinweis schliessen">×</button>
+      ${u.changed && u.changed.length ? `<details class="updchg" open><summary>Was sich für dich ändert</summary><ul>${u.changed.map(c => `<li>${esc(c.text)} <span class="quiet">(${esc(c.version)})</span></li>`).join('')}</ul></details>` : ''}</div>`;
   const syncing = state.sync && state.sync.running;
   $('fetched').textContent = syncing ? 'synchronisiert …' : 'Stand ' + new Date(state.fetched * 1000).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
   $('refresh').disabled = !!syncing;

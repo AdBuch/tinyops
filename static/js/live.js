@@ -7,6 +7,7 @@ function liveKick() {
     const ae = document.activeElement;
     if ($('agDlg').open || (ae && ae.dataset && ae.dataset.aassign) || (state && state.sync && state.sync.running)) return;   // das Panel holt sich selbst nach
     load();
+    if (typeof uniLoad === 'function' && UNI) uniLoad();
   }, 700);
 }
 function liveStart() {

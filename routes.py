@@ -43,7 +43,8 @@ class _Cfg:
         return self._app.cfg.get(k, d)
 
 
-PUBLIC_GET = ("/manifest.webmanifest", "/sw.js", "/pair", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable.png")
+PUBLIC_GET = ("/manifest.webmanifest", "/sw.js", "/pair", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable.png",
+              "/fonts/Zuricc-Regular.woff2", "/fonts/Zuricc-Bold.woff2", "/fonts/Zuricc-Black.woff2", "/fonts/ZuriccDisplay-Black.woff2")   # 0.49: Darstellung «Bahnhof» (OFL)
 
 
 # ---------------------------------------------------------------- Routen
@@ -188,6 +189,10 @@ EXACT = {
     ("POST", "/api/prompts/template"): lambda app, cfg, r: app.prompt_templates(r.body()),     # 0.47: eigene Fassung speichern/zurücksetzen
     ("GET", "/api/worktrees"): lambda app, cfg, r: app.worktrees(),                          # 0.46: Worktrees je Ort (lesend)
     ("POST", "/api/worktrees/clean"): lambda app, cfg, r: app.worktrees_clean(r.body()),     # 0.46: saubere entfernen, nur am Rechner
+    ("GET", "/api/universes"): lambda app, cfg, r: app.universes(r.q("full") == "1"),                          # 0.49: Universen zum Testen
+    ("GET", "/api/universes/template"): lambda app, cfg, r: app.universe_template(r.q("path")),
+    ("POST", "/api/universes/create"): lambda app, cfg, r: app.universe_create(r.body()),    # nur am Rechner (wie unten)
+    ("POST", "/api/universes/variants"): lambda app, cfg, r: app.universe_variants(r.body()),
     ("GET", "/api/apicalls"): lambda app, cfg, r: apicalls.view(),                           # 0.42: was tinyops nach aussen aufruft
 }
 
@@ -198,6 +203,7 @@ PREFIX = [
     ("POST", "/api/bcs/", lambda app, cfg, r, a: app.bcs_action(a, r.body())),
     ("POST", "/api/m365/", lambda app, cfg, r, a: app.m365_action(a, r.body())),
     ("POST", "/api/focus/", lambda app, cfg, r, a: app.focus_action(a, r.body())),
+    ("POST", "/api/universes/", lambda app, cfg, r, a: app.universe_action(a, r.body())),     # 0.49: up, down, open, remove
     ("POST", "/api/workspaces/", lambda app, cfg, r, a: app.workspaces_action(a, r.body())),
     ("POST", "/api/qa/", lambda app, cfg, r, a: app.qa_action(a, r.body())),
     ("POST", "/api/time/", lambda app, cfg, r, a: app.time_action(a, r.body())),
@@ -360,7 +366,7 @@ def make_handler(app, base, version, load_config):
             if path == "/pair":
                 return self._send(200, devices.PAIR_PAGE.encode("utf-8"), "text/html")
             f = BASE / "static" / path.lstrip("/")
-            ctype = "image/svg+xml" if path.endswith(".svg") else "image/png"
+            ctype = "image/svg+xml" if path.endswith(".svg") else "font/woff2" if path.endswith(".woff2") else "image/png"
             return self._send(200, f.read_bytes(), ctype, {"Cache-Control": "max-age=86400"})
 
         def _pair_route(self, method, path):
@@ -432,7 +438,7 @@ def make_handler(app, base, version, load_config):
                     return self._public_get(path)
                 if path.startswith("/api/pair/"):
                     return self._pair_route(method, path)
-                if self._dev is not None and method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/prompts/template") or path.startswith("/api/branch/")):
+                if self._dev is not None and method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/prompts/template") or path.startswith("/api/branch/") or path.startswith("/api/universes/")):
                     return self._err(403, "Einstellungen ändern geht nur am Rechner, nicht vom gekoppelten Gerät.")
                 if method == "GET" and path == "/":
                     return self._send(200, html, "text/html", extra)

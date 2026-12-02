@@ -449,6 +449,18 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 
 **Review-App:** Hat ein Projekt GitLab-Environments, zeigt das Panel den Link der Review-App, wenn deren Name auf den Branch-Slug endet (`review/$CI_COMMIT_REF_SLUG`) oder die letzte Bereitstellung den Branch hat. Ein GET je Projekt und Minute, nur lesend; tinyops deployt dafür nichts.
 
+## 5p. Universen, «Was sich für dich ändert», Darstellung (neu in 0.49.0)
+
+**Universum:** «Universum» neben «In IntelliJ öffnen» legt für einen MR oder Agent-Lauf einen eigenen Ordner `.tinyops-wt/u-<name>` neben deinen Repos an: Aggregator-POM mit dem Ticket-Repo als Worktree, `.idea` ohne Persönliches, nur die Run-Configs der Variante mit eigenen Ports und Profil `tinyops`, `compose.yaml` mit den gewählten Umsystemen und `universe.env`. In IntelliJ startet «tinyops · Universum starten» alles; «Umsysteme hoch» läuft vor jeder Anwendung. Deine Checkouts bleiben, wie sie sind.
+
+**Varianten:** Workspaces → Universen → Varianten. Je Variante ein Aggregator (Ordner mit `pom.xml`, der die Repos über `../` einbindet, und Run-Configs), die Run-Configs, zusätzliche Spring-Profile (z. B. `h2` oder dein persönliches Profil für Oracle oder MSSQL), Compose-Dienste (z. B. postgres, redis, activemq) und Repos, die als Release aus Maven kommen.
+
+**Ports:** Universum 1 nimmt 21000 bis 21039, Universum 2 21040 bis 21079 und so weiter. Welcher Port wofür, steht in `universe.env` und in Workspaces.
+
+**Was sich für dich ändert:** Nach einem Update zeigt das Banner oben nur die geänderten Abläufe der neuen Versionen, mit Grund.
+
+**Darstellung:** ◐ oben rechts: wie das System, Hell, Dunkel, Bahnhof. Je Gerät gespeichert.
+
 ## 5o. Fokus als Dashboard, Befehlsleiste, Live (neu in 0.48.0)
 
 **Drei Spalten:** Links die Aufgaben, gestapelt, zuerst was auf dich wartet. Ein Klick holt eine Aufgabe in die Mitte, ein zweiter öffnet die Details; j und k wählen. In der Mitte die offene Aktion der Aufgabe: nächster Schritt mit Knöpfen, ein wartender Lauf mit seinen Review-Punkten und Kriterien, darunter «Worum es geht» und Teilschritte. Rechts die Werkzeuge der Aufgabe und dein Tag.
@@ -880,6 +892,8 @@ Die Ideenbox fasst höchstens 25 Ideen, unbehandelte verfallen nach 30 Tagen. Si
     timeline.py          Timeline «Heute» fürs Dashboard: Läufe, deine Zeit, Schätzung, als Nächstes (0.48)
     events.py            Live-Aktualisierung: Meldungen an /api/events (0.48)
     prompt_log.py        je Lauf Vorlage, Fassung und vorgeschlagener Prompt (0.48)
+    universe.py          Universen: Aggregator lesen, Ports vergeben, POM, .idea, Run-Configs, Compose umschreiben (0.49)
+    area_universe.py     Bereich Universen: Varianten, anlegen, Umsysteme hoch und runter, entfernen (0.49)
     ux.py                Nutzung der Oberfläche: Ereignisse, Auswertung, Bericht mit Agenten-Läufen und Funktionen (0.47)
     area_workspaces.py   Bereich Workspaces, mit «Worktrees aufräumen» (0.46)
     wtclean.py           Worktrees von tinyops finden und sicher entfernen, lokal und über SSH (Skripte und Regeln)
@@ -932,7 +946,8 @@ Die Ideenbox fasst höchstens 25 Ideen, unbehandelte verfallen nach 30 Tagen. Si
     ui.py                setzt die Oberfläche zusammen: index.html + app.css + static/js in fester Reihenfolge, ohne Build
     qr.py                QR-Code als SVG für die Handy-Kopplung, ohne Fremdbibliothek
     static/index.html    Oberfläche: nur HTML, mit Platzhaltern für CSS und Skript
-    static/app.css       alle Stile
+    static/app.css       alle Stile (seit 0.49 dazu static/css/*.css, in ui.CSS_PARTS)
+    static/fonts/        Zuricc für die Darstellung «Bahnhof» (aus Inter Tight, SIL Open Font License, OFL.txt)
     static/js/*.js       Skript je Ansicht (lists, board, agents, runpanel, time, qa, settings, focus, dashboard, cmdbar, live, detail, session, workspaces …), Bausteine in core.js
     prompts/*.md         Prompt-Vorlagen; deine Fassung liegt im Datenordner unter prompts/ (0.47)
     tests/               Unit-Tests und Fake-GitLab/Jira: python3 -m unittest discover -s tests -v

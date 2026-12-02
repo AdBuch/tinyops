@@ -5,6 +5,42 @@ Solange die Hauptversion 0 ist, kann sich auch bei einer minor-Version noch etwa
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [0.49.0]
+
+Universen I aus dem Testkonzept vom 02.12. («worktree based IntelliJ universes, mit guter run config»), mit deinen drei Varianten: Backend und Frontend mit H2, Oracle oder MSSQL (dein persönliches Profil); Mailhandler mit PostgreSQL, Redis, ActiveMQ und Scanner-Mock; Synctools mit ActiveMQ. Dazu «Was sich für dich ändert» nach einem Update und dein Wunsch vom 02.12. nach einem Design-Umschalter.
+
+### Neu
+- **Universen:** ein Ticket-Stand mit seinen Anwendungen und Umsystemen, in IntelliJ unter einem Namen. «Universum» steht neben «In IntelliJ öffnen» (Mitte, Werkzeuge, Details, «Ausprobieren», Lauf eines Agenten). tinyops legt neben deinen Repos `.tinyops-wt/u-<name>` an:
+  - das Aggregator-POM deines Vorbilds (z. B. das bestehende Universe-Projekt) mit dem Repo des Tickets als Worktree; die übrigen Module zeigen auf deine Checkouts, abgewählte kommen als Release aus Maven,
+  - die Projekteinstellungen aus `.idea` ohne `workspace.xml` und Module, Fenstername = Name des Universums,
+  - nur die Run-Configs der Variante, umgeschrieben: Pfade, **eigener Port je Anwendung** (`SERVER_PORT`, npm `--port`, Proxy-Datei, Ports in Konfigurationsordnern wie dem von Apache James), zusätzliche Profile, zuletzt das Profil **`tinyops`**, das Adressen auf die Umsysteme dieses Universums biegt, «Umsysteme hoch» vor jedem Start und «tinyops · Universum starten» für alle zusammen,
+  - `compose.yaml` mit den gewählten Diensten aus den Compose-Dateien der Repos und dem, was sie brauchen: ohne feste Containernamen, Ports aus dem Block des Universums, nur auf 127.0.0.1, eigenes Compose-Projekt `tinyops-<name>`,
+  - `universe.env` mit allen Ports für das Terminal.
+  Jedes Universum hat einen eigenen Block von 40 Ports ab 21000; zwei Universen und deine normale Umgebung laufen nebeneinander. Höchstens drei gleichzeitig.
+- **Varianten** (Workspaces → Universen → Varianten): Aggregator wählen (tinyops findet sie in deinen Workspaces), Run-Configs ankreuzen, zusätzliche Spring-Profile, Compose-Dienste, Repos «als Release». Steht in der config.json unter `universes`.
+- **Universen in Workspaces und rechts im Fokus:** Stand der Umsysteme, Starten und Stoppen (nur auf Klick, `docker compose up -d --wait` bzw. `down -v`), IntelliJ öffnen, Terminal-Befehl kopieren, Entfernen.
+- **Darstellung wählen** (Knopf ◐ oben, oder Ctrl+K «Darstellung»): wie das System, Hell (bisher), Dunkel, **Bahnhof**. Bahnhof ist eine Abfahrtstafel als Arbeitsplatz, nach «Leave Now» (24times26): Papier und Tinte, eine schwere Linie statt Kästen, die Schrift Zuricc, Rauten statt Punkte, Farbe nur, wo sie etwas sagt. Gilt je Gerät, auch auf dem Handy.
+
+### Geändert
+- **Nach einem Update steht oben «Was sich für dich ändert»:** nur die Abschnitte «Geändert» der neuen Versionen, mit dem Grund dahinter, statt nur «neue Version». Dein Wunsch vom 02.12.: «ich weiss nicht mehr, was geändert wurde und wieso».
+- Dunkel gilt jetzt auch, wenn du es wählst, nicht nur, wenn das System dunkel ist.
+
+### Sicherheit
+- Universen gehen nur am Rechner selbst; ein gekoppeltes Gerät sieht sie, kann aber nichts anlegen, starten oder löschen (`/api/universes/` steht bei den gesperrten Pfaden).
+- tinyops pusht nichts und baut oder lädt keine Images hoch. Compose baut lokal, wenn eine Datei das so verlangt.
+- Entfernen löscht nur Ordner mit der Markierung `.tinyops-universe.json` und nur unter `.tinyops-wt`. Der Worktree des Tickets bleibt; ihn räumt «Worktrees aufräumen» wie bisher.
+- Die gerenderte `compose.yaml` enthält die Werte aus den Repos (auch Passwörter aus `.env`), so wie Docker sie liest. Sie bleibt im Ordner des Universums; tinyops schreibt sie in kein Log und keinen Bericht.
+
+### Intern
+- Neue Module `universe.py` (rein: Vorbilder lesen, Ports, Dateien des Universums) und `area_universe.py`, Skriptteile `universes.js`, `theme.js`, Stile in `static/css/` (app.css hatte die Grenze erreicht).
+- Datenbank: Migration 4 (`universes`).
+- Schrift Zuricc (aus Inter Tight, SIL Open Font License) in `static/fonts/` mit Lizenz.
+
+### Grenzen
+- Spring-Werte liest tinyops vereinfacht (application.yml und Profile, ohne Platzhalter und ohne Profilgruppen). Steht eine Adresse anders da, trägst du sie selbst in `spring/application-tinyops.properties` ein.
+- Haben zwei Anwendungen denselben ursprünglichen Port, zeigen Adressen auf diesen Port zur ersten.
+- Datenbanken im Dev-Schema und K8s-Namespaces kommen mit den nächsten Universen (0.50).
+
 ## [0.48.0]
 
 Dein Dashboard-Konzept vom 01.12. («Tickets links gestapelt, in der Mitte gross die Aktion, bereits offen, mit Timeline, wann macht welcher Agent was, was steht an, rechts die Toolbox und Gamification»), dazu Befehlsleiste und Aktualisieren ohne Neuladen.

@@ -8,6 +8,7 @@ async function loadWs(fresh) {
   WSBUSY = true; if (fresh || !WS) renderWs();
   try { WS = await api('GET', '/api/workspaces' + (fresh ? '?fresh=1' : '')); } catch (e) { WS = { enabled: true, error: e.message, repos: [], plain: [], roots: [], totals: {} }; }
   WSBUSY = false; renderWs();
+  if (typeof uniLoad === 'function') uniLoad(true);
 }
 function wsFacts(r) {
   if (!r.ok) return `<span class="chip bad">nicht lesbar: ${esc(r.error || '')}</span>`;
@@ -76,6 +77,7 @@ function renderWs() {
     ${!(WS.roots || []).length ? `<div class="banner warn">Noch kein Workspace bekannt. Trage unter Einstellungen → Workspaces den Ordner ein, in dem deine Projekte liegen (z. B. <code>~/work</code>).</div>` : ''}
     <div class="wsfilter">${fbtn('todo', 'Mit lokaler Arbeit', t.todo || 0)}${fbtn('all', 'Alle', repos.length)}${fbtn('agent', 'Agenten', repos.filter(flt.agent).length)}${fbtn('unknown', 'Nicht in tinyops', t.unknown || 0)}${fbtn('wt', 'Worktrees', repos.filter(flt.wt).length)}</div>
     ${shown.map(([r, i]) => wsRepo(r, i)).join('') || `<div class="empty">${WSF === 'todo' && repos.length ? 'Alles gepusht. Nichts liegt nur auf diesem Rechner.' : 'Keine Repos in dieser Ansicht.'}</div>`}
+    <div id="uniBox">${typeof uniHtml === 'function' ? uniHtml() : ''}</div>
     ${(WS.plain || []).length ? `<h3 style="margin:22px 0 6px">Projekte ohne Git <small class="quiet">nicht versioniert, nicht gesichert</small></h3>${WS.plain.map(p => `<div class="wsplain"><b>${esc(p.name)}</b><span class="chip">${esc(p.kind)}</span><span class="quiet small">${esc(p.rel)}</span><span class="sp"></span><button class="quiet-btn" data-wscopy="git -C &quot;${esc(p.path)}&quot; init" title="Befehl kopieren">${ic('copy')} git init</button></div>`).join('')}` : ''}
     ${roots ? `<h3 style="margin:22px 0 6px">Durchsuchte Ordner</h3>${roots}<div class="small quiet" style="margin-top:8px">tinyops liest nur lokal und pusht nie. «Voraus» und «hinter» gelten für den Stand des letzten Abholens.</div>` : ''}`;
 }

@@ -3,11 +3,15 @@ static/app.css und die Dateien aus static/js in fester Reihenfolge ein. Das Erge
 genau wie bis 0.38. So bleibt das Verhalten gleich (Funktionen sind im ganzen Skript bekannt), und die Quelle ist trotzdem
 nach Ansichten getrennt.
 
+Seit 0.49 kommen nach app.css die Dateien aus static/css (CSS_PARTS), und im Kopf steht ein kleines Skript, das die gewählte
+Darstellung setzt, bevor die Seite gezeichnet wird (sonst blitzt sie einmal hell auf).
+
 Reihenfolge: Bausteine zuerst, «boot» als letztes. Eine neue Datei in static/js muss hier stehen (tests/test_v39.py)."""
 from pathlib import Path
 
 PARTS = ("core", "help", "lists", "board", "agents", "runpanel", "time", "qa", "shell", "settings", "update", "pair",
-         "focus", "dashboard", "cmdbar", "live", "detail", "test", "review", "voice", "branch", "session", "workspaces", "worktrees", "ux", "boot")
+         "focus", "dashboard", "cmdbar", "live", "detail", "test", "review", "voice", "branch", "session", "workspaces", "worktrees", "universes", "theme", "ux", "boot")
+CSS_PARTS = ("universes", "theme")          # 0.49: static/css/<name>.css nach app.css, in dieser Reihenfolge
 CSS_MARK, JS_MARK = "<!-- tinyops:css -->", "<!-- tinyops:js -->"
 
 
@@ -23,7 +27,7 @@ def page(base):
     html = (st / "index.html").read_text(encoding="utf-8")
     if CSS_MARK not in html or JS_MARK not in html:
         raise ValueError("static/index.html: Platzhalter für CSS oder Skript fehlt")
-    css = (st / "app.css").read_text(encoding="utf-8")
+    css = (st / "app.css").read_text(encoding="utf-8") + "".join((st / "css" / ("%s.css" % p)).read_text(encoding="utf-8") for p in CSS_PARTS)
     return html.replace(CSS_MARK, "<style>\n" + css + "</style>", 1).replace(JS_MARK, "<script>\n" + script(base) + "</script>", 1)
 
 

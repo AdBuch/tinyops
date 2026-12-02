@@ -24,7 +24,8 @@ class Parts(unittest.TestCase):
         self.assertEqual(sorted(p.stem for p in js.glob("*.js")), sorted(ui.PARTS), "jede Datei in static/js steht in ui.PARTS und umgekehrt")
         self.assertEqual(ui.PARTS[0], "core")
         self.assertEqual(ui.PARTS[-1], "boot")
-        for f in [ROOT / "static" / "index.html", ROOT / "static" / "app.css"] + [js / ("%s.js" % p) for p in ui.PARTS]:
+        css = [ROOT / "static" / "css" / ("%s.css" % p) for p in ui.CSS_PARTS]
+        for f in [ROOT / "static" / "index.html", ROOT / "static" / "app.css"] + css + [js / ("%s.js" % p) for p in ui.PARTS]:
             n = len(f.read_text(encoding="utf-8").splitlines())
             self.assertLess(n, 1200, "%s hat %d Zeilen (Grenze 1'200)" % (f.name, n))
 
@@ -32,7 +33,10 @@ class Parts(unittest.TestCase):
         page = ui.page(ROOT)
         self.assertNotIn(ui.CSS_MARK, page)
         self.assertNotIn(ui.JS_MARK, page)
-        self.assertEqual(page.count("<script>"), 1)
+        self.assertEqual(page.count("<script>"), 2)               # 0.49: dazu nur das kleine im Kopf, das die Darstellung setzt
+        head = page.split("</head>", 1)[0]
+        self.assertEqual(head.count("<script>"), 1)
+        self.assertIn("tinyops.theme", head.split("<script>", 1)[1].split("</script>", 1)[0])
         self.assertEqual(page.count("<style>"), 1)
         self.assertIn("async function api(", page)
         self.assertIn("function renderFocus(", page)

@@ -1,0 +1,19 @@
+  /* 0.49: Universen (static/js/universes.js) */
+  .unigrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+  .uni { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; min-width: 0; }
+  .rcard .uni { border: 0; padding: 0; background: none; } .rcard .uni + .uni { border-top: 1px solid var(--line); padding-top: 10px; }
+  .unihead { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; } .unihead b { font-size: 15px; }
+  .unidot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--quiet); margin-right: 7px; vertical-align: 1px; }
+  .uni.up .unidot { background: var(--ok); } .uni.err .unidot { background: var(--bad); }
+  .unibtns { flex-wrap: wrap; gap: 6px; } .unibtns .ic { width: 14px; height: 14px; }
+  .warn-t { color: var(--warn); }
+  .univars { display: grid; gap: 6px; margin: 14px 0 10px; }
+  .univ { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .univ:has(input:checked) { border-color: var(--focus); background: var(--focus-bg); }
+  .univ span { display: grid; } .univ small { font-size: 12px; }
+  #uniName { font-family: var(--mono); width: 100%; margin-top: 3px; }
+  .univtabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; } .univtabs .on { border-color: var(--focus); color: var(--focus); font-weight: 650; }
+  .univform { display: grid; gap: 12px; } .univform label { display: grid; gap: 3px; font-size: 13px; font-weight: 600; }
+  .univform label.row { display: flex; font-weight: 400; } .univform fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 10px; display: grid; gap: 4px; }
+  .univform legend { font-size: 13px; font-weight: 650; padding: 0 4px; }
+  .univform input:not([type]), .univform select { width: 100%; }

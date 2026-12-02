@@ -287,6 +287,46 @@ class MrTry(UiCase):
         self.wait_js("!document.getElementById('wsDlg').open")
 
 
+class ThemeAndUniverse(UiCase):
+    """0.49: Darstellung wählen (bleibt nach dem Neuladen) und «Universum» für einen MR."""
+    def test_theme_menu_persists(self):
+        pg = self.pg
+        pg.click("#themeBtn")
+        pg.wait_for_selector("#themeMenu:not([hidden]) [data-theme-set=bahnhof]")
+        pg.click("[data-theme-set=bahnhof]")
+        self.assertEqual(pg.evaluate("document.documentElement.dataset.theme"), "bahnhof")
+        self.assertIn("Zuricc", pg.evaluate("getComputedStyle(document.body).fontFamily"))
+        pg.reload()
+        self.wait_js("!!document.querySelector('.tab')")
+        self.assertEqual(pg.evaluate("document.documentElement.dataset.theme"), "bahnhof")
+        pg.click("#themeBtn")
+        pg.click("[data-theme-set=dark]")
+        self.assertEqual(pg.evaluate("getComputedStyle(document.body).backgroundColor"), "rgb(15, 18, 23)")
+        pg.click("#themeBtn")
+        pg.click("[data-theme-set=auto]")
+        self.assertIsNone(pg.evaluate("document.documentElement.dataset.theme || null"))
+        self.assertEqual(pg.evaluate("fetch('/fonts/Zuricc-Black.woff2').then(r => r.status + ' ' + r.headers.get('content-type'))"), "200 font/woff2")
+
+    def test_universe_dialog_and_workspaces(self):
+        pg = self.pg
+        self.tab("Listen")
+        b = pg.locator("[data-mrtry]:visible").first
+        b.scroll_into_view_if_needed()
+        b.click()
+        pg.click("#wsDlg[open] [data-uni]")
+        pg.wait_for_selector("#uniDlg[open] input[name=univ]")
+        self.assertFalse(pg.evaluate("document.getElementById('wsDlg').open"))
+        self.assertEqual(pg.locator("#uniDlg input[name=univ]").count(), 2)
+        pg.click("#uniGo")
+        self.wait_js("!document.getElementById('uniDlg').open")
+        self.tab("Workspaces")
+        self.wait_js("document.querySelectorAll('#uniBox .uni').length === 1")
+        self.assertIn("Umsysteme laufen", pg.locator("#uniBox").inner_text())
+        pg.click("#uniVarBtn")
+        pg.wait_for_selector("#uniVarDlg[open] [data-uvl=configs]")
+        self.assertEqual(pg.locator("#uniVarDlg [data-uvc]").count(), 3)
+
+
 class Mobile(UiCase):
     width, height = 390, 844
 

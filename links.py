@@ -626,7 +626,32 @@ class _DraftMixin:
             c.execute("delete from review_drafts where project_id=? and iid=? and draft_id=?", (int(project_id), int(iid), int(draft_id)))
 
 
-class Store(_AiMixin, _BoardMixin, _SnapMixin, _AgentMixin, _FlowMixin, _AcceptMixin, _PinMixin, _IdeMixin, _HdMixin, _TestMixin, _DraftMixin):
+class _UniMixin:
+    """0.49: Universen (universe.py). Je Name eine Zeile; der Ordner selbst trägt seine Markierung."""
+    def uni_set(self, name, data):
+        with self._conn(True) as c:
+            c.execute("insert into universes(name, data, created) values(?,?,?) on conflict(name) do update set data=excluded.data",
+                      (name, json.dumps(data, ensure_ascii=False), time.time()))
+
+    def uni_all(self):
+        with self._conn() as c:
+            if c is None:
+                return []
+            out = []
+            for r in c.execute("select name, data, created from universes order by created"):
+                try:
+                    d = json.loads(r["data"])
+                except ValueError:
+                    d = {}
+                out.append(dict(d, name=r["name"], created=r["created"]))
+            return out
+
+    def uni_delete(self, name):
+        with self._conn(True) as c:
+            c.execute("delete from universes where name=?", (name,))
+
+
+class Store(_AiMixin, _BoardMixin, _SnapMixin, _AgentMixin, _FlowMixin, _AcceptMixin, _PinMixin, _IdeMixin, _HdMixin, _TestMixin, _DraftMixin, _UniMixin):
     def __init__(self, path):
         self.path = Path(path)
 

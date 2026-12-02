@@ -102,6 +102,17 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 0.49.0
+
+Universen I, «Was sich für dich ändert», Darstellung. Damit es unter 60 Punkten von Hand bleibt: `r32-05` geht in `r32-04` auf, `r32-06` in `r34-04`, `r25-01` in `r25-05`.
+
+- [ ] `r49-01` Workspaces → Universen → Varianten: deinen Mailhandler-Aggregator wählen, die Run-Configs von Mailhandler, James und Scanner-Mock ankreuzen, postgres, redis und activemq aus der Compose-Datei, speichern. Bei einem MR des Mailhandlers «Universum» → IntelliJ öffnet `u-<ticket>`, Fenstertitel = Name; nur diese Run-Configs plus «tinyops · Universum starten»; das starten → zuerst laufen die Umsysteme (`docker ps`: `tinyops-<name>-…`, Ports ab 21000), dann die Anwendungen auf ihren neuen Ports; der Mailhandler erreicht Postgres, Redis und ActiveMQ des Universums; der Code des MR ist im Worktree, die anderen Module sind deine Checkouts
+- [ ] `r49-02` Zweite Variante «Backend und Frontend» mit Profil `h2` (und eine mit deinem persönlichen Profil für Oracle oder MSSQL): Universum für ein zweites Ticket, während das erste läuft → beide laufen nebeneinander und neben deiner normalen Umgebung, keine Portkollision; Frontend ruft über den Proxy das Backend des eigenen Universums; Synctools mit ActiveMQ ebenso; «Entfernen» → Container und Volumes weg, Ordner weg, Worktree und deine Checkouts bleiben
+- [ ] `r49-03` ◐ oben: Bahnhof, Dunkel, Hell, wie das System → jede Ansicht lesbar (Fokus, Board, Listen, Zeit, Prüfen, Einstellungen, Agentenpanel, Dialoge), nach Neuladen bleibt die Wahl, auf dem Handy eigene Wahl; nach dem nächsten Update zeigt das Banner «Was sich für dich ändert» mit Gründen
+- [ ] `r49-04` Universum aus einem Aggregator: POM mit Worktree, `.idea` ohne Persönliches, Run-Configs mit eigenen Ports, Profil `tinyops`, Compose ohne feste Namen, James-Konfiguration, npm-Proxy, nur markierte Ordner löschen [auto: test_v49.Plan]
+- [ ] `r49-05` Varianten speichern, höchstens drei Universen, Block-Nummern werden wieder frei, Vorbilder in den Workspaces finden [auto: test_v49.Area]
+- [ ] `r49-06` Darstellung wählen und behalten, Schrift ausgeliefert, Universum-Dialog aus «Ausprobieren», Universen in Workspaces [auto: test_ui.ThemeAndUniverse]
+
 ## 0.48.0
 
 Fokus als Dashboard, Befehlsleiste, Aktualisieren ohne Neuladen. Damit es unter 60 Punkten von Hand bleibt: `r35-03` (Spielstand abschalten) geht in `r48-01` auf, `r24-08` in `r23-07`, `r20-04` in `r20-01`.
@@ -250,7 +261,7 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 - [ ] `r34-01` Helpdesk: ein Ticket aus der Queue oder «Ich beobachte» öffnen → «Als Fokus anheften, Zeit starten» → Hero zeigt das Ticket, «Zeit läuft»; Tab «Zeit» zeigt einen Abschnitt darauf
 - [ ] `r34-02` Einstellungen → IntelliJ und Review-Umgebung: Pfad bei einem Projekt leer lassen, das in Workspaces liegt → Platzhalter «aus Workspaces: …»; «In IntelliJ öffnen» an einem MR nimmt diesen Checkout
 - [ ] `r34-03` Review-Umgebung eines Projekts mit Compose-Datei → «Vorschlag: Docker Compose mit …» → Umsysteme anhaken (z. B. PostgreSQL, ein zweites Repo), speichern
-- [ ] `r34-04` MR im Fokus → «Ausprobieren» → Prompt kopieren, git-Befehle kopieren; «Starten» → läuft, «Öffnen» geht auf den Port, `docker ps` zeigt die Umsysteme; «Stoppen» räumt auf
+- [ ] `r34-04` MR im Fokus → «Ausprobieren» → Prompt kopieren, git-Befehle kopieren; «Starten» → läuft, «Öffnen» geht auf den Port, `docker ps` zeigt die Umsysteme; «Stoppen» räumt auf; dasselbe im Lauf eines Agenten (Ausprobieren → Review-Umgebung starten)
 - [ ] `r34-05` Tab «Zeit» und Einstellungen → Zeiterfassung → nirgends mehr MCP oder Projectron, Buchen nur über BCS [auto: test_ui.Views]
 
 ## 0.33.0
@@ -262,9 +273,7 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 - [ ] `r32-01` Fokus → unter dem Titel Repo und Branch als Piktogramm; derselbe Branch hat in der Liste darunter dasselbe Bild [auto: test_ui.Views]
 - [ ] `r32-02` Umsetzen-Lauf fertig → oben «Kurz vorab»: ein Satz, jede Datei mit +/− und Begründung; eine Datei ohne Begründung ist markiert [auto: test_ui.AgentCycle]
 - [ ] `r32-03` «Als MR-Beschreibung kopieren» → in einen GitLab-MR einfügen → Vorschau zeigt Abschnitte und Checkliste sauber
-- [ ] `r32-04` Einstellungen → IntelliJ und Review-Umgebung → Pfad zum Checkout eintragen → im Lauf «In IntelliJ öffnen» → IntelliJ öffnet `.tinyops-wt/…-run<nr>`, dein Checkout ist unverändert
-- [ ] `r32-05` Agent auf dem SSH-Rechner → «In IntelliJ öffnen» holt den Branch von dort (dein Schlüssel muss funktionieren)
-- [ ] `r32-06` Review-Umgebung «Docker Compose» für ein Projekt → im Lauf starten → läuft, «Öffnen» geht auf den Port → «Stoppen» räumt auf
+- [ ] `r32-04` Einstellungen → IntelliJ und Review-Umgebung → Pfad zum Checkout eintragen → im Lauf «In IntelliJ öffnen» → IntelliJ öffnet `.tinyops-wt/…-run<nr>`, dein Checkout ist unverändert; bei einem Agenten auf dem SSH-Rechner holt es den Branch von dort (dein Schlüssel muss funktionieren)
 
 ## 0.31.0
 
@@ -343,11 +352,10 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 
 ## 0.25.0
 
-- [ ] `r25-01` Einstellungen → Workspaces: deinen Projektordner eintragen (z. B. `~/work`), speichern → «Durchsucht wird» nennt ihn
 - [ ] `r25-02` Tab «Workspaces» → deine Repos erscheinen, auch die in Unterordnern; jedes zeigt GitLab, GitHub, anderer Host oder kein Remote [auto: test_v25.Scan]
 - [ ] `r25-03` In einem Repo einen Commit machen, nicht pushen, «Neu einlesen» → «1 Commit nicht gepusht», das Repo steht oben [auto: test_v25.Scan]
 - [ ] `r25-04` Eine Datei ändern und einen Stash anlegen → «Dateien offen» und «1 Stash» in der Zeile [auto: test_v25.Scan]
-- [ ] `r25-05` Repo aufklappen → Branches mit Upstream, voraus/hinter; «push-Befehl» kopieren und im Terminal ausführen → nach «Neu einlesen» ist das Repo sauber
+- [ ] `r25-05` Einstellungen → Workspaces: deinen Projektordner eintragen (z. B. `~/work`) → «Durchsucht wird» nennt ihn; Repo aufklappen → Branches mit Upstream, voraus/hinter; «push-Befehl» kopieren und im Terminal ausführen → nach «Neu einlesen» ist das Repo sauber
 - [ ] `r25-06` Ein Repo, das nicht in tinyops eingerichtet ist → «nicht in tinyops», Filter «Nicht in tinyops» zeigt es, kein «Agent zuweisen» [auto: test_v25.AppWs]
 - [ ] `r25-07` Ein Projektordner ohne Git (z. B. mit `package.json`) → steht unter «Projekte ohne Git» [auto: test_v25.Scan]
 - [ ] `r25-08` «Abholen» bei einem Repo → Meldung «abgeholt», dein Arbeitsverzeichnis und deine Branches sind unverändert (`git status`) [auto: test_v25.AppWs]

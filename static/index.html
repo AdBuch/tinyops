@@ -9,6 +9,7 @@
 <link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="theme-color" content="#2747d6">
 <meta name="mobile-web-app-capable" content="yes">
+<script>try { var t = JSON.parse(localStorage.getItem('tinyops.theme') || '"auto"'); if (t && t !== 'auto') document.documentElement.dataset.theme = t; } catch (e) { /* egal */ }</script>
 <!-- tinyops:css -->
 </head>
 <body>
@@ -24,6 +25,7 @@
   <button id="voiceBtn" class="quiet-btn" title="Sprachbefehl an einen Agenten (Taste v), z. B. «DLP-123 an Qwen zum Entwickeln»" hidden></button>
   <button id="ideaBtn" class="idea-btn" title="Idee festhalten (Taste i)" hidden>+ Idee</button>
   <button id="cmdBtn" class="quiet-btn" data-cmd="1" title="Befehl suchen: Aufgaben, Läufe, Ansichten, Aktionen (Ctrl+K)">Befehl <kbd>Ctrl K</kbd></button>
+  <span class="thwrap"><button id="themeBtn" class="quiet-btn icon-only" aria-haspopup="menu" aria-expanded="false" aria-label="Darstellung" title="Darstellung"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none"/></svg></button><div id="themeMenu" role="menu" aria-label="Darstellung" hidden></div></span>
   <button id="logBtn" class="quiet-btn">Log</button>
   <button id="refresh" title="GitLab, Jira und Sonar jetzt abgleichen">Neu laden</button>
 </header>
@@ -98,6 +100,8 @@
 <div id="viewQa" class="pview" hidden></div>
 <div id="viewWs" class="pview" hidden></div>
 <dialog id="wsDlg" style="width:min(560px,94vw)"><div id="wsDlgBody"></div></dialog>
+<dialog id="uniDlg" style="width:min(600px,94vw)"><div id="uniDlgBody"></div></dialog>
+<dialog id="uniVarDlg" style="width:min(760px,94vw)"><div id="uniVarBody"></div></dialog>
 <dialog id="brDlg" style="width:min(640px,94vw)"><div id="brDlgBody"></div></dialog>
 <dialog id="wtDlg" style="width:min(760px,94vw)"><div id="wtDlgBody"></div></dialog>
 <dialog id="cmdDlg" class="cmddlg" aria-label="Befehl suchen"><input id="cmdQ" type="search" autocomplete="off" spellcheck="false" placeholder="Aufgabe, Lauf, Ansicht oder Aktion …" role="combobox" aria-controls="cmdList" aria-expanded="true" aria-label="Befehl suchen"><ul id="cmdList" role="listbox"></ul></dialog>

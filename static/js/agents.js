@@ -234,7 +234,7 @@ async function openMrTry(m) {
       <div class="small quiet" style="margin-bottom:10px">Direkt ausführen oder kopieren. Nichts davon pusht oder ändert den MR.</div>
       <div class="trybox" style="border:0;padding:0;margin:0"><b>Prompt kopieren</b><div class="row small" style="margin:6px 0 10px"><select id="mtPrompt" aria-label="Prompt">${(state.prompts || []).map(p => `<option>${esc(p)}</option>`).join('')}</select><button id="mtCopyP">${ic('copy')} Kopieren</button>
         <span class="quiet">für einen Agenten oder ein Chatfenster</span></div>
-      <b>Auschecken</b><div class="row small" style="margin:6px 0 10px"><button id="mtIde" data-ide="${esc(JSON.stringify(m))}">${ic('ide')} In IntelliJ öffnen</button><button id="mtGit">${ic('copy')} git-Befehle kopieren</button></div>
+      <b>Auschecken</b><div class="row small" style="margin:6px 0 10px"><button id="mtIde" data-ide="${esc(JSON.stringify(m))}">${ic('ide')} In IntelliJ öffnen</button><button data-uni="${esc(JSON.stringify(Object.assign({ kind: 'mr' }, m)))}">${ic('planet')} Universum</button><button id="mtGit">${ic('copy')} git-Befehle kopieren</button></div>
       <b>Review-Umgebung</b>
       ${e ? `<div class="small" style="margin:4px 0">${esc(e.label)} · Name <code>${esc(e.name)}</code> · Port <code>${esc(e.port)}</code>${s2.state ? ` · <b class="${s2.state === 'fehler' ? 'bad-t' : ''}">${esc(L[s2.state] || s2.state)}</b>` : ''}</div>
         <div class="row small" style="margin:6px 0"><button class="primary" id="mtUp" ${busy ? 'disabled' : ''}>${ic('play')} Starten</button>
@@ -297,6 +297,7 @@ async function agTryLoad(id) {
   box.innerHTML = `<b>Ausprobieren</b>
     ${!t.branch ? '<div class="small quiet">Dieser Lauf hat keinen eigenen Branch zum Auschecken.</div>' : `<div class="row small" style="flex-wrap:wrap;gap:8px;margin-top:6px">
       <button class="primary" id="tyIde" ${t.clone || state.demo ? '' : 'disabled'} title="${t.clone ? 'Branch in deinen Checkout holen (eigener Worktree daneben, dein Stand bleibt) und IntelliJ öffnen' : 'Pfad zu deinem lokalen Checkout fehlt: Einstellungen → IntelliJ und Review-Umgebung'}">${ic('ext')} In IntelliJ öffnen</button>
+      <button data-uni="${esc(JSON.stringify({ kind: 'run', run: id, key: t.ticket || '' }))}" ${t.clone || state.demo ? '' : 'disabled'} title="Universum: Stand des Laufs mit Anwendungen und Umsystemen, eigene Ports, in IntelliJ">${ic('planet')} Universum</button>
       <button id="tyCmd" title="git-Befehle, um den Branch selbst zu holen, und die Befehle der Review-Umgebung">${ic('copy')} Befehle kopieren</button>
       ${t.env ? `<button id="tyUp" ${busy ? 'disabled' : ''} title="${esc(t.env.label)}: Start-Befehl aus den Einstellungen, im Worktree des Laufs. Name ${esc(t.env.name)}, Port ${esc(t.env.port)}">${ic('play')} Review-Umgebung starten</button>
         ${es.state === 'läuft' || es.state === 'fehler' || es.state === 'unklar' ? `<button id="tyDown" ${busy ? 'disabled' : ''}>Stoppen</button>` : ''}

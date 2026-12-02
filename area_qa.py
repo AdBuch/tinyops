@@ -72,7 +72,39 @@ class QaArea:
             return None
         if n.get("seen") or time.time() - float(n.get("ts") or 0) > 7 * 86400:
             return None
-        return {k: n.get(k) for k in ("from", "to", "ok", "qa_new", "message")}
+        out = {k: n.get(k) for k in ("from", "to", "ok", "qa_new", "message")}
+        if n.get("ok", True):
+            out["changed"] = self._changed_since(n.get("from"))
+        return out
+
+    def _changed_since(self, frm, limit=8):
+        """0.49: Nach einem Update nur, was sich für dich ändert (Abschnitte «Geändert» seit der alten Version), mit dem Grund,
+        der im Changelog dahinter steht. Statt des ganzen Changelogs (Wunsch vom 02.12.: «ich weiss nicht mehr, was geändert wurde und wieso»)."""
+        try:
+            text = (self.base / "CHANGELOG.md").read_text(encoding="utf-8")
+        except OSError:
+            return []
+        m = re.match(r"v?(\d+\.\d+\.\d+)$", str(frm or ""))
+        old = tuple(int(x) for x in m.group(1).split(".")) if m else None
+        out, ver, sec = [], None, ""
+        for ln in text.splitlines():
+            h = re.match(r"^## \[(\d+\.\d+\.\d+)\]", ln)
+            if h:
+                ver = h.group(1)
+                if old is None and out:
+                    break
+                sec = ""
+                continue
+            if ln.startswith("### "):
+                sec = ln[4:].strip()
+                continue
+            if not ver or sec != "Geändert" or (old is not None and tuple(int(x) for x in ver.split(".")) <= old):
+                continue
+            b = re.match(r"^- (.+)", ln)
+            if b:
+                t = re.sub(r"\*\*([^*]+)\*\*", r"\1", b.group(1)).replace("`", "")
+                out.append({"version": ver, "text": t[:400]})
+        return out[:limit]
 
     # -- 0.40: Update aus dem Panel und Dienst
     @property

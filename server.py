@@ -63,7 +63,7 @@ from httpclient import Http  # noqa: F401
 from ideas import Ideas, similar  # noqa: F401
 from jira_client import JiraClient, jira_auth_header  # noqa: F401
 
-VERSION = "0.48.0"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
+VERSION = "0.49.0"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
 BASE = Path(__file__).resolve().parent
 
 
@@ -121,13 +121,14 @@ from area_voice import VoiceArea  # noqa: E402
 from area_tickets import TicketArea  # noqa: E402
 from area_time import TimeArea  # noqa: E402
 from area_workspaces import WorkspaceArea  # noqa: E402
+from area_universe import UniverseArea  # noqa: E402
 # 0.38: Standardwerte und Config-Hilfen liegen in config.py; die Namen bleiben hier erreichbar.
 from config import (DEFAULTS, GITHUB_DEFAULTS, JIRA_DEFAULTS, LLM_DEFAULTS, PLAIN_SECRET_KEYS, SONAR_DEFAULTS, TIME_DEFAULTS,  # noqa: E402,F401
                     USAGE_DEFAULTS, apply_env, feature, github_cfg, jira_cfg, llm_cfg, load_config, reject_plain_secrets, sonar_cfg,
                     time_cfg, usage_cfg)
 
 
-class App(SyncArea, TicketArea, AgentArea, TimeArea, FocusArea, QaArea, WorkspaceArea, M365Area, IdeArea, TestArea, ReviewArea, VoiceArea):
+class App(SyncArea, TicketArea, AgentArea, TimeArea, FocusArea, QaArea, WorkspaceArea, M365Area, IdeArea, TestArea, ReviewArea, VoiceArea, UniverseArea):
     """Zustand und Kern von tinyops: Config anwenden, Clients, Speicher, Audit. Die Aktionen liegen seit 0.38 in den Bereichen (area_*.py)."""
 
     @property
