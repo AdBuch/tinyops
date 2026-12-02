@@ -1,7 +1,7 @@
 # Testkonzept: Universen
 
-**Stand:** 2026-12-02, Entwurf. Dein Wunsch vom 02.12.: «k8s-Namespace habe ich jetzt für den Agenten und mich zum Testen, zudem docker-compose und lokal, sowie worktree-basierte IntelliJ-Universen mit guter Run-Config».
-Offene Fragen stehen am Ende; danach kommt das Konzept als zwei Releases in die Roadmap.
+**Stand:** 2026-12-02. Eingeordnet als 0.49 (lokal, Compose, IntelliJ) und 0.50 (Kubernetes, `tinyops-env`, Entscheid E17). Dein Wunsch vom 02.12.: «k8s-Namespace habe ich jetzt für den Agenten und mich zum Testen, zudem docker-compose und lokal, sowie worktree-basierte IntelliJ-Universen mit guter Run-Config».
+Geklärt am 02.12.: Image aus der Pipeline; Run-Configs zuerst für Maven/Spring Boot und npm. Noch offen sind die Fragen 2 und 4, gebraucht erst für 0.50.
 
 ## Worum es geht
 
@@ -112,7 +112,7 @@ tinyops-env down      # stoppen und wegräumen
 
 ## Offene Fragen
 
-1. **Image für Kubernetes:** Baut eure Pipeline je Commit ein Image (welcher Tag)? Oder soll tinyops lokal bauen und pushen? Das wäre ein neuer schreibender Weg und bräuchte einen Entscheid.
+1. ~~Image für Kubernetes~~ **Geklärt 02.12.:** aus der Pipeline. Noch zu sehen: welchen Tag eure Pipeline setzt (Commit-SHA, kurz oder lang).
 2. **Deploy im Repo:** Kustomize, Helm oder eigene Manifeste? Darf in deinem Namespace mehr als ein Universum gleichzeitig stehen (Ressourcen, Quota)?
-3. **Stack für die Run-Configs:** Java mit Maven oder Gradle, Spring Boot? Frontend mit npm? Ein Beispielprojekt reicht, dann richte ich die Erkennung danach aus.
+3. ~~Stack~~ **Geklärt 02.12.:** Java mit Maven und Spring Boot, Frontend mit npm. Hilfreich wäre ein Beispiel: wie startet ihr lokal (Profil, `application-local.yml`, Umgebungsvariablen für DB und Redis)?
 4. **Agent-Zugang zum Cluster:** Gibt es den ServiceAccount für den Agent-Namespace schon, oder soll tinyops dir die Anleitung (Role, RoleBinding, Kubeconfig) für die IT erzeugen?
