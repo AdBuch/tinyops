@@ -4,6 +4,8 @@
 
 ## Plan 0.33 – 0.58: aufräumen, entscheiden, dann wenig Neues
 
+**02.12.:** Testkonzept «Universen» als Entwurf in `docs/TESTING-KONZEPT.md`. Ein Universum ist ein Worktree mit eigenem IntelliJ-Fenster und Run-Configs und einem Port-Block. Es läuft an einem von vier Orten: lokal, Docker Compose, dein Namespace oder der Namespace des Agenten. Angelegt und weggeräumt wird es als Ganzes. Vorgeschlagen sind zwei Releases: erst lokal und Compose, dann Kubernetes in festen Namespaces mit `tinyops-env` für Agenten. Eingeordnet wird nach deinen Antworten auf die offenen Fragen dort.
+
 **01.12., mittags:** Dein Wunsch, wichtig für die Reviews: Sachen reviewen, für die es in tinyops kein Repo und kein Projekt gibt, und ein **Lern-Review** für Lernende, das Gutes benennt und lobt und die Funktion hinterfragt («viel wird auch von den Lernenden mit KI gemacht»). Das kommt als **0.50 Reviews ohne Projekt, Lern-Review**, vor den Prompts; so sammelt 0.48 länger Daten für die Prompts, und das Lern-Review ist dann schon eine Vorlage, die mitgemessen wird. Alles ab den Prompts rückt um eine Version; der Plan endet mit 0.58.
 
 **01.12., später:** Deine Wünsche: Prompts verbessern und nachverfolgen («was war ein Prompt und was musste geändert werden»), und Planen als Gespräch von 2 bis 3 Agenten, auch mehrmals derselbe (Goose) mit verschiedenen Prompts. Das kommt als **0.50 Prompts: Verlauf und Verbesserung** und **0.51 Planen im Gespräch**, in dieser Reihenfolge: Erst messen, dann sieht man, ob die Planungsrunde weniger Runden zurück ans Entwickeln bringt. Damit es bis 0.50 Daten gibt, sammelt schon 0.48 je Lauf Vorlage, vorgeschlagenen und gesendeten Prompt. «Commits einzeln» und alles danach rücken um zwei Versionen; der Plan endet mit 0.57.
