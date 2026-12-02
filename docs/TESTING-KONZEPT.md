@@ -55,6 +55,35 @@ Ein Universum besteht meist aus mehreren Diensten. Nur den, an dem du gerade arb
 
 **Bestehende Universen:** `dlp-universe` und `dlp-mailhandler-universe` gibt es schon. tinyops soll sie übernehmen und nicht nachbauen. Wie, entscheidet die Bestandsaufnahme (Prompt vom 02.12.).
 
+## Was die Bestandsaufnahme zeigt (02.12.)
+
+Die Erhebung selbst liegt nur im Projekt, nicht im Repo, weil sie interne Namen enthält. Was daraus fürs Konzept folgt:
+
+- **Die bestehenden Universen sind IntelliJ-Aggregatoren.** Ein Maven-Aggregator bindet die Geschwister-Repos über `../`-Module ein, dazu kommen rund 30 eingecheckte Run-Configs. Ein tinyops-Universum ist deshalb **kein einzelner Worktree, sondern ein erzeugter Aggregator**:
+  - Das Repo, um das es im Ticket geht, kommt als Worktree hinein.
+  - Weitere Repos kommen nur, wenn du sie im Quelltext brauchst, aus dem Haupt-Checkout.
+  - Alles andere bleibt draussen; Maven nimmt es als Artefakt aus dem Repository. So kommen die released Artefakte ins Spiel, und IntelliJ indexiert weniger.
+- **Die Run-Configs sind der Katalog der Varianten** (z. B. «Backend H2», «Backend Oracle», «Mailhandler»). tinyops erfindet keine Profil-Kombinationen. Es kopiert die gewählten Run-Configs ins Universum und ändert dabei nur:
+  - Alle Spring-Configs laden schon `file:$MODULE_DIR$/profiles/`. Dazu kommt ein zweiter Ort im Universum mit einem Profil `tinyops`, das zuletzt aktiv wird und Port, Datenbank- und Broker-Adresse überschreibt.
+  - Im Repo ändert sich dadurch nichts.
+- **Ports kollidieren heute schon ohne Universen:** 8088 sechsmal, 8082 viermal, 9876, 4200 und 5432 je zweimal. Das Mailhandler-Compose setzt dazu feste `container_name`. tinyops vergibt je Dienst einen Port aus dem Block des Universums.
+  - Für Compose wird die gerenderte Konfiguration (`docker compose config`) ohne `container_name` und mit neuen Host-Ports als eigene Datei im Universum geschrieben. Die Compose-Datei im Repo bleibt unberührt.
+- **James:**
+  - Die Konfiguration (`conf/`) kommt je Universum als Kopie mit angepassten Ports (SMTP, WebAdmin) und angepasster Datenbank-Adresse. `working.directory` zeigt dorthin.
+  - Der dokumentierte Weg «Release-Distribution entpacken und mit Remote Debug starten» ist genau die Quelle **released**: tinyops lädt die Version aus dem Maven-Repository, entpackt sie ins Universum, startet sie mit JDWP auf dem Debug-Port des Universums und legt die Run-Config «Remote JVM Debug» dazu.
+- **Startreihenfolge** ist heute Handarbeit. Im Universum gibt es eine Compound-Run-Config «Universum starten»:
+  1. Umsysteme mit `docker compose up --wait` (die Healthchecks gibt es),
+  2. dann Backend,
+  3. dann Dataimport,
+  4. dann der Rest.
+- **Datenbanken:** H2 ist die schnellste Variante und Standard. Oracle und MSSQL laufen als vorbereitete Images aus der Registry im vorhandenen Compose, PostgreSQL für den Mailhandler. Die Profile «…-minikube» zeigen heute auf eine Minikube-Infrastruktur; das Profil `tinyops` biegt sie auf die Dienste des Universums um.
+- **Umgebung und Zugänge:** `APPLICATION_DIR`, `TENANT_ID` und die Keystore-Profile bleiben, wie du sie hast. Das Universum verweist auf deinen Keystore-Ordner und kopiert ihn nicht. Klartext-Passwörter, die in einigen Dateien stehen, übernimmt tinyops nicht in Universen, Logs oder Berichte.
+- **JDK:** Die Aggregatoren setzen JDK 21 (einer 23) und unterschiedliche Sprachlevel. Das Universum übernimmt die Einstellung seines Vorbilds.
+- **Image-Tags der Pipeline:** gebaut wird mit `CURRENT_VERSION` und `latest`, im Release mit Versionsnummer, **nicht je Commit**. Für einen Feature-Branch gibt es also kein eigenes Image. Für Kubernetes (0.50) heisst das:
+  - Entweder die Pipeline setzt zusätzlich den Commit als Tag; das ist eine Zeile im gemeinsamen Template, empfohlen.
+  - Oder es geht nur mit released Ständen und `main`.
+- **Helm:** Die Charts nehmen `image.tag` mit Rückfall auf die App-Version, einzelne Templates setzen «dev» fest. Für ein Universum im eigenen Namespace braucht es eigene Werte (Release-Name, Tag, Host-Namen). Die festen Stellen müssen eventuell im Chart geändert werden; das ist eine Änderung in eurem Repo, nicht in tinyops.
+
 ## Kubernetes in festen Namespaces
 
 - tinyops legt **keine Namespaces** an. In einem Namespace stehen mehrere Universen nebeneinander:
@@ -133,4 +162,6 @@ tinyops-env down      # stoppen und wegräumen
 1. ~~Image für Kubernetes~~ **Geklärt 02.12.:** aus der Pipeline. Noch zu sehen: welchen Tag eure Pipeline setzt (Commit-SHA, kurz oder lang).
 2. **Deploy im Repo:** Kustomize, Helm oder eigene Manifeste? Darf in deinem Namespace mehr als ein Universum gleichzeitig stehen (Ressourcen, Quota)?
 3. ~~Stack~~ **Geklärt 02.12.:** Java mit Maven und Spring Boot, Frontend mit npm. Hilfreich wäre ein Beispiel: wie startet ihr lokal (Profil, `application-local.yml`, Umgebungsvariablen für DB und Redis)?
+5. **Commit-Tag in der Pipeline:** Lässt sich im gemeinsamen CI-Template zusätzlich der Commit als Image-Tag setzen? Ohne das gibt es Branch-Stände in Kubernetes nur über lokal bauen und pushen.
+6. **Welche Varianten zuerst?** Zum Beispiel «Backend + Frontend mit H2», «Mailhandler mit PostgreSQL, Redis, ActiveMQ», «Mailhandler released mit Debug». Mit den zwei oder drei, die du täglich brauchst, fängt 0.49 an.
 4. **Agent-Zugang zum Cluster:** Gibt es den ServiceAccount für den Agent-Namespace schon, oder soll tinyops dir die Anleitung (Role, RoleBinding, Kubeconfig) für die IT erzeugen?
