@@ -37,6 +37,24 @@ Angelegt, gestartet, angezeigt und weggeräumt wird ein Universum **als Ganzes**
 
 Je Projekt stellst du ein, wo **du** standardmässig testest (z. B. lokal) und wo **der Agent** testet (z. B. Agent-Namespace oder Compose auf seinem Rechner). «Jetzt testen» bekommt eine Auswahl daneben.
 
+## Bausteine je Dienst: gebaut, released oder aus dev (02.12.)
+
+Ein Universum besteht meist aus mehreren Diensten. Nur den, an dem du gerade arbeitest, baut man aus dem Worktree. Die anderen kommen fertig:
+
+| Quelle | Wann | Wie |
+|---|---|---|
+| **Aus dem Worktree gebaut** | der Dienst, um den es im Ticket geht | lokal `docker build`. Das Jar kommt aus Maven mit lokalem Cache, oder aus einem Multi-Stage-Build mit Cache für `~/.m2`. Image-Tag `tinyops/<repo>:<universum>`, wird beim Wegräumen gelöscht |
+| **Released** | Dienste, die du nicht änderst | Image mit Versions-Tag aus der Registry oder Jar aus dem Maven-Repo, Version aus pom, BOM oder Compose |
+| **Aus dev** | was lokal zu schwer ist | z. B. ein Test-User oder -Schema auf der dev-Datenbank |
+
+**Für Docker Compose ist lokal bauen richtig** (deine Frage vom 02.12.): Der Stand im Worktree läuft ohne Registry und ohne Pipeline, schnell neu gebaut, nur bei dir. Einschränkung: Es ist nicht dasselbe Artefakt, das die Pipeline baut. Wer genau das prüfen will, was ausgeliefert wird, nimmt in Compose das Pipeline-Image; in Kubernetes ist es immer das Pipeline-Image (E17).
+
+**Datenbanken:**
+- **Lokal in Compose:** PostgreSQL, Oracle Free (`gvenzl/oracle-free`) und MSSQL (Developer Edition) je Universum, mit Migrationen (Liquibase oder Flyway) beim Start. Getrennt und wegwerfbar.
+- **Test-User oder -Schema in dev:** Oracle, MSSQL oder PostgreSQL mit echten Daten, aber geteilt. Ein Schema hat höchstens ein Universum zur gleichen Zeit; tinyops zeigt, welches es gerade benutzt, und warnt beim zweiten. Zugangsdaten nur über den Schlüsselbund wie alle Secrets.
+
+**Bestehende Universen:** `dlp-universe` und `dlp-mailhandler-universe` gibt es schon. tinyops soll sie übernehmen und nicht nachbauen. Wie, entscheidet die Bestandsaufnahme (Prompt vom 02.12.).
+
 ## Kubernetes in festen Namespaces
 
 - tinyops legt **keine Namespaces** an. In einem Namespace stehen mehrere Universen nebeneinander:
