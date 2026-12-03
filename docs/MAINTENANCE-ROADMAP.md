@@ -9,6 +9,7 @@
 - Höchstens **ein Refactoring pro Woche**, mit einem Thema und einem PR. Braucht es länger, läuft derselbe Slot in der folgenden Woche weiter. Es gibt keine festen Kalender- oder Release-Termine.
 - Ein genehmigter Sicherheits- oder Stabilitätsfix kann den aktuellen Slot ersetzen. Der verdrängte Slot wird verschoben. Fix und strukturelle Änderungen werden in getrennten PRs nachvollziehbar.
 - Ein Refactoring prüft die vorhandenen API-Antworten, UI-Abläufe, gespeicherten Daten und Fehlermeldungen. Eine gewünschte Änderung an Berechtigungen, Nebenwirkungen oder Fehlerergebnissen gehört zur betreffenden Fix-Entscheidung.
+- **Seit 03.12.:** Die Slots haben je eine Woche im [Wochenplan der Produktroadmap](ROADMAP.md#wochenplan-ab-kw-502026) (Slot 1 in KW 50, Slot 12 in KW 8/2027); Versionen heissen Jahr.KW.Laufnummer (E18). Die Regeln oben gelten weiter: braucht ein Slot länger, rückt der Rest nach.
 - Nach Slot 4 und Slot 8 kurz prüfen, wie viele Stellen eine fachliche Änderung berührt und ob sie isoliert testbar ist. Wenn ein Pfad weiter die gesamte App benötigt, hat dieser Pfad Vorrang vor späteren Aufräumarbeiten.
 
 ## Übersicht

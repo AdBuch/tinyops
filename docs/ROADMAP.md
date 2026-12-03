@@ -1,8 +1,35 @@
 # tinyops Roadmap
 
-**Stand:** 2026-12-03 (0.49.1 geliefert). Ab hier gilt der Plan 0.33–0.60. Der frühere Plan 0.15–0.20 und alle Releases bis 0.32 stehen weiter unten.
+**Stand:** 2026-12-03 (0.49.1 geliefert). Ab KW 50 gilt der **Wochenplan** gleich unten (ein Feature und ein Refactoring je Woche, Version Jahr.KW.Laufnummer); die Inhalte kommen aus dem Plan 0.33–0.60. Der frühere Plan 0.15–0.20 und alle Releases bis 0.32 stehen weiter unten.
 
 Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mit höchstens einem Refactoring pro Woche. Der [Codebase-Audit 0.49.0](reviews/codebase-audit-0.49.0.md) hält die Befunde fest.
+
+## Wochenplan ab KW 50/2026 (dein Vorschlag vom 03.12.)
+
+**Je Woche ein Feature und ein Refactoring.** Version = **Jahr.Kalenderwoche.Laufnummer** (ISO-Woche, ohne führende Null; Entscheid E18). 0.49.0 und 0.49.1 wären 2026.49.1 und 2026.49.2. Umgestellt wird mit dem nächsten Release.
+- Das Feature kommt aus dem Plan unten (bisher 0.50 bis 0.60), das Refactoring aus der [Wartungsroadmap](MAINTENANCE-ROADMAP.md) (Slots 1 bis 12, mit Abnahme je Slot).
+- **Dringendes** (Sicherheitsfix, Bugfix, eiliger Wunsch) ist die nächste Laufnummer derselben Woche und steht im Changelog als «Korrektur» oder «Dringend». Ein Fix aus dem Audit (AUD-01 bis AUD-05) darf den Refactoring-Platz der Woche nehmen; der Slot rückt dann eine Woche nach.
+- Braucht ein Slot länger, läuft er in der nächsten Woche weiter, ohne zweites Refactoring-Release. Braucht ein Feature länger, rückt der Rest des Featureplans nach.
+- Die Regeln unten (ein Thema, höchstens 6 Prüfpunkte von Hand, Prüfliste unter 60) gelten je Release weiter. Die Prüfliste bekommt je Release einen Abschnitt.
+
+| Woche | Feature | Refactoring (Wartungsroadmap) |
+|---|---|---|
+| KW 49 | ✓ Universen I (0.49.0 = 2026.49.1), Branch-Wähler (0.49.1 = 2026.49.2) | Vorschlag: AUD-01 und AUD-02 als dringende Korrektur (2026.49.3) |
+| KW 50 | Universen II: Kubernetes (bisher 0.50). Fehlen bis dann Commit-Tag, Deploy-Art und ServiceAccount, tauscht es mit KW 51 | Slot 1: HTTP-Zugriffsentscheidungen bündeln |
+| KW 51 | Änderungen je Aufgabe: Kriterien mit Commits, Git-Bild, Jira-Abschluss (bisher 0.51, E16) | Slot 2: Review-Prozessauftrag kapseln |
+| KW 52 | Reviews ohne Projekt, Lern-Review (bisher 0.52) | Slot 3: Universumserstellung aufteilen (dazu AUD-03) |
+| KW 53 | Prompts: Verlauf und Verbesserung (bisher 0.53) | Slot 4: GitLab-Entwürfe als eigener Ablauf (dazu AUD-05); danach Bilanz |
+| 2027 KW 1 | Planen im Gespräch (bisher 0.54) | Slot 5: Live-Ereignisse je Store |
+| 2027 KW 2 | Commits einzeln (bisher 0.55; was 0.51 schon bringt, fällt weg) | Slot 6: Agentenstart lokal und SSH bündeln (dazu AUD-04) |
+| 2027 KW 3 | Echte Anbindungen härten, mit dir (bisher 0.57) | Slot 7: Zustandsübergänge der Agentenläufe |
+| 2027 KW 4 | Weitere Projekte tracken (bisher 0.58) | Slot 8: Universen als eigener Dienst; danach Bilanz |
+| 2027 KW 5 | KI-Projekte aus Claude, ChatGPT, Mistral (bisher 0.59, E8) | Slot 9: Importzyklus `agent_cmd`/`agent_rules` |
+| 2027 KW 6 | Zweiter Bereich (bisher 0.60, E7) | Slot 10: Modell für Universen-Einstellungen |
+| 2027 KW 7 | Platz für Wünsche aus deinen Berichten | Slot 11: Tests nach Fachthema (bisher Teil von 0.56) |
+| 2027 KW 8 | Platz für Wünsche | Slot 12: Agentenlogs begrenzt lesen |
+| 2027 KW 9 | Platz für Wünsche | README als Handbuch (Rest von 0.56) |
+
+Die Abschnitte unten behalten ihre alten Nummern (0.50 bis 0.60) als Namen; massgebend für die Reihenfolge ist diese Tabelle.
 
 ## Plan 0.33 – 0.58: aufräumen, entscheiden, dann wenig Neues
 
