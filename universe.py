@@ -342,6 +342,45 @@ def path_rewriter(tpl, udir, swap):
     return fn
 
 
+def remap(path, tpl, swap):
+    """Datei eines Repos (deines Checkouts) auf denselben Pfad im eingetauschten Worktree, wenn es sie dort gibt."""
+    base = Path(tpl).parent
+    for repo, wt in (swap or {}).items():
+        root = str(base / repo)
+        if str(path) == root or str(path).startswith(root + os.sep):
+            cand = Path(wt) / os.path.relpath(str(path), root)
+            if cand.exists():
+                return str(cand)
+    return str(path)
+
+
+# -- 0.49.1: Branches je Repo vorwählen (Einstellung «universes.branch_pattern», Standard `*{key}*`)
+DEFAULT_PATTERN = "*{key}*"
+
+
+def patterns(setting, key):
+    """Muster aus der Einstellung (Komma oder Zeile getrennt), `{key}` durch den Ticket-Key ersetzt. Ohne Key keine Vorwahl."""
+    out = []
+    for p in re.split(r"[,\n]", setting or DEFAULT_PATTERN):
+        p = p.strip()
+        if not p or ("{key}" in p and not key):
+            continue
+        out.append(p.replace("{key}", key).lower())
+    return out
+
+
+def match_branches(branches, key, setting):
+    """branches: [{name, local, remote, date}] (name ohne `origin/`). Markiert, was zum Muster passt, und gibt die beste Wahl zurück:
+    passt, lokal vor nur entfernt, dann der neueste Commit."""
+    import fnmatch
+    pats = patterns(setting, key)
+    for b in branches:
+        b["match"] = bool(pats) and any(fnmatch.fnmatchcase(b["name"].lower(), p) for p in pats)
+    hits = sorted([b for b in branches if b["match"]], key=lambda b: (not b.get("local"), -(b.get("date") or 0)))
+    branches.sort(key=lambda b: (not b["match"], -(b.get("date") or 0)))
+    return hits[0]["name"] if hits else ""
+
+
 def rewrite_pom(text, tpl, udir, swap, drop):
     tpl, udir = Path(tpl), Path(udir)
 
@@ -444,7 +483,7 @@ def plan(tpl, udir, name, title, slot, variant, swap=None, drop=(), render=None,
         else:
             rendered = {"services": {}, "volumes": {}, "networks": {}}
             for c in comp:                               # je Datei einzeln: relative Pfade gelten zum Ordner ihrer Datei
-                one = render(c["file"]) or {}
+                one = render(remap(c["file"], tpl, swap)) or {}      # 0.49.1: aus dem gewählten Branch, wenn das Repo eingetauscht ist
                 for k in rendered:
                     rendered[k].update(one.get(k) or {})
             svc = [s for c in comp for s in c["services"]]

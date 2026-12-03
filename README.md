@@ -453,7 +453,9 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 
 **Universum:** «Universum» neben «In IntelliJ öffnen» legt für einen MR oder Agent-Lauf einen eigenen Ordner `.tinyops-wt/u-<name>` neben deinen Repos an: Aggregator-POM mit dem Ticket-Repo als Worktree, `.idea` ohne Persönliches, nur die Run-Configs der Variante mit eigenen Ports und Profil `tinyops`, `compose.yaml` mit den gewählten Umsystemen und `universe.env`. In IntelliJ startet «tinyops · Universum starten» alles; «Umsysteme hoch» läuft vor jeder Anwendung. Deine Checkouts bleiben, wie sie sind.
 
-**Varianten:** Workspaces → Universen → Varianten. Je Variante ein Aggregator (Ordner mit `pom.xml`, der die Repos über `../` einbindet, und Run-Configs), die Run-Configs, zusätzliche Spring-Profile (z. B. `h2` oder dein persönliches Profil für Oracle oder MSSQL), Compose-Dienste (z. B. postgres, redis, activemq) und Repos, die als Release aus Maven kommen.
+**Seit 0.49.1:** «Universum» gibt es bei jeder Aufgabe mit Ticket (Werkzeuge rechts, Detail-Panel oben, Ctrl+K) und in Workspaces als «Neues Universum». Im Dialog wählst du je Repo des Aggregators die Quelle: dein Checkout, einen Branch, MR oder Lauf, oder als Release. Branches wie `*{key}*` (Einstellung unter Varianten) sind vorgewählt.
+
+**Varianten (seit 0.49.1 Vorlagen):** Workspaces → Universen → Varianten. Je Variante ein Aggregator (Ordner mit `pom.xml`, der die Repos über `../` einbindet, und Run-Configs), die Run-Configs, zusätzliche Spring-Profile (z. B. `h2` oder dein persönliches Profil für Oracle oder MSSQL), Compose-Dienste (z. B. postgres, redis, activemq) und Repos, die als Release aus Maven kommen.
 
 **Ports:** Universum 1 nimmt 21000 bis 21039, Universum 2 21040 bis 21079 und so weiter. Welcher Port wofür, steht in `universe.env` und in Workspaces.
 

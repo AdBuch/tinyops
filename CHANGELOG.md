@@ -5,6 +5,25 @@ Solange die Hauptversion 0 ist, kann sich auch bei einer minor-Version noch etwa
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [0.49.1]
+
+Nach deinem ersten Test von 0.49.0 («noch keine klaren Universen», Run-Configs vermisst, Knopf vielleicht nicht gefunden). «Universum» gab es nur bei einer Aufgabe mit MR oder bei einem Agent-Lauf, und ohne eingerichtete Variante zeigte der Dialog weder Run-Configs noch Umsysteme.
+
+### Geändert
+- **Ein Dialog mit allem drin:** Aggregator, Run-Configs zum Ankreuzen, zusätzliche Spring-Profile, Compose-Dienste, und **je Repo ein Branch-Wähler** (dein Wunsch vom 03.12.): dein Checkout, ein Branch (lokal oder von origin), der Stand des MR oder Laufs, oder «als Release aus Maven».
+  - **Vorwahl nach Ticket:** In allen Repos des Aggregators sind die Branches vorgewählt, die zum Ticket passen; standardmässig `*{key}*`, also z. B. `feature/DLP-124`, `bugfix/DLP-124-x`. Das Muster stellst du unter Universen → Varianten ein (mehrere mit Komma).
+  - Ein gewählter Branch kommt als Worktree ins Universum. Steht dein Checkout schon darauf, nimmt es ihn direkt; gibt es den Branch nur auf origin, legt tinyops einen lokalen Branch an, der ihn verfolgt. Gepusht wird nichts.
+  - «Branches abholen» holt vorher in allen Repos die Branches (`git fetch --prune`, nur lesend).
+  - Die Varianten sind jetzt Vorlagen: «Vorlage» füllt die Auswahl, «Als Vorlage merken» speichert sie. Ohne Vorlage geht es auch.
+  - Der Aggregator lässt sich als Pfad eintippen, falls tinyops ihn nicht findet; gesucht wird jetzt drei Ebenen tief.
+- **«Universum» bei jeder Aufgabe mit Ticket:** rechts unter Werkzeuge, oben im Detail-Panel, mit Ctrl+K («Universum anlegen», «Neues Universum»), und in Workspaces → Universen → «Neues Universum» mit Ticket-Feld.
+- **Compose aus dem gewählten Branch:** Liegt die Compose-Datei in einem eingetauschten Repo, nimmt tinyops sie aus dem Worktree, ebenso die Build-Kontexte.
+- **Entfernen** räumt auch die Worktrees weg, die das Universum angelegt hat, wenn sie sauber sind. Geänderte bleiben stehen und werden genannt; Branches bleiben immer.
+
+### Grenzen
+- Kubernetes kommt mit 0.50; die Auswahl je Repo gilt dort genauso.
+- Ein Branch kann nur in einem Worktree ausgecheckt sein (Regel von git). Ist er schon irgendwo ausgecheckt, nimmt das Universum diesen Ordner.
+
 ## [0.49.0]
 
 Universen I aus dem Testkonzept vom 02.12. («worktree based IntelliJ universes, mit guter run config»), mit deinen drei Varianten: Backend und Frontend mit H2, Oracle oder MSSQL (dein persönliches Profil); Mailhandler mit PostgreSQL, Redis, ActiveMQ und Scanner-Mock; Synctools mit ActiveMQ. Dazu «Was sich für dich ändert» nach einem Update und dein Wunsch vom 02.12. nach einem Design-Umschalter.

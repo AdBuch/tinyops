@@ -17,3 +17,15 @@
   .univform label.row { display: flex; font-weight: 400; } .univform fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 10px; display: grid; gap: 4px; }
   .univform legend { font-size: 13px; font-weight: 650; padding: 0 4px; }
   .univform input:not([type]), .univform select { width: 100%; }
+  /* 0.49.1: Dialog «Universum» mit Branches je Repo */
+  .udgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 14px 0 6px; }
+  .udgrid label { display: grid; gap: 3px; font-size: 13px; font-weight: 600; } .udgrid input, .udgrid select { width: 100%; }
+  .udsec { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 12px; display: grid; gap: 6px; }
+  .udsec h3 { margin: 0; font-size: 14px; } .udsec > .row { align-items: center; }
+  .udrepos { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .udrepos td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; } .udrepos td:first-child { width: 34%; }
+  .udrepos select { width: 100%; font-family: var(--mono); font-size: 12.5px; }
+  .udrepos tr.swap td:first-child { box-shadow: inset 3px 0 0 var(--focus); } .udrepos tr.swap select { border-color: var(--focus); }
+  .udcfg { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px 14px; }
+  .udfoot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .udprof { display: grid; gap: 3px; margin-top: 4px; } .udprof input { width: 100%; }

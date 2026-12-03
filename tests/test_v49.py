@@ -346,3 +346,120 @@ class Routes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _git(cwd, *a):
+    import subprocess
+    r = subprocess.run(["git", "-C", str(cwd)] + list(a), capture_output=True, text=True)
+    assert r.returncode == 0, (a, r.stderr)
+    return r.stdout.strip()
+
+
+def _repo(path, origin=None):
+    """Ordner zum Git-Repo machen, mit Namen für Commits; optional mit einem leeren origin daneben."""
+    _git(path.parent, "init", "-q", "-b", "develop", str(path))
+    _git(path, "config", "user.name", "Test")
+    _git(path, "config", "user.email", "test@example.invalid")
+    _git(path, "add", "-A")
+    _git(path, "commit", "-qm", "start")
+    if origin:
+        _git(origin.parent, "init", "-q", "--bare", str(origin))
+        _git(path, "remote", "add", "origin", str(origin))
+        _git(path, "push", "-q", "origin", "develop")
+
+
+class BranchPick(unittest.TestCase):
+    """0.49.1: je Repo Branch wählen, Vorwahl nach Muster, Worktree je Branch, Entfernen räumt nur saubere eigene Worktrees."""
+    def setUp(self):
+        import server
+        self.tmp = tempfile.TemporaryDirectory()
+        self.w, self.agg = make_ws(self.tmp.name)
+        core, web, mail = self.w / "shop-core", self.w / "shop-web", self.w / "shop-mail"
+        _repo(core, origin=Path(self.tmp.name) / "origin-core.git")
+        _repo(web)
+        _repo(mail)
+        _git(core, "switch", "-qc", "feature/SHOP-7-remote")         # nur auf origin: lokal wieder weg
+        _git(core, "commit", "-q", "--allow-empty", "-m", "remote")
+        _git(core, "push", "-q", "origin", "feature/SHOP-7-remote")
+        _git(core, "switch", "-q", "develop")
+        _git(core, "branch", "-qD", "feature/SHOP-7-remote")
+        _git(web, "branch", "feature/SHOP-7")                        # lokal, nicht ausgecheckt
+        _git(mail, "switch", "-qc", "bugfix/shop-7")                  # dein Checkout steht schon darauf
+        self.cfgp = Path(self.tmp.name) / "config.json"
+        self.cfgp.write_text(json.dumps({"workspaces": {"roots": [str(self.w)]}, "data_dir": str(Path(self.tmp.name) / "data")}))
+        self.app = server.App(server.load_config(str(self.cfgp)), False, {}, self.cfgp, watchdog=False)
+        self.app._launch_ide = lambda path: (False, "kein IntelliJ im Test")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def q(self, **kw):
+        return lambda k, d="": kw.get(k, d)
+
+    def test_prepare_preselects_matching_branches(self):
+        p = self.app.universe_prepare(self.q(key="SHOP-7"))
+        self.assertEqual(p["template"]["name"], "shop-universe")
+        rows = {r["name"]: r for r in p["repos"]}
+        self.assertEqual(rows["shop-core"]["pick"], {"kind": "branch", "ref": "feature/SHOP-7-remote"})
+        self.assertFalse(next(b for b in rows["shop-core"]["branches"] if b["match"])["local"])
+        self.assertEqual(rows["shop-web"]["pick"], {"kind": "branch", "ref": "feature/SHOP-7"})
+        self.assertEqual(rows["shop-mail"]["pick"]["ref"], "bugfix/shop-7")
+        self.assertEqual(rows["shop-mail"]["current"], "bugfix/shop-7")
+        self.assertTrue(rows["shop-web"]["branches"][0]["match"])        # passende zuerst
+        p2 = self.app.universe_prepare(self.q(key=""))
+        self.assertTrue(all(r["pick"]["kind"] == "checkout" for r in p2["repos"]))
+
+    def test_pattern_setting(self):
+        self.app.universe_variants({"variants": [], "branch_pattern": "feature/{key}"})
+        p = self.app.universe_prepare(self.q(key="SHOP-7"))
+        rows = {r["name"]: r["pick"] for r in p["repos"]}
+        self.assertEqual(rows["shop-web"], {"kind": "branch", "ref": "feature/SHOP-7"})
+        self.assertEqual(rows["shop-core"], {"kind": "checkout"})
+        self.assertEqual(rows["shop-mail"], {"kind": "checkout"})
+        self.assertEqual(self.app.universes()["branch_pattern"], "feature/{key}")
+
+    def test_create_with_branches_and_remove(self):
+        p = self.app.universe_prepare(self.q(key="SHOP-7"))
+        repos = {r["name"]: r["pick"] for r in p["repos"]}
+        repos["shop-mail"] = {"kind": "release"}
+        repos["shop-mail"] = {"kind": "branch", "ref": "bugfix/shop-7"}
+        u = self.app.universe_create({"name": "shop-7", "key": "SHOP-7", "template": str(self.agg), "configs": ["Backend"], "profiles": [], "compose": [],
+                                      "repos": repos})
+        core_wt = self.w / ".tinyops-wt" / "shop-core-u-shop-7"
+        web_wt = self.w / ".tinyops-wt" / "shop-web-u-shop-7"
+        self.assertEqual(Path(u["swap"]["shop-core"]), core_wt)
+        self.assertEqual(Path(u["swap"]["shop-web"]), web_wt)
+        self.assertNotIn("shop-mail", u["swap"])                         # Checkout steht schon darauf
+        self.assertEqual(_git(core_wt, "rev-parse", "--abbrev-ref", "HEAD"), "feature/SHOP-7-remote")
+        self.assertEqual(_git(core_wt, "rev-parse", "--abbrev-ref", "@{u}"), "origin/feature/SHOP-7-remote")
+        mods = universe.modules_of((Path(u["path"]) / "pom.xml").read_text())
+        self.assertEqual(mods, ["../shop-core-u-shop-7", "../shop-web-u-shop-7", "../../shop-mail"])
+        self.assertEqual(u["repos"]["shop-mail"], "bugfix/shop-7")
+        (web_wt / "dirty.txt").write_text("x")                           # geänderter Worktree bleibt beim Entfernen
+        r = self.app.universe_action("remove", {"name": "shop-7"})
+        self.assertFalse(core_wt.exists())
+        self.assertTrue(web_wt.exists())
+        self.assertEqual(r["kept"], [str(web_wt)])
+        self.assertIn("feature/SHOP-7-remote", _git(self.w / "shop-core", "branch", "--list", "feature/SHOP-7-remote"))
+
+    def test_release_drops_module_and_bad_branch(self):
+        u = self.app.universe_create({"name": "rel", "template": str(self.agg), "configs": [], "repos": {"shop-web": {"kind": "release"}}})
+        self.assertEqual(universe.modules_of((Path(u["path"]) / "pom.xml").read_text()), ["../../shop-core", "../../shop-mail"])
+        self.assertTrue(any("Keine Run-Config" in w for w in u["warnings"]))
+        with self.assertRaises(Exception):
+            self.app.universe_create({"name": "bad", "template": str(self.agg), "repos": {"shop-web": {"kind": "branch", "ref": "--upload-pack=x"}}})
+        with self.assertRaises(Exception):
+            self.app.universe_create({"name": "bad2", "template": str(self.agg), "repos": {"shop-web": {"kind": "branch", "ref": "gibt-es-nicht"}}})
+
+    def test_fetch(self):
+        r = self.app.universe_fetch({"template": str(self.agg)})
+        self.assertEqual(r["repos"], 3)
+        self.assertEqual(len(r["errors"]), 2)                            # web und mail haben kein origin
+
+    def test_compose_file_from_branch(self):
+        wt = self.w / ".tinyops-wt" / "x"
+        (wt / "sub").mkdir(parents=True)
+        (wt / "docker-compose.yml").write_text("services: {}")
+        f = str(self.w / "shop-core" / "docker-compose.yml")
+        self.assertEqual(universe.remap(f, self.agg, {"shop-core": str(wt)}), str(wt / "docker-compose.yml"))
+        self.assertEqual(universe.remap(f, self.agg, {"shop-web": str(wt)}), f)

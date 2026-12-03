@@ -191,8 +191,10 @@ EXACT = {
     ("POST", "/api/worktrees/clean"): lambda app, cfg, r: app.worktrees_clean(r.body()),     # 0.46: saubere entfernen, nur am Rechner
     ("GET", "/api/universes"): lambda app, cfg, r: app.universes(r.q("full") == "1"),                          # 0.49: Universen zum Testen
     ("GET", "/api/universes/template"): lambda app, cfg, r: app.universe_template(r.q("path")),
+    ("GET", "/api/universes/prepare"): lambda app, cfg, r: app.universe_prepare(r.q),        # 0.49.1: Dialog mit Branches je Repo
     ("POST", "/api/universes/create"): lambda app, cfg, r: app.universe_create(r.body()),    # nur am Rechner (wie unten)
     ("POST", "/api/universes/variants"): lambda app, cfg, r: app.universe_variants(r.body()),
+    ("POST", "/api/universes/fetch"): lambda app, cfg, r: app.universe_fetch(r.body()),
     ("GET", "/api/apicalls"): lambda app, cfg, r: apicalls.view(),                           # 0.42: was tinyops nach aussen aufruft
 }
 

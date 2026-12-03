@@ -35,8 +35,8 @@ function uniHtml() {
   if (!UNI) return '<div class="quiet small">Universen werden gelesen …</div>';
   const it = UNI.items || [], vs = UNI.variants || [];
   return `<div class="wshead" style="margin-top:22px"><h3 style="margin:0">Universen <small class="quiet">${it.length} von ${UNI.max}</small></h3><span class="sp"></span>
-      <button id="uniVarBtn" title="Welche Anwendungen und Umsysteme zu einem Universum gehören">Varianten${vs.length ? ' (' + vs.length + ')' : ' einrichten'}</button></div>
-    ${it.length ? `<div class="unigrid">${it.map(u => uniCard(u)).join('')}</div>` : `<div class="empty small">Noch kein Universum. ${vs.length ? '«Universum» neben «In IntelliJ öffnen» legt eines für einen MR oder Agent-Lauf an.' : 'Zuerst eine Variante einrichten: welcher Aggregator, welche Run-Configs, welche Umsysteme.'}</div>`}
+      <button id="uniVarBtn" title="Vorlagen und welche Branches vorgewählt werden">Varianten${vs.length ? ' (' + vs.length + ')' : ''}</button><button id="uniNewBtn" class="primary">${ic('planet')} Neues Universum</button></div>
+    ${it.length ? `<div class="unigrid">${it.map(u => uniCard(u)).join('')}</div>` : `<div class="empty small">Noch kein Universum. «Neues Universum» hier, oder «Universum» bei einer Aufgabe (rechts unter Werkzeuge, im Detail-Panel oben, Ctrl+K).</div>`}
     ${!UNI.docker ? '<div class="small quiet">Docker ist auf diesem Rechner nicht gefunden; Universen gehen ohne Umsysteme.</div>' : ''}`;
 }
 function uniRail() {
@@ -44,35 +44,130 @@ function uniRail() {
   if (!it.length) return '';
   return `<section class="rcard"><h3>Universen <small>${it.length}</small></h3>${it.map(u => uniCard(u, true)).join('')}</section>`;
 }
-// -- «Jetzt testen»: Universum für einen MR oder Lauf anlegen
+// -- 0.49.1: Universum anlegen. Ein Dialog mit allem: Aggregator, Run-Configs, Profile, Umsysteme und je Repo die Quelle
+// (dein Checkout, ein Branch, MR oder Lauf, als Release). Branches, die zum Ticket passen (Einstellung «Branches vorwählen»), sind vorgewählt.
+let UD = null;
+const UD_KIND = { spring: 'Spring Boot', app: 'Anwendung', npm: 'npm', shell: 'Shell', debug: 'Remote-Debug', other: '' };
+async function udPrepare(extra) {
+  const q = new URLSearchParams(Object.assign({ key: UD.key || '', src: JSON.stringify(UD.src || {}), variant: UD.variant || '', template: UD.template || '' }, extra || {}));
+  UD.prep = await api('GET', '/api/universes/prepare?' + q);
+  const t = UD.prep.template, v = UD.prep.variant;
+  UD.template = t ? t.path : (UD.template || '');
+  if (t && (!UD.sel || UD.sel.template !== t.path || UD.sel.variant !== (v && v.id))) {     // neue Auswahl: aus der Variante, sonst leer
+    UD.sel = { template: t.path, variant: v && v.id, configs: (v && v.configs) || LS.get('uniCfg:' + t.name, []), profiles: (v && v.profiles) || [],
+      compose: (v && v.compose) || [] };
+  }
+}
 async function openUniDlg(src) {
-  if (!UNI || Date.now() - UNI_T > 10000) await uniLoad();
-  const d = $('uniDlg'), vs = (UNI && UNI.variants) || [], last = LS.get('uniVar', '');
   if ($('wsDlg').open) $('wsDlg').close();            // aus «Ausprobieren»: dieser Dialog ersetzt ihn
-  const name = uniSlug(src.key || (src.run ? 'run-' + src.run : 'test'));
-  $('uniDlgBody').innerHTML = `<h2 style="margin-top:0">Universum für ${esc(src.key || (src.iid ? '!' + src.iid : 'Lauf ' + src.run))}</h2>
-    <div class="small quiet">Ein eigener Ordner neben deinen Repos mit dem Stand ${src.kind === 'run' ? 'des Agent-Laufs' : 'des MR'} als Worktree, den Run-Configs der Variante (eigene Ports, Profil <code>tinyops</code>) und seinen Umsystemen. Deine Checkouts und das Repo bleiben, wie sie sind.</div>
-    ${vs.length ? `<div class="univars">${vs.map((v, i) => `<label class="univ"><input type="radio" name="univ" value="${esc(v.id)}" ${(last ? v.id === last : i === 0) ? 'checked' : ''}><span><b>${esc(v.name)}</b><small class="quiet">${esc((v.configs || []).join(', '))}${(v.compose || []).length ? ' · ' + esc(v.compose.flatMap(c => c.services).join(', ')) : ''}${(v.profiles || []).length ? ' · Profil ' + esc(v.profiles.join(', ')) : ''}</small></span></label>`).join('')}</div>
-      <label class="small">Name <input id="uniName" value="${esc(name)}" pattern="[a-z0-9][a-z0-9-]{1,40}" spellcheck="false"></label>
+  UD = { src: src.kind === 'key' || !src.kind ? {} : src, key: src.key || '', variant: LS.get('uniVar', ''), template: LS.get('uniTpl', ''), sel: null, ask: !src.key && !src.kind };
+  UD.name = uniSlug(src.key || (src.run ? 'run-' + src.run : src.iid ? 'mr-' + src.iid : ''));
+  $('uniDlgBody').innerHTML = '<div class="quiet">Lese Aggregator und Branches …</div>';
+  $('uniDlg').showModal();
+  try { await udPrepare(); } catch (e) { $('uniDlgBody').innerHTML = `<div class="banner bad">${esc(e.message)}</div>`; return; }
+  udDraw();
+}
+function udRow(r) {
+  const pk = r.pick || {}, cur = pk.kind === 'branch' ? 'b:' + pk.ref : pk.kind;
+  const opt = (val, label) => `<option value="${esc(val)}" ${val === cur ? 'selected' : ''}>${esc(label)}</option>`;
+  const hit = r.branches.filter(b => b.match), rest = r.branches.filter(b => !b.match).slice(0, 150);
+  const bl = b => b.name + (b.local ? '' : '  (nur origin)');
+  return `<tr data-urepo="${esc(r.name)}" class="${cur !== 'checkout' ? 'swap' : ''}"><td><b>${esc(r.name)}</b>${!r.exists ? '<br><small class="bad-t">kein Checkout</small>' : ''}</td><td>
+    <select data-urk="${esc(r.name)}" ${!r.exists && !r.source ? 'disabled' : ''}>
+      ${r.source ? opt(r.source, r.source === 'mr' ? 'Stand des MR (Commit)' : 'Branch des Agent-Laufs') : ''}
+      ${hit.length ? `<optgroup label="Passt zu ${esc(UD.prep.key || '')}">${hit.map(b => opt('b:' + b.name, bl(b))).join('')}</optgroup>` : ''}
+      ${opt('checkout', 'dein Checkout' + (r.current ? ' (' + r.current + ')' : ''))}
+      ${opt('release', 'als Release aus Maven (Modul fällt weg)')}
+      ${rest.length ? `<optgroup label="Andere Branches">${rest.map(b => opt('b:' + b.name, bl(b))).join('')}</optgroup>` : ''}
+    </select></td></tr>`;
+}
+function udDraw() {
+  const P = UD.prep, t = P.template, S = UD.sel || {}, vs = P.variants || [];
+  const has = (a, x) => (a || []).includes(x);
+  const tpls = [...new Set((P.templates || []).concat(UD.template ? [UD.template] : []))];
+  $('uniDlgBody').innerHTML = `<h2 style="margin-top:0">${ic('planet')} Universum${P.key ? ' für ' + esc(P.key) : ''}</h2>
+    <div class="small quiet">Ein eigener Ordner neben deinen Repos: dein Aggregator mit den gewählten Ständen als Worktree, nur die gewählten Run-Configs (eigene Ports, Profil <code>tinyops</code>) und die Umsysteme aus Docker Compose. Deine Checkouts bleiben, wie sie sind.</div>
+    <div class="udgrid">
+      ${UD.ask ? `<label>Ticket <input id="udKey" value="${esc(UD.key)}" placeholder="z. B. DLP-124" spellcheck="false"></label>` : ''}
+      <label>Name <input id="uniName" value="${esc(UD.name || uniSlug(P.key) || 'test')}" spellcheck="false"></label>
+      <label>Vorlage <select id="udVar"><option value="">ohne, selbst wählen</option>${vs.map(v => `<option value="${esc(v.id)}" ${P.variant && P.variant.id === v.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
+      <label>Aggregator <span class="row"><select id="udTpl"><option value="">wählen …</option>${tpls.map(x => `<option ${t && x === t.path ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="?">anderer Ordner …</option></select></span></label>
+    </div>
+    ${P.error ? `<div class="banner bad">${esc(P.error)}</div>` : ''}
+    ${!t ? `<div class="banner warn">${(P.templates || []).length ? 'Wähle oben den Aggregator.' : 'In deinen Workspaces ist kein Aggregator gefunden (Ordner mit pom.xml, Modulen unter ../ und .idea/runConfigurations oder .run). Wähle «anderer Ordner …» und gib den Pfad an.'}</div>` : `
+    <section class="udsec"><div class="row"><h3>Repos und Branches</h3><span class="sp"></span><button id="udFetch" class="quiet-btn" title="git fetch --prune in allen Repos des Aggregators, nur lesend">${ic('down')} Branches abholen</button></div>
+      <div class="small quiet">Vorgewählt: Branches wie <code>${esc((P.pattern || '').replace(/\{key\}/g, P.key || '{key}'))}</code> (Einstellung in «Varianten»). Gewählte Branches kommen als Worktree ins Universum; steht dein Checkout schon darauf, nimmt es ihn.</div>
+      <table class="udrepos">${P.repos.map(udRow).join('')}</table></section>
+    <section class="udsec"><h3>Run-Configs <small class="quiet">aus ${esc(t.name)}</small></h3>
+      <div class="udcfg">${t.configs.filter(c => c.kind !== 'compound').map(c => `<label class="row small"><input type="checkbox" data-udc value="${esc(c.name)}" ${has(S.configs, c.name) ? 'checked' : ''}> ${esc(c.name)} <span class="quiet">${esc(UD_KIND[c.kind] || '')}${c.profiles && c.profiles.length ? ' · ' + esc(c.profiles.join(',')) : ''}</span></label>`).join('') || '<span class="quiet small">Der Aggregator hat keine Run-Configs.</span>'}</div>
+      <label class="small udprof">Zusätzliche Spring-Profile <input id="udProf" value="${esc((S.profiles || []).join(', '))}" placeholder="z. B. h2, oder dein persönliches Profil für Oracle oder MSSQL"></label></section>
+    <section class="udsec"><h3>Umsysteme <small class="quiet">Docker Compose${P.docker ? '' : ', hier nicht installiert'}</small></h3>
+      ${t.compose.length ? t.compose.map(cf => `<div class="small"><code>${esc(cf.rel)}</code></div><div class="row small" style="flex-wrap:wrap;gap:4px 14px;margin-bottom:6px">${cf.services.map(sv => `<label class="row"><input type="checkbox" data-udm="${esc(cf.file)}" value="${esc(sv)}" ${(S.compose || []).some(c => c.file === cf.file && c.services.includes(sv)) ? 'checked' : ''}> ${esc(sv)}</label>`).join('')}</div>`).join('') : '<span class="quiet small">Keine Compose-Datei in den Repos.</span>'}
+      <div class="small quiet">Aus dem gewählten Branch, wenn das Repo eingetauscht ist. Kubernetes kommt mit 0.50, mit derselben Auswahl.</div></section>
+    <div class="udfoot">
       <label class="small row"><input type="checkbox" id="uniOpen" ${LS.get('uniOpen', true) ? 'checked' : ''}> IntelliJ danach öffnen</label>
-      <div class="row" style="margin-top:12px"><button class="primary" id="uniGo">Universum anlegen</button><span class="quiet small">${(UNI.items || []).length} von ${UNI.max} offen</span></div>`
-      : `<div class="banner warn" style="margin-top:12px">Noch keine Variante. Lege fest, welcher Aggregator, welche Run-Configs und welche Umsysteme dazugehören.</div><button class="primary" id="uniSetup">Varianten einrichten</button>`}`;
-  d.showModal();
-  if ($('uniSetup')) $('uniSetup').onclick = () => { d.close(); openUniVarDlg(); };
-  if ($('uniGo')) $('uniGo').onclick = async () => {
-    const v = (d.querySelector('input[name=univ]:checked') || {}).value, open = $('uniOpen').checked;
-    LS.set('uniVar', v); LS.set('uniOpen', open);
-    await busy($('uniGo'), 'Lege an …', async () => {
-      try {
-        const r = await post('/api/universes/create', { variant: v, name: $('uniName').value, key: src.key || '', open, source: src });
-        d.close();
-        toast(r.launched ? `IntelliJ öffnet ${r.name}` : (r.hint || `Universum ${r.name} bereit`));
-        if (!r.launched && open && !state.demo) copyText(r.path, 'Pfad des Universums');
-        if ((r.warnings || []).length) setTimeout(() => toast(r.warnings[0]), 1200);
-        uniLoad();
-      } catch (e) { toast(e.message); }
-    });
-  };
+      <label class="small row">Als Vorlage merken <input id="udSave" placeholder="Name, leer lassen = nicht merken" style="width:16em"></label>
+      <span class="sp"></span><span class="quiet small">${P.open} von ${P.max} offen</span><button class="primary" id="uniGo">Universum anlegen</button>
+    </div>`}`;
+}
+function udRead() {
+  const d = $('uniDlgBody');
+  if ($('uniName')) UD.name = $('uniName').value;
+  if ($('udKey')) UD.key = $('udKey').value.trim().toUpperCase();
+  if (!UD.sel || !d.querySelector('[data-udc],#udProf')) return;
+  UD.sel.configs = [...d.querySelectorAll('[data-udc]:checked')].map(x => x.value);
+  UD.sel.profiles = ($('udProf') ? $('udProf').value : '').split(/[,\s]+/).filter(Boolean);
+  const m = {};
+  d.querySelectorAll('[data-udm]:checked').forEach(x => { (m[x.dataset.udm] = m[x.dataset.udm] || []).push(x.value); });
+  UD.sel.compose = Object.entries(m).map(([file, services]) => ({ file, services }));
+  (UD.prep.repos || []).forEach(r => {
+    const el = d.querySelector(`[data-urk="${CSS.escape(r.name)}"]`);
+    if (el) r.pick = el.value.startsWith('b:') ? { kind: 'branch', ref: el.value.slice(2) } : { kind: el.value };
+  });
+}
+async function udReload(extra) {
+  udRead();
+  const keep = (UD.prep.repos || []).reduce((o, r) => (o[r.name] = r.pick, o), {});
+  try { await udPrepare(extra); } catch (e) { return toast(e.message); }
+  if (!(extra && extra.reset)) (UD.prep.repos || []).forEach(r => { if (keep[r.name] && UD.keepPicks) r.pick = keep[r.name]; });
+  udDraw();
+}
+document.addEventListener('change', async ev => {
+  const t = ev.target;
+  if (!UD || !t.closest || !t.closest('#uniDlg')) return;
+  if (t.id === 'udVar') { udRead(); UD.variant = t.value; LS.set('uniVar', t.value); const v = (UD.prep.variants || []).find(x => x.id === t.value); if (v) UD.template = v.template; UD.sel = null; UD.keepPicks = false; return udReload(); }
+  if (t.id === 'udTpl') {
+    let p = t.value;
+    if (p === '?') { p = prompt('Pfad zum Aggregator (Ordner mit pom.xml und Run-Configs):', UD.template || '~/'); if (!p) return udDraw(); }
+    udRead(); UD.template = p; LS.set('uniTpl', p); UD.variant = ''; UD.sel = null; UD.keepPicks = false; return udReload();
+  }
+  if (t.id === 'udKey') { udRead(); if (!$('uniName').value || $('uniName').value === 'test') UD.name = uniSlug(UD.key); UD.keepPicks = false; return udReload(); }
+  if (t.dataset && t.dataset.urk) t.closest('tr').classList.toggle('swap', t.value !== 'checkout');
+});
+async function udCreate(btn) {
+  udRead();
+  const P = UD.prep, S = UD.sel, open = $('uniOpen').checked, save = ($('udSave').value || '').trim();
+  LS.set('uniOpen', open); LS.set('uniTpl', P.template.path); LS.set('uniCfg:' + P.template.name, S.configs);
+  const repos = {};
+  P.repos.forEach(r => { repos[r.name] = r.pick; });
+  await busy(btn, 'Lege an …', async () => {
+    try {
+      if (save) {
+        const vs = (P.variants || []).concat([{ name: save, template: P.template.path, configs: S.configs, profiles: S.profiles, compose: S.compose,
+          drop: P.repos.filter(r => r.pick.kind === 'release').map(r => r.name) }]);
+        const sv = await post('/api/universes/variants', { variants: vs });
+        UD.variant = (sv.variants.find(v => v.name === save) || {}).id || '';
+        LS.set('uniVar', UD.variant);
+      }
+      const r = await post('/api/universes/create', { name: UD.name, key: UD.key || P.key || '', template: P.template.path, variant: UD.variant || '',
+        configs: S.configs, profiles: S.profiles, compose: S.compose, repos, source: UD.src, open });
+      $('uniDlg').close();
+      toast(r.launched ? `IntelliJ öffnet ${r.name}` : (r.hint || `Universum ${r.name} bereit`));
+      if (!r.launched && open && !state.demo) copyText(r.path, 'Pfad des Universums');
+      if ((r.warnings || []).length) setTimeout(() => toast(r.warnings[0]), 1200);
+      uniLoad();
+    } catch (e) { toast(e.message); }
+  });
 }
 // -- Varianten (Einstellungen, nur am Rechner)
 async function openUniVarDlg() {
@@ -90,11 +185,12 @@ async function uniVarDraw(sel) {
   const KIND = { spring: 'Spring Boot', app: 'Anwendung', npm: 'npm', compound: 'Gruppe', shell: 'Shell', debug: 'Remote-Debug', other: '' };
   el.innerHTML = `<h2 style="margin-top:0">Universen: Varianten</h2>
     <div class="small quiet">Eine Variante sagt, was zu einem Universum gehört: ein Aggregator (Ordner mit <code>pom.xml</code>, der die Repos über <code>../</code> einbindet, und Run-Configs), welche Run-Configs, zusätzliche Spring-Profile und welche Dienste aus den Compose-Dateien der Repos.</div>
+    <label class="small" style="display:grid;gap:3px;margin-top:10px"><b>Branches vorwählen, die passen zu</b><input id="uvPat" value="${esc((UNI && UNI.branch_pattern) || '*{key}*')}" spellcheck="false" style="font-family:var(--mono)"><span class="quiet">{key} wird der Ticket-Key; mehrere Muster mit Komma, z. B. <code>feature/{key}*, bugfix/{key}*</code>. Gilt für alle Repos im Dialog «Universum».</span></label>
     <div class="univtabs">${UNIV.map((x, i) => `<button class="${i === sel ? 'on' : ''}" data-uvsel="${i}">${esc(x.name || 'Neu')}</button>`).join('')}<button data-uvnew="1">${ic('plus')} Neue Variante</button></div>
     ${!v ? `<div class="empty small">${tpls.length ? `Gefundene Aggregatoren: ${tpls.map(t => `<code>${esc(t)}</code>`).join(', ')}` : 'Kein Aggregator in den Workspaces gefunden (Ordner mit pom.xml, Modulen unter ../ und .idea/runConfigurations oder .run).'}</div>` : `
     <div class="univform">
       <label>Name <input data-uv="name" value="${esc(v.name || '')}" placeholder="z. B. Mailhandler mit Postgres, Redis und ActiveMQ"></label>
-      <label>Aggregator <select data-uv="template"><option value="">wählen …</option>${[...new Set(tpls.concat(v.template ? [v.template] : []))].map(t => `<option ${t === v.template ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      <label>Aggregator <select data-uv="template"><option value="">wählen …</option>${[...new Set(tpls.concat(v.template ? [v.template] : []))].map(t => `<option ${t === v.template ? 'selected' : ''}>${esc(t)}</option>`).join('')}<option value="?">anderer Ordner …</option></select></label>
       ${info && info.error ? `<div class="banner bad">${esc(info.error)}</div>` : ''}
       ${info && !info.error ? `
       <fieldset><legend>Run-Configs</legend>${info.configs.filter(c => c.kind !== 'compound').map(c => `<label class="row small"><input type="checkbox" data-uvl="configs" value="${esc(c.name)}" ${has(v.configs, c.name) ? 'checked' : ''}> ${esc(c.name)} <span class="quiet">${esc(KIND[c.kind] || c.type)}${c.profiles && c.profiles.length ? ' · ' + esc(c.profiles.join(',')) : ''}</span></label>`).join('')}</fieldset>
@@ -108,6 +204,7 @@ async function uniVarDraw(sel) {
 }
 function uniVarRead() {
   const el = $('uniVarBody'), sel = +el.dataset.sel, v = UNIV[sel];
+  if ($('uvPat') && UNI) UNI.branch_pattern = $('uvPat').value;
   if (!v) return;
   el.querySelectorAll('[data-uv]').forEach(x => { v[x.dataset.uv] = x.dataset.uv === 'profiles' ? x.value.split(/[,\s]+/).filter(Boolean) : x.value; });
   for (const k of ['configs', 'drop']) if (el.querySelector(`[data-uvl="${k}"]`)) v[k] = [...el.querySelectorAll(`[data-uvl="${k}"]:checked`)].map(x => x.value);
@@ -119,19 +216,32 @@ function uniVarRead() {
 }
 document.addEventListener('change', ev => {
   const t = ev.target;
-  if (t.dataset && t.dataset.uv === 'template') { uniVarRead(); uniVarDraw(+$('uniVarBody').dataset.sel); }
+  if (t.dataset && t.dataset.uv === 'template') {
+    if (t.value === '?') { const p = prompt('Pfad zum Aggregator (Ordner mit pom.xml und Run-Configs):', '~/'); if (!p) return uniVarDraw(+$('uniVarBody').dataset.sel); t.add(new Option(p, p, true, true)); }
+    uniVarRead(); uniVarDraw(+$('uniVarBody').dataset.sel);
+  }
 });
 document.addEventListener('click', async ev => {
-  const t = ev.target.closest && ev.target.closest('[data-uni],[data-uact],#uniVarBtn,[data-uvsel],[data-uvnew],[data-uvdel],#uvSave');
+  const t = ev.target.closest && ev.target.closest('[data-uni],[data-uact],#uniVarBtn,#uniNewBtn,#uniGo,#udFetch,[data-uvsel],[data-uvnew],[data-uvdel],#uvSave');
   if (!t) return;
   if (t.dataset.uni) { ev.preventDefault(); return openUniDlg(JSON.parse(t.dataset.uni)); }
   if (t.id === 'uniVarBtn') return openUniVarDlg();
+  if (t.id === 'uniNewBtn') return openUniDlg({});
+  if (t.id === 'uniGo') return udCreate(t);
+  if (t.id === 'udFetch') {
+    udRead();
+    return busy(t, 'Hole …', async () => {
+      try { const r = await post('/api/universes/fetch', { template: UD.prep.template.path, key: UD.key || UD.prep.key || '' }); if ((r.errors || []).length) toast(r.errors[0]); }
+      catch (e) { return toast(e.message); }
+      UD.keepPicks = false; await udReload();
+    });
+  }
   if (t.dataset.uvsel) { uniVarRead(); return uniVarDraw(+t.dataset.uvsel); }
   if (t.dataset.uvnew) { uniVarRead(); UNIV.push({ name: '', template: ((UNI && UNI.templates) || [])[0] || '', configs: [], profiles: [], compose: [], drop: [] }); return uniVarDraw(UNIV.length - 1); }
   if (t.dataset.uvdel) { if (!confirm('Diese Variante löschen? Angelegte Universen bleiben.')) return; UNIV.splice(+t.dataset.uvdel, 1); return uniVarDraw(UNIV.length ? 0 : -1); }
   if (t.id === 'uvSave') {
     uniVarRead();
-    try { const r = await post('/api/universes/variants', { variants: UNIV }); UNIV = r.variants; toast('Varianten gespeichert'); $('uniVarDlg').close(); uniLoad(true); } catch (e) { toast(e.message); }
+    try { const r = await post('/api/universes/variants', { variants: UNIV, branch_pattern: $('uvPat') ? $('uvPat').value : undefined }); UNIV = r.variants; toast('Varianten gespeichert'); $('uniVarDlg').close(); uniLoad(true); } catch (e) { toast(e.message); }
     return;
   }
   if (t.dataset.uact) {

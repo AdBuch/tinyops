@@ -16,6 +16,7 @@ function cmdItems() {
     add('Details öffnen', `${k} (Enter)`, () => openFx(h.id), 'detail panel');
     const br = items.find(x => x.branch); if (br) add('Branch kopieren', `${k}: ${br.branch}`, () => copyText(br.branch, 'Branch kopiert'), 'git');
     const mr = items.find(x => x.iid && x.ide); if (mr) add('In IntelliJ öffnen', `${k}: ${mrNo(mr)}`, () => cmdClick({ 'data-ide': JSON.stringify({ host: mr.host || 'gitlab', project_id: mr.project_id, iid: mr.iid }) }), 'ide idea');
+    if (h.t === 'card' && h.c.key && typeof openUniDlg === 'function') add('Universum anlegen', `${k}: Branches, Run-Configs, Umsysteme`, () => openUniDlg(mr ? { kind: 'mr', host: mr.host || 'gitlab', project_id: mr.project_id, iid: mr.iid, key: h.c.key } : { kind: 'key', key: h.c.key }), 'universum universe intellij runconfig');
     if (typeof rvOk === 'function' && rvOk(h)) add(h.t === 'card' ? 'Co-Review mit Agent' : 'Review mit Agent', k, () => cmdClick({ 'data-rvfx': h.id }), 'review agent');
     if (h.t !== 'review') add(state.flow.pinned === h.id ? 'Fokus lösen (Zeit stoppen)' : 'Zeit starten (anheften)', k, () => cmdClick({ 'data-fpin': state.flow.pinned === h.id ? '' : h.id }), 'zeit time pin');
     if (state.focus && h.t !== 'review') add('Fokus-Sitzung starten', k, () => cmdClick({ 'data-fsess': h.id }), 'session timer');
@@ -30,7 +31,8 @@ function cmdItems() {
   if (typeof voiceOn === 'function' && voiceOn()) add('Sprachbefehl', 'v', () => vcOpen(), 'voice sprache mikrofon');
   if (AG().enabled) add('Vorlagen der Agenten', 'Prompts je Phase', () => openTplDlg('develop'), 'prompt vorlage template');
   add('Worktrees aufräumen', 'Workspaces', () => openWtDlg(), 'worktree cleanup');
-  if (typeof openUniVarDlg === 'function') add('Universen: Varianten', 'Workspaces', () => openUniVarDlg(), 'universum universe compose testen');
+  if (typeof openUniVarDlg === 'function') add('Universen: Varianten und Vorwahl der Branches', 'Workspaces', () => openUniVarDlg(), 'universum universe compose testen branch');
+  if (typeof openUniDlg === 'function') add('Neues Universum', 'Workspaces', () => openUniDlg({}), 'universum universe intellij runconfig testen');
   if (typeof themeSet === 'function') THEMES.forEach(([k, l]) => add(`Darstellung: ${l}`, k === themeGet() ? 'aktiv' : 'Design', () => themeSet(k), 'design theme dunkel hell dark light bahnhof farbe'));
   add('GitLab, Jira und Sonar abgleichen', 'Neu laden', () => $('refresh').click(), 'refresh sync reload');
   add('Nutzungsbericht und Prüfliste', 'Prüfen', () => setView('qa'), 'bericht report qa');

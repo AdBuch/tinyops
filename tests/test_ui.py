@@ -314,15 +314,24 @@ class ThemeAndUniverse(UiCase):
         b.scroll_into_view_if_needed()
         b.click()
         pg.click("#wsDlg[open] [data-uni]")
-        pg.wait_for_selector("#uniDlg[open] input[name=univ]")
+        pg.wait_for_selector("#uniDlg[open] [data-urk]")
         self.assertFalse(pg.evaluate("document.getElementById('wsDlg').open"))
-        self.assertEqual(pg.locator("#uniDlg input[name=univ]").count(), 2)
+        self.assertEqual(pg.locator("#uniDlg [data-urk]").count(), 3)                 # 0.49.1: je Repo ein Branch-Wähler
+        self.assertGreater(pg.locator("#uniDlg [data-udc]").count(), 0)               # Run-Configs zum Ankreuzen
+        self.assertEqual(pg.locator("#uniDlg [data-udm]").count(), 3)                 # Compose-Dienste
         pg.click("#uniGo")
         self.wait_js("!document.getElementById('uniDlg').open")
         self.tab("Workspaces")
         self.wait_js("document.querySelectorAll('#uniBox .uni').length === 1")
         self.assertIn("Umsysteme laufen", pg.locator("#uniBox").inner_text())
+        pg.click("#uniNewBtn")                                                       # Neues Universum: mit Ticket-Feld
+        pg.wait_for_selector("#uniDlg[open] #udKey")
+        pg.fill("#udKey", "DLP-900")
+        pg.dispatch_event("#udKey", "change")
+        self.wait_js("[...document.querySelectorAll('#uniDlg [data-urk]')].some(s => s.value === 'b:feature/DLP-900-filter')")
+        pg.keyboard.press("Escape")
         pg.click("#uniVarBtn")
+        pg.wait_for_selector("#uniVarDlg[open] #uvPat")
         pg.wait_for_selector("#uniVarDlg[open] [data-uvl=configs]")
         self.assertEqual(pg.locator("#uniVarDlg [data-uvc]").count(), 3)
 
