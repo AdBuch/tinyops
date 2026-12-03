@@ -2,6 +2,8 @@
 
 **Stand:** 2026-12-03 (0.49.1 geliefert). Ab hier gilt der Plan 0.33–0.60. Der frühere Plan 0.15–0.20 und alle Releases bis 0.32 stehen weiter unten.
 
+Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mit höchstens einem Refactoring pro Woche. Der [Codebase-Audit 0.49.0](reviews/codebase-audit-0.49.0.md) hält die Befunde fest.
+
 ## Plan 0.33 – 0.58: aufräumen, entscheiden, dann wenig Neues
 
 **03.12.:** Nach deinem ersten Test von 0.49.0: Universen brauchen je Repo einen Branch-Wähler mit Vorwahl nach Ticket (`feature/DLP-124`), als Einstellung; dasselbe für Compose und Kubernetes, und die Run-Configs gleich im Dialog. Das kam als **0.49.1**. Dazu für die Roadmap: Akzeptanzkriterien als klare Aufgaben, je Kriterium ein oder mehrere Commits, jeder Commit sagt, was er tut, jede geänderte Datei, warum (nur Integration oder welche Funktion); Git sichtbar und mit den Kriterien verknüpft. Das geht in **0.51 Änderungen je Aufgabe**, das ohnehin Commits und ihr Warum zeigt; der Plan verschiebt sich nicht.

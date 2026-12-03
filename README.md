@@ -10,6 +10,8 @@ führen, Agenten-Ergebnisse und MRs in einer Review-Umgebung starten (Docker Com
 
 **Kann bewusst nicht:** approven, mergen, pushen. In Jira schreibt es nur mit ausdrücklichem Opt-in (`jira.allow_create`) und Bestätigung, SonarQube und GitLab liest es nur.
 
+Für die technische Weiterarbeit stehen die [Wartungsroadmap](docs/MAINTENANCE-ROADMAP.md) und der [Codebase-Audit 0.49.0](docs/reviews/codebase-audit-0.49.0.md) bereit.
+
 ## 1. Ansehen (ohne GitLab und Jira)
 
     ./run.sh --demo        # dann http://localhost:8765 öffnen
