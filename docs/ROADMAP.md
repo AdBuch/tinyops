@@ -6,6 +6,8 @@ Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mi
 
 ## Wochenplan ab KW 50/2026 (dein Vorschlag vom 03.12.)
 
+**Ab KW 50 automatisch** (`docs/PIPELINE.md`): Freitag Wochenbericht aus tinyops, Sonntag Feature bauen, Montag früh Release, Dienstag Refactoring bauen, Mittwoch früh Release. Die Reihenfolge sortierst du in tinyops unter Prüfen → Roadmap; die Liste dafür steht in `docs/roadmap.json`.
+
 **Je Woche ein Feature und ein Refactoring.** Version = **Jahr.Kalenderwoche.Laufnummer** (ISO-Woche, ohne führende Null; Entscheid E18). 0.49.0 und 0.49.1 wären 2026.49.1 und 2026.49.2. Umgestellt wird mit dem nächsten Release.
 - Das Feature kommt aus dem Plan unten (bisher 0.50 bis 0.60), das Refactoring aus der [Wartungsroadmap](MAINTENANCE-ROADMAP.md) (Slots 1 bis 12, mit Abnahme je Slot).
 - **Dringendes** (Sicherheitsfix, Bugfix, eiliger Wunsch) ist die nächste Laufnummer derselben Woche und steht im Changelog als «Korrektur» oder «Dringend». Ein Fix aus dem Audit (AUD-01 bis AUD-05) darf den Refactoring-Platz der Woche nehmen; der Slot rückt dann eine Woche nach.
@@ -14,7 +16,7 @@ Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mi
 
 | Woche | Feature | Refactoring (Wartungsroadmap) |
 |---|---|---|
-| KW 49 | ✓ Universen I (0.49.0 = 2026.49.1), Branch-Wähler (0.49.1 = 2026.49.2) | Vorschlag: AUD-01 und AUD-02 als dringende Korrektur (2026.49.3) |
+| KW 49 | ✓ Universen I (0.49.0 = 2026.49.1), Branch-Wähler (0.49.1 = 2026.49.2); ✓ dringend: Roadmap zum Sortieren, Wochenbericht, Pipeline (2026.49.4) | ✓ Korrektur AUD-01 und AUD-02 (2026.49.3); ✓ Release-Prüfung als Skript (in 2026.49.4) |
 | KW 50 | Universen II: Kubernetes (bisher 0.50). Fehlen bis dann Commit-Tag, Deploy-Art und ServiceAccount, tauscht es mit KW 51 | Slot 1: HTTP-Zugriffsentscheidungen bündeln |
 | KW 51 | Änderungen je Aufgabe: Kriterien mit Commits, Git-Bild, Jira-Abschluss (bisher 0.51, E16) | Slot 2: Review-Prozessauftrag kapseln |
 | KW 52 | Reviews ohne Projekt, Lern-Review (bisher 0.52) | Slot 3: Universumserstellung aufteilen (dazu AUD-03) |

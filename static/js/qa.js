@@ -37,6 +37,7 @@ async function loadQa() {
   try { QA = await api('GET', '/api/qa'); renderQa(); } catch (e) { $('viewQa').innerHTML = `<div class="banner bad">${esc(e.message)}</div>`; }
 }
 function renderQa() {
+  if (typeof QTAB !== 'undefined' && QTAB !== 'list') return renderPipe();     // 2026.49.4: Reiter Roadmap und Wochenbericht
   const all = QA.sections.flatMap(x => x.items), done = all.filter(i => i.status !== 'offen').length, fails = all.filter(i => i.status === 'fehler').length;
   const keep = [...document.querySelectorAll('#viewQa textarea[data-qnote]')].map(t => [t.dataset.qnote, t.value, document.activeElement === t]);
   const openSet = new Set([...document.querySelectorAll('#viewQa details[data-qsec][open]')].map(d => d.dataset.qsec));
@@ -57,7 +58,7 @@ function renderQa() {
     .sort((x, y) => x[0] - y[0]).map(x => x[2]);
   const next5 = queue.slice(0, 5), restOpen = resting.reduce((n, x) => n + x.total - x.done, 0);
   const sessDone = (() => { try { return JSON.parse(sessionStorage.getItem('tinyops.qsess') || '[]'); } catch (e) { return []; } })();
-  $('viewQa').innerHTML = `<div class="phead"><h1>Prüfliste tinyops ${esc(QA.version)}</h1><span class="sp"></span>
+  $('viewQa').innerHTML = `${qaNav()}<div class="phead"><h1>Prüfliste tinyops ${esc(QA.version)}</h1><span class="sp"></span>
       <div class="psum"><span>geprüft <b>${done}/${all.length}</b></span><span>Fehler <b>${fails}</b></span></div>
       <label class="check"><input type="checkbox" id="qOnly" ${QAONLY ? 'checked' : ''}><span>nur offene</span></label>
       <button id="qSelf">Selbsttest ausführen</button><button class="primary" id="qRep">Ergebnis kopieren</button></div>

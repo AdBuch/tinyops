@@ -1,0 +1,241 @@
+{
+ "schema": "tinyops.roadmap/1",
+ "note": "Reihenfolge = Vorschlag aus docs/ROADMAP.md (Wochenplan). Deine Reihenfolge, Notizen und Wünsche aus dem Tab Roadmap kommen mit dem Wochenbericht; die Pipeline (docs/PIPELINE.md) baut das oberste offene Stück jeder Lane und trägt hier status und plan nach.",
+ "items": [
+  {
+   "id": "f-k8s",
+   "lane": "feature",
+   "title": "Universen II: Kubernetes",
+   "plan": "KW 50",
+   "status": "blocked",
+   "blocked": "Antworten fehlen: Commit-Tag in der Pipeline, Deploy-Art (Kustomize, Helm, eigene), ServiceAccount für den Agent-Namespace",
+   "summary": "Feste Namespaces (deiner, der des Agenten), Image aus der Pipeline, Port-Forward, Remote Debug, tinyops-env für Agenten; dieselbe Auswahl je Repo wie bei Compose.",
+   "ref": "docs/ROADMAP.md#050"
+  },
+  {
+   "id": "f-changes",
+   "lane": "feature",
+   "title": "Änderungen je Aufgabe: Kriterien mit Commits, Git-Bild, Jira-Abschluss",
+   "plan": "KW 51",
+   "status": "open",
+   "summary": "Je Kriterium die Commits, die es umsetzen; je Datei Integration oder welche Funktion; Branches aller Repos als Bild; Jira-Kommentar zum Abschluss auf Klick (E16).",
+   "ref": "docs/ROADMAP.md#051"
+  },
+  {
+   "id": "f-reviews",
+   "lane": "feature",
+   "title": "Reviews ohne Projekt, Lern-Review",
+   "plan": "KW 52",
+   "status": "open",
+   "summary": "Review per Link oder Ordner ohne eingerichtetes Projekt; Lern-Review mit Lob, Fragen zur Funktion und Gesprächsleitfaden.",
+   "ref": "docs/ROADMAP.md#052"
+  },
+  {
+   "id": "f-prompts",
+   "lane": "feature",
+   "title": "Prompts: Verlauf und Verbesserung",
+   "plan": "KW 53",
+   "status": "open",
+   "summary": "Je Vorlage, was du von Hand änderst und was es bringt; Verbesserungen als Diff zum Übernehmen.",
+   "ref": "docs/ROADMAP.md#053"
+  },
+  {
+   "id": "f-planning",
+   "lane": "feature",
+   "title": "Planen im Gespräch",
+   "plan": "2027 KW 1",
+   "status": "open",
+   "summary": "2 bis 3 Agenten (auch derselbe mit anderen Rollen) planen, lesen einander, Streitpunkte werden deine Entscheidungen.",
+   "ref": "docs/ROADMAP.md#054"
+  },
+  {
+   "id": "f-commits",
+   "lane": "feature",
+   "title": "Commits einzeln",
+   "plan": "2027 KW 2",
+   "status": "open",
+   "summary": "Review je Commit, Befunde direkt zurück ans Entwickeln, Kriterien im Auftrag wählen.",
+   "ref": "docs/ROADMAP.md#055"
+  },
+  {
+   "id": "f-harden",
+   "lane": "feature",
+   "title": "Echte Anbindungen härten (mit dir)",
+   "plan": "2027 KW 3",
+   "status": "open",
+   "summary": "BCS, Helpdesk, Agenten per SSH, M365 nur bei Bedarf; Fehlerbilder werden Tests.",
+   "ref": "docs/ROADMAP.md#057"
+  },
+  {
+   "id": "f-projects",
+   "lane": "feature",
+   "title": "Weitere Projekte tracken",
+   "plan": "2027 KW 4",
+   "status": "open",
+   "summary": "Vorhaben ohne Jira und GitLab; tinyops ohne Code-Plattform nutzbar.",
+   "ref": "docs/ROADMAP.md#058"
+  },
+  {
+   "id": "f-aiprojects",
+   "lane": "feature",
+   "title": "KI-Projekte aus Claude, ChatGPT, Mistral",
+   "plan": "2027 KW 5",
+   "status": "open",
+   "summary": "Lesezeichen, Daten-Export, Prompt zum Kopieren, Sitzungen der Coding-Agenten (E8).",
+   "ref": "docs/ROADMAP.md#059"
+  },
+  {
+   "id": "f-second",
+   "lane": "feature",
+   "title": "Zweiter Bereich (Privat und Geschäft)",
+   "plan": "2027 KW 6",
+   "status": "open",
+   "summary": "Zwei Instanzen mit eigenem Datenordner, Umschalter oben (E7).",
+   "ref": "docs/ROADMAP.md#060"
+  },
+  {
+   "id": "r-release",
+   "lane": "refactoring",
+   "title": "Release-Prüfung als Skript (tools/release.py)",
+   "plan": "KW 49",
+   "status": "done",
+   "summary": "Version, Changelog, Prüfliste, Routen, Namen in einem Befehl; Voraussetzung für die Pipeline.",
+   "ref": "docs/PIPELINE.md"
+  },
+  {
+   "id": "slot-1",
+   "lane": "refactoring",
+   "title": "Slot 1: HTTP-Zugriffsentscheidungen bündeln",
+   "plan": "KW 50",
+   "status": "open",
+   "summary": "Eine prüfbare Funktion für Zugriff und Gerätesperren, HTTP-Tests je Herkunft.",
+   "ref": "docs/MAINTENANCE-ROADMAP.md#slot-1--http-zugriffsentscheidungen-bündeln"
+  },
+  {
+   "id": "r-names",
+   "lane": "refactoring",
+   "title": "Private Namen in CI prüfen",
+   "plan": "KW 50",
+   "status": "done",
+   "summary": "Liste als GitHub-Secret TINYOPS_FORBIDDEN, Prüfung mit tools/release.py im Test-Workflow (2026.49.4).",
+   "ref": ""
+  },
+  {
+   "id": "slot-2",
+   "lane": "refactoring",
+   "title": "Slot 2: Review-Prozessauftrag kapseln",
+   "plan": "KW 51",
+   "status": "open",
+   "summary": "Befehl, Ordner, Timeout und Umgebung als Auftrag; mit Ersatzprozess testbar.",
+   "ref": "docs/MAINTENANCE-ROADMAP.md#slot-2--review-prozessauftrag-kapseln"
+  },
+  {
+   "id": "r-css",
+   "lane": "refactoring",
+   "title": "app.css nach Bereichen aufteilen",
+   "plan": "KW 51",
+   "status": "open",
+   "summary": "1'188 von 1'200 Zeilen; Teile nach static/css wie seit 0.49.",
+   "ref": ""
+  },
+  {
+   "id": "slot-3",
+   "lane": "refactoring",
+   "title": "Slot 3: Universumserstellung aufteilen (mit AUD-03)",
+   "plan": "KW 52",
+   "status": "open",
+   "summary": "Quellen, Worktrees, Plan, Schreiben, Registrierung als Schritte; Reservierung des Port-Blocks.",
+   "ref": "docs/MAINTENANCE-ROADMAP.md#slot-3--universumserstellung-aufteilen"
+  },
+  {
+   "id": "slot-4",
+   "lane": "refactoring",
+   "title": "Slot 4: GitLab-Entwürfe als eigener Ablauf (mit AUD-05)",
+   "plan": "KW 53",
+   "status": "open",
+   "summary": "Erst neue anlegen, dann alte löschen; Teilfehler nachvollziehbar.",
+   "ref": "docs/MAINTENANCE-ROADMAP.md#slot-4--gitlab-entwürfe-als-eigenen-ablauf-ausdrücken"
+  },
+  {
+   "id": "slot-5",
+   "lane": "refactoring",
+   "title": "Slot 5: Live-Ereignisse je Store",
+   "plan": "2027 KW 1",
+   "status": "open",
+   "summary": "",
+   "ref": "docs/MAINTENANCE-ROADMAP.md#slot-5--live-ereignisse-pro-store-verdrahten"
+  },
+  {
+   "id": "slot-6",
+   "lane": "refactoring",
+   "title": "Slot 6: Agentenstart lokal und SSH bündeln (mit AUD-04)",
+   "plan": "2027 KW 2",
+   "status": "open",
+   "summary": "",
+   "ref": "docs/MAINTENANCE-ROADMAP.md#slot-6--lokalen-und-ssh-agentenstart-bündeln"
+  },
+  {
+   "id": "slot-7",
+   "lane": "refactoring",
+   "title": "Slot 7: Zustandsübergänge der Agentenläufe",
+   "plan": "2027 KW 3",
+   "status": "open",
+   "summary": "",
+   "ref": "docs/MAINTENANCE-ROADMAP.md#slot-7--zustandsübergänge-der-agentenläufe-zentralisieren"
+  },
+  {
+   "id": "slot-8",
+   "lane": "refactoring",
+   "title": "Slot 8: Universen als eigener Dienst",
+   "plan": "2027 KW 4",
+   "status": "open",
+   "summary": "",
+   "ref": "docs/MAINTENANCE-ROADMAP.md#slot-8--universen-als-eigenen-dienst-verdrahten"
+  },
+  {
+   "id": "slot-9",
+   "lane": "refactoring",
+   "title": "Slot 9: Importzyklus agent_cmd/agent_rules",
+   "plan": "2027 KW 5",
+   "status": "open",
+   "summary": "",
+   "ref": "docs/MAINTENANCE-ROADMAP.md#slots-912--kleine-unabhängige-prs"
+  },
+  {
+   "id": "slot-10",
+   "lane": "refactoring",
+   "title": "Slot 10: Modell für Universen-Einstellungen",
+   "plan": "2027 KW 6",
+   "status": "open",
+   "summary": "",
+   "ref": "docs/MAINTENANCE-ROADMAP.md#slots-912--kleine-unabhängige-prs"
+  },
+  {
+   "id": "slot-11",
+   "lane": "refactoring",
+   "title": "Slot 11: Tests nach Fachthema",
+   "plan": "2027 KW 7",
+   "status": "open",
+   "summary": "",
+   "ref": "docs/MAINTENANCE-ROADMAP.md#slots-912--kleine-unabhängige-prs"
+  },
+  {
+   "id": "slot-12",
+   "lane": "refactoring",
+   "title": "Slot 12: Agentenlogs begrenzt lesen",
+   "plan": "2027 KW 8",
+   "status": "open",
+   "summary": "",
+   "ref": "docs/MAINTENANCE-ROADMAP.md#slots-912--kleine-unabhängige-prs"
+  },
+  {
+   "id": "r-readme",
+   "lane": "refactoring",
+   "title": "README als Handbuch",
+   "plan": "2027 KW 9",
+   "status": "open",
+   "summary": "Nach Themen statt «neu in 0.x».",
+   "ref": ""
+  }
+ ]
+}

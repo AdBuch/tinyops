@@ -126,12 +126,18 @@ def _m4_universes(c):
     c.execute("create table if not exists universes(name text primary key, data text not null, created real not null)")
 
 
+def _m5_kv(c):
+    """2026.49.4: kleine Werte unter einem Namen (Roadmap-Reihenfolge, gesendete Wochenberichte)."""
+    c.execute("create table if not exists kv(key text primary key, value text not null, ts real not null)")
+
+
 # (Nummer, was sie tut, Funktion). Nur anhängen, nie ändern.
 MIGRATIONS = (
     (1, "Stand 0.44: alle Tabellen an einer Stelle, fehlende Spalten älterer Versionen", _m1_baseline),
     (2, "0.46: eigene Namen für Aufgaben", _m2_task_names),
     (3, "0.48: Vorlage und vorgeschlagener Prompt je Lauf", _m3_prompt_log),
     (4, "0.49: Universen zum Testen", _m4_universes),
+    (5, "2026.49.4: Roadmap-Reihenfolge und Wochenbericht", _m5_kv),
 )
 LATEST = MIGRATIONS[-1][0]
 

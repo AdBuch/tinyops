@@ -16,7 +16,7 @@ from pathlib import Path
 
 SERVICE = "tinyops"
 NAMES = ("m365_refresh", "gitlab_token", "gitlab_review_token", "voice_key", "jira_token", "jira_password", "access_token", "llm_key", "sonar_token", "github_token", "bcs_token",
-         "helpdesk_token", "helpdesk_password")
+         "helpdesk_token", "helpdesk_password", "feedback_token")
 
 # Umgebungsvariablen, die Secrets enthalten können: werden Jobs nicht vererbt.
 SENSITIVE_ENV = set()

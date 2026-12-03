@@ -31,3 +31,7 @@ jobs:
         env:
           TINYOPS_NO_WATCHDOG: "1"
         run: python server.py --selftest
+      - name: Release-Prüfung (Version, Changelog, Prüfliste, private Namen)
+        env:
+          TINYOPS_FORBIDDEN: ${{ secrets.TINYOPS_FORBIDDEN }}
+        run: python tools/release.py check

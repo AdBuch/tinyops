@@ -102,6 +102,15 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.49.4
+
+Roadmap zum Sortieren, Wochenbericht ins private Repo, Pipeline. Damit es unter 60 Punkten von Hand bleibt, geht `r46-01` (eigene Namen) in `r48-01` auf.
+
+- [ ] `r4904-01` Privates Repo anlegen (z. B. `AdBuch/tinyops-feedback`), fein eingeschränktes GitHub-Token nur dafür (Contents: Read and write). Prüfen → Wochenbericht: Repo, Token, «jede Woche senden», Speichern; «Vorschau» zeigt Roadmap, Prüfliste, Log-Fehler, Nutzung; «Jetzt senden» → im Repo liegt Branch `bericht/2026-49` mit `bericht.md` und `bericht.json`, ohne Token und ohne Passwörter; ein öffentliches Repo eintragen → abgelehnt. Prüfen → Roadmap: ein Feature nach oben ziehen, eines «später», eine Notiz, einen eigenen Punkt → nach Neuladen alles noch so, «als Nächstes» steht beim obersten offenen; auf dem Handy mit ↑↓ sortieren; Freitag nach 18 Uhr (oder beim nächsten Start) kommt der Bericht von selbst
+- [ ] `r4904-03` Roadmap: Datei gültig, Reihenfolge, später, erledigt, Wünsche, Nächstes ohne Blockierte; Woche und Fälligkeit (ISO, verpasster Freitag); Bericht; Push zweimal in derselben Woche ohne --force, Token nie in der Befehlszeile; nur privates Repo; Senden nur am Rechner [auto: test_pipeline.Area]
+- [ ] `r4904-04` Release-Prüfung: nächste Version, Changelog, Prüfliste, private Namen [auto: test_pipeline.ReleaseTool]
+- [ ] `r4904-05` Oberfläche: sortieren mit ↑ und Ziehen, eigener Punkt, Notiz, Vorschau des Berichts [auto: test_ui.Roadmap]
+
 ## 2026.49.3
 
 Korrektur aus dem Audit: AUD-01 (Zugangsschlüssel wie gekoppeltes Gerät) und AUD-02 (keine Zugangsdaten an gestartete Prozesse). Von Hand nichts Neues: das Handy mit Schlüssel prüfst du mit `r46-03`.
@@ -125,7 +134,7 @@ Universen I, «Was sich für dich ändert», Darstellung. Damit es unter 60 Punk
 
 Fokus als Dashboard, Befehlsleiste, Aktualisieren ohne Neuladen. Damit es unter 60 Punkten von Hand bleibt: `r35-03` (Spielstand abschalten) geht in `r48-01` auf, `r24-08` in `r23-07`, `r20-04` in `r20-01`.
 
-- [ ] `r48-01` Einen Vormittag mit dem neuen Fokus arbeiten: links die Aufgaben, die Mitte zeigt die gewählte mit nächstem Schritt; links eine andere anklicken → sie steht in der Mitte, «Zurück zu …» holt die automatische; ein zweiter Klick öffnet die Details; ein fertiger Review-Lauf zeigt seine Punkte in der Mitte, «Review-Punkte wählen» öffnet den Reiter; rechts «Branch kopieren» und «In IntelliJ öffnen» tun es; unter «Heute» stehen deine Agenten mit Uhrzeit, was läuft, ist geschätzt bis …, was auf dich wartet, ist orange; «Dein Tag» zeigt Fokuszeit und «Agenten warteten auf dich»; Einstellungen → Fokus → Spielstand aus → keine Punkte-Karte, «Dein Tag» bleibt
+- [ ] `r48-01` Einen Vormittag mit dem neuen Fokus arbeiten: links die Aufgaben, die Mitte zeigt die gewählte mit nächstem Schritt; links eine andere anklicken → sie steht in der Mitte, «Zurück zu …» holt die automatische; ein zweiter Klick öffnet die Details; ein fertiger Review-Lauf zeigt seine Punkte in der Mitte, «Review-Punkte wählen» öffnet den Reiter; rechts «Branch kopieren» und «In IntelliJ öffnen» tun es; unter «Heute» stehen deine Agenten mit Uhrzeit, was läuft, ist geschätzt bis …, was auf dich wartet, ist orange; «Dein Tag» zeigt Fokuszeit und «Agenten warteten auf dich»; Einstellungen → Fokus → Spielstand aus → keine Punkte-Karte, «Dein Tag» bleibt; eine Aufgabe im Detail-Panel umbenennen (Stift, Enter) → überall dein Name, der Titel aus Jira klein daneben, in Jira hat sich nichts geändert (seit 2026.49.4 mit `r46-01`)
 - [ ] `r48-02` Ctrl+K (Mac: Cmd+K) in jeder Ansicht → Befehlsleiste; «101» tippen → die Aufgabe, Enter holt sie in die Mitte; «review» → «Review mit Agent» der Aufgabe in der Mitte; «zeit» → Ansicht Zeit; Esc schliesst
 - [ ] `r48-03` Agent starten und die Seite offen lassen, ohne zu klicken → die Aufgabe springt bei Ende oder Frage innert Sekunden um (ohne Neu laden); im Netzwerk-Tab des Browsers läuft `/api/events` offen und `/api/overview` nur noch bei einer Änderung
 - [ ] `r48-04` Timeline: Zeilen je Agent, Schätzung aus den letzten Läufen, zu lang ohne Schätzung, was auf dich wartet, als Nächstes, Wartezeit heute und gestern [auto: test_v48.Timeline]
@@ -147,7 +156,6 @@ Agentenpanel neu, Vorlagen, mehr Daten im Nutzungsbericht. Damit es unter 60 Pun
 
 Eigene Namen, Worktrees aufräumen, Zugriff aus dem Netz. Damit es unter 60 Punkten von Hand bleibt: `r35-01` (einzelne Worktrees in Workspaces) geht in `r46-02` auf, `r29-11` in `r29-10`, `r28-09` in `r28-08`.
 
-- [ ] `r46-01` Eine Aufgabe im Detail-Panel umbenennen (Stift neben dem Titel, Enter) → im Fokus, im Hero, im Board und im Agenten-Dialog steht dein Name, der Titel aus Jira klein daneben; nach «Neu laden» noch da; «Eigenen Namen entfernen» → wieder der Jira-Titel; in Jira hat sich nichts geändert
 - [ ] `r46-02` Workspaces → «Worktrees aufräumen» → «Dieser Rechner» und dein Agenten-Rechner (devops) mit ihren Worktrees, Lauf und Ticket; «Angehakte entfernen» → saubere sind weg (`git worktree list` dort), geänderte und laufende stehen mit Grund da, die Branches `agent/…` gibt es noch
 - [ ] `r46-03` Einstellungen → App und Handy → «Schlüssel erzeugen», «Aus dem Netz erreichbar», Speichern, «Jetzt neu starten» → Handy im selben WLAN: QR-Code scannen → tinyops geht auf; ohne `?token=` aus einem anderen Browser → «Zugriffstoken fehlt»; am Rechner selbst geht es ohne Schlüssel; seit 2026.49.3 auf dem Handy Einstellungen speichern → «geht nur am Rechner selbst», Fokus und Zeit gehen
 - [ ] `r46-04` Namen: setzen, leeren, zu lang, im Verlauf, in der Übersicht und in der Oberfläche [auto: test_v46.Names]

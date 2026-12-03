@@ -336,6 +336,41 @@ class ThemeAndUniverse(UiCase):
         self.assertEqual(pg.locator("#uniVarDlg [data-uvc]").count(), 3)
 
 
+class Roadmap(UiCase):
+    """2026.49.4: Prüfen → Roadmap sortieren (↑ und Ziehen), Notiz, eigener Punkt; Wochenbericht mit Vorschau."""
+    def test_sort_note_wish_and_preview(self):
+        pg = self.pg
+        self.tab("Prüfen")
+        pg.click("[data-qtab=roadmap]")
+        pg.wait_for_selector(".rmlist[data-lane=feature] .rmrow")
+        ids = lambda: pg.eval_on_selector_all(".rmlist[data-lane=feature] .rmrow", "els => els.map(e => e.dataset.rmid)")   # noqa: E731
+        before = ids()
+        pg.locator(".rmlist[data-lane=feature] .rmrow").nth(1).locator("[data-rmmove='-1']").click()
+        self.wait_js("document.querySelector('.rmlist[data-lane=feature] .rmrow').dataset.rmid === %r" % before[1])
+        src, dst = pg.locator(".rmlist[data-lane=feature] .rmrow").nth(2), pg.locator(".rmlist[data-lane=feature] .rmrow").nth(0)
+        sb, db = src.bounding_box(), dst.bounding_box()
+        pg.mouse.move(sb["x"] + 120, sb["y"] + 15)
+        pg.mouse.down()
+        pg.mouse.move(db["x"] + 120, db["y"] + 20, steps=8)
+        pg.mouse.up()
+        self.wait_js("document.querySelector('.rmlist[data-lane=feature] .rmrow').dataset.rmid === %r" % before[2])
+        pg.fill(".rmadd[data-lane=refactoring] input", "Mein Aufräumwunsch")
+        pg.press(".rmadd[data-lane=refactoring] input", "Enter")
+        self.wait_js("document.querySelector('.rmlist[data-lane=refactoring] .rmrow b').textContent === 'Mein Aufräumwunsch'")
+        pg.locator(".rmlist[data-lane=feature] .rmrow").nth(0).locator("[data-rmnoteb]").click()
+        pg.fill("[data-rmnote]", "bitte zuerst")
+        pg.locator("[data-rmnote]").blur()
+        self.wait_js("!!document.querySelector('[data-rmnote]') && document.querySelector('[data-rmnote]').value === 'bitte zuerst'")
+        pg.click("[data-qtab=report]")
+        pg.click("#fbPrev")
+        pg.wait_for_selector(".fbprev")
+        txt = pg.locator(".fbprev").inner_text()
+        self.assertIn("Mein Aufräumwunsch", txt)
+        self.assertIn("bitte zuerst", txt)
+        pg.click("[data-qtab=list]")
+        pg.wait_for_selector(".qsess")
+
+
 class Mobile(UiCase):
     width, height = 390, 844
 

@@ -1,0 +1,24 @@
+  /* 2026.49.4: Prüfen → Roadmap und Wochenbericht (static/js/roadmap.js) */
+  .qtabs { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--line); }
+  .qtabs button { border: 0; background: none; padding: 8px 12px; border-bottom: 2px solid transparent; border-radius: 0; font-weight: 600; color: var(--quiet); }
+  .qtabs button.on { color: var(--ink); border-bottom-color: var(--focus); }
+  .rmgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; align-items: start; }
+  .rmlane h2 { margin: 0; font-size: 16px; } .rmlane > .row { justify-content: space-between; margin-bottom: 6px; }
+  .rmlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .rmrow { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: start; padding: 8px 8px; border: 1px solid var(--line); border-radius: 8px;
+           background: var(--surface); }
+  .rmrow[draggable=true] { cursor: grab; } .rmrow.drag { opacity: .45; } .rmrow.over { box-shadow: inset 0 3px 0 var(--focus); }
+  .rmrow.later { opacity: .7; } .rmrow.done { opacity: .6; } .rmrow.done b { text-decoration: line-through; }
+  .rmgrip { font-weight: 800; font-size: 14px; line-height: 21px; user-select: none; text-align: center; color: var(--quiet); }
+  .rmrow[draggable=true] .rmgrip { color: var(--ink); }
+  .rmmain { min-width: 0; display: grid; gap: 3px; } .rmt { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+  .rmmain textarea { width: 100%; min-height: 54px; font-size: 13px; }
+  .rmbtns { display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end; } .rmbtns button { padding: 2px 6px; font-size: 12px; }
+  .rmnext { background: var(--focus-bg); color: var(--focus); border-color: transparent; }
+  .chip.ok-c { color: var(--ok); background: var(--ok-bg); border-color: transparent; } .chip.warn-c { color: var(--warn); background: var(--warn-bg); border-color: transparent; }
+  .rmsub { margin: 10px 0 4px; } .rmadd { margin-top: 8px; gap: 6px; } .rmadd input { flex: 1; min-width: 0; }
+  .fbform { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 12px; }
+  .fbform label:not(.row) { display: grid; gap: 3px; font-size: 13px; font-weight: 600; } .fbform input:not([type=checkbox]) { width: 100%; }
+  .fbform fieldset { border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 2px; }
+  .fbprev { max-height: 60vh; overflow: auto; font-size: 13px; }
+  @media (max-width: 700px) { .rmgrid { grid-template-columns: 1fr; } .rmrow { grid-template-columns: 14px 1fr; } .rmbtns { grid-column: 2; justify-content: flex-start; } }

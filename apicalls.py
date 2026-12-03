@@ -87,6 +87,13 @@ _RAW = (
      "Kopfzeile, höchstens alle paar Minuten", "Token der CLI auf diesem Rechner"),
     # Update
     ("Update", "GIT", "git ls-remote --tags", r"ls-remote", "neue Release-Tags", False, "höchstens alle 6 Stunden", "keiner (öffentliches Repo)"),
+    # Wochenbericht (2026.49.4, E19): nur in dein privates Repo, nur Branch bericht/<jahr>-<kw>
+    ("Wochenbericht", "GET", "api.github.com/repos/<dein Repo>", r"/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", "prüfen, dass das Repo privat ist", False,
+     "vor jedem Senden", "feedback_token"),
+    ("Wochenbericht", "GIT", "git fetch github.com/<dein Repo> bericht/<woche>", r"fetch", "bisherigen Bericht der Woche holen", False, "vor jedem Senden",
+     "feedback_token"),
+    ("Wochenbericht", "GIT", "git push github.com/<dein Repo> bericht/<woche>", r"push", "Wochenbericht hochladen (Roadmap, Prüfliste, Log-Fehler, Nutzung)", True,
+     "einmal je Woche (Standard Freitag 18 Uhr) oder auf Klick", "feedback_token"),
 )
 CALLS = tuple({"svc": s, "method": m, "path": p, "rx": re.compile("(^|/)" + rx.lstrip("/") + "$"), "what": w, "write": wr, "when": wh, "token": t}
               for s, m, p, rx, w, wr, wh, t in _RAW)

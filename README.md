@@ -451,6 +451,14 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 
 **Review-App:** Hat ein Projekt GitLab-Environments, zeigt das Panel den Link der Review-App, wenn deren Name auf den Branch-Slug endet (`review/$CI_COMMIT_REF_SLUG`) oder die letzte Bereitstellung den Branch hat. Ein GET je Projekt und Minute, nur lesend; tinyops deployt dafür nichts.
 
+## 5q. Roadmap, Wochenbericht, Pipeline (neu in 2026.49.4)
+
+**Prüfen → Roadmap:** Feature und Refactoring in deiner Reihenfolge (ziehen oder ↑↓), «später», Notizen, eigene Punkte. Die Pipeline baut sonntags das oberste offene Feature, dienstags das oberste Refactoring.
+
+**Prüfen → Wochenbericht:** Repo (privat), Token (nur für dieses Repo, Contents: Read and write), Tag und Stunde. tinyops legt den Bericht einmal je Woche auf `bericht/<jahr>-<kw>`. Ablauf der Pipeline: `docs/PIPELINE.md`.
+
+**Release-Prüfung:** `python3 tools/release.py check` (mit `--full` alle Tests), `python3 tools/release.py next` für die nächste Versionsnummer.
+
 ## 5p. Universen, «Was sich für dich ändert», Darstellung (neu in 0.49.0)
 
 **Universum:** «Universum» neben «In IntelliJ öffnen» legt für einen MR oder Agent-Lauf einen eigenen Ordner `.tinyops-wt/u-<name>` neben deinen Repos an: Aggregator-POM mit dem Ticket-Repo als Worktree, `.idea` ohne Persönliches, nur die Run-Configs der Variante mit eigenen Ports und Profil `tinyops`, `compose.yaml` mit den gewählten Umsystemen und `universe.env`. In IntelliJ startet «tinyops · Universum starten» alles; «Umsysteme hoch» läuft vor jeder Anwendung. Deine Checkouts bleiben, wie sie sind.
@@ -896,6 +904,9 @@ Die Ideenbox fasst höchstens 25 Ideen, unbehandelte verfallen nach 30 Tagen. Si
     timeline.py          Timeline «Heute» fürs Dashboard: Läufe, deine Zeit, Schätzung, als Nächstes (0.48)
     events.py            Live-Aktualisierung: Meldungen an /api/events (0.48)
     prompt_log.py        je Lauf Vorlage, Fassung und vorgeschlagener Prompt (0.48)
+    pipeline.py          Roadmap mit deiner Reihenfolge, Wochenbericht, Hochladen ins private Repo (2026.49.4)
+    area_pipeline.py     Bereich Roadmap und Wochenbericht (2026.49.4)
+    tools/release.py     Release-Prüfung und nächste Versionsnummer (2026.49.4)
     universe.py          Universen: Aggregator lesen, Ports vergeben, POM, .idea, Run-Configs, Compose umschreiben (0.49)
     area_universe.py     Bereich Universen: Varianten, anlegen, Umsysteme hoch und runter, entfernen (0.49)
     ux.py                Nutzung der Oberfläche: Ereignisse, Auswertung, Bericht mit Agenten-Läufen und Funktionen (0.47)

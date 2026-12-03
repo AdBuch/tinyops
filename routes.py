@@ -195,6 +195,11 @@ EXACT = {
     ("POST", "/api/universes/create"): lambda app, cfg, r: app.universe_create(r.body()),    # nur am Rechner (wie unten)
     ("POST", "/api/universes/variants"): lambda app, cfg, r: app.universe_variants(r.body()),
     ("POST", "/api/universes/fetch"): lambda app, cfg, r: app.universe_fetch(r.body()),
+    ("GET", "/api/roadmap"): lambda app, cfg, r: app.roadmap(),                                # 2026.49.4: Roadmap und Wochenbericht
+    ("POST", "/api/roadmap/prio"): lambda app, cfg, r: app.roadmap_save(r.body()),             # auch vom Handy
+    ("GET", "/api/feedback/preview"): lambda app, cfg, r: app.feedback_preview(),
+    ("POST", "/api/feedback/send"): lambda app, cfg, r: app.feedback_send(),                   # nur am Rechner (unten)
+    ("POST", "/api/settings/feedback"): lambda app, cfg, r: app.feedback_settings(r.body()),
     ("GET", "/api/apicalls"): lambda app, cfg, r: apicalls.view(),                           # 0.42: was tinyops nach aussen aufruft
 }
 
@@ -440,7 +445,7 @@ def make_handler(app, base, version, load_config):
                     return self._public_get(path)
                 if path.startswith("/api/pair/"):
                     return self._pair_route(method, path)
-                if (self._dev is not None or self._remote) and method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/prompts/template") or path.startswith("/api/branch/") or path.startswith("/api/universes/")):
+                if (self._dev is not None or self._remote) and method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/prompts/template") or path.startswith("/api/branch/") or path.startswith("/api/universes/") or path == "/api/feedback/send"):
                     return self._err(403, "Einstellungen ändern und Aktionen am Rechner gehen nur am Rechner selbst, nicht von einem anderen Gerät (gekoppelt oder mit Zugangsschlüssel).")
                 if method == "GET" and path == "/":
                     return self._send(200, html, "text/html", extra)

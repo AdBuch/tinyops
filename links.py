@@ -626,6 +626,21 @@ class _DraftMixin:
             c.execute("delete from review_drafts where project_id=? and iid=? and draft_id=?", (int(project_id), int(iid), int(draft_id)))
 
 
+class _KvMixin:
+    """2026.49.4: kleine Werte unter einem Namen (Roadmap-Reihenfolge, gesendete Wochenberichte)."""
+    def kv_get(self, key):
+        with self._conn() as c:
+            if c is None:
+                return None
+            r = c.execute("select value from kv where key=?", (key,)).fetchone()
+            return r["value"] if r else None
+
+    def kv_set(self, key, value):
+        with self._conn(True) as c:
+            c.execute("insert into kv(key, value, ts) values(?,?,?) on conflict(key) do update set value=excluded.value, ts=excluded.ts",
+                      (key, value, time.time()))
+
+
 class _UniMixin:
     """0.49: Universen (universe.py). Je Name eine Zeile; der Ordner selbst trägt seine Markierung."""
     def uni_set(self, name, data):
@@ -651,7 +666,7 @@ class _UniMixin:
             c.execute("delete from universes where name=?", (name,))
 
 
-class Store(_AiMixin, _BoardMixin, _SnapMixin, _AgentMixin, _FlowMixin, _AcceptMixin, _PinMixin, _IdeMixin, _HdMixin, _TestMixin, _DraftMixin, _UniMixin):
+class Store(_AiMixin, _BoardMixin, _SnapMixin, _AgentMixin, _FlowMixin, _AcceptMixin, _PinMixin, _IdeMixin, _HdMixin, _TestMixin, _DraftMixin, _UniMixin, _KvMixin):
     def __init__(self, path):
         self.path = Path(path)
 

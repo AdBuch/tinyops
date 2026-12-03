@@ -9,9 +9,9 @@ Darstellung setzt, bevor die Seite gezeichnet wird (sonst blitzt sie einmal hell
 Reihenfolge: Bausteine zuerst, «boot» als letztes. Eine neue Datei in static/js muss hier stehen (tests/test_v39.py)."""
 from pathlib import Path
 
-PARTS = ("core", "help", "lists", "board", "agents", "runpanel", "time", "qa", "shell", "settings", "update", "pair",
+PARTS = ("core", "help", "lists", "board", "agents", "runpanel", "time", "qa", "roadmap", "shell", "settings", "update", "pair",
          "focus", "dashboard", "cmdbar", "live", "detail", "test", "review", "voice", "branch", "session", "workspaces", "worktrees", "universes", "theme", "ux", "boot")
-CSS_PARTS = ("universes", "theme")          # 0.49: static/css/<name>.css nach app.css, in dieser Reihenfolge
+CSS_PARTS = ("universes", "roadmap", "theme")          # 0.49: static/css/<name>.css nach app.css, in dieser Reihenfolge
 CSS_MARK, JS_MARK = "<!-- tinyops:css -->", "<!-- tinyops:js -->"
 
 

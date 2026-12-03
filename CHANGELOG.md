@@ -5,6 +5,28 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.49.4]
+
+Dringend, für die Pipeline ab dieser Woche (dein Wunsch vom 03.12.): Claude baut sonntags ein Feature und dienstags ein Refactoring, Codex prüft, montags und mittwochs morgens kommt das Release. Damit die Pipeline weiss, was du willst, gibt es die Roadmap zum Sortieren und den Wochenbericht.
+
+### Neu
+- **Prüfen → Roadmap:** zwei Spalten, Feature und Refactoring, in deiner Reihenfolge. Ziehen oder ↑↓ sortiert, «später» stellt zurück, «Notiz» sagt der Pipeline, worauf sie achten soll, «Eigener Punkt» fügt etwas hinzu. «als Nächstes» zeigt, was die Pipeline als Nächstes baut; blockierte Punkte (z. B. Kubernetes, solange Antworten fehlen) überspringt sie. Geht auch vom Handy.
+- **Prüfen → Wochenbericht:** einmal je Woche (Standard Freitag 18 Uhr; ist der Rechner aus, beim nächsten Start) legt tinyops einen Bericht als Commit auf `bericht/<jahr>-<kw>` in dein privates Repo: deine Roadmap mit Notizen, die Prüfliste mit Fehlern, Warnungen und Fehler aus dem Log (zusammengefasst), Nutzung und deine Wünsche. «Vorschau» zeigt ihn vorher, «Jetzt senden» schickt ihn sofort. Was mitgeht, wählst du.
+- **`docs/PIPELINE.md`:** der Ablauf der geplanten Läufe, Schritt für Schritt, mit den Regeln, die jeder Lauf einhält.
+- **`tools/release.py`:** `next` nennt die nächste Versionsnummer, `check` prüft Version, Changelog, Prüfliste und private Namen, `check --full` dazu alle Tests und den Selbsttest. Läuft jetzt auch in CI; die Liste der privaten Namen kommt dort aus dem GitHub-Secret `TINYOPS_FORBIDDEN`.
+
+### Sicherheit
+- **Erster schreibender Weg von tinyops selbst** (Entscheid E19, dein Entscheid vom 03.12.): nur der Wochenbericht, nur in das eingetragene Repo, nur Branch `bericht/…`, ohne `--force`. Vor jedem Senden fragt tinyops GitHub, ob das Repo privat ist; ein öffentliches lehnt es ab. Das Token (`feedback_token`, fein eingeschränkt auf dieses eine Repo) geht nur über Umgebungsvariablen an git, nie in die Befehlszeile; der Bericht ist geschwärzt wie das Log. Einrichten nur am Rechner; Einstellungen → Aufrufe nach aussen zeigt die drei Aufrufe.
+- Code pusht tinyops weiter nie.
+
+### Intern
+- Neue Module `pipeline.py`, `area_pipeline.py`, Skriptteil `roadmap.js`, Stile `static/css/roadmap.css`; `docs/roadmap.json` ist die Roadmap für Maschinen.
+- Datenbank: Migration 5 (`kv`).
+
+### Grenzen
+- Ob `@codex review` aus dem Lauf heraus ein Review auslöst, hängt davon ab, unter welchem Konto der Lauf kommentiert; das zeigt der erste Sonntag.
+- Dein Wochenbericht kann interne Namen enthalten (Wünsche, Log). Darum nur in ein privates Repo; die Pipeline übernimmt daraus nichts wörtlich ins öffentliche Repo.
+
 ## [2026.49.3]
 
 Korrektur aus dem Audit vom 03.12. (`docs/reviews/codebase-audit-0.49.0.md`), die zwei Befunde zur Sicherheit, AUD-01 und AUD-02. Erstes Release mit der neuen Version Jahr.Kalenderwoche.Laufnummer (0.49.0 und 0.49.1 wären 2026.49.1 und 2026.49.2).
