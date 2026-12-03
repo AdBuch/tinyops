@@ -186,7 +186,7 @@ class ReleaseTool(unittest.TestCase):
         self.assertEqual(release.next_version("0.49.1", date(2026, 12, 3)), "2026.49.1")
         self.assertEqual(release.next_version("2026.53.2", date(2027, 1, 4)), "2027.1.1")
         old = os.environ.get("TINYOPS_FORBIDDEN")
-        os.environ["TINYOPS_FORBIDDEN"] = "gibtesnichtimrepo-xyz"
+        os.environ["TINYOPS_FORBIDDEN"] = "gibtes" + "nichtimrepo-" + "xyz"       # zusammengesetzt, sonst stünde der Name in dieser Datei
         try:
             v, problems, notes = release.check()
         finally:

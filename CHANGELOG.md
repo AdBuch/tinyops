@@ -5,6 +5,13 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.49.5]
+
+Korrektur: Gleicher Inhalt wie 2026.49.4. Für 2026.49.4 gab es kein Release: Der neue Test der Release-Prüfung fand seinen eigenen Beispielnamen in sich selbst, sobald die Datei im Repo lag. Der Tag v2026.49.4 bleibt stehen, das Release ist dieses.
+
+### Behoben
+- Test der Release-Prüfung setzt den Beispielnamen zusammen, statt ihn als Text zu enthalten.
+
 ## [2026.49.4]
 
 Dringend, für die Pipeline ab dieser Woche (dein Wunsch vom 03.12.): Claude baut sonntags ein Feature und dienstags ein Refactoring, Codex prüft, montags und mittwochs morgens kommt das Release. Damit die Pipeline weiss, was du willst, gibt es die Roadmap zum Sortieren und den Wochenbericht.
