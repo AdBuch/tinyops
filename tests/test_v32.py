@@ -193,7 +193,7 @@ class QaPatch(unittest.TestCase):
     def test_patch_release_uses_minor_section(self):
         a = server.App(dict(server.load_config(None), data_dir=tempfile.mkdtemp()), True, {}, Path("/nonexistent/c.json"), watchdog=False)
         cur = [s["version"] for s in a.qa_view()["sections"] if s["current"]]
-        self.assertEqual(cur, [server.VERSION.rsplit(".", 1)[0] + ".0"] if not server.VERSION.endswith(".0") else [server.VERSION])
+        self.assertEqual(cur, [server.VERSION])          # seit 2026.49.3 (E18) hat jedes Release einen eigenen Abschnitt
 
 
 class Ui(unittest.TestCase):

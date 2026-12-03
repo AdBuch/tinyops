@@ -385,8 +385,8 @@ def make_handler(app, base, version, load_config):
                     return self._send(200, {"ok": True, "device": dev["name"], "token": val, "version": VERSION})
                 secure = (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" or (cfg.get("app") or {}).get("phone_url", "").startswith("https://")
                 return self._send(200, {"ok": True, "device": dev["name"]}, extra={"Set-Cookie": devices.cookie(val, secure)})
-            if self._dev is not None:
-                return self._err(403, "Gekoppelte Geräte dürfen keine weiteren koppeln. Das geht nur am Rechner.")
+            if self._dev is not None or self._remote:      # 2026.49.3 (AUD-01): auch nicht mit dem Zugangsschlüssel von aussen
+                return self._err(403, "Geräte koppeln und entfernen geht nur am Rechner selbst.")
             if method == "GET" and path == "/api/pair/devices":
                 return self._send(200, {"devices": app.devices.list(), "phone_url": (cfg.get("app") or {}).get("phone_url", "")})
             if method == "POST" and path == "/api/pair/start":
@@ -440,8 +440,8 @@ def make_handler(app, base, version, load_config):
                     return self._public_get(path)
                 if path.startswith("/api/pair/"):
                     return self._pair_route(method, path)
-                if self._dev is not None and method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/prompts/template") or path.startswith("/api/branch/") or path.startswith("/api/universes/")):
-                    return self._err(403, "Einstellungen ändern geht nur am Rechner, nicht vom gekoppelten Gerät.")
+                if (self._dev is not None or self._remote) and method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/prompts/template") or path.startswith("/api/branch/") or path.startswith("/api/universes/")):
+                    return self._err(403, "Einstellungen ändern und Aktionen am Rechner gehen nur am Rechner selbst, nicht von einem anderen Gerät (gekoppelt oder mit Zugangsschlüssel).")
                 if method == "GET" and path == "/":
                     return self._send(200, html, "text/html", extra)
                 if method == "GET" and path in ("/logo/jira", "/logo/gitlab"):

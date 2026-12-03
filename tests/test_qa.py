@@ -50,7 +50,7 @@ class Checklist(unittest.TestCase):
 
     def test_repo_checklist_has_section_for_this_release(self):
         s = qa.parse_checklist((ROOT / "QA-CHECKLIST.md").read_text(encoding="utf-8"))
-        want = server.VERSION if server.VERSION.endswith(".0") else None          # Patch-Release: der Abschnitt der Minor-Version reicht
+        want = server.VERSION          # seit 2026.49.3 (E18): jedes Release hat seinen eigenen Abschnitt
         have = [x["version"] for x in s]
         if want:
             self.assertIn(want, have, "QA-CHECKLIST.md braucht einen Abschnitt «## %s» mit dem, was sich geändert hat" % want)

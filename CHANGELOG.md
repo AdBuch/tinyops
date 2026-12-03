@@ -1,9 +1,23 @@
 # Changelog
 
-Semantic Versioning: **minor** (0.x.0) für neue Funktionen, **patch** (0.x.y) für Korrekturen und Fixes.
-Solange die Hauptversion 0 ist, kann sich auch bei einer minor-Version noch etwas Grundsätzliches ändern.
+Seit 2026.49.3 (Entscheid E18): **Jahr.Kalenderwoche.Laufnummer** (ISO-Woche, ohne führende Null). Je Woche ein Feature und ein Refactoring; Korrekturen und Dringendes bekommen die nächste Laufnummer und stehen hier als «Korrektur» oder «Dringend».
+Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korrekturen). 2026.49.3 gilt für Starter und Update als neuer als 0.49.1.
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
+
+## [2026.49.3]
+
+Korrektur aus dem Audit vom 03.12. (`docs/reviews/codebase-audit-0.49.0.md`), die zwei Befunde zur Sicherheit, AUD-01 und AUD-02. Erstes Release mit der neuen Version Jahr.Kalenderwoche.Laufnummer (0.49.0 und 0.49.1 wären 2026.49.1 und 2026.49.2).
+
+### Geändert
+- **Mit dem Zugangsschlüssel von aussen gelten dieselben Grenzen wie für gekoppelte Geräte** (AUD-01, dein Entscheid vom 03.12.): Einstellungen ändern, Update, Dienst, Universen, Worktrees aufräumen, Branch übernehmen, Jetzt testen, Vorlagen, Sprache einrichten, Geräte koppeln und entfernen gehen nur am Rechner selbst. Lesen und die normale Arbeit (Fokus, Zeit, Agenten zuweisen und starten, Prüfliste) gehen weiter vom Handy. Bisher galt die Sperre nur für gekoppelte Geräte; «nur am Rechner» im Changelog stimmte für den Schlüssel nicht.
+- **Versionsnummer** jetzt Jahr.Kalenderwoche.Laufnummer (E18). Die Prüfliste hat je Release einen Abschnitt.
+
+### Sicherheit
+- **Review-Umgebung und Universen erben keine Zugangsdaten mehr** (AUD-02): Befehle der Review-Umgebung und `docker compose` laufen ohne `TINYOPS_<NAME>` der Secrets und ohne die Variablen, aus denen tinyops ein Secret gelesen hat, wie Agenten seit 0.42. Betroffen war, wer Tokens als Umgebungsvariable setzt; mit dem Schlüsselbund war nichts zu sehen.
+
+### Grenzen
+- AUD-03 bis AUD-05 (Universen ohne gemeinsame Reservierung, SSH-Start ohne Prüfung von tmux, Reihenfolge beim Ersetzen von GitLab-Entwürfen) stimmen ebenfalls; sie kommen mit ihren Slots der Wartungsroadmap (KW 52, KW 53, KW 2/2027).
 
 ## [0.49.1]
 

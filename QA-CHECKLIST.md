@@ -102,6 +102,13 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.49.3
+
+Korrektur aus dem Audit: AUD-01 (Zugangsschlüssel wie gekoppeltes Gerät) und AUD-02 (keine Zugangsdaten an gestartete Prozesse). Von Hand nichts Neues: das Handy mit Schlüssel prüfst du mit `r46-03`.
+
+- [ ] `r4903-01` Von aussen mit Zugangsschlüssel: Einstellungen, Universen, Worktrees, Update, Koppeln, Vorlagen, Jetzt testen abgewiesen; Lesen geht; am Rechner selbst alles wie bisher [auto: test_v46.AccessServer]
+- [ ] `r4903-02` Review-Umgebung und Compose bekommen keine `TINYOPS_…`-Zugangsdaten und keine Variablen, aus denen tinyops ein Secret gelesen hat [auto: test_v46.Pieces]
+
 ## 0.49.0
 
 Universen I, «Was sich für dich ändert», Darstellung. Damit es unter 60 Punkten von Hand bleibt: `r32-05` geht in `r32-04` auf, `r32-06` in `r34-04`, `r25-01` in `r25-05`.
@@ -142,7 +149,7 @@ Eigene Namen, Worktrees aufräumen, Zugriff aus dem Netz. Damit es unter 60 Punk
 
 - [ ] `r46-01` Eine Aufgabe im Detail-Panel umbenennen (Stift neben dem Titel, Enter) → im Fokus, im Hero, im Board und im Agenten-Dialog steht dein Name, der Titel aus Jira klein daneben; nach «Neu laden» noch da; «Eigenen Namen entfernen» → wieder der Jira-Titel; in Jira hat sich nichts geändert
 - [ ] `r46-02` Workspaces → «Worktrees aufräumen» → «Dieser Rechner» und dein Agenten-Rechner (devops) mit ihren Worktrees, Lauf und Ticket; «Angehakte entfernen» → saubere sind weg (`git worktree list` dort), geänderte und laufende stehen mit Grund da, die Branches `agent/…` gibt es noch
-- [ ] `r46-03` Einstellungen → App und Handy → «Schlüssel erzeugen», «Aus dem Netz erreichbar», Speichern, «Jetzt neu starten» → Handy im selben WLAN: QR-Code scannen → tinyops geht auf; ohne `?token=` aus einem anderen Browser → «Zugriffstoken fehlt»; am Rechner selbst geht es ohne Schlüssel
+- [ ] `r46-03` Einstellungen → App und Handy → «Schlüssel erzeugen», «Aus dem Netz erreichbar», Speichern, «Jetzt neu starten» → Handy im selben WLAN: QR-Code scannen → tinyops geht auf; ohne `?token=` aus einem anderen Browser → «Zugriffstoken fehlt»; am Rechner selbst geht es ohne Schlüssel; seit 2026.49.3 auf dem Handy Einstellungen speichern → «geht nur am Rechner selbst», Fokus und Zeit gehen
 - [ ] `r46-04` Namen: setzen, leeren, zu lang, im Verlauf, in der Übersicht und in der Oberfläche [auto: test_v46.Names]
 - [ ] `r46-05` Worktrees: nur unter .tinyops-wt, sauber und auf einem Branch weg, geändert, losgelöst und laufend bleiben, am Ort neu geprüft, nur Pfade aus dem letzten Einlesen, IntelliJ-Eintrag mit weg [auto: test_v46.Worktrees]
 - [ ] `r46-06` Zugriff aus dem Netz: nur mit Schlüssel, dieser Rechner frei, von der Netz-Adresse nur mit Schlüssel, fremder Hostname abgewiesen [auto: test_v46.AccessServer]

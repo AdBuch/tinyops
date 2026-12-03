@@ -23,6 +23,15 @@ SENSITIVE_ENV = set()
 _used = set()
 
 
+def child_env(**extra):
+    """Umgebung für Prozesse, die tinyops startet (Review-Umgebung, Compose, Agenten): ohne TINYOPS_<NAME> der Secrets und ohne
+    die Variablen, aus denen tinyops ein Secret gelesen hat. AUD-02 aus dem Audit vom 03.12. (2026.49.3)."""
+    drop = {"TINYOPS_" + n.upper() for n in NAMES} | SENSITIVE_ENV
+    env = {k: v for k, v in os.environ.items() if k not in drop}
+    env.update({k: str(v) for k, v in extra.items()})
+    return env
+
+
 class SecretError(Exception):
     pass
 

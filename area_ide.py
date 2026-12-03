@@ -20,7 +20,7 @@ import integrate
 import reviewenv
 import tlog
 from common import UserError
-from secretstore import scrub
+from secretstore import child_env, scrub
 
 log = tlog.get("app")
 
@@ -296,7 +296,7 @@ class IdeArea:
                 else:
                     try:
                         p = subprocess.run([shx, "-c", cmd], cwd=path, capture_output=True, text=True, timeout=1800, stdin=subprocess.DEVNULL,
-                                           env=dict(os.environ, REVIEW_NAME=vals["name"], REVIEW_PORT=vals["port"], COMPOSE_PROJECT_NAME=vals["name"]))
+                                           env=child_env(REVIEW_NAME=vals["name"], REVIEW_PORT=vals["port"], COMPOSE_PROJECT_NAME=vals["name"]))
                         rc, out = p.returncode, (p.stdout or "") + (p.stderr or "")
                     except subprocess.TimeoutExpired:
                         rc, out = 124, "Nach 30 Minuten abgebrochen."

@@ -229,12 +229,58 @@ class AccessServer(unittest.TestCase):
         st, _, _ = self.get(self.ip, "/api/settings", cookie=cookie.split(";")[0])
         self.assertEqual(st, 200)
 
+    def post(self, host_ip, path, cookie=None, body=None):
+        import http.client
+        c = http.client.HTTPConnection(host_ip, self.port, timeout=10)
+        h = {"Host": "%s:%d" % (host_ip, self.port), "X-Requested-With": "tinyops", "Content-Type": "application/json"}
+        if cookie:
+            h["Cookie"] = cookie
+        c.request("POST", path, body=json.dumps(body or {}), headers=h)
+        r = c.getresponse()
+        out = (r.status, r.read())
+        c.close()
+        return out
+
+    def test_key_session_has_no_machine_actions(self):
+        """2026.49.3 (AUD-01): mit dem Zugangsschlüssel von aussen gelten dieselben Grenzen wie für gekoppelte Geräte."""
+        st, cookie, _ = self.get(self.ip, "/?token=" + self.KEY)
+        ck = cookie.split(";")[0]
+        for path in ("/api/universes/variants", "/api/settings/save", "/api/worktrees/clean", "/api/update/run", "/api/pair/start",
+                     "/api/prompts/template", "/api/test/start"):
+            st, body = self.post(self.ip, path, cookie=ck)
+            self.assertEqual(st, 403, "%s von aussen mit Schlüssel" % path)
+        st, _, _ = self.get(self.ip, "/api/universes", cookie=ck)
+        self.assertEqual(st, 200, "lesen geht")
+        st, body = self.post("127.0.0.1", "/api/universes/variants", body={"variants": []})
+        self.assertNotEqual(st, 403, "am Rechner selbst geht es")
+
     def test_foreign_host_name_is_refused(self):
         st, _, _ = self.get(self.ip, "/", host="boese.example")
         self.assertEqual(st, 403)
 
 
 class Pieces(unittest.TestCase):
+    def test_child_env_drops_secrets(self):
+        """2026.49.3 (AUD-02): Prozesse, die tinyops startet, bekommen keine Zugangsdaten aus seiner Umgebung."""
+        import secretstore
+        old = dict(os.environ)
+        try:
+            os.environ.update(TINYOPS_GITLAB_TOKEN="glpat-geheim", TINYOPS_ACCESS_TOKEN="x", MEIN_PFAD="/ok")
+            secretstore.SENSITIVE_ENV.add("MEIN_GEHEIMNIS")
+            os.environ["MEIN_GEHEIMNIS"] = "y"
+            env = secretstore.child_env(REVIEW_PORT=21000)
+            self.assertNotIn("TINYOPS_GITLAB_TOKEN", env)
+            self.assertNotIn("TINYOPS_ACCESS_TOKEN", env)
+            self.assertNotIn("MEIN_GEHEIMNIS", env)
+            self.assertEqual((env["MEIN_PFAD"], env["REVIEW_PORT"]), ("/ok", "21000"))
+        finally:
+            secretstore.SENSITIVE_ENV.discard("MEIN_GEHEIMNIS")
+            os.environ.clear()
+            os.environ.update(old)
+        src = (ROOT / "area_ide.py").read_text(encoding="utf-8") + (ROOT / "area_universe.py").read_text(encoding="utf-8")
+        self.assertNotIn("dict(os.environ", src)
+
+
     def test_kind(self):
         self.assertEqual(wtclean.kind_of("/x/.tinyops-wt/41"), ("agent", 41))
         self.assertEqual(wtclean.kind_of("/x/.tinyops-wt/41-apply"), ("apply", 41))

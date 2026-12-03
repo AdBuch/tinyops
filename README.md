@@ -1,6 +1,6 @@
 # tinyops: Arbeitspanel
 
-Version 0.11.0 (Semantic Versioning, siehe [CHANGELOG.md](CHANGELOG.md): neue Funktion = minor, Korrektur = patch).
+Version: Jahr.Kalenderwoche.Laufnummer, z. B. 2026.49.3 (seit Dezember 2026, Entscheid E18; vorher Semantic Versioning bis 0.49.1). Was sich ändert, steht im [CHANGELOG.md](CHANGELOG.md).
 
 Ein kleines lokales Panel. Nur Python (getestet mit 3.13, sollte ab 3.9 laufen), keine Pflicht-Abhängigkeiten.
 

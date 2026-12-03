@@ -17,7 +17,7 @@ import tlog
 import universe
 import workspaces
 from common import UserError
-from secretstore import scrub
+from secretstore import child_env, scrub
 
 log = tlog.get("app")
 MAX_OPEN = 3
@@ -110,7 +110,7 @@ class UniverseArea:
         """`docker compose config` für eine Datei, im Ordner der Datei (dort liegt ihre .env)."""
         try:
             r = subprocess.run(["docker", "compose", "-f", file, "config", "--format", "json"], cwd=str(Path(file).parent), capture_output=True,
-                               text=True, timeout=60, stdin=subprocess.DEVNULL)
+                               text=True, timeout=60, stdin=subprocess.DEVNULL, env=child_env())
         except (OSError, subprocess.TimeoutExpired) as e:
             raise UserError("docker compose config für %s: %s" % (Path(file).name, e))
         if r.returncode:
@@ -357,7 +357,7 @@ class UniverseArea:
 
         def work():
             try:
-                r = subprocess.run(argv, cwd=u["path"], capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
+                r = subprocess.run(argv, cwd=u["path"], capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL, env=child_env())
                 st["log"] = scrub((r.stdout + r.stderr)[-4000:])
                 ok = r.returncode == 0
             except (OSError, subprocess.TimeoutExpired) as e:
@@ -379,7 +379,7 @@ class UniverseArea:
         if u.get("compose") and shutil.which("docker") and (p / "compose.yaml").is_file():
             try:
                 r = subprocess.run(["docker", "compose", "-p", universe.project(u["name"]), "-f", str(p / "compose.yaml"), "down", "-v"],
-                                   cwd=str(p), capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL)
+                                   cwd=str(p), capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL, env=child_env())
                 if r.returncode and not force:
                     err = UserError("Umsysteme liessen sich nicht stoppen: %s. Trotzdem entfernen?" % scrub(r.stderr.strip())[:200])
                     err.data = {"force": True}
