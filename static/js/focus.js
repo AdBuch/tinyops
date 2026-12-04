@@ -293,6 +293,7 @@ function renderRail() {
   h += focusRail();
   h += wsRail();
   if (typeof uniRail === 'function') h += uniRail();
+  if (typeof pipeRail === 'function') h = pipeRail() + h;             // 2026.49.7: Fragen der Pipeline zuerst
   const j = state.jira;
   if (j && j.ok) {
     const n = Math.max(j.limit, j.count);

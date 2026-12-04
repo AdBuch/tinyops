@@ -373,6 +373,14 @@ class Roadmap(UiCase):
         self.wait_js("true")
         pg.wait_for_timeout(500)
         self.assertEqual(resp, [400], "Demo lehnt ab, aber die Route antwortet")
+        # 2026.49.7: Fragen der Pipeline beantworten; Zahl am Reiter geht runter
+        pg.click("[data-qtab=roadmap]")
+        pg.wait_for_selector(".rmq1 [data-qopt]")
+        n0 = int(pg.locator('.tab[data-view="qa"] .qbadge').inner_text())
+        pg.locator(".rmq1").nth(0).locator("[data-qopt]").nth(0).click()
+        self.wait_js("document.querySelector('.rmq1').classList.contains('done')")
+        self.assertEqual(int(pg.locator('.tab[data-view="qa"] .qbadge').inner_text()), n0 - 1)
+        self.assertIn("aus deinem Wunsch", pg.locator(".rmlist[data-lane=feature]").inner_text())
         pg.click("[data-qtab=list]")
         pg.wait_for_selector(".qsess")
 

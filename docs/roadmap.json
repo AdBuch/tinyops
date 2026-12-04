@@ -1,6 +1,6 @@
 {
  "schema": "tinyops.roadmap/1",
- "note": "Reihenfolge = Vorschlag aus docs/ROADMAP.md (Wochenplan). Deine Reihenfolge, Notizen und Wünsche aus dem Tab Roadmap kommen mit dem Wochenbericht; die Pipeline (docs/PIPELINE.md) baut das oberste offene Stück jeder Lane und trägt hier status und plan nach.",
+ "note": "Reihenfolge = Vorschlag; deine Reihenfolge, Notizen, Antworten und Wünsche kommen mit dem Wochenbericht. Die Pipeline (docs/PIPELINE.md) baut jeden Wunsch hier ein (Feld wishes = Kennungen aus dem Bericht), stellt offene Fragen unter questions, baut das oberste offene Stück jeder Lane, kleine Stücke (small) gleich mit, Fehler (fix) zuerst. tinyops liest diese Datei von GitHub, ohne Update.",
  "items": [
   {
    "id": "f-k8s",
@@ -13,6 +13,44 @@
    "ref": "docs/ROADMAP.md#050"
   },
   {
+   "id": "fix-review-lines",
+   "lane": "feature",
+   "title": "Korrektur: Review-Entwürfe wieder an der Zeile, auf Englisch",
+   "plan": "KW 50",
+   "status": "open",
+   "fix": true,
+   "small": true,
+   "summary": "Dein Wunsch vom 01.12.: Entwürfe landen als allgemeine Kommentare statt an der Zeile; Kommentare im GitLab-Review sollen auf Englisch sein (Einstellung, Standard Englisch).",
+   "ref": "",
+   "wishes": [
+    "wunsch-202612011145"
+   ]
+  },
+  {
+   "id": "fix-env-noise",
+   "lane": "feature",
+   "title": "Korrektur: GitLab-Environments nicht bei jedem Abgleich erneut abfragen, wenn sie scheitern",
+   "plan": "KW 50",
+   "status": "open",
+   "fix": true,
+   "small": true,
+   "summary": "Bericht 2026-49: Hunderte gleiche Warnungen je Woche. Fehler je Projekt eine Stunde merken, im Log einmal melden.",
+   "ref": ""
+  },
+  {
+   "id": "f-branch",
+   "lane": "feature",
+   "title": "Branch aus dem Ticket anlegen (feature/<KEY> in den richtigen Repos)",
+   "plan": "KW 50",
+   "status": "open",
+   "small": true,
+   "summary": "Dein Wunsch vom 04.12.: im Detail-Panel und in der Mitte «Branch anlegen»: Name nach Muster (Standard feature/{key}), Repos aus dem Projekt bzw. Aggregator des Tickets, lokal vom Ziel-Branch; gepusht wird nicht (Push-Befehl zum Kopieren). Passt zum Branch-Wähler der Universen.",
+   "ref": "",
+   "wishes": [
+    "wunsch-202612040811"
+   ]
+  },
+  {
    "id": "f-changes",
    "lane": "feature",
    "title": "Änderungen je Aufgabe: Kriterien mit Commits, Git-Bild, Jira-Abschluss",
@@ -22,6 +60,18 @@
    "ref": "docs/ROADMAP.md#051"
   },
   {
+   "id": "f-today",
+   "lane": "feature",
+   "title": "Heute: Schritt für Schritt, was jetzt dran ist",
+   "plan": "KW 51",
+   "status": "open",
+   "summary": "Dein Wunsch vom 04.12.: eine klare Abfolge für den Tag statt vieler Optionen. Ein Schritt nach dem anderen, gross und mit einem Knopf; erledigt gibt sichtbaren Fortschritt; alles andere eingeklappt. Baut auf dem Dashboard (Mitte) auf.",
+   "ref": "",
+   "wishes": [
+    "wunsch-202612040809"
+   ]
+  },
+  {
    "id": "f-reviews",
    "lane": "feature",
    "title": "Reviews ohne Projekt, Lern-Review",
@@ -29,6 +79,18 @@
    "status": "open",
    "summary": "Review per Link oder Ordner ohne eingerichtetes Projekt; Lern-Review mit Lob, Fragen zur Funktion und Gesprächsleitfaden.",
    "ref": "docs/ROADMAP.md#052"
+  },
+  {
+   "id": "f-autoreview",
+   "lane": "feature",
+   "title": "Zugewiesenes Review automatisch mit einem freien Agenten starten",
+   "plan": "2027 KW 1",
+   "status": "open",
+   "summary": "Dein Wunsch vom 01.12.: Wirst du in GitLab Reviewer, prüft tinyops, ob ein Review-Agent (z. B. Goose) frei ist, und startet «Review mit Agent» selbst (Einstellung, aus per Standard); ein Pair-Review mit weiteren Agenten bleibt ein Klick.",
+   "ref": "",
+   "wishes": [
+    "wunsch-202612011120"
+   ]
   },
   {
    "id": "f-prompts",
@@ -236,6 +298,68 @@
    "status": "open",
    "summary": "Nach Themen statt «neu in 0.x».",
    "ref": ""
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-k8s-tag",
+   "item": "f-k8s",
+   "status": "open",
+   "asked": "2026-12-04",
+   "text": "Kann eure gemeinsame CI-Vorlage zusätzlich den Commit als Image-Tag setzen?",
+   "options": [
+    "Ja, das richte ich ein",
+    "Nein, nur Versionen und latest",
+    "Weiss nicht, ich kläre es"
+   ],
+   "hint": "Ohne Commit-Tag gibt es Branch-Stände in Kubernetes nur über freigegebene Versionen oder main."
+  },
+  {
+   "id": "q-k8s-deploy",
+   "item": "f-k8s",
+   "status": "open",
+   "asked": "2026-12-04",
+   "text": "Wie wird in deinen Namespace deployt, und dürfen dort mehrere Universen gleichzeitig stehen?",
+   "options": [
+    "Helm, mehrere gehen",
+    "Helm, nur eines",
+    "Kustomize",
+    "Eigene Manifeste"
+   ],
+   "hint": "Mehrere nebeneinander brauchen Platz im Quota; tinyops trennt sie über Namenszusatz und Label."
+  },
+  {
+   "id": "q-k8s-sa",
+   "item": "f-k8s",
+   "status": "open",
+   "asked": "2026-12-04",
+   "text": "Gibt es den ServiceAccount für den Agent-Namespace schon?",
+   "options": [
+    "Ja, gibt es",
+    "Nein, tinyops soll eine Anleitung für die IT erzeugen"
+   ],
+   "hint": "Der Agent bekommt nie deinen Zugang; die Grenze setzt RBAC im Namespace des Agenten (E17)."
+  },
+  {
+   "id": "q-today-order",
+   "item": "f-today",
+   "status": "open",
+   "asked": "2026-12-04",
+   "text": "Was soll die Tagesanleitung zuerst vorschlagen?",
+   "options": [
+    "Was andere blockiert (Reviews, Fragen von Agenten)",
+    "Was du testen musst",
+    "Entscheide nach Wartezeit"
+   ],
+   "hint": "Je klarer die Regel, desto weniger Optionen siehst du."
+  },
+  {
+   "id": "q-review-lines",
+   "item": "fix-review-lines",
+   "status": "open",
+   "asked": "2026-12-04",
+   "text": "Bei welchem MR oder Agenten kamen die Review-Entwürfe als allgemeine Kommentare statt an der Zeile?",
+   "hint": "Ein Beispiel (MR-Nummer, Agent, ungefähr wann) hilft, den Fall nachzubauen. Interne Namen bleiben in deinem privaten Bericht."
   }
  ]
 }

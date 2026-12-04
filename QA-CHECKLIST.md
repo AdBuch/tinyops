@@ -102,6 +102,14 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.49.7
+
+Dringend: Fragen der Pipeline, Wünsche in die Roadmap (von Hand mit `r4904-01`).
+
+- [ ] `r4907-01` Fragen: Antwort per Klick, Zahl am Reiter sinkt, «aus deinem Wunsch» sichtbar [auto: test_ui.Roadmap]
+- [ ] `r4907-02` Antwort und Wünsche mit Kennung im Bericht; Roadmap von GitHub mit Rückfall; neue kleine Stücke oben [auto: test_pipeline.Questions]
+- [ ] `r4907-03` Antwort-Route über HTTP, auch von anderen Geräten [auto: test_v46.AccessServer]
+
 ## 2026.49.6
 
 Korrektur: Wochenbericht speichern (von Hand weiter mit `r4904-01`).

@@ -87,6 +87,8 @@ _RAW = (
      "Kopfzeile, höchstens alle paar Minuten", "Token der CLI auf diesem Rechner"),
     # Update
     ("Update", "GIT", "git ls-remote --tags", r"ls-remote", "neue Release-Tags", False, "höchstens alle 6 Stunden", "keiner (öffentliches Repo)"),
+    ("Roadmap", "GET", "raw.githubusercontent.com/AdBuch/tinyops/main/docs/roadmap.json", r"/docs/roadmap\.json", "Roadmap und offene Fragen der Pipeline (öffentlich, nur lesen)",
+     False, "höchstens alle 6 Stunden, oder «Neu holen» im Tab Roadmap", "keiner"),
     # Wochenbericht (2026.49.4, E19): nur in dein privates Repo, nur Branch bericht/<jahr>-<kw>
     ("Wochenbericht", "GET", "api.github.com/repos/<dein Repo>", r"/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", "prüfen, dass das Repo privat ist", False,
      "vor jedem Senden", "feedback_token"),

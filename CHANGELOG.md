@@ -5,6 +5,21 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.49.7]
+
+Dringend, nach deinem Wunsch vom 04.12.: Wünsche aus dem Bericht kommen schnell in die Roadmap, offene Fragen kommen von tinyops zu dir, die Nutzung führt zu kleinen Verbesserungen.
+
+### Neu
+- **Fragen der Pipeline:** oben in Prüfen → Roadmap, meist mit Antworten zum Anklicken oder in eigenen Worten; Karte im Fokus, Zahl am Reiter «Prüfen». Deine Antwort geht mit dem nächsten Wochenbericht mit (Abschnitt «Deine Antworten auf offene Fragen»). Damit es nicht wartet: antworten geht auch vom Handy.
+- **Roadmap von GitHub:** tinyops liest `docs/roadmap.json` vom öffentlichen Repo (höchstens alle 6 Stunden, «neu holen» sofort). Neue Punkte und Fragen erscheinen so ohne Update. Ohne Netz gilt die mitgelieferte Datei.
+- **Wünsche mit Kennung im Bericht** (30 Tage, `bericht.json → wishes`): die Pipeline weiss, welche sie schon eingebaut hat. In der Roadmap steht «aus deinem Wunsch», «klein, kommt gleich mit» und «Korrektur».
+
+### Geändert
+- **Pipeline** (`docs/PIPELINE.md`): jeder Bau beginnt mit «Bericht einarbeiten»: Wünsche beim passenden Stück einbauen, kleine sofort einplanen (höchstens drei je Release), Korrekturen zuerst, Antworten übernehmen, neue Fragen stellen. Jedes Feature-Release bringt 1–3 kleine Verbesserungen aus der Nutzung (`### Feinschliff (aus der Nutzung)` mit Beleg).
+- **Roadmap:** neue kleine Stücke und Korrekturen stehen oben, bis du sie selbst einsortierst.
+- **Deine vier Wünsche aus dem Bericht 2026-49 sind eingebaut:** Review-Entwürfe an der Zeile und auf Englisch (Korrektur, KW 50), Branch aus dem Ticket (klein, KW 50), Schritt-für-Schritt «Heute» (KW 51, nach «Änderungen je Aufgabe»), zugewiesenes Review automatisch mit freiem Agenten (bei «Reviews»). Dazu die Korrektur für die vielen gleichen Environments-Warnungen und die drei Kubernetes-Fragen als Fragen an dich.
+- Wochenbericht: eingebettete Überschriften (Prüfliste, Nutzung) eine Ebene tiefer, damit die Gliederung stimmt.
+
 ## [2026.49.6]
 
 Korrektur nach deiner Meldung vom 04.12.: «Speichern» unter Prüfen → Wochenbericht ergab «404 Not Found».

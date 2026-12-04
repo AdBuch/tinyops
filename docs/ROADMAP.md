@@ -6,7 +6,7 @@ Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mi
 
 ## Wochenplan ab KW 50/2026 (dein Vorschlag vom 03.12.)
 
-**Ab KW 50 automatisch** (`docs/PIPELINE.md`): Freitag Wochenbericht aus tinyops, Sonntag Feature bauen, Montag früh Release, Dienstag Refactoring bauen, Mittwoch früh Release. Die Reihenfolge sortierst du in tinyops unter Prüfen → Roadmap; die Liste dafür steht in `docs/roadmap.json`.
+**Ab KW 50 automatisch** (`docs/PIPELINE.md`): Freitag Wochenbericht aus tinyops, Sonntag Feature bauen, Montag früh Release, Dienstag Refactoring bauen, Mittwoch früh Release. Die Reihenfolge sortierst du in tinyops unter Prüfen → Roadmap; die Liste dafür steht in `docs/roadmap.json`. **Seit 2026.49.7:** Jeder Wunsch aus dem Bericht wird beim nächsten Bau in die Roadmap eingebaut (beim passenden Stück, mit Kennung), kleine gleich ins nächste Release, Korrekturen zuerst; offene Fragen der Pipeline zeigt tinyops im Fokus und unter Prüfen → Roadmap; jedes Feature-Release bringt 1–3 kleine Verbesserungen aus der Nutzung («Feinschliff»).
 
 **Je Woche ein Feature und ein Refactoring.** Version = **Jahr.Kalenderwoche.Laufnummer** (ISO-Woche, ohne führende Null; Entscheid E18). 0.49.0 und 0.49.1 wären 2026.49.1 und 2026.49.2. Umgestellt wird mit dem nächsten Release.
 - Das Feature kommt aus dem Plan unten (bisher 0.50 bis 0.60), das Refactoring aus der [Wartungsroadmap](MAINTENANCE-ROADMAP.md) (Slots 1 bis 12, mit Abnahme je Slot).
@@ -17,7 +17,7 @@ Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mi
 | Woche | Feature | Refactoring (Wartungsroadmap) |
 |---|---|---|
 | KW 49 | ✓ Universen I (0.49.0 = 2026.49.1), Branch-Wähler (0.49.1 = 2026.49.2); ✓ dringend: Roadmap zum Sortieren, Wochenbericht, Pipeline (2026.49.4) | ✓ Korrektur AUD-01 und AUD-02 (2026.49.3); ✓ Release-Prüfung als Skript (in 2026.49.4) |
-| KW 50 | Universen II: Kubernetes (bisher 0.50). Fehlen bis dann Commit-Tag, Deploy-Art und ServiceAccount, tauscht es mit KW 51 | Slot 1: HTTP-Zugriffsentscheidungen bündeln |
+| KW 50 | Zuerst die Korrekturen aus dem Bericht 2026-49 (Review-Entwürfe an der Zeile und auf Englisch, Environments-Warnungen), dazu klein: Branch aus dem Ticket. Universen II: Kubernetes (bisher 0.50) wartet auf deine Antworten (Prüfen → Roadmap); bis dahin rückt KW 51 vor | Slot 1: HTTP-Zugriffsentscheidungen bündeln |
 | KW 51 | Änderungen je Aufgabe: Kriterien mit Commits, Git-Bild, Jira-Abschluss (bisher 0.51, E16) | Slot 2: Review-Prozessauftrag kapseln |
 | KW 52 | Reviews ohne Projekt, Lern-Review (bisher 0.52) | Slot 3: Universumserstellung aufteilen (dazu AUD-03) |
 | KW 53 | Prompts: Verlauf und Verbesserung (bisher 0.53) | Slot 4: GitLab-Entwürfe als eigener Ablauf (dazu AUD-05); danach Bilanz |

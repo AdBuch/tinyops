@@ -16,18 +16,74 @@ import pipeline
 import qa
 import secretstore
 import tlog
+import ux
 from common import UserError
 from httpclient import Http, HttpStatus
 from secretstore import child_env, scrub
 
 log = tlog.get("app")
+ROADMAP_URL = ("https://raw.githubusercontent.com", "/AdBuch/tinyops/main/docs/roadmap.json")     # öffentlich, nur lesen
+REFRESH = 6 * 3600
 
 
 class PipelineArea:
     USES = {"area_qa": ("ux_report", "qa_view")}
 
+    def _rm_doc(self):
+        """Die Roadmap vom Stand auf GitHub (main), damit neue Punkte und Fragen der Pipeline gleich da sind, nicht erst mit dem
+        nächsten Update. Ohne Netz die mitgelieferte Datei. 2026.49.7."""
+        rem = getattr(self, "_rm_remote", None)
+        if rem and rem[1].get("items"):
+            return rem[1]
+        return pipeline.load_doc(self.base / "docs" / "roadmap.json")
+
+    def _rm_refresh(self, force=False):
+        if self.demo:
+            return False
+        rem = getattr(self, "_rm_remote", None)
+        if rem and not force and time.time() - rem[0] < REFRESH:
+            return False
+        try:
+            data = Http("Roadmap", ROADMAP_URL[0], {"User-Agent": "tinyops"}, self.ssl_ctx).get(ROADMAP_URL[1])
+        except Exception as e:                       # noqa: BLE001  ohne Netz gilt die mitgelieferte Datei
+            log.info("Roadmap von GitHub nicht geholt: %s", scrub(e))
+            self._rm_remote = (time.time(), (rem or (0, {}))[1])
+            return False
+        if isinstance(data, dict) and pipeline.parse_items(data):
+            self._rm_remote = (time.time(), data)
+            return True
+        return False
+
     def _rm_items(self):
-        return pipeline.load_items(self.base / "docs" / "roadmap.json")
+        return pipeline.parse_items(self._rm_doc())
+
+    def _rm_answers(self):
+        try:
+            return json.loads(self.store.kv_get("roadmap.answers") or "{}") if not self.demo else getattr(self, "_rm_ans_demo", {})
+        except ValueError:
+            return {}
+
+    def _rm_questions(self):
+        ans = self._rm_answers()
+        return [dict(q, answer=(ans.get(q["id"]) or {}).get("text", ""), answered=(ans.get(q["id"]) or {}).get("ts"))
+                for q in pipeline.parse_questions(self._rm_doc()) if q["status"] == "open"]
+
+    def roadmap_answer(self, b):
+        """Deine Antwort auf eine Frage der Pipeline; geht mit dem nächsten Wochenbericht mit. Auch vom Handy."""
+        qid, text = str(b.get("id") or ""), str(b.get("text") or "").strip()[:2000]
+        if qid not in {q["id"] for q in pipeline.parse_questions(self._rm_doc())}:
+            raise UserError("Diese Frage gibt es nicht (mehr).")
+        ans = self._rm_answers()
+        if text:
+            ans[qid] = {"text": text, "ts": time.time()}
+        else:
+            ans.pop(qid, None)
+        if self.demo:
+            self._rm_ans_demo = ans
+        else:
+            self.store.kv_set("roadmap.answers", json.dumps(ans, ensure_ascii=False))
+        self.audit("roadmap.answer", qid, length=len(text))
+        return self.roadmap()
 
     def _rm_state(self):
         if self.demo:
@@ -38,10 +94,15 @@ class PipelineArea:
             return {}
 
     # -- Roadmap
-    def roadmap(self):
+    def roadmap(self, refresh=False):
+        if refresh:
+            self._rm_refresh(force=True)
         lanes = pipeline.roadmap_view(self._rm_items(), self._rm_state())
+        qs = self._rm_questions()
+        rem = getattr(self, "_rm_remote", None)
         return {"lanes": lanes, "labels": pipeline.LANE_L, "next": {k: (pipeline.next_up(lanes, k) or {}).get("id") for k in pipeline.LANES},
-                "feedback": self.feedback_status()}
+                "questions": qs, "open_questions": sum(1 for q in qs if not q["answer"]), "source": "github" if rem and rem[1].get("items") else "lokal",
+                "fetched": rem[0] if rem else None, "feedback": self.feedback_status()}
 
     def roadmap_save(self, b):
         items = self._rm_items()
@@ -117,7 +178,15 @@ class PipelineArea:
                 probs = pipeline.log_problems(tlog.log_file(self.cfg).read_text(encoding="utf-8", errors="replace")[-2000000:], time.time() - 7 * 86400)
             except OSError:
                 probs = []
-        md, data = pipeline.build_report(week, self.version, time.time(), lanes, qa_md, counts, usage, probs)
+        qs = self._rm_questions() if inc["roadmap"] else None
+        wishes = None
+        if inc["usage"]:
+            try:
+                wishes = pipeline.wish_list(ux.analyse(self.uxlog.events(time.time() - 30 * 86400))["wishes"])
+            except Exception:                         # noqa: BLE001  der Bericht soll auch ohne Wünsche kommen
+                wishes = []
+        md, data = pipeline.build_report(week, self.version, time.time(), lanes, qa_md, counts, usage, probs,
+                                         [{"id": q["id"], "text": q["text"], "answer": q["answer"]} for q in qs] if qs else None, wishes)
         return scrub(md), json.loads(scrub(json.dumps(data, ensure_ascii=False)))
 
     def feedback_preview(self):
@@ -173,7 +242,10 @@ class PipelineArea:
     def _feedback_tick(self, now=None):
         """Vom Wächter: ist die Woche fällig und noch nicht gesendet, einmal senden; nach einem Fehler frühestens in einer Stunde wieder."""
         c = pipeline.cfg(self.cfg)
-        if self.demo or not c["enabled"] or not c["repo"]:
+        if self.demo:
+            return None
+        self._rm_refresh()                                # Roadmap und Fragen von GitHub, höchstens alle 6 Stunden
+        if not c["enabled"] or not c["repo"]:
             return None
         now = now or time.time()
         week, at = pipeline.due_week(now, c["weekday"], c["hour"])

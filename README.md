@@ -457,6 +457,8 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 
 **Prüfen → Wochenbericht:** Repo (privat), Token (nur für dieses Repo, Contents: Read and write), Tag und Stunde. tinyops legt den Bericht einmal je Woche auf `bericht/<jahr>-<kw>`. Ablauf der Pipeline: `docs/PIPELINE.md`.
 
+**Fragen der Pipeline (seit 2026.49.7):** Braucht ein Stück eine Entscheidung von dir, steht oben in Prüfen → Roadmap eine Frage, meist mit Antworten zum Anklicken; im Fokus erscheint eine Karte, am Reiter «Prüfen» die Zahl offener Fragen. Deine Antwort geht mit dem nächsten Wochenbericht mit; antworten geht auch vom Handy. tinyops liest dafür `docs/roadmap.json` von GitHub (öffentlich, nur lesen, höchstens alle 6 Stunden, «neu holen» sofort), damit neue Punkte und Fragen ohne Update erscheinen. Deine Wünsche gehen mit Kennung in den Bericht; die Pipeline baut jeden in die Roadmap ein (Hinweis «aus deinem Wunsch»).
+
 **Release-Prüfung:** `python3 tools/release.py check` (mit `--full` alle Tests), `python3 tools/release.py next` für die nächste Versionsnummer.
 
 ## 5p. Universen, «Was sich für dich ändert», Darstellung (neu in 0.49.0)

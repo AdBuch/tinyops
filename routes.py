@@ -195,7 +195,8 @@ EXACT = {
     ("POST", "/api/universes/create"): lambda app, cfg, r: app.universe_create(r.body()),    # nur am Rechner (wie unten)
     ("POST", "/api/universes/variants"): lambda app, cfg, r: app.universe_variants(r.body()),
     ("POST", "/api/universes/fetch"): lambda app, cfg, r: app.universe_fetch(r.body()),
-    ("GET", "/api/roadmap"): lambda app, cfg, r: app.roadmap(),                                # 2026.49.4: Roadmap und Wochenbericht
+    ("GET", "/api/roadmap"): lambda app, cfg, r: app.roadmap(r.q("refresh") == "1"),
+    ("POST", "/api/roadmap/answer"): lambda app, cfg, r: app.roadmap_answer(r.body()),         # 2026.49.7: Fragen der Pipeline, auch vom Handy                                # 2026.49.4: Roadmap und Wochenbericht
     ("POST", "/api/roadmap/prio"): lambda app, cfg, r: app.roadmap_save(r.body()),             # auch vom Handy
     ("GET", "/api/feedback/preview"): lambda app, cfg, r: app.feedback_preview(),
     ("POST", "/api/feedback/send"): lambda app, cfg, r: app.feedback_send(),                   # nur am Rechner (unten)

@@ -265,6 +265,9 @@ class AccessServer(unittest.TestCase):
         for path in ("/api/roadmap", "/api/feedback/preview", "/api/universes"):
             st, _, _ = self.get("127.0.0.1", path)
             self.assertEqual(st, 200, path)
+        st, body = self.post("127.0.0.1", "/api/roadmap/answer", body={"id": "gibt-es-nicht", "text": "x"})     # 2026.49.7
+        self.assertEqual(st, 400, body)
+        self.assertIn("Frage", json.loads(body)["error"])
 
     def test_foreign_host_name_is_refused(self):
         st, _, _ = self.get(self.ip, "/", host="boese.example")

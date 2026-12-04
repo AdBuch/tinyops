@@ -70,17 +70,37 @@ def due_week(now, weekday, hour):
 
 
 # -- Roadmap
-def load_items(path):
+def load_doc(path):
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return []
+        return {}
+
+
+def load_items(path):
+    return parse_items(load_doc(path))
+
+
+def parse_questions(data):
+    """2026.49.7: offene Fragen der Pipeline an dich (docs/roadmap.json → questions). tinyops zeigt sie, deine Antwort geht mit dem Bericht."""
     out = []
-    for it in data.get("items") or []:
+    for q in (data or {}).get("questions") or []:
+        if isinstance(q, dict) and q.get("id") and q.get("text") and q.get("status", "open") in ("open", "answered", "closed"):
+            out.append({"id": str(q["id"])[:40], "text": str(q["text"])[:600], "item": str(q.get("item") or "")[:40],
+                        "options": [str(o)[:120] for o in (q.get("options") or [])][:6], "hint": str(q.get("hint") or "")[:400],
+                        "status": q.get("status", "open"), "asked": str(q.get("asked") or "")[:20]})
+    return out
+
+
+def parse_items(data):
+    out = []
+    for it in (data or {}).get("items") or []:
         if isinstance(it, dict) and it.get("id") and it.get("lane") in LANES and it.get("title"):
             out.append({"id": str(it["id"])[:40], "lane": it["lane"], "title": str(it["title"])[:160], "summary": str(it.get("summary") or "")[:600],
                         "plan": str(it.get("plan") or "")[:30], "status": it.get("status") if it.get("status") in ("open", "done", "blocked", "running") else "open",
-                        "blocked": str(it.get("blocked") or "")[:300], "ref": str(it.get("ref") or "")[:200]})
+                        "blocked": str(it.get("blocked") or "")[:300], "ref": str(it.get("ref") or "")[:200], "small": bool(it.get("small")),
+                        "fix": bool(it.get("fix")),
+                        "wishes": [str(w)[:40] for w in (it.get("wishes") or [])][:20]})
     return out
 
 
@@ -97,10 +117,14 @@ def roadmap_view(items, state):
         mine = [i for i in all_items if i["lane"] == lane]
         by = {i["id"]: i for i in mine}
         order = [x for x in (state.get("order") or {}).get(lane, []) if x in by]
-        order += [i["id"] for i in mine if i["id"] not in order]
+        new = [i["id"] for i in mine if i["id"] not in order]
+        # 2026.49.7: neue kleine Stücke und Korrekturen aus dem Bericht gleich nach oben, alles andere Neue unten
+        # Einmal von dir einsortiert, gilt deine Reihenfolge.
+        order = [x for x in new if by[x].get("fix")] + [x for x in new if by[x].get("small") and not by[x].get("fix")] + order + \
+            [x for x in new if not (by[x].get("fix") or by[x].get("small"))]
         rows = [dict(by[x], note=notes.get(x, ""), later=x in later) for x in order]
-        lanes[lane] = [r for r in rows if not r["later"] and r["status"] != "done"] + [r for r in rows if r["later"] and r["status"] != "done"] + \
-            [r for r in rows if r["status"] == "done"]
+        live = [r for r in rows if not r["later"] and r["status"] != "done"]
+        lanes[lane] = live + [r for r in rows if r["later"] and r["status"] != "done"] + [r for r in rows if r["status"] == "done"]
     return lanes
 
 
@@ -152,10 +176,10 @@ def log_problems(text, since, limit=40):
 
 
 # -- Bericht
-def build_report(week, version, now, lanes=None, qa_md="", qa_counts=None, usage_md="", problems=None):
+def build_report(week, version, now, lanes=None, qa_md="", qa_counts=None, usage_md="", problems=None, questions=None, wishes=None):
     """Markdown für Menschen, JSON für die Pipeline. Teile, die fehlen (ausgeschaltet), stehen nicht drin."""
     data = {"schema": "tinyops.weekly/1", "week": week, "version": version, "created": datetime.fromtimestamp(now).strftime("%Y-%m-%d %H:%M"),
-            "next": {}, "roadmap": None, "qa": qa_counts, "problems": problems}
+            "next": {}, "roadmap": None, "qa": qa_counts, "problems": problems, "questions": questions, "wishes": wishes}
     md = ["# Wochenbericht tinyops %s" % week, "", "Version %s, erstellt %s. Für die Pipeline (docs/PIPELINE.md); `bericht.json` enthält dasselbe für Maschinen." % (
         version, data["created"]), ""]
     if lanes is not None:
@@ -172,17 +196,47 @@ def build_report(week, version, now, lanes=None, qa_md="", qa_counts=None, usage
                 if r.get("note"):
                     md.append("   - Deine Notiz: %s" % r["note"].replace("\n", " "))
             md.append("")
+    if questions:
+        md += ["## Deine Antworten auf offene Fragen", ""]
+        for q in questions:
+            md.append("- `%s` %s" % (q["id"], q["text"]))
+            md.append("  - **Antwort:** %s" % (q.get("answer") or "(noch keine)").replace("\n", " "))
+        md.append("")
+    if wishes is not None:
+        md += ["## Deine Wünsche (30 Tage, mit Kennung; die Pipeline baut sie in die Roadmap ein)", ""]
+        md += ["- `%s` (%s, %s): %s" % (w["id"], w["date"], w.get("view") or "", w["text"].replace("\n", " ")) for w in wishes] or ["Keine."]
+        md.append("")
     if qa_counts is not None:
         md += ["## Prüfliste", "", "%(ok)d ok, %(fail)d Fehler, %(skip)d übersprungen, %(open)d offen (von Hand)." % qa_counts, ""]
         if qa_md.strip():
-            md += [qa_md.strip(), ""]
+            md += [demote(qa_md.strip()), ""]
     if problems is not None:
         md += ["## Warnungen und Fehler im Log (7 Tage)", ""]
         md += ["- %s ×%d `%s`: %s (zuletzt %s)" % (p["level"], p["count"], p["where"], p["text"], p["last"]) for p in problems] or ["Keine."]
         md.append("")
     if usage_md.strip():
-        md += ["## Nutzung und deine Wünsche (7 Tage)", "", usage_md.strip(), ""]
+        md += ["## Nutzung (7 Tage)", "", demote(usage_md.strip()), ""]
     return "\n".join(md) + "\n", data
+
+
+def demote(md):
+    """Überschriften eines eingebetteten Berichts eine Ebene tiefer, damit sie unter den Abschnitt des Wochenberichts passen."""
+    return re.sub(r"^(#{1,5}) ", lambda m: "#" + m.group(1) + " ", md, flags=re.M)
+
+
+def wish_list(wishes):
+    """Wünsche aus der Nutzung mit stabiler Kennung (aus der Zeit), damit die Pipeline weiss, welche sie schon eingebaut hat."""
+    out, seen = [], set()
+    for w in sorted(wishes or [], key=lambda w: w.get("ts") or 0):
+        t = str(w.get("text") or "").strip()
+        if t:
+            wid = "wunsch-" + datetime.fromtimestamp(w.get("ts") or 0).strftime("%Y%m%d%H%M")
+            while wid in seen:
+                wid += "b"
+            seen.add(wid)
+            out.append({"id": wid, "date": datetime.fromtimestamp(w.get("ts") or 0).strftime("%Y-%m-%d %H:%M"),
+                        "view": str(w.get("view") or "")[:30], "version": str(w.get("ver") or "")[:20], "text": t[:2000]})
+    return out
 
 
 # -- Hochladen
