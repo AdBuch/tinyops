@@ -5,6 +5,13 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.49.6]
+
+Korrektur nach deiner Meldung vom 04.12.: «Speichern» unter Prüfen → Wochenbericht ergab «404 Not Found».
+
+### Behoben
+- **Wochenbericht speichern:** Die Route lag in der Routentabelle, aber alles unter `/api/settings/` geht an einem eigenen Zweig vorbei, der sie nicht kannte. Jetzt steht sie dort. Meine Tests hatten das Speichern nur direkt aufgerufen, nicht über HTTP; jetzt prüfen ein HTTP-Test und der Oberflächentest auch diesen Weg.
+
 ## [2026.49.5]
 
 Korrektur: Gleicher Inhalt wie 2026.49.4. Für 2026.49.4 gab es kein Release: Der neue Test der Release-Prüfung fand seinen eigenen Beispielnamen in sich selbst, sobald die Datei im Repo lag. Der Tag v2026.49.4 bleibt stehen, das Release ist dieses.

@@ -102,6 +102,12 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.49.6
+
+Korrektur: Wochenbericht speichern (von Hand weiter mit `r4904-01`).
+
+- [ ] `r4906-01` Neue Routen antworten über HTTP: Wochenbericht speichern (400 statt 404 bei fehlendem Repo), Roadmap, Vorschau, Universen [auto: test_v46.AccessServer]
+
 ## 2026.49.5
 
 Korrektur: gleicher Inhalt wie 2026.49.4 (dort von Hand prüfen).

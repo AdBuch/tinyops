@@ -254,6 +254,18 @@ class AccessServer(unittest.TestCase):
         st, body = self.post("127.0.0.1", "/api/universes/variants", body={"variants": []})
         self.assertNotEqual(st, 403, "am Rechner selbst geht es")
 
+    def test_new_routes_answer_over_http(self):
+        """2026.49.6: «Speichern» im Wochenbericht ergab 404, weil alles unter /api/settings an der Tabelle vorbeigeht. Jetzt über HTTP geprüft."""
+        st, body = self.post("127.0.0.1", "/api/settings/feedback", body={"enabled": True, "repo": ""})
+        self.assertEqual(st, 400, body)
+        self.assertIn("Repo", json.loads(body)["error"])
+        for path, b in (("/api/roadmap/prio", {"order": {}}),):
+            st, body = self.post("127.0.0.1", path, body=b)
+            self.assertEqual(st, 200, (path, body))
+        for path in ("/api/roadmap", "/api/feedback/preview", "/api/universes"):
+            st, _, _ = self.get("127.0.0.1", path)
+            self.assertEqual(st, 200, path)
+
     def test_foreign_host_name_is_refused(self):
         st, _, _ = self.get(self.ip, "/", host="boese.example")
         self.assertEqual(st, 403)

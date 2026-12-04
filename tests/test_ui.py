@@ -367,6 +367,12 @@ class Roadmap(UiCase):
         txt = pg.locator(".fbprev").inner_text()
         self.assertIn("Mein Aufräumwunsch", txt)
         self.assertIn("bitte zuerst", txt)
+        resp = []
+        pg.on("response", lambda r: "/api/settings/feedback" in r.url and resp.append(r.status))
+        pg.click("#fbSave")                                                          # 2026.49.6: kam als 404 an
+        self.wait_js("true")
+        pg.wait_for_timeout(500)
+        self.assertEqual(resp, [400], "Demo lehnt ab, aber die Route antwortet")
         pg.click("[data-qtab=list]")
         pg.wait_for_selector(".qsess")
 

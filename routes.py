@@ -199,7 +199,6 @@ EXACT = {
     ("POST", "/api/roadmap/prio"): lambda app, cfg, r: app.roadmap_save(r.body()),             # auch vom Handy
     ("GET", "/api/feedback/preview"): lambda app, cfg, r: app.feedback_preview(),
     ("POST", "/api/feedback/send"): lambda app, cfg, r: app.feedback_send(),                   # nur am Rechner (unten)
-    ("POST", "/api/settings/feedback"): lambda app, cfg, r: app.feedback_settings(r.body()),
     ("GET", "/api/apicalls"): lambda app, cfg, r: apicalls.view(),                           # 0.42: was tinyops nach aussen aufruft
 }
 
@@ -548,6 +547,8 @@ def make_handler(app, base, version, load_config):
                         if x["status"] == "warn":
                             hlog.warning("Test KI, Warnung bei «%s»: %s", x["title"], x["detail"])
                 return self._send(200, res)
+            if path == "/api/settings/feedback":        # 2026.49.6: hier, nicht in der Tabelle (alles unter /api/settings landet in diesem Zweig)
+                return self._send(200, app.feedback_settings(body))
             if path == "/api/settings/github/repos":
                 return self._send(200, settings.search_github(body, stored))
             if path == "/api/settings/projects":
