@@ -185,6 +185,22 @@ class EnvNoise(unittest.TestCase):
         self.assertIn("lg.debug if quiet else lg.warning", src)
         self.assertIn("quiet", httpclient.Http.get.__code__.co_varnames)
 
+    def test_server_errors_are_not_remembered(self):
+        """Review: 502/503 sind vorübergehend; sonst fehlten die Review-Apps nach der Erholung bis zu einer Stunde."""
+        test = self
+        for code in (500, 502, 503, 504, 429, 408):
+            class Flaky(self.H):
+                def get(self, path, params=None, quiet=False, code=code):
+                    test.calls.append((path, quiet))
+                    raise HttpStatus("GitLab %s: HTTP %s" % (path, code), code)
+            c = gitlab_client.GitLabClient.__new__(gitlab_client.GitLabClient)
+            c.http = Flaky()
+            n = len(self.calls)
+            self.assertEqual(c._review_app(9, "x"), ("", ""))
+            self.assertEqual(c._review_app(9, "y"), ("", ""), "in derselben Minute keine zweite Anfrage")
+            self.assertEqual(gitlab_client.ENV_FAILED, {}, code)
+            self.assertEqual(len(self.calls), n + 1, code)
+
     def test_unreachable_is_not_remembered(self):
         class Down(self.H):
             def get(self, path, params=None, quiet=False):
