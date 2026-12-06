@@ -9,6 +9,7 @@ import fnmatch
 import json
 import os
 import re
+import shlex
 from pathlib import Path
 
 import universe
@@ -19,6 +20,12 @@ DEFAULT_NEW = "feature/{key}"
 KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,30}-\d{1,9}$")
 PROTECTED = ("main", "master", "develop", "release/*", "hotfix/*", "HEAD")   # solche Namen legt tinyops nie an (wie E12)
 TARGETS = ("develop", "main", "master")
+SAFE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$")   # Review: nur diese Zeichen, kein Refspec (+, :), keine Option (-), nichts für die Shell
+
+
+def push_cmd(repo, name):
+    """Kopierbarer Push-Befehl, für die Shell gequotet (Review: Pfad oder Name dürfen keinen zweiten Befehl ergeben)."""
+    return shlex.join(["git", "-C", repo, "push", "-u", "origin", name])
 
 
 def new_name(pattern, key):
@@ -103,14 +110,14 @@ class NewBranchArea:
         """Legt den Branch in den gewählten Repos an. Nie umschalten, nie pushen, nie einen bestehenden Branch ändern."""
         key = self._nb_key(b.get("key"))
         name = str(b.get("name") or "").strip()
-        if not name or name.startswith("-") or protected(name) or len(name) > 200:
+        if not SAFE.match(name) or protected(name):
             raise UserError("Diesen Branch-Namen legt tinyops nicht an: %s" % (name or "(leer)"))
         want = [r for r in (b.get("repos") or [])[:30] if isinstance(r, dict)]
         if not want:
             raise UserError("Kein Repo gewählt.")
         if self.demo:
             res = [{"name": Path(str(r.get("path"))).name, "ok": True, "state": "angelegt", "base": "origin/" + str(r.get("target") or "develop"),
-                    "push": 'git -C "%s" push -u origin %s' % (r.get("path"), name)} for r in want]
+                    "push": push_cmd(str(r.get("path")), name)} for r in want]
             return {"name": name, "results": res, "push": "\n".join(x["push"] for x in res), "demo": True}
         known = {p for p, _ in self._nb_repos(b.get("src") if isinstance(b.get("src"), dict) else {})}
         res = []
@@ -130,17 +137,21 @@ class NewBranchArea:
             out["state"] = "Name ungültig"
             return out
         if not self._git(repo, "show-ref", "--verify", "--quiet", "refs/heads/" + name)[0]:
-            out.update(ok=True, state="gibt es schon", push='git -C "%s" push -u origin %s' % (repo, name))
+            out.update(ok=True, state="gibt es schon", push=push_cmd(repo, name))
+            return out
+        if target and (not SAFE.match(target) or self._git(repo, "check-ref-format", "--branch", target)[0]):
+            out["state"] = "Ziel-Branch ungültig"           # Review: geprüft, bevor git ihn als Refspec oder Option sieht
             return out
         if fetch and target:
-            rc, _, err = self._git(repo, "fetch", "--no-tags", "origin", target, timeout=120, env={"GIT_TERMINAL_PROMPT": "0"})
+            ref = "+refs/heads/%s:refs/remotes/origin/%s" % (target, target)   # nur den Ziel-Branch, nur in origin/<ziel>
+            rc, _, err = self._git(repo, "fetch", "--no-tags", "origin", ref, timeout=120, env={"GIT_TERMINAL_PROMPT": "0"})
             if rc:
                 out["note"] = "Abholen ging nicht (%s); Stand von zuletzt." % err[:120]
         if not self._git(repo, "show-ref", "--verify", "--quiet", "refs/remotes/origin/" + name)[0]:
             rc, _, err = self._git(repo, "branch", "--track", name, "origin/" + name)
             out["base"], state = "origin/" + name, "von origin übernommen"
         else:
-            if not target or target.startswith("-") or self._git(repo, "check-ref-format", "--branch", target)[0]:
+            if not target:
                 out["state"] = "Ziel-Branch fehlt"
                 return out
             base = next((ref for ref, full in (("origin/" + target, "refs/remotes/origin/" + target), (target, "refs/heads/" + target))
@@ -153,7 +164,7 @@ class NewBranchArea:
         if rc:
             out["state"] = "nicht angelegt: %s" % err[:200]
             return out
-        out.update(ok=True, state=state, push='git -C "%s" push -u origin %s' % (repo, name))
+        out.update(ok=True, state=state, push=push_cmd(repo, name))
         return out
 
 

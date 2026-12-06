@@ -15,7 +15,7 @@ Feature der Woche, klein: **Branch aus dem Ticket** (dein Wunsch vom 04.12.). Ge
 - **Muster für neue Branches** unter Workspaces → Universen → Varianten, neben «Branches vorwählen»: beides gehört zusammen, damit das Universum den neuen Branch gleich vorwählt.
 
 ### Sicherheit
-- Neuer schreibender Weg nur im lokalen git: `git branch` (und `git fetch origin <ziel>`, nur lesend). Kein Push, kein Checkout, kein Ändern bestehender Branches. Namen wie main, master, develop, `release/*`, `hotfix/*` und `HEAD` lehnt tinyops ab. Es gehen nur Repos aus der Liste, die tinyops selbst anbietet. Nur am Rechner (`/api/branch/` ist für gekoppelte Geräte und Sitzungen mit Zugangsschlüssel gesperrt), mit Eintrag im Verlauf (`branch.new`).
+- Neuer schreibender Weg nur im lokalen git: `git branch` (und `git fetch origin <ziel>`, nur lesend). Kein Push, kein Checkout, kein Ändern bestehender Branches. Namen wie main, master, develop, `release/*`, `hotfix/*` und `HEAD` lehnt tinyops ab. Name und Ziel-Branch nur aus Buchstaben, Ziffern und `. _ / -`, geprüft, bevor git sie sieht; geholt wird nur `refs/heads/<ziel>` nach `origin/<ziel>`; der Push-Befehl ist für die Shell gequotet (Review von Codex). Es gehen nur Repos aus der Liste, die tinyops selbst anbietet. Nur am Rechner (`/api/branch/` ist für gekoppelte Geräte und Sitzungen mit Zugangsschlüssel gesperrt), mit Eintrag im Verlauf (`branch.new`).
 
 ### Intern
 - Neuer Bereich `area_newbranch.py`, Skriptteil `newbranch.js`, Dialog `nbDlg`; Routen `GET/POST /api/branch/new`. Einstellung `universes.new_branch_pattern`.

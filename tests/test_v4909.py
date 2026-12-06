@@ -80,7 +80,7 @@ class NewBranch(unittest.TestCase):
         self.assertEqual(git(self.core_origin, "branch", "--list", "feature/*"), "", "nichts gepusht")
         self.assertEqual(subprocess.run(["git", "-C", str(self.core), "config", "--get", "branch.feature/DLP-7.remote"], env=ENV).returncode, 1,
                          "verfolgt nicht develop; der Push setzt den Upstream")
-        self.assertIn('git -C "%s" push -u origin feature/DLP-7' % self.core, out["push"])
+        self.assertIn(nb.push_cmd(str(self.core), "feature/DLP-7"), out["push"])
         a = [r for r in self.app.audit_log.export() if r["action"] == "branch.new"][-1]
         self.assertEqual((a["target"], a["detail"]["created"]), ("DLP-7", 2))
         again = self.app.branch_new({"key": "DLP-7", "name": "feature/DLP-7", "repos": [{"path": str(self.core), "target": "develop"}]})
@@ -108,6 +108,20 @@ class NewBranch(unittest.TestCase):
         out = self.app.branch_new({"key": "DLP-7", "name": "feature/a..b", "repos": [{"path": str(self.core), "target": "main"}]})
         self.assertEqual(out["results"][0]["state"], "Name ungültig")
         self.assertEqual(git(self.core, "branch", "--list", "feature/*"), "")
+
+    def test_review_target_checked_before_fetch_and_push_quoted(self):
+        """Review (Codex): ein Ziel wie «+develop:refs/heads/main» oder «--upload-pack=…» darf nie an git fetch gehen."""
+        main_before = git(self.core, "rev-parse", "main")
+        git(self.core, "checkout", "-q", "-b", "andere")
+        for bad in ("+develop:refs/heads/main", "--upload-pack=touch /tmp/x", "develop;id", "-x"):
+            out = self.app.branch_new({"key": "DLP-7", "name": "feature/DLP-7", "fetch": True, "repos": [{"path": str(self.core), "target": bad}]})
+            self.assertEqual((out["results"][0]["ok"], out["results"][0]["state"]), (False, "Ziel-Branch ungültig"), bad)
+        self.assertEqual(git(self.core, "rev-parse", "main"), main_before, "main nicht verschoben")
+        self.assertEqual(git(self.core, "branch", "--list", "feature/*"), "")
+        for bad in ("feature/DLP-7;echo${IFS}x", "feature/$(id)", "feature/a b"):
+            with self.assertRaises(server.UserError, msg=bad):
+                self.app.branch_new({"key": "DLP-7", "name": bad, "repos": [{"path": str(self.core), "target": "develop"}]})
+        self.assertEqual(nb.push_cmd("/home/me/my repo", "feature/X"), "git -C '/home/me/my repo' push -u origin feature/X")
 
     def test_pattern_setting_saved(self):
         self.app.config_path.write_text("{}")
