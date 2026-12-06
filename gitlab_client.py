@@ -4,7 +4,7 @@ import time
 import urllib.parse
 
 import tlog
-from common import UserError, _age_key, age_days, ignored_branch
+from common import HttpStatus, UserError, _age_key, age_days, ignored_branch
 from httpclient import Http
 
 glog = tlog.get("gitlab")
@@ -19,6 +19,10 @@ BRANCH_DEFAULTS = {
     "max_age_days": 90,           # ältere Branches werden ignoriert, 0 = kein Limit
     "ignore_branches": ["release/*"],   # Muster (* = beliebig): gilt für Branches ohne MR und für eigene MRs
 }
+
+
+ENV_RETRY = 3600   # 2026.49.8: so lange fragt tinyops ein Projekt nicht erneut nach Environments, wenn es gescheitert ist
+ENV_FAILED = {}    # (API-Adresse, Projekt) -> Zeitpunkt des letzten Fehlers
 
 
 def branch_cfg(cfg):
@@ -138,16 +142,30 @@ class GitLabClient:
     def _review_app(self, pid, branch):
         """URL der Review-App zum Branch aus den GitLab-Environments (ein GET je Projekt und Minute, nur lesend).
         Erkannt wird ein Environment, dessen letzte Bereitstellung diesen Branch hat oder dessen Name auf den Branch-Slug endet
-        (übliche Benennung review/$CI_COMMIT_REF_SLUG)."""
+        (übliche Benennung review/$CI_COMMIT_REF_SLUG).
+        2026.49.8: Lehnt GitLab die Abfrage ab (z. B. 403, Environments im Projekt aus), merkt tinyops das eine Stunde je Projekt und meldet es
+        einmal im Log, statt bei jedem Abgleich erneut zu fragen und zu warnen. Gilt über ein Neuladen der Einstellungen hinweg."""
         cache = self.__dict__.setdefault("_env_cache", {})
         hit = cache.get(pid)
-        if not hit or time.time() - hit[0] > 60:
+        now = time.time()
+        if not hit or now - hit[0] > 60:
+            fkey = (self.http.base, pid)
+            failed = ENV_FAILED.get(fkey)
+            if failed and now - failed < ENV_RETRY:
+                return "", ""
             try:
-                envs = self.http.get("/projects/%s/environments" % pid, {"states": "available", "per_page": 100}) or []
-            except UserError as e:
+                envs = self.http.get("/projects/%s/environments" % pid, {"states": "available", "per_page": 100}, quiet=True) or []
+                if ENV_FAILED.pop(fkey, None):
+                    glog.info("Environments von Projekt %s wieder lesbar", pid)
+            except HttpStatus as e:                      # GitLab antwortet, aber nicht mit Environments (403, 404 …)
+                ENV_FAILED[fkey] = now
+                glog.warning("Environments von Projekt %s nicht lesbar (%s); nächster Versuch in %d min, Review-Apps fehlen so lange",
+                             pid, e, ENV_RETRY // 60)
+                envs = []
+            except UserError as e:                       # nicht erreichbar: das melden schon die anderen Abfragen
                 glog.debug("Environments von %s nicht lesbar: %s", pid, e)
                 envs = []
-            hit = cache[pid] = (time.time(), envs)
+            hit = cache[pid] = (now, envs)
         slug = ref_slug(branch)
         for e in hit[1]:
             if not e.get("external_url"):
