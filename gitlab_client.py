@@ -157,10 +157,13 @@ class GitLabClient:
                 envs = self.http.get("/projects/%s/environments" % pid, {"states": "available", "per_page": 100}, quiet=True) or []
                 if ENV_FAILED.pop(fkey, None):
                     glog.info("Environments von Projekt %s wieder lesbar", pid)
-            except HttpStatus as e:                      # GitLab antwortet, aber nicht mit Environments (403, 404 …)
-                ENV_FAILED[fkey] = now
-                glog.warning("Environments von Projekt %s nicht lesbar (%s); nächster Versuch in %d min, Review-Apps fehlen so lange",
-                             pid, e, ENV_RETRY // 60)
+            except HttpStatus as e:
+                if not 400 <= e.code < 500 or e.code in (408, 429):   # vorübergehend (5xx, Zeitlimit): nächste Minute wieder
+                    glog.debug("Environments von %s vorübergehend nicht lesbar: %s", pid, e)
+                else:                                    # dauerhafte Ablehnung (403, 404 …)
+                    ENV_FAILED[fkey] = now
+                    glog.warning("Environments von Projekt %s nicht lesbar (%s); nächster Versuch in %d min, Review-Apps fehlen so lange",
+                                 pid, e, ENV_RETRY // 60)
                 envs = []
             except UserError as e:                       # nicht erreichbar: das melden schon die anderen Abfragen
                 glog.debug("Environments von %s nicht lesbar: %s", pid, e)
