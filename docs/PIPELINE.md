@@ -1,6 +1,6 @@
 # Pipeline: jede Woche ein Feature und ein Refactoring
 
-**Stand:** 2026-12-03 (2026.49.4). Dein Vorschlag vom 03.12.: Claude baut abends, Codex prüft über Nacht, morgens kommt das Release. Dieses Dokument ist die Anleitung für die geplanten Läufe; jeder Lauf beginnt ohne Erinnerung und liest zuerst diese Datei.
+**Stand:** 2026-12-06 (autonome Review- und Release-Regeln). Dein Vorschlag vom 03.12.: Claude baut abends, Codex prüft über Nacht, morgens kommt das Release. Dieses Dokument ist die Anleitung für die geplanten Läufe; jeder Lauf beginnt ohne Erinnerung und liest zuerst diese Datei.
 
 ## Woche
 
@@ -23,7 +23,7 @@ Installiert wird weiter nur auf deinen Klick in tinyops (mit Selbsttest und Rüc
    - `problems`: Warnungen und Fehler aus dem Log der Woche, zusammengefasst.
    - Nutzung und deine `tinyops:`-Wünsche stehen in `bericht.md`.
 2. **Roadmap im Repo:** `docs/roadmap.json` (Punkte, Lane, Plan-Woche, Status), `docs/ROADMAP.md` (Inhalt je Punkt), `docs/MAINTENANCE-ROADMAP.md` (Slots mit Einstieg und Abnahme), `docs/DECISIONS.md` (was gilt).
-3. Fehlt der Bericht der Woche, gilt die Reihenfolge aus `docs/roadmap.json`. Das steht dann im PR.
+3. Vor jedem geplanten Bau-Lauf den Zugriff auf das private Feedback-Repo mit der Identität des geplanten Laufs prüfen (z. B. `gh repo view` und `gh api` für den neuesten Berichtsbranch). Die Claude-Code-GitHub-Integration muss für beide Repos autorisiert sein; alternativ eine separat konfigurierte, nur lesende GitHub-App- oder Fine-grained-Token-Identität mit Contents: read für das Feedback-Repo verwenden. Zugangsdaten ausschliesslich im geschützten Laufzeit-Secret, niemals in Agentenprompts, Logs, öffentlichen PRs oder Commits. Keine Tokens aus tinyops übernehmen. Bei 401/403/404 zuerst zwischen fehlender Berechtigung und tatsächlich fehlendem Bericht unterscheiden; einen Zugriffsausfall ausdrücklich als Blockade melden und keine neuen Feature-/Refactoring-Arbeiten auf Basis eines vermeintlich leeren Berichts starten. Bereits offene Sicherheitskorrekturen dürfen weiterlaufen. Nur bei nachweislich zugänglichem Repo und tatsächlich fehlendem Wochenbericht gilt die Reihenfolge aus `docs/roadmap.json`; das steht dann im PR.
 
 ## Bauen (Sonntag Feature, Dienstag Refactoring)
 
@@ -44,11 +44,11 @@ Installiert wird weiter nur auf deinen Klick in tinyops (mit Selbsttest und Rüc
 ## Releasen (Montag Feature, Mittwoch Refactoring)
 
 1. Die offenen PRs mit Label `pipeline` der Lane nehmen, Korrekturen zuerst.
-2. **Review umsetzen:** Jeden Punkt von Codex umsetzen (eigener Commit «Review: …») oder im Thread begründen, warum nicht. Fehlt das Review, einmal `@codex review` nachfragen und bis 30 Minuten warten; danach ohne, und das im PR sagen.
+2. **Autonome Review-Schleife:** Für jeden PR maximal fünf abgeschlossene Codex-Code-Review-Runden insgesamt. Jeden Befund beheben (eigener Commit «Review: …»), Regressionstest ergänzen und pushen; sachlich begründete Nicht-Befunde im Thread dokumentieren. Danach erneut `@codex review` anfordern. Threads nicht allein durch Schliessen als Freigabe werten. Auf den Abschluss für den exakten aktuellen HEAD-SHA achten; nach jedem neuen Commit ist das vorherige Review veraltet. Bei Sicherheits-, Berechtigungs-, Shell-, Git- oder Datenverlustthemen zusätzlich `@codex security review` für den finalen HEAD anfordern. Bei fehlendem Review einmal erneut anfordern; wenn kein Ergebnis im verfügbaren Laufzeitfenster eintrifft, PR offen lassen und im nächsten geplanten Lauf fortsetzen. Nach fünf Runden ohne sauberes Ergebnis nicht mergen, Blockade melden. Kein Merge ohne abgeschlossenes, sauberes Review des finalen HEAD.
 3. **Prüfen** wie beim Bauen, dazu CI auf dem PR grün (`gh pr checks --watch`).
-4. **Mergen** (Merge-Commit, kein Squash, damit die Commits je Kriterium bleiben). Der Ablauf «Auto-Tag» setzt den Tag, «Release» baut die Launcher. Auf das Release warten, `docs/roadmap.json` auf `done` setzen (eigener kleiner Commit auf `main`).
-5. **Melden:** kurzer Kommentar im PR mit Link zum Release und dem, was du prüfen solltest; dieselbe Zusammenfassung als Ergebnis des Laufs.
-6. **Nicht mergen, sondern stehen lassen und melden**, wenn: Tests, Selbsttest oder CI rot; ein Review-Punkt mit Gewicht (Sicherheit, Datenverlust, Migration) offen; eine Sicherheitsregel unten berührt wird; das Stück eine Entscheidung braucht, die nur du treffen kannst (dann zusätzlich eine Frage in `docs/roadmap.json → questions`).
+4. **Autonom mergen** durch Claude, ohne menschliche Code-Freigabe, ausschliesslich wenn alle Review-Gates und Prüfungen erfüllt sind, keine ungelösten Findings verbleiben, der geprüfte HEAD unverändert ist und der PR mergebar ist. Abhängige PRs in Reihenfolge mergen; nach Aktualisierung auf main erneut prüfen und bei geändertem HEAD erneut reviewen. Merge-Commit, kein Squash, damit die Commits je Kriterium bleiben. Der Ablauf «Auto-Tag» setzt den Tag, «Release» baut die Launcher. Auf das Release warten, `docs/roadmap.json` auf `done` setzen (eigener kleiner Commit auf `main`).
+5. **Melden:** kurzer Kommentar im PR mit Link zum Release, Review-Runden, Findings und Korrekturen, finalem HEAD und Testergebnissen; dieselbe Zusammenfassung als Ergebnis des Laufs. Keine routinemässige menschliche Code-Prüfung verlangen.
+6. **Nicht mergen, sondern stehen lassen und melden**, wenn: Tests, Selbsttest oder CI rot; das finale Codex-Review fehlt, ist veraltet oder enthält ungelöste Findings; eine Sicherheitsregel unten berührt wird; das Stück eine Entscheidung braucht, die nur du treffen kannst (dann zusätzlich eine Frage in `docs/roadmap.json → questions`).
 
 ## Regeln, die jeder Lauf einhält
 
