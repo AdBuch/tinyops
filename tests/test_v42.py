@@ -216,7 +216,7 @@ class FakeGitLab:
 
 FINDINGS = [{"path": "src/Foo.java", "line": 12, "text": "neu1 prüft null nicht", "severity": "hoch"},          # hinzugefügte Zeile
             {"path": "src/Foo.java", "line": 10, "text": "Name sagt wenig", "severity": "klein"},              # Kontextzeile: old_line nötig
-            {"path": "src/Foo.java", "line": 80, "text": "ausserhalb", "severity": "mittel"},                 # nicht im Diff
+            {"path": "src/Foo.java", "line": 80, "text": "ausserhalb", "severity": "mittel"},                 # unverändert, ausserhalb des Hunks (seit 2026.49.8 an der Zeile)
             {"path": "README.md", "line": 0, "text": "Doku fehlt", "severity": "mittel"}]                     # Datei nicht im Diff
 
 
@@ -264,19 +264,21 @@ class Drafts(unittest.TestCase):
         self.assertEqual(p[0]["position"]["new_line"], 12)
         self.assertNotIn("old_line", p[0]["position"])
         self.assertEqual((p[1]["position"]["new_line"], p[1]["position"]["old_line"]), (10, 10))
-        self.assertIsNone(p[2]["position"])
-        self.assertIn("`src/Foo.java:80`", p[2]["note"])
+        self.assertEqual((p[2]["position"]["new_line"], p[2]["position"]["old_line"]), (80, 79), "2026.49.8: unveränderte Zeile mit Verschiebung")
+        self.assertIn("`src/Foo.java:80`", p[2]["general"])
         self.assertIn("`README.md`", p[3]["note"])
         self.assertTrue(all(x["note"].endswith(self.gr.MARK) for x in p))
-        self.assertTrue(p[0]["note"].startswith("**Wichtig:**"))
+        self.assertTrue(p[0]["note"].startswith("**Important:**"), "Standard Englisch (2026.49.8)")
+        self.assertTrue(self.gr.plan(FINDINGS, v, lang="de")[0]["note"].startswith("**Wichtig:**"))
 
     def test_drafts_created_replaced_never_published(self):
         out = self.app.review_drafts({"run": self.rid})
-        self.assertEqual((out["created"], out["positioned"], out["general"], out["replaced"]), (4, 2, 2, 0))
+        self.assertEqual((out["created"], out["positioned"], out["general"], out["replaced"]), (4, 3, 1, 0))
+        self.assertEqual(out["why"], {"nicht im Diff": 1})
         self.assertTrue(out["old"], "lief auf Version 2, MR ist inzwischen auf Version 3")
         posted = [b for m, p, b, _ in self.gl.calls if m == "POST"]
         self.assertEqual(posted[0]["position"]["head_sha"], "fedcba0987654321" + "0" * 24, "Position auf der Version, die geprüft wurde")
-        self.assertIn("geprüft auf fedcba09", posted[0]["note"])
+        self.assertIn("reviewed at fedcba09", posted[0]["note"])
         out2 = self.app.review_drafts({"run": self.rid, "only": [0]})
         self.assertEqual((out2["created"], out2["replaced"]), (1, 4))
         self.assertIn(500, self.gl.drafts, "fremder (eigener, von Hand) Entwurf bleibt")

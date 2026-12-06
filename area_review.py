@@ -2,7 +2,7 @@
 
 Ein Klick startet den Reviewer-Agenten auf genau dem Commit des MR (eigener Worktree, holt den Stand selbst, ändert nichts).
 Er hält Befunde mit Datei und Zeile fest (`tinyops-finding`). Auf deinen Klick legt tinyops daraus deine Entwürfe am MR an:
-mit Position, wo die Zeile im Diff liegt, sonst als allgemeiner Entwurf mit Datei und Zeile im Text. Abschicken machst du in GitLab.
+mit Position, wo die Zeile im Diff oder in einer geänderten Datei liegt (2026.49.8), sonst als allgemeiner Entwurf mit Datei und Zeile im Text. Abschicken machst du in GitLab.
 Ohne `gitlab_review_token` gibt es die Befunde zum Kopieren. Bereich von App; Aufrufe in andere Bereiche stehen in USES."""
 import json
 import re
@@ -13,9 +13,17 @@ import gitlab_review
 import links
 import review_findings as rfind
 import secretstore as store
-from common import UserError, extract_keys
+import tlog
+from common import HttpStatus, UserError, extract_keys
+
+rlog = tlog.get("gitlab")
 
 SEV_ORDER = {"hoch": 0, "mittel": 1, "klein": 2}
+LANG_HINT = {
+    "en": "Schreib den Text jedes Befunds (`tinyops-finding` und Block `findings`) **auf Englisch**: daraus werden Kommentare im GitLab-Review. "
+          "Die Schwere bleibt hoch, mittel oder klein. Deinen Bericht (`tinyops-report`) schreibst du auf Deutsch.",
+    "de": "Schreib den Text jedes Befunds auf Deutsch: daraus werden Kommentare im GitLab-Review.",
+}
 KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,30}-\d{1,9}$")
 
 
@@ -110,7 +118,7 @@ class ReviewArea:
                 "mr_desc": len((d.get("description") or "").strip()), "target": d.get("target_branch") or it.get("target_branch") or "",
                 "mine": self._rv_mine(pid, iid), "draft": bool(it.get("draft"))}
 
-    def _rv_context(self, goal, desc, brief, cloud, mine=False, draft=False):
+    def _rv_context(self, goal, desc, brief, cloud, mine=False, draft=False, lang="en"):
         """Was der Reviewer über das Ziel erfährt: dein Satz, die MR-Beschreibung, das Ticket mit Kriterien. Fremdtext als Daten markiert.
         0.45.1: beim eigenen MR (Co-Review) und bei einem Draft steht das dabei."""
         out = []
@@ -138,6 +146,8 @@ class ReviewArea:
                 out += ["AK%d: %s" % (n, c) for n, c in enumerate(brief["criteria"], 1)] + [""]
         if not (goal or desc or (brief and not brief["error"])):
             out += ["Zum Ziel des MR gibt es weder Beschreibung noch Ticket. Leite es aus Titel und Commits ab und sag im Bericht, was du angenommen hast.", ""]
+        # 2026.49.8: Befunde werden Kommentare in GitLab; deren Sprache ist eine Einstellung (Standard Englisch)
+        out += ["## Sprache der Befunde", "", LANG_HINT.get(lang, LANG_HINT["en"]), ""]
         return "\n".join(out)
 
     def review_start(self, b):
@@ -164,7 +174,8 @@ class ReviewArea:
         tkey = str(b.get("ticket") or "").strip().upper()
         brief = self._rv_brief(tkey) if tkey else None
         mine = self._rv_mine(pid, iid)
-        ctx = self._rv_context(goal, (d.get("description") or "").strip(), brief, bool(a.get("cloud", True)), mine=mine, draft=bool(it.get("draft")))
+        ctx = self._rv_context(goal, (d.get("description") or "").strip(), brief, bool(a.get("cloud", True)), mine=mine, draft=bool(it.get("draft")),
+                               lang=gitlab_review.lang_of(self.cfg))
         extra = {"source": it.get("branch") or "", "target": target, "sha": it["sha"], "mr_ref": "refs/merge-requests/%d/head" % iid, "context": ctx}
         key = self._rv_key(pid, it)
         title = "!%d %s" % (iid, it.get("title") or "")
@@ -269,7 +280,8 @@ class ReviewArea:
         ver, old_stand = gitlab_review.pick_version(gl.versions(pid, iid), mr.get("sha") or "")
         if not ver:
             raise UserError("GitLab nennt keine Diff-Version für diesen MR.")
-        planned = gitlab_review.plan(f, gl.version(pid, iid, int(ver["id"])))
+        lang = gitlab_review.lang_of(self.cfg)
+        planned = gitlab_review.plan(f, gl.version(pid, iid, int(ver["id"])), lang=lang)
         mine = {d["draft_id"] for d in self.store.drafts_of(pid, iid)}
         removed = 0
         for d in gl.drafts(pid, iid):                        # nur eigene: in der Datenbank vermerkt UND mit Marke
@@ -278,14 +290,30 @@ class ReviewArea:
                 removed += 1
         for did in mine:
             self.store.draft_forget(pid, iid, did)
-        made, general = 0, 0
+        made, general, why = 0, 0, {}
+        sha = mr.get("sha") or ""
         for p in planned:
-            note = p["note"] if not old_stand else p["note"].replace(gitlab_review.MARK, "*(geprüft auf %s)*\n\n%s" % ((mr.get("sha") or "")[:8], gitlab_review.MARK))
-            d = gl.create(pid, iid, note, p["position"])
+            fix = (lambda n: gitlab_review.checked_note(n, sha, lang)) if old_stand else (lambda n: n)
+            pos = p["position"]
+            try:
+                d = gl.create(pid, iid, fix(p["note"]), pos)
+            except HttpStatus as e:
+                if not pos or e.code not in (400, 422):
+                    raise
+                # 2026.49.8: GitLab lehnt die Position ab (Zeile gibt es so nicht): lieber allgemein als gar nicht
+                rlog.info("Review-Entwurf an %s:%s abgelehnt (HTTP %s), allgemein angelegt", p["finding"]["path"], p["finding"]["line"], e.code)
+                pos, p = None, dict(p, why="von GitLab abgelehnt")
+                d = gl.create(pid, iid, fix(p["general"]), None)
             if d.get("id"):
-                self.store.draft_add(pid, iid, int(d["id"]), v["id"], mr.get("sha") or "")
+                self.store.draft_add(pid, iid, int(d["id"]), v["id"], sha)
                 made += 1
-                general += 0 if p["position"] else 1
+                if not pos:
+                    general += 1
+                    why[p.get("why") or "?"] = why.get(p.get("why") or "?", 0) + 1
+        if general:
+            rlog.info("Review-Entwürfe an !%s: %d an der Zeile, %d allgemein (%s)", iid, made - general, general,
+                      ", ".join("%s: %d" % kv for kv in sorted(why.items())))
         self.audit("review.drafts", self._rv_key(pid, {"branch": v.get("branch")}), run=v["id"], mr=iid, created=made, positioned=made - general,
-                   general=general, replaced=removed)
-        return {"created": made, "positioned": made - general, "general": general, "replaced": removed, "old": old_stand, "url": mr.get("url") or ""}
+                   general=general, replaced=removed, why=why, lang=lang)
+        return {"created": made, "positioned": made - general, "general": general, "why": why, "replaced": removed, "old": old_stand,
+                "url": mr.get("url") or ""}
