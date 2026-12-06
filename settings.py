@@ -14,6 +14,7 @@ from pathlib import Path
 import agents
 import devices
 import github
+import gitlab_review
 import llm
 import voice
 import secretstore as store
@@ -57,7 +58,7 @@ def view(cfg, config_path, features_default=None):
     feats = cfg.get("features") or {}
     kr = store._keyring()
     return {
-        "gitlab": {"url": cfg.get("gitlab_url", ""), "ca_bundle": cfg.get("ca_bundle", "")},
+        "gitlab": {"url": cfg.get("gitlab_url", ""), "ca_bundle": cfg.get("ca_bundle", ""), "review_language": gitlab_review.lang_of(cfg)},
         "projects": [{"id": p["id"], "name": p.get("name", str(p["id"])), "sonar_key": p.get("sonar_key", ""),
                       "agent_dir": p.get("agent_dir", ""), "data_class": agents.data_class(p), "cloud_paths": list(p.get("cloud_paths") or []),
                       "repo_path": p.get("repo_path", ""), "review_env": p.get("review_env")}
@@ -226,6 +227,12 @@ def build_config(current, p):
             errors["gitlab.url"] = "Muss mit https:// (oder http://) beginnen."
     cfg["gitlab_url"] = url
     cfg["ca_bundle"] = (g.get("ca_bundle") or "").strip()
+    rl = g.get("review_language")                      # 2026.49.8: Sprache der Review-Entwürfe in GitLab
+    if rl is not None:
+        if rl in gitlab_review.LANGS:
+            cfg["gitlab_review_language"] = rl
+        else:
+            errors["gitlab.review_language"] = "en oder de."
 
     old = {p_["id"]: p_ for p_ in cfg.get("projects", [])}
     projects = []
