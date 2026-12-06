@@ -102,6 +102,15 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.49.8
+
+Korrektur: Review-Entwürfe an der Zeile und auf Englisch, weniger Environments-Warnungen.
+
+- [ ] `r4908-01` Review mit Agent an einem MR, dann «als Entwürfe in GitLab» → in GitLab sitzen die Entwürfe an der Zeile, Text auf Englisch; die Meldung nennt den Grund für jeden allgemeinen Entwurf
+- [ ] `r4908-02` Pfade mit Worktree davor, Zeilen ausserhalb der Hunks, abgelehnte Position → an der Zeile bzw. allgemein statt Abbruch [auto: test_v4908.DraftFallback]
+- [ ] `r4908-03` Sprache der Entwürfe: Standard Englisch, speichern, Hinweis im Auftrag des Reviewers [auto: test_v4908.Language]
+- [ ] `r4908-04` Environments mit 403: eine Warnung je Projekt und Stunde, auch nach Neuladen [auto: test_v4908.EnvNoise]
+
 ## 2026.49.7
 
 Dringend: Fragen der Pipeline, Wünsche in die Roadmap (von Hand mit `r4904-01`).
@@ -360,8 +369,7 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 
 - [ ] `r27-01` Agent über SSH zuweisen, Projekt liegt im Arbeitsordner → im Dialog «Repository liegt beim Agenten» mit der Remote-Adresse [auto: test_v27.ServerAccess]
 - [ ] `r27-02` Projekt wählen, das beim Agenten fehlt → in der Auswahl «fehlt beim Agenten», Banner «Jetzt klonen», «Zuweisen & starten» ist gesperrt [auto: test_v27.ServerAccess]
-- [ ] `r27-03` «Jetzt klonen» über SSH → nach kurzer Zeit «Projekt beim Agenten geklont», der Ordner liegt auf dem Zielrechner, im Log stehen «Klonen gestartet» und «Projekt geklont»
-- [ ] `r27-04` Klonen ohne Zugriff (Schlüssel des Zielrechners fehlt bei GitLab) → verständliche Meldung mit dem nächsten Schritt, kein halber Ordner bleibt liegen
+- [ ] `r27-03` «Jetzt klonen» über SSH, einmal mit und einmal ohne Zugriff (Schlüssel des Zielrechners fehlt bei GitLab) → mit: «Projekt beim Agenten geklont», der Ordner liegt auf dem Zielrechner, im Log «Klonen gestartet» und «Projekt geklont»; ohne: verständliche Meldung mit dem nächsten Schritt, kein halber Ordner bleibt liegen
 - [ ] `r27-05` Goose-Agent mit Modell `qwen…`, Anbieter leer, ohne Cloud-Haken → Lauf startet auf dem Zielrechner mit diesem Modell (im Lauf-Dialog unter «Prompt»/Ausgabe sichtbar)
 - [ ] `r27-06` Zweiter Goose-Agent mit einem Cloud-Modell und Cloud-Haken → an einem `restricted`-Projekt gesperrt, an `internal` erlaubt [auto: test_v27.Goose]
 - [ ] `r27-07` Goose-Agent ohne Cloud-Haken, Modellname enthält «claude» oder «gpt» → Warnung im Dialog, `restricted` bleibt gesperrt [auto: test_v27.Goose]

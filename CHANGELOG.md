@@ -5,6 +5,28 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.49.8]
+
+Korrektur, zuerst aus der Roadmap für KW 50: zwei Fehler aus deinem Wunsch vom 01.12. und dem Bericht 2026-49. Gebaut von der Pipeline; der Wochenbericht war für diesen Lauf nicht lesbar, die Reihenfolge kam aus `docs/roadmap.json`.
+
+### Behoben
+- **Review-Entwürfe an der Zeile:** Nennt der Reviewer-Agent den Pfad mit seinem Worktree davor (`/home/…/.tinyops-wt/…/src/Foo.java`), mit `a/`/`b/` aus `git diff` oder nur ab einem Unterordner, fand tinyops die Datei im Diff nicht und legte einen allgemeinen Kommentar an. Jetzt zählt jeder eindeutige Treffer am Ende des Pfads. Warum: so kamen deine Entwürfe als allgemeine Kommentare statt an der Zeile.
+- **Auch unveränderte Zeilen:** Liegt die Zeile in einer geänderten Datei, aber ausserhalb der sichtbaren Hunks, rechnet tinyops die alte Zeilennummer aus dem Diff aus und setzt den Entwurf trotzdem an die Zeile (wie beim Aufklappen in GitLab). Lehnt GitLab eine Position ab, wird der Befund ein allgemeiner Entwurf, statt dass das Anlegen mittendrin abbricht.
+- **Grund für «allgemein»:** Die Meldung nach dem Anlegen sagt, warum ein Entwurf allgemein wurde (z. B. «1× nicht im Diff»); dasselbe steht im Log und im Verlauf. Warum: der Fall lässt sich ohne dein Beispiel nicht sicher nachbauen; so zeigt der nächste Lauf, ob noch etwas fehlt.
+- **Environments-Warnungen:** Lehnt GitLab die Abfrage der Environments eines Projekts ab (z. B. 403, Environments aus), fragt tinyops dieses Projekt eine Stunde nicht mehr und schreibt eine Warnung, statt jede Minute eine. Ist GitLab gar nicht erreichbar, bleibt es beim Nachfragen (das melden schon die anderen Abfragen). Warum: im Bericht 2026-49 waren es Hunderte gleiche Warnungen je Woche.
+
+### Neu
+- **Sprache der Review-Entwürfe** (Einstellungen → GitLab, Standard **Englisch**): Der Reviewer-Agent schreibt seine Befunde in dieser Sprache, und die Marken in GitLab passen dazu («**Important:**», «*Nit:*», «reviewed at …»). Sein Bericht an dich bleibt Deutsch. Warum: dein Wunsch vom 01.12., Review-Kommentare in GitLab auf Englisch.
+
+### Intern
+- `gitlab_review.match_path`, `line_map`, `lang_of`; `Http.get(..., quiet=True)` loggt Fehler nur als debug, der Aufrufer meldet sie selbst.
+- Neue Einstellung `gitlab_review_language` (`en`, `de`).
+
+### Grenzen
+- Befunde älterer Läufe sind schon auf Deutsch geschrieben; die neue Sprache gilt für neue Review-Läufe.
+- Ob die Pfade der eigentliche Grund waren, zeigt erst dein nächstes Review mit Agent; die Frage nach einem Beispiel bleibt offen, bis die Meldung keine allgemeinen Entwürfe mehr nennt, die an die Zeile gehören.
+- Ist der Diff einer Datei in GitLab zu gross (eingeklappt), bleibt ein Befund ausserhalb der Hunks allgemein: ohne Diff-Text lässt sich die alte Zeile nicht sicher ableiten.
+
 ## [2026.49.7]
 
 Dringend, nach deinem Wunsch vom 04.12.: Wünsche aus dem Bericht kommen schnell in die Roadmap, offene Fragen kommen von tinyops zu dir, die Nutzung führt zu kleinen Verbesserungen.
