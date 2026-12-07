@@ -1,16 +1,16 @@
 # Pipeline: jede Woche ein Feature und ein Refactoring
 
-**Stand:** 2026-12-06 (autonome Review- und Release-Regeln). Dein Vorschlag vom 03.12.: Claude baut abends, Codex prüft über Nacht, morgens kommt das Release. Dieses Dokument ist die Anleitung für die geplanten Läufe; jeder Lauf beginnt ohne Erinnerung und liest zuerst diese Datei.
+**Stand:** 2026-12-07 (ein Lauf je Lane: bauen, höchstens drei Codex-Review-Runden, direkt releasen). Ursprünglich dein Vorschlag vom 03.12. (abends bauen, morgens releasen); seit dem 07.12. auf deinen Wunsch in einem Abendlauf. Dieses Dokument ist die Anleitung für die geplanten Läufe; jeder Lauf beginnt ohne Erinnerung und liest zuerst diese Datei.
 
 ## Woche
 
 | Wann (Zürich) | Wer | Was |
 |---|---|---|
 | Freitag 18 Uhr | tinyops bei dir | Wochenbericht als Commit auf `bericht/<jahr>-<kw>` in dein privates Repo (Einstellung unter Prüfen → Wochenbericht) |
-| Sonntag ca. 20 Uhr | Claude, geplanter Lauf «Feature bauen» | Bericht lesen, oberstes offenes Feature bauen, PR öffnen, `@codex review` |
-| Montag ca. 6 Uhr | Claude, «Feature releasen» | Review umsetzen oder begründen, Prüfungen, mergen, Release |
-| Dienstag ca. 20 Uhr | Claude, «Refactoring bauen» | dasselbe für das oberste offene Refactoring |
-| Mittwoch ca. 6 Uhr | Claude, «Refactoring releasen» | wie Montag |
+| Sonntag ca. 20 Uhr | Claude, geplanter Lauf «Feature bauen und releasen» | offene PRs der Lane zuerst abschliessen, Bericht lesen, oberstes offenes Feature bauen, PR, bis zu drei Codex-Review-Runden, mergen, Release |
+| Dienstag ca. 20 Uhr | Claude, «Refactoring bauen und releasen» | dasselbe für das oberste offene Refactoring |
+
+Die Morgenläufe (Montag, Mittwoch) gibt es seit dem 07.12. nicht mehr.
 
 Installiert wird weiter nur auf deinen Klick in tinyops (mit Selbsttest und Rückfall). Dringendes geht jederzeit als nächste Laufnummer dazwischen.
 
@@ -39,16 +39,17 @@ Installiert wird weiter nur auf deinen Klick in tinyops (mit Selbsttest und Rüc
 6. **Bauen** nach den Regeln unten, mit Tests. Je Akzeptanzkriterium ein oder mehrere Commits; die Nachricht beginnt mit dem Kriterium (`AK1: …`) und sagt, was der Commit tut.
 7. **Dokumentieren:** `VERSION` in `server.py`, `CHANGELOG.md` (Abschnitt `## [<version>]` mit `### Neu/Geändert/Behoben/Intern/Grenzen`, Änderungen für dich mit Grund), `QA-CHECKLIST.md` (`## <version>`, höchstens 6 Punkte von Hand, insgesamt höchstens 59; dafür alte zusammenlegen; was ein Test prüft, mit `[auto: test_modul.Klasse]`), README falls Bedienung neu, `docs/roadmap.json` (Status `running`), `docs/ROADMAP.md` (Zeile im Wochenplan), bei Refactorings das Fortschrittsprotokoll in `docs/MAINTENANCE-ROADMAP.md`, neue Regeln in `docs/DECISIONS.md`.
 8. **Prüfen:** `cd tests && TINYOPS_NO_WATCHDOG=1 python3 -m unittest discover -s . -p 'test_*.py'`, Selbsttest, `python3 tools/release.py check` (mit `TINYOPS_FORBIDDEN` oder `--names`, wenn vorhanden). Neue Routen: `TINYOPS_ROUTES_WRITE=1` für den Schnappschuss. Neue Migration: Eintrag in `tests/test_dbschema.py`.
-9. **PR öffnen** gegen `main`, Titel `<version>: <Titel>`, Label `pipeline`. Inhalt: worum es geht, welches Stück (`id`) und warum dieses (Bericht, Notiz), was sich für dich ändert, je geänderter Datei eine Zeile «was – warum (Integration oder welche Funktion)», wie getestet, was bewusst nicht gemacht ist. Dann einen Kommentar `@codex review` mit zwei Sätzen, worauf Codex achten soll (Sicherheitsregeln unten, Datenmigrationen, Grenzen des Stücks).
+9. **PR öffnen** gegen `main`, Titel `<version>: <Titel>`, Label `pipeline`. Inhalt: worum es geht, welches Stück (`id`) und warum dieses (Bericht, Notiz), was sich für dich ändert, je geänderter Datei eine Zeile «was – warum (Integration oder welche Funktion)», wie getestet, was bewusst nicht gemacht ist. Dann einen Kommentar `@codex review` mit zwei Sätzen, worauf Codex achten soll (Sicherheitsregeln unten, Datenmigrationen, Grenzen des Stücks). Danach im selben Lauf weiter mit «Releasen».
 
-## Releasen (Montag Feature, Mittwoch Refactoring)
+## Releasen (im selben Abendlauf, direkt nach dem Bauen)
 
-1. Die offenen PRs mit Label `pipeline` der Lane nehmen, Korrekturen zuerst.
-2. **Autonome Review-Schleife:** Für jeden PR maximal fünf abgeschlossene Codex-Code-Review-Runden insgesamt. Jeden Befund beheben (eigener Commit «Review: …»), Regressionstest ergänzen und pushen; sachlich begründete Nicht-Befunde im Thread dokumentieren. Danach erneut `@codex review` anfordern. Threads nicht allein durch Schliessen als Freigabe werten. Auf den Abschluss für den exakten aktuellen HEAD-SHA achten; nach jedem neuen Commit ist das vorherige Review veraltet. Bei Sicherheits-, Berechtigungs-, Shell-, Git- oder Datenverlustthemen zusätzlich `@codex security review` für den finalen HEAD anfordern. Bei fehlendem Review einmal erneut anfordern; wenn kein Ergebnis im verfügbaren Laufzeitfenster eintrifft, PR offen lassen und im nächsten geplanten Lauf fortsetzen. Nach fünf Runden ohne sauberes Ergebnis nicht mergen, Blockade melden. Kein Merge ohne abgeschlossenes, sauberes Review des finalen HEAD.
-3. **Prüfen** wie beim Bauen, dazu CI auf dem PR grün (`gh pr checks --watch`).
-4. **Autonom mergen** durch Claude, ohne menschliche Code-Freigabe, ausschliesslich wenn alle Review-Gates und Prüfungen erfüllt sind, keine ungelösten Findings verbleiben, der geprüfte HEAD unverändert ist und der PR mergebar ist. Abhängige PRs in Reihenfolge mergen; nach Aktualisierung auf main erneut prüfen und bei geändertem HEAD erneut reviewen. Merge-Commit, kein Squash, damit die Commits je Kriterium bleiben. Der Ablauf «Auto-Tag» setzt den Tag, «Release» baut die Launcher. Auf das Release warten, `docs/roadmap.json` auf `done` setzen (eigener kleiner Commit auf `main`).
+0. **Offenes zuerst:** Liegen zu Beginn des Laufs noch offene PRs mit Label `pipeline` dieser Lane (von einem früheren Lauf), werden sie vor dem Bauen nach diesem Abschnitt abgeschlossen, Korrekturen und PRs, von denen andere abhängen, zuerst.
+1. **Review-Schleife, höchstens drei Runden je PR** (Runden früherer Läufe zählen mit). Eine Runde: `@codex review` für den aktuellen HEAD anfordern (beim Öffnen des PR schon geschehen), auf das Ergebnis warten (Codex-Kommentar mit `codex-review-state`, `code_review.commit_sha` = HEAD, `status` completed), bis zu 30 Minuten; kommt nichts, einmal neu anfordern und nochmals bis 30 Minuten warten. Jeden Befund beheben (eigener Commit «Review: …», Regressionstest, push) oder sachlich im Thread begründen; jede so gepushte Änderung bekommt sofort einen neuen Kommentar `@codex review` (nächste Runde). Ein Review gilt nur für den exakten HEAD; nach jedem neuen Commit ist es veraltet. Threads schliessen ist keine Freigabe.
+2. **Sicherheit:** Berührt der PR Sicherheits-, Berechtigungs-, Shell-, Git- oder Datenverlustthemen, nennt die Review-Anfrage diese Punkte ausdrücklich. Ein eigenes `@codex security review` ist kein Gate mehr: Codex beantwortet es in diesem Repo nur als normales Code-Review (Entscheid vom 07.12.).
+3. **Prüfen** wie beim Bauen, dazu CI auf dem HEAD grün (`gh api repos/<owner>/<repo>/commits/<sha>/check-runs`, bis alle `completed`).
+4. **Autonom mergen** durch Claude, ohne menschliche Code-Freigabe, wenn: sauberes Codex-Review für den aktuellen HEAD, keine offenen Findings, alle Prüfungen grün, HEAD seit der Prüfung unverändert, PR mergebar. Abhängige PRs in Reihenfolge; ändert sich ein HEAD durch Aktualisierung auf main, neu prüfen und neu reviewen (zählt als Runde). Merge-Commit, kein Squash, damit die Commits je Kriterium bleiben. Der Ablauf «Auto-Tag» setzt den Tag, «Release» baut die Launcher. Auf das Release warten, `docs/roadmap.json` auf `done` setzen (eigener kleiner Commit auf `main`).
 5. **Melden:** kurzer Kommentar im PR mit Link zum Release, Review-Runden, Findings und Korrekturen, finalem HEAD und Testergebnissen; dieselbe Zusammenfassung als Ergebnis des Laufs. Keine routinemässige menschliche Code-Prüfung verlangen.
-6. **Nicht mergen, sondern stehen lassen und melden**, wenn: Tests, Selbsttest oder CI rot; das finale Codex-Review fehlt, ist veraltet oder enthält ungelöste Findings; eine Sicherheitsregel unten berührt wird; das Stück eine Entscheidung braucht, die nur du treffen kannst (dann zusätzlich eine Frage in `docs/roadmap.json → questions`).
+6. **Nicht mergen, sondern stehen lassen und melden**, wenn: Tests, Selbsttest oder CI rot; nach drei Runden kein sauberes Review des finalen HEAD vorliegt (Blockade mit den offenen Befunden melden, du entscheidest); Codex auch nach erneuter Anforderung nicht antwortet (der nächste Lauf der Lane setzt fort, ohne dass das als Runde zählt); der PR eine Sicherheitsregel unten aufweichen würde; das Stück eine Entscheidung braucht, die nur du treffen kannst (dann zusätzlich eine Frage in `docs/roadmap.json → questions`).
 
 ## Regeln, die jeder Lauf einhält
 
