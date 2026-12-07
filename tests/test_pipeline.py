@@ -198,7 +198,11 @@ class Questions(unittest.TestCase):
             self.assertIn(q["item"], items, q["id"])               # jede Frage gehört zu einem Stück
         self.assertTrue(any(i["wishes"] for i in items.values()))
         lanes = pipeline.roadmap_view(list(items.values()), {})
-        self.assertTrue(lanes["feature"][0]["fix"])                # Korrekturen zuerst
+        for lane in lanes.values():                                # Korrekturen zuerst, Erledigtes zuletzt
+            live = [bool(r["fix"]) for r in lane if r["status"] != "done"]
+            self.assertEqual(live, sorted(live, reverse=True))
+            st = [r["status"] == "done" for r in lane]
+            self.assertEqual(st, sorted(st))
 
     def test_new_small_items_go_on_top_of_your_order(self):
         items = [{"id": a, "lane": "feature", "title": a, "status": "open", "summary": "", "plan": "", "blocked": "", "ref": "",
