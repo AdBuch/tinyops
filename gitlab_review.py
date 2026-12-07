@@ -31,7 +31,6 @@ ALLOWED = (
     ("DELETE", re.compile(r"^%s/draft_notes/\d+$" % _MR)),            # eigenen Entwurf löschen (vor dem Ersetzen)
 )
 MARK = "<!-- tinyops -->"          # unsichtbar in GitLab; nur Entwürfe mit dieser Marke fasst tinyops an
-SEV_LABEL = {"hoch": "**Wichtig:** ", "mittel": "", "klein": "*Kleinigkeit:* "}
 
 
 def allowed(method, path):
@@ -94,11 +93,17 @@ class Drafts:
 # ------------------------------------------------------------ Diff: welche Zeilen liegen im Diff?
 def diff_lines(diff):
     """Aus einem Unified Diff: {neue Zeile: alte Zeile oder None (hinzugefügt)}. Nur Zeilen, die GitLab im Diff zeigt."""
-    out, old, new = {}, 0, 0
+    return _walk(diff)[0]
+
+
+def _walk(diff):
+    """Zeilen im Diff und je Hunk (erste neue Zeile, Ende neu, Ende alt), damit sich Zeilen ausserhalb zuordnen lassen."""
+    out, hunks, old, new = {}, [], 0, 0
     for ln in (diff or "").splitlines():
         m = re.match(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@", ln)
         if m:
             old, new = int(m.group(1)), int(m.group(2))
+            hunks.append([new, new, old])
             continue
         if not new:
             continue
@@ -113,29 +118,95 @@ def diff_lines(diff):
             out[new] = old
             old += 1
             new += 1
-    return out
+        hunks[-1][1:] = [new, old]
+    return out, hunks
 
 
-def plan(findings, version, url=""):
-    """Je Befund: Entwurf mit Position (Zeile im Diff) oder allgemein (Datei nicht im Diff, keine Zeile, Zeile ausserhalb)."""
+def line_map(d, line):
+    """2026.49.8: Alte Zeile zu einer Zeile der neuen Fassung, oder (False, Grund), wenn sie sich nicht zuordnen lässt.
+    Zeilen ausserhalb der Hunks sind unverändert; ihre alte Nummer ergibt sich aus der Verschiebung des Hunks davor.
+    GitLab nimmt Entwürfe an unveränderten Zeilen an, wenn alte und neue Zeile stimmen (wie beim Aufklappen im Diff)."""
+    if not line:
+        return False, "ohne Zeile"
+    if d.get("deleted_file"):
+        return False, "Datei gelöscht"
+    lines, hunks = _walk(d.get("diff"))
+    if line in lines:
+        return lines[line], ""
+    if not hunks or d.get("too_large") or d.get("collapsed") or d.get("new_file"):
+        return False, "Zeile nicht im Diff"         # ohne Diff-Text lässt sich die alte Zeile nicht ableiten
+    shift = 0
+    for first, end_new, end_old in hunks:
+        if line < first:
+            break
+        if line < end_new:                           # im Hunk, aber nur entfernt/hinzugefügt drumherum: nicht eindeutig
+            return False, "Zeile nicht im Diff"
+        shift = end_old - end_new
+    return line + shift, ""
+
+
+def match_path(path, paths):
+    """2026.49.8: Pfad des Befunds zu einem Pfad im Diff. Agenten nennen oft den ganzen Pfad im Worktree
+    (`/home/…/.tinyops-wt/r-12/src/Foo.java`), `a/`/`b/` aus git diff oder nur `Foo.java`. Nur eindeutige Treffer zählen."""
+    p = (path or "").strip().strip("`").lstrip("/")
+    if not p:
+        return None
+    if p in paths:
+        return p
+    if p[:2] in ("a/", "b/") and p[2:] in paths:
+        return p[2:]
+    longer = sorted((x for x in paths if p.endswith("/" + x)), key=len, reverse=True)
+    if longer and (len(longer) == 1 or len(longer[0]) > len(longer[1])):
+        return longer[0]
+    shorter = [x for x in paths if x.endswith("/" + p)]
+    return shorter[0] if len(shorter) == 1 else None
+
+
+LANGS = ("en", "de")
+TEXTS = {
+    "en": {"sev": {"hoch": "**Important:** ", "mittel": "", "klein": "*Nit:* "}, "checked": "*(reviewed at %s)*"},
+    "de": {"sev": {"hoch": "**Wichtig:** ", "mittel": "", "klein": "*Kleinigkeit:* "}, "checked": "*(geprüft auf %s)*"},
+}
+
+
+def lang_of(cfg):
+    """Sprache der Entwürfe in GitLab (Einstellung `gitlab_review_language`, Standard Englisch, Wunsch vom 01.12.)."""
+    v = str((cfg or {}).get("gitlab_review_language") or "en")
+    return v if v in LANGS else "en"
+
+
+def checked_note(note, sha, lang="en"):
+    """Lief das Review auf einem älteren Stand, sagt der Entwurf, auf welchem."""
+    return note.replace(MARK, (TEXTS.get(lang) or TEXTS["en"])["checked"] % sha[:8] + "\n\n" + MARK)
+
+
+def general_note(f, lang="en"):
+    text = (TEXTS.get(lang) or TEXTS["en"])["sev"].get(f.get("severity"), "") + f["text"]
+    where = "`%s%s`" % (f["path"], ":%d" % f["line"] if f["line"] else "")
+    return "%s: %s\n\n%s" % (where, text, MARK)
+
+
+def plan(findings, version, url="", lang="en"):
+    """Je Befund: Entwurf mit Position (Zeile im Diff oder unveränderte Zeile einer geänderten Datei) oder allgemein
+    (Datei nicht im Diff, keine Zeile, Zeile nicht zuzuordnen). `general` ist der Text, falls GitLab die Position ablehnt."""
     files = {}
     for d in version.get("diffs") or []:
-        files[d.get("new_path") or d.get("old_path")] = (d, diff_lines(d.get("diff")))
+        files[d.get("new_path") or d.get("old_path")] = d
+    labels = (TEXTS.get(lang) or TEXTS["en"])["sev"]
     out = []
     for f in findings:
-        text = SEV_LABEL.get(f.get("severity"), "") + f["text"]
-        hit = files.get(f["path"])
-        if hit and f["line"] and f["line"] in hit[1] and not hit[0].get("deleted_file"):
-            d, lines = hit
+        text = labels.get(f.get("severity"), "") + f["text"]
+        path = match_path(f["path"], files)
+        d = files.get(path) if path else None
+        old, why = line_map(d, f["line"]) if d else (False, "nicht im Diff")
+        if old is not False:
             pos = {"position_type": "text", "base_sha": version["base_commit_sha"], "start_sha": version["start_commit_sha"],
                    "head_sha": version["head_commit_sha"], "new_path": d.get("new_path"), "old_path": d.get("old_path"), "new_line": f["line"]}
-            if lines[f["line"]] is not None:
-                pos["old_line"] = lines[f["line"]]
-            out.append({"finding": f, "note": text + "\n\n" + MARK, "position": pos})
+            if old is not None:
+                pos["old_line"] = old
+            out.append({"finding": f, "note": text + "\n\n" + MARK, "position": pos, "general": general_note(f, lang)})
         else:
-            why = "nicht im Diff" if not hit else ("ohne Zeile" if not f["line"] else "Zeile nicht im Diff")
-            where = "`%s%s`" % (f["path"], ":%d" % f["line"] if f["line"] else "")
-            out.append({"finding": f, "note": "%s: %s\n\n%s" % (where, text, MARK), "position": None, "why": why})
+            out.append({"finding": f, "note": general_note(f, lang), "position": None, "why": why})
     return out
 
 

@@ -36,6 +36,10 @@ async function loadSettings() {
       help: secretHelp('gitlab_token', 'Token') + (glTokenUrl ? ` Neu anlegen: <a href="${glTokenUrl}" target="_blank" rel="noopener">Persönliche Zugriffstoken</a>, Scope nur <code>read_api</code>, Ablaufdatum setzen.` : '') })}
     ${field('gl-rtoken', 'Token für Review-Entwürfe (optional)', '', { type: 'password', ph: S.secrets.gitlab_review_token.set ? '•••••••• gespeichert' : 'glpat-…', err: 'gitlab_review_token',
       help: secretHelp('gitlab_review_token', 'Token') + ' Nur für «Entwürfe in GitLab anlegen» beim Review: Scope <code>api</code>. tinyops benutzt es ausschliesslich für deine Entwurfs-Kommentare (anlegen, eigene ersetzen) und schickt nie ab; welche Aufrufe das sind, steht unten unter «Aufrufe nach aussen». Agenten sehen es nie. Ohne dieses Token gibt es die Befunde zum Kopieren.' })}
+    <div class="field"><label for="gl-rlang">Sprache der Review-Entwürfe</label>
+      <select class="full" id="gl-rlang">${[['en', 'Englisch'], ['de', 'Deutsch']].map(([v, l]) => `<option value="${v}" ${v === (g.review_language || 'en') ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <div class="help">Der Reviewer-Agent schreibt seine Befunde in dieser Sprache; daraus werden deine Entwürfe in GitLab. Gilt für neue Review-Läufe.</div>
+      <div class="ferr" data-err="gitlab.review_language"></div></div>
     <div class="row">
       <button class="primary" id="gl-test">Verbindung testen</button>
       ${S.secrets.gitlab_token.set ? '<button id="gl-del">Gespeicherten Token löschen</button>' : ''}${S.secrets.gitlab_review_token.set ? '<button id="gl-rdel">Review-Token löschen</button>' : ''}
@@ -813,7 +817,7 @@ function collect() {
   if ($('bc-secret') && $('bc-secret').value.trim()) secrets.bcs_token = $('bc-secret').value;
   if ($('hd-secret') && $('hd-secret').value.trim()) secrets[val('hd-auth') === 'bearer' ? 'helpdesk_token' : 'helpdesk_password'] = $('hd-secret').value;
   return {
-    gitlab: { url: val('gl-url'), ca_bundle: val('gl-ca') },
+    gitlab: { url: val('gl-url'), ca_bundle: val('gl-ca'), review_language: val('gl-rlang') },
     projects: P, connections: CN, agents: AGC, agent_log_days: val('ag-days'), agent_guards: { max_files: val('ag-gf'), max_lines: val('ag-gl'), extra: val('ag-gx') }, ide_command: val('ide-cmd'),
     time: { enabled: $('tm-on').checked, round_minutes: val('tm-round'), min_minutes: val('tm-min'), idle_minutes: val('tm-idle'), 
       bcs: { enabled: $('bc-on').checked, url: val('bc-url'), apprentices: $('bc-appr').checked, allow_lan: $('bc-lan').checked } },

@@ -209,7 +209,7 @@ document.addEventListener('click', async ev => {
     dr.disabled = true;
     try {
       const r = await post('/api/review/drafts', { run: run.id, only: rvOnly(run) });
-      toast(`${r.created} Entwürfe in GitLab (${r.positioned} an der Zeile${r.general ? `, ${r.general} allgemein` : ''}${r.replaced ? `, ${r.replaced} alte ersetzt` : ''}). Abschicken in GitLab.`);
+      toast(`${r.created} Entwürfe in GitLab (${r.positioned} an der Zeile${r.general ? `, ${r.general} allgemein: ${Object.entries(r.why || {}).map(([k, n]) => `${n}× ${k}`).join(', ')}` : ''}${r.replaced ? `, ${r.replaced} alte ersetzt` : ''}). Abschicken in GitLab.`);
       RV.t = 0; const e = FXID && fEntry(FXID); if (e && rvMr(e)) await rvLoad(rvMr(e));
     } catch (err) { toast(err.message); dr.disabled = false; }
   }

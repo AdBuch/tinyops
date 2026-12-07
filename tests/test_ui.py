@@ -492,7 +492,8 @@ class QaSession(UiCase):
         self.tab("Prüfen")
         pg.wait_for_selector("[data-qtxt]")
         qid = pg.locator("[data-qtxt]").first.get_attribute("data-qtxt")
-        pg.locator('[data-qtxt="%s"] .tx' % qid).first.click()
+        # am Anfang des Texts klicken, nicht in der Mitte: dort kann Code stehen, und ein Klick auf Code kopiert (2026.49.8)
+        pg.locator('[data-qtxt="%s"] .tx' % qid).first.click(position={"x": 2, "y": 4})
         self.wait_js("!!document.querySelector('#viewQa textarea[data-qnote=\"%s\"]')" % qid)
         self.assertEqual(pg.evaluate("document.activeElement.dataset.qnote"), qid)
 

@@ -49,7 +49,8 @@ class Http:
         except ValueError:
             raise UserError("%s: Antwort ist kein JSON." % self.label)
 
-    def get(self, path, params=None):
+    def get(self, path, params=None, quiet=False):
+        """quiet (2026.49.8): Fehler nur als debug loggen; der Aufrufer meldet sie selbst (einmal statt bei jedem Abgleich)."""
         url = self.base + path
         if params:
             url += "?" + urllib.parse.urlencode(params)
@@ -66,7 +67,7 @@ class Http:
                                                     " (langsam)" if ms > 3000 else "")
                 return data
         except urllib.error.HTTPError as e:
-            lg.warning("GET %s → HTTP %s in %d ms", shown, e.code, int((time.time() - t0) * 1000))
+            (lg.debug if quiet else lg.warning)("GET %s → HTTP %s in %d ms", shown, e.code, int((time.time() - t0) * 1000))
             hint = ""
             if e.code == 401:
                 hint = " (Zugangsdaten falsch oder abgelaufen)"
@@ -75,9 +76,9 @@ class Http:
             raise HttpStatus("%s %s: HTTP %s%s" % (self.label, path, e.code, hint), e.code)
         except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
             msg = scrub(getattr(e, "reason", e))
-            lg.warning("GET %s → nicht erreichbar nach %d ms: %s", shown, int((time.time() - t0) * 1000), msg)
+            (lg.debug if quiet else lg.warning)("GET %s → nicht erreichbar nach %d ms: %s", shown, int((time.time() - t0) * 1000), msg)
             hint = " Tipp: ca_bundle in der config.json auf die Firmen-CA setzen." if "CERTIFICATE_VERIFY_FAILED" in msg else ""
             raise UserError("%s nicht erreichbar (%s).%s" % (self.label, msg, hint))
         except ValueError:
-            lg.warning("GET %s → Antwort ist kein JSON", shown)
+            (lg.debug if quiet else lg.warning)("GET %s → Antwort ist kein JSON", shown)
             raise UserError("%s %s: Antwort ist kein JSON (falsche URL?)" % (self.label, path))
