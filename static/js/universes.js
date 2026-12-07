@@ -186,6 +186,7 @@ async function uniVarDraw(sel) {
   el.innerHTML = `<h2 style="margin-top:0">Universen: Varianten</h2>
     <div class="small quiet">Eine Variante sagt, was zu einem Universum gehört: ein Aggregator (Ordner mit <code>pom.xml</code>, der die Repos über <code>../</code> einbindet, und Run-Configs), welche Run-Configs, zusätzliche Spring-Profile und welche Dienste aus den Compose-Dateien der Repos.</div>
     <label class="small" style="display:grid;gap:3px;margin-top:10px"><b>Branches vorwählen, die passen zu</b><input id="uvPat" value="${esc((UNI && UNI.branch_pattern) || '*{key}*')}" spellcheck="false" style="font-family:var(--mono)"><span class="quiet">{key} wird der Ticket-Key; mehrere Muster mit Komma, z. B. <code>feature/{key}*, bugfix/{key}*</code>. Gilt für alle Repos im Dialog «Universum».</span></label>
+    <label class="small" style="display:grid;gap:3px;margin-top:10px"><b>Neuer Branch aus dem Ticket heisst</b><input id="uvNew" value="${esc((UNI && UNI.new_branch_pattern) || 'feature/{key}')}" spellcheck="false" style="font-family:var(--mono)"><span class="quiet">Für «Branch anlegen» bei einer Aufgabe; {key} wird der Ticket-Key, {key_lower} klein, z. B. <code>bugfix/{key}</code>.</span></label>
     <div class="univtabs">${UNIV.map((x, i) => `<button class="${i === sel ? 'on' : ''}" data-uvsel="${i}">${esc(x.name || 'Neu')}</button>`).join('')}<button data-uvnew="1">${ic('plus')} Neue Variante</button></div>
     ${!v ? `<div class="empty small">${tpls.length ? `Gefundene Aggregatoren: ${tpls.map(t => `<code>${esc(t)}</code>`).join(', ')}` : 'Kein Aggregator in den Workspaces gefunden (Ordner mit pom.xml, Modulen unter ../ und .idea/runConfigurations oder .run).'}</div>` : `
     <div class="univform">
@@ -205,6 +206,7 @@ async function uniVarDraw(sel) {
 function uniVarRead() {
   const el = $('uniVarBody'), sel = +el.dataset.sel, v = UNIV[sel];
   if ($('uvPat') && UNI) UNI.branch_pattern = $('uvPat').value;
+  if ($('uvNew') && UNI) UNI.new_branch_pattern = $('uvNew').value;
   if (!v) return;
   el.querySelectorAll('[data-uv]').forEach(x => { v[x.dataset.uv] = x.dataset.uv === 'profiles' ? x.value.split(/[,\s]+/).filter(Boolean) : x.value; });
   for (const k of ['configs', 'drop']) if (el.querySelector(`[data-uvl="${k}"]`)) v[k] = [...el.querySelectorAll(`[data-uvl="${k}"]:checked`)].map(x => x.value);
@@ -241,7 +243,7 @@ document.addEventListener('click', async ev => {
   if (t.dataset.uvdel) { if (!confirm('Diese Variante löschen? Angelegte Universen bleiben.')) return; UNIV.splice(+t.dataset.uvdel, 1); return uniVarDraw(UNIV.length ? 0 : -1); }
   if (t.id === 'uvSave') {
     uniVarRead();
-    try { const r = await post('/api/universes/variants', { variants: UNIV, branch_pattern: $('uvPat') ? $('uvPat').value : undefined }); UNIV = r.variants; toast('Varianten gespeichert'); $('uniVarDlg').close(); uniLoad(true); } catch (e) { toast(e.message); }
+    try { const r = await post('/api/universes/variants', { variants: UNIV, branch_pattern: $('uvPat') ? $('uvPat').value : undefined, new_branch_pattern: $('uvNew') ? $('uvNew').value : undefined }); UNIV = r.variants; toast('Varianten gespeichert'); $('uniVarDlg').close(); uniLoad(true); } catch (e) { toast(e.message); }
     return;
   }
   if (t.dataset.uact) {

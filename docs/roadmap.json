@@ -42,7 +42,7 @@
    "lane": "feature",
    "title": "Branch aus dem Ticket anlegen (feature/<KEY> in den richtigen Repos)",
    "plan": "KW 50",
-   "status": "open",
+   "status": "running",
    "small": true,
    "summary": "Dein Wunsch vom 04.12.: im Detail-Panel und in der Mitte «Branch anlegen»: Name nach Muster (Standard feature/{key}), Repos aus dem Projekt bzw. Aggregator des Tickets, lokal vom Ziel-Branch; gepusht wird nicht (Push-Befehl zum Kopieren). Passt zum Branch-Wähler der Universen.",
    "ref": "",
@@ -360,6 +360,19 @@
    "asked": "2026-12-04",
    "text": "Bei welchem MR oder Agenten kamen die Review-Entwürfe als allgemeine Kommentare statt an der Zeile?",
    "hint": "Ein Beispiel (MR-Nummer, Agent, ungefähr wann) hilft, den Fall nachzubauen. Interne Namen bleiben in deinem privaten Bericht."
+  },
+  {
+   "id": "q-changes-jira",
+   "item": "f-changes",
+   "status": "open",
+   "asked": "2026-12-06",
+   "text": "Darf tinyops beim Abschluss einer Aufgabe einen Kommentar ins Jira-Ticket schreiben?",
+   "options": [
+    "Ja, nur einen Kommentar, nur auf meinen Klick nach Ansicht des Entwurfs, mit eigenem Schalter",
+    "Nein, nur zum Kopieren wie bisher",
+    "Ja, und dazu den Status setzen"
+   ],
+   "hint": "Entscheid E16. Ohne Antwort baut die Pipeline «Änderungen je Aufgabe» zuerst ohne Jira-Abschluss; der Kommentar kommt, sobald du entschieden hast."
   }
  ]
 }

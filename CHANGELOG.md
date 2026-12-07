@@ -5,6 +5,26 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.49.9]
+
+Feature der Woche, klein: **Branch aus dem Ticket** (dein Wunsch vom 04.12.). Gebaut von der Pipeline. Der Wochenbericht war für diesen Lauf nicht lesbar; die Reihenfolge kam aus `docs/roadmap.json` (nach den Korrekturen in 2026.49.8 das oberste offene, nicht blockierte Stück der Lane «feature»).
+
+### Neu
+- **«Branch anlegen»** bei jeder Aufgabe mit Ticket-Key, im Detail-Panel oben und in der Mitte unter den Werkzeugen. Name nach Muster (Standard `feature/{key}`), Repos zum Anhaken: das Repo des MR (vorgewählt), die Module deines Aggregators, die Checkouts deiner Projekte. Je Repo der Ziel-Branch (vorgewählt aus `origin/HEAD`, sonst develop, main, master). Warum: bisher hiess ein neues Ticket, in jedem Repo von Hand denselben Branch anzulegen.
+- Angelegt wird **lokal** vom frisch abgeholten Ziel-Branch; dein Checkout wird nicht umgeschaltet. Gibt es den Branch schon auf origin, wird er übernommen und verfolgt origin. **Gepusht wird nicht**: der Push-Befehl für alle Repos steht danach zum Kopieren da.
+- **Muster für neue Branches** unter Workspaces → Universen → Varianten, neben «Branches vorwählen»: beides gehört zusammen, damit das Universum den neuen Branch gleich vorwählt.
+
+### Sicherheit
+- Neuer schreibender Weg nur im lokalen git: `git branch` (und `git fetch origin <ziel>`, nur lesend). Kein Push, kein Checkout, kein Ändern bestehender Branches. Namen wie main, master, develop, `release/*`, `hotfix/*` und `HEAD` lehnt tinyops ab. Name und Ziel-Branch nur aus Buchstaben, Ziffern und `. _ / -`, geprüft, bevor git sie sieht; geholt wird nur `refs/heads/<ziel>` nach `origin/<ziel>`; der Push-Befehl ist für die Shell gequotet (Review von Codex). Es gehen nur Repos aus der Liste, die tinyops selbst anbietet. Nur am Rechner (`/api/branch/` ist für gekoppelte Geräte und Sitzungen mit Zugangsschlüssel gesperrt), mit Eintrag im Verlauf (`branch.new`).
+
+### Intern
+- Neuer Bereich `area_newbranch.py`, Skriptteil `newbranch.js`, Dialog `nbDlg`; Routen `GET/POST /api/branch/new`. Einstellung `universes.new_branch_pattern`.
+
+### Grenzen
+- **Feinschliff aus der Nutzung** fehlt in diesem Release: ohne Wochenbericht gab es keine Nutzungsdaten, aus denen er abgeleitet werden dürfte.
+- Welche Repos zu einem Ticket gehören, weiss tinyops nur über den MR; ohne MR hakst du sie beim ersten Mal selbst an, danach merkt sich der Browser die Wahl je Jira-Projekt.
+- Ein Aggregator: es gilt der der ersten Variante, sonst der erste gefundene.
+
 ## [2026.49.8]
 
 Korrektur, zuerst aus der Roadmap für KW 50: zwei Fehler aus deinem Wunsch vom 01.12. und dem Bericht 2026-49. Gebaut von der Pipeline; der Wochenbericht war für diesen Lauf nicht lesbar, die Reihenfolge kam aus `docs/roadmap.json`.

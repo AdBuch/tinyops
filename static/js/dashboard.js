@@ -66,6 +66,7 @@ function toolsHtml(e) {
   if (mr) b.push(`<button type="button" class="tool" data-ide="${esc(JSON.stringify({ host: mr.host || 'gitlab', project_id: mr.project_id, iid: mr.iid }))}">${ic('ide')}<span>In IntelliJ öffnen</span><small>${esc(mrNo(mr))}</small></button>`);
   const ukey = e.t === 'card' ? e.c.key || '' : '';                 // 0.49.1: für jede Aufgabe mit Key, nicht nur mit MR
   if (mr || ukey) b.push(`<button type="button" class="tool" data-uni="${esc(JSON.stringify(mr ? { kind: 'mr', host: mr.host || 'gitlab', project_id: mr.project_id, iid: mr.iid, key: ukey } : { kind: 'key', key: ukey }))}">${ic('planet')}<span>Universum</span><small>Branches, Run-Configs, Umsysteme</small></button>`);
+  if (ukey) b.push(`<button type="button" class="tool" data-nbr="${esc(JSON.stringify({ key: ukey, src: nbSrc(e) }))}">${ic('branch')}<span>Branch anlegen</span><small>${esc(short(nbName(ukey), 22))}</small></button>`);
   if (e.t === 'card' && e.d.phase >= 4 && e.d.phase <= 6) b.push(`<button type="button" class="tool" data-dtest="${esc(e.id)}">${ic('play')}<span>Jetzt testen</span><small>Prüfliste</small></button>`);
   if (typeof rvOk === 'function' && rvOk(e)) b.push(`<button type="button" class="tool" data-rvfx="${esc(e.id)}">${ic('users')}<span>${e.t === 'card' ? 'Co-Review mit Agent' : 'Review mit Agent'}</span></button>`);
   if (e.t !== 'review') b.push(state.flow.pinned === e.id ? `<button type="button" class="tool" data-fpin="">${ic('clock')}<span>Zeit läuft</span><small>Fokus lösen</small></button>`

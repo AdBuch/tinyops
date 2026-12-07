@@ -102,6 +102,14 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.49.9
+
+Branch aus dem Ticket.
+
+- [ ] `r4909-01` Aufgabe mit Ticket-Key → «Branch anlegen» (Detail-Panel oder Mitte), zwei Repos anhaken, «Anlegen» → in beiden Repos gibt es `feature/<KEY>` vom aktuellen Ziel-Branch, dein Checkout steht noch wo vorher, auf GitLab gibt es den Branch erst nach dem kopierten Push-Befehl
+- [ ] `r4909-02` Name nach Muster, Ziel-Branch frisch, kein Umschalten, kein Push, Branch auf origin wird übernommen [auto: test_v4909.NewBranch]
+- [ ] `r4909-03` Geschützte Namen und fremde Pfade abgelehnt, Routen und Oberfläche verdrahtet [auto: test_v4909.Wiring]
+
 ## 2026.49.8
 
 Korrektur: Review-Entwürfe an der Zeile und auf Englisch, weniger Environments-Warnungen.
@@ -411,14 +419,13 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 
 - [ ] `r24-03` Gruppe «Ich beobachte» → deine beobachteten Tickets, geänderte fett; eines anklicken → lesbar im Panel, danach nicht mehr fett [auto: test_v24.AppHd]
 - [ ] `r24-04` «Alle gesehen» bei «Ich beobachte» → nichts mehr fett; die Queue bleibt unverändert [auto: test_v24.AppHd]
-- [ ] `r24-05` Einstellungen → Helpdesk: Vorschlag unter «Queue» anklicken → Abfrage steht im Feld; «Verbindung testen» zeigt die Schritte «Queue» und «Ich beobachte»
+- [ ] `r24-05` Einstellungen → Helpdesk: Adresse, «basic», Benutzername und Passwort eintragen, Vorschlag unter «Queue» anklicken → Abfrage steht im Feld; «Verbindung testen» zeigt Jira 8.5.1, «Angemeldet als …», die Anzahl deiner Tickets und die Schritte «Queue» und «Ich beobachte» (mit r23-01 zusammengelegt)
 - [ ] `r24-06` Fokus-Sitzung starten, «Klein machen» → breite Leiste mit Aufgabe, Restzeit und Fortschritt; sie bleibt in Board, Zeit und Einstellungen sichtbar [auto: test_ui.FocusSession]
 - [ ] `r24-07` Klick auf die Leiste → Fokus-Modus öffnet sich wieder [auto: test_ui.FocusSession]
 - [ ] `r24-09` Details offen, neben das Panel ins Leere klicken → Panel schliesst sich [auto: test_ui.Detail]
 
 ## 0.23.0
 
-- [ ] `r23-01` Einstellungen → Helpdesk: Adresse, «basic», Benutzername und Passwort eintragen → «Verbindung testen» zeigt Jira 8.5.1, «Angemeldet als …» und die Anzahl deiner Tickets
 - [ ] `r23-02` Speichern → im Fokus erscheint eine Gruppe mit deinen Helpdesk-Tickets; ein Ticket über dem SLA steht oben und zeigt «seit … h» rot [auto: test_v23.AppFocus]
 - [ ] `r23-03` Queue-JQL eintragen, speichern → «Queue …» zeigt neue Tickets fett; «Alle gesehen» → nichts mehr fett, nach dem nächsten Abgleich nur wirklich neue [auto: test_v23.AppFocus]
 - [ ] `r23-05` Einstellungen → Fokusbereiche: bei Berufsbildung einen Block für jetzt eintragen, speichern → über dem Fokus erscheint das Band «Berufsbildung-Block bis …» [auto: test_v23.Plan]

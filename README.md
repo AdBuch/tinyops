@@ -537,6 +537,12 @@ Seit 0.44.1: Ruft ein Agent `tinyops-finding` nicht auf, liest tinyops die Befun
 
 **Aufrufe nach aussen:** Einstellungen → «Aufrufe nach aussen» listet jeden Aufruf je Dienst mit Methode, Pfad, Zweck, Zeitpunkt, Zugang und Zähler seit dem Start. Die Liste steht in `apicalls.py`; ein Test lässt ein Release scheitern, wenn ein Aufruf daran vorbeigeht.
 
+## 5h1. Branch aus dem Ticket (neu in 2026.49.9)
+
+Bei jeder Aufgabe mit Ticket-Key steht **«Branch anlegen»**: im Detail-Panel oben neben «Universum» und in der Mitte unter den Werkzeugen. Der Dialog schlägt den Namen nach Muster vor (Standard `feature/{key}`, einstellbar unter Workspaces → Universen → Varianten; `{key_lower}` für klein) und listet die Repos, die in Frage kommen: das Repo des MR der Aufgabe (vorgewählt), die Module deines Aggregators und die Checkouts deiner Projekte. Je Repo wählst du den Ziel-Branch (vorgewählt, worauf `origin/HEAD` zeigt, sonst develop, main oder master). Welche Repos du je Jira-Projekt anhakst, merkt sich der Browser.
+
+«Anlegen» holt den Ziel-Branch (`git fetch origin <ziel>`, abschaltbar) und legt den Branch lokal davon an, ohne deinen Checkout umzuschalten. Gibt es ihn schon auf origin, wird er lokal übernommen und verfolgt origin; gibt es ihn lokal, bleibt er, wie er ist. Namen wie main, master, develop, `release/*` und `hotfix/*` legt tinyops nicht an. **Gepusht wird nicht:** der Push-Befehl steht danach zum Kopieren da. Nur am Rechner, nicht von gekoppelten Geräten.
+
 ## 5h. Agent-Branch übernehmen (neu in 0.41.0)
 
 Im Detail-Panel steht am Branch eines Agenten «Übernehmen in …». Ziel ist der Feature-Branch des Tickets (der Branch des MR). Die Vorschau zeigt die Commits, den Umfang und ob Konflikte zu erwarten sind. Dann einen Weg wählen:
@@ -918,6 +924,7 @@ Die Ideenbox fasst höchstens 25 Ideen, unbehandelte verfallen nach 30 Tagen. Si
     area_ide.py          Bereich IntelliJ und Review-Umgebung
     area_test.py         Bereich Testen von Hand: Prüfliste je Ticket, Jetzt testen, Fehler zurück, Abnahme
     area_review.py       Bereich Review mit Agent: Review starten, Befunde, Entwürfe in GitLab
+    area_newbranch.py    Bereich Branch aus dem Ticket: Name nach Muster, Repos, lokal anlegen, nie pushen
     gitlab_review.py     Review-Entwürfe in GitLab: feste Liste erlaubter Pfade, Diff-Positionen, nie abschicken
     review_findings.py   Review-Befunde aus dem Bericht eines Agenten lesen (ohne tinyops-finding) und bearbeitete Listen prüfen
     voicekit.py          eingebautes Whisper: whisper.cpp bauen, Modell mit Prüfsumme laden, Server starten und beenden

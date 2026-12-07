@@ -19,6 +19,8 @@ import workspaces
 from common import UserError
 from secretstore import child_env, scrub
 
+DEFAULT_NEW = "feature/{key}"   # 2026.49.9: Muster für «Branch anlegen» (area_newbranch)
+
 log = tlog.get("app")
 MAX_OPEN = 3
 
@@ -72,6 +74,7 @@ class UniverseArea:
         roots = [x["path"] for x in workspaces.roots_of(self.cfg)]
         return {"items": items, "variants": self._uni_cfg().get("variants") or [], "max": MAX_OPEN,
                 "branch_pattern": self._uni_cfg().get("branch_pattern") or universe.DEFAULT_PATTERN,
+                "new_branch_pattern": self._uni_cfg().get("new_branch_pattern") or DEFAULT_NEW,
                 "templates": universe.find_templates(roots, depth=3) if full else [], "roots": roots, "docker": bool(shutil.which("docker"))}
 
     def universe_template(self, path):
@@ -99,11 +102,17 @@ class UniverseArea:
             with open(self.config_path, encoding="utf-8") as f:
                 disk = json.load(f)
         bp = str(b.get("branch_pattern") if b.get("branch_pattern") is not None else self._uni_cfg().get("branch_pattern") or "").strip()[:200]
-        disk["universes"] = dict(disk.get("universes") or {}, variants=vs, branch_pattern=bp or universe.DEFAULT_PATTERN)
+        nb = str(b.get("new_branch_pattern") if b.get("new_branch_pattern") is not None else self._uni_cfg().get("new_branch_pattern") or "").strip()[:200]
+        if nb and ("{key" not in nb or nb.startswith("-") or " " in nb):      # 2026.49.9: Muster für «Branch anlegen»
+            err = UserError("Muster für neue Branches braucht {key} und keine Leerzeichen, z. B. feature/{key}.")
+            err.data = {"errors": {"universes.new_branch_pattern": str(err)}}
+            raise err
+        disk["universes"] = dict(disk.get("universes") or {}, variants=vs, branch_pattern=bp or universe.DEFAULT_PATTERN,
+                                 new_branch_pattern=nb or DEFAULT_NEW)
         settings.write_config(self.config_path, disk)
         self.audit("universe.variants", "", count=len(vs))
         self.reload()
-        return {"saved": True, "variants": vs, "branch_pattern": bp or universe.DEFAULT_PATTERN}
+        return {"saved": True, "variants": vs, "branch_pattern": bp or universe.DEFAULT_PATTERN, "new_branch_pattern": nb or DEFAULT_NEW}
 
     # -- anlegen
     def _uni_render(self, file):
@@ -418,7 +427,7 @@ def _demo():
               "ports": [{"name": "postgres:5432", "port": 21000, "orig": 5432}, {"name": "redis:6379", "port": 21001, "orig": 6379},
                         {"name": "activemq:61616", "port": 21002, "orig": 61616}, {"name": "Mailhandler", "port": 21003, "orig": 8088}]}]
     return {"items": items, "variants": v, "max": MAX_OPEN, "templates": [x["template"] for x in v], "roots": ["/home/demo/work"], "docker": True,
-            "branch_pattern": universe.DEFAULT_PATTERN}
+            "branch_pattern": universe.DEFAULT_PATTERN, "new_branch_pattern": DEFAULT_NEW}
 
 
 def _demo_prepare(key, pattern):
