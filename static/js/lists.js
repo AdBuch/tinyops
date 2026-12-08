@@ -365,6 +365,7 @@ async function load() {
     }
     renderHeader(); renderLeft(); renderAside(); renderBoard(); renderFocus(); loadUsage(false); wsBadge();
     if (view === 'time') loadTime();
+    if (view === 'weiche') renderWeiche();
     if (state.features.ideas) renderIdeas();
     if (firstLoad) { firstLoad = false; if (!state.configured && !state.demo) setView('settings'); }
   } catch (e) { if (e.offline) { setOffline(true); return; } toast(e.message); }

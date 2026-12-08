@@ -15,7 +15,7 @@
 <body>
 <header>
   <h1>Arbeitspanel</h1>
-  <nav class="tabs"><button class="tab on" data-view="focus" title="Was ist als Nächstes dran?">Fokus</button><button class="tab" data-view="board">Board</button><button class="tab" data-view="ws" title="Lokale Repos: was noch nicht gepusht ist, Worktrees der Agenten">Workspaces<b id="wsBadge" class="tabn" hidden></b></button><button class="tab" data-view="overview" title="Die bisherige Übersicht: alle MRs und Branches als Listen">Listen</button><button class="tab" data-view="time" title="Fokus-Zeit und Zeitentwürfe für Projectron">Zeit</button><button class="tab" data-view="qa" title="Prüfliste, Roadmap mit deiner Reihenfolge, Wochenbericht">Prüfen</button><button class="tab" data-view="settings">Einstellungen</button></nav>
+  <nav class="tabs"><button class="tab on" data-view="focus" title="Was ist als Nächstes dran?">Fokus</button><button class="tab" data-view="weiche" title="Experiment: Aufgaben in fester Reihenfolge, eine Entscheidung, erst die Testumgebung, dann Rollen per Ziehen">Weiche</button><button class="tab" data-view="board">Board</button><button class="tab" data-view="ws" title="Lokale Repos: was noch nicht gepusht ist, Worktrees der Agenten">Workspaces<b id="wsBadge" class="tabn" hidden></b></button><button class="tab" data-view="overview" title="Die bisherige Übersicht: alle MRs und Branches als Listen">Listen</button><button class="tab" data-view="time" title="Fokus-Zeit und Zeitentwürfe für Projectron">Zeit</button><button class="tab" data-view="qa" title="Prüfliste, Roadmap mit deiner Reihenfolge, Wochenbericht">Prüfen</button><button class="tab" data-view="settings">Einstellungen</button></nav>
   <span class="spacer"></span>
   <a id="pGl" class="conn" href="#settings" style="display:none"></a>
   <a id="pJi" class="conn" href="#settings" style="display:none"></a>
@@ -46,6 +46,7 @@
   </section>
   <aside id="fRail"><div id="fTools"></div><div id="fRailCards"></div><div id="fRailUsage"></div></aside>
 </div>
+<div id="viewWeiche" hidden><div id="wHead" role="status"></div><aside id="wList" aria-label="Aufgaben"></aside><section id="wMain" aria-live="polite"></section><div id="wDock" aria-label="Agenten"></div></div>
 <aside id="fx" hidden aria-label="Details"></aside>
 <dialog id="fsDlg" style="width:min(560px,94vw)"><div id="fsBody"></div></dialog>
 <div id="fmode" hidden role="dialog" aria-modal="true" aria-label="Fokus-Sitzung im Vollbild"></div>
