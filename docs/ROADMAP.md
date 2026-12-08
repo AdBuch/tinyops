@@ -2,7 +2,7 @@
 
 **Stand:** 2026-12-03 (0.49.1 geliefert). Ab KW 50 gilt der **Wochenplan** gleich unten (ein Feature und ein Refactoring je Woche, Version Jahr.KW.Laufnummer); die Inhalte kommen aus dem Plan 0.33–0.60. Der frühere Plan 0.15–0.20 und alle Releases bis 0.32 stehen weiter unten.
 
-Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mit höchstens einem Refactoring pro Woche. Der [Codebase-Audit 0.49.0](reviews/codebase-audit-0.49.0.md) hält die Befunde fest.
+Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mit höchstens einem Refactoring pro Woche. Der [Codebase-Audit 0.49.0](reviews/codebase-audit-0.49.0.md) hält die Befunde fest. [AGENTS.md](../AGENTS.md) legt die Architekturregeln für geplante und direkt beauftragte Features fest.
 
 ## Wochenplan ab KW 50/2026 (dein Vorschlag vom 03.12.)
 
@@ -19,16 +19,18 @@ Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mi
 | KW 49 | ✓ Universen I (0.49.0 = 2026.49.1), Branch-Wähler (0.49.1 = 2026.49.2); ✓ dringend: Roadmap zum Sortieren, Wochenbericht, Pipeline (2026.49.4) | ✓ Korrektur AUD-01 und AUD-02 (2026.49.3); ✓ Release-Prüfung als Skript (in 2026.49.4) |
 | KW 50 | Zuerst die Korrekturen aus dem Bericht 2026-49 (Review-Entwürfe an der Zeile und auf Englisch, Environments-Warnungen; gebaut als 2026.49.8, PR offen), dazu klein: Branch aus dem Ticket (gebaut als 2026.49.9, PR offen). Universen II: Kubernetes (bisher 0.50) wartet auf deine Antworten (Prüfen → Roadmap); bis dahin rückt KW 51 vor | Slot 1: HTTP-Zugriffsentscheidungen bündeln (geliefert als 2026.50.1) |
 | KW 51 | Änderungen je Aufgabe: Kriterien mit Commits, Git-Bild, Jira-Abschluss (bisher 0.51, E16; der Jira-Teil wartet auf deine Antwort zu E16 unter Prüfen → Roadmap) | Slot 2: Review-Prozessauftrag kapseln |
-| KW 52 | Reviews ohne Projekt, Lern-Review (bisher 0.52) | Slot 3: Universumserstellung aufteilen (dazu AUD-03) |
-| KW 53 | Prompts: Verlauf und Verbesserung (bisher 0.53) | Slot 4: GitLab-Entwürfe als eigener Ablauf (dazu AUD-05); danach Bilanz |
+| KW 52 | Reviews ohne Projekt, Lern-Review (bisher 0.52) | Slot 3: Universumserstellung aufteilen. AUD-03 als eigener Fix |
+| KW 53 | Prompts: Verlauf und Verbesserung (bisher 0.53) | Slot 4: GitLab-Entwürfe als eigener Ablauf. AUD-05 als eigener Fix. Danach Bilanz |
 | 2027 KW 1 | Planen im Gespräch (bisher 0.54) | Slot 5: Live-Ereignisse je Store |
-| 2027 KW 2 | Commits einzeln (bisher 0.55; was 0.51 schon bringt, fällt weg) | Slot 6: Agentenstart lokal und SSH bündeln (dazu AUD-04) |
+| 2027 KW 2 | Commits einzeln (bisher 0.55; was 0.51 schon bringt, fällt weg) | Slot 6: Agentenstart lokal und SSH bündeln. AUD-04 als eigener Fix |
 | 2027 KW 3 | Echte Anbindungen härten, mit dir (bisher 0.57) | Slot 7: Zustandsübergänge der Agentenläufe |
 | 2027 KW 4 | Weitere Projekte tracken (bisher 0.58) | Slot 8: Universen als eigener Dienst; danach Bilanz |
 | 2027 KW 5 | KI-Projekte aus Claude, ChatGPT, Mistral (bisher 0.59, E8) | Slot 9: Importzyklus `agent_cmd`/`agent_rules` |
 | 2027 KW 6 | Zweiter Bereich (bisher 0.60, E7) | Slot 10: Modell für Universen-Einstellungen |
 | 2027 KW 7 | Platz für Wünsche aus deinen Berichten | Slot 11: Tests nach Fachthema (bisher Teil von 0.56) |
 | 2027 KW 8 | Platz für Wünsche | Slot 12: Agentenlogs begrenzt lesen |
+| 2027 KW 9 | Platz für Wünsche | README als Handbuch |
+| 2027 KW 10 | Platz für Wünsche | `app.css` nach Bereichen aufteilen |
 | 2027 KW 9 | Platz für Wünsche | README als Handbuch (Rest von 0.56) |
 
 Die Abschnitte unten behalten ihre alten Nummern (0.50 bis 0.60) als Namen; massgebend für die Reihenfolge ist diese Tabelle.

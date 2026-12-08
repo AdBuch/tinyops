@@ -192,30 +192,21 @@
    "ref": "docs/MAINTENANCE-ROADMAP.md#slot-2--review-prozessauftrag-kapseln"
   },
   {
-   "id": "r-css",
-   "lane": "refactoring",
-   "title": "app.css nach Bereichen aufteilen",
-   "plan": "KW 51",
-   "status": "open",
-   "summary": "1'188 von 1'200 Zeilen; Teile nach static/css wie seit 0.49.",
-   "ref": ""
-  },
-  {
    "id": "slot-3",
    "lane": "refactoring",
-   "title": "Slot 3: Universumserstellung aufteilen (mit AUD-03)",
+   "title": "Slot 3: Universumserstellung aufteilen",
    "plan": "KW 52",
    "status": "open",
-   "summary": "Quellen, Worktrees, Plan, Schreiben, Registrierung als Schritte; Reservierung des Port-Blocks.",
+   "summary": "Quellen, Worktrees, Plan, Schreiben und Registrierung trennen. Atomare Port-Reservierung ist der separate Fix AUD-03.",
    "ref": "docs/MAINTENANCE-ROADMAP.md#slot-3--universumserstellung-aufteilen"
   },
   {
    "id": "slot-4",
    "lane": "refactoring",
-   "title": "Slot 4: GitLab-Entwürfe als eigener Ablauf (mit AUD-05)",
+   "title": "Slot 4: GitLab-Entwürfe als eigener Ablauf",
    "plan": "KW 53",
    "status": "open",
-   "summary": "Erst neue anlegen, dann alte löschen; Teilfehler nachvollziehbar.",
+   "summary": "Bestehende Schritte für Diff, GitLab, Store und Audit isoliert testen. Ein anderes Ersatzverfahren ist der separate Fix AUD-05.",
    "ref": "docs/MAINTENANCE-ROADMAP.md#slot-4--gitlab-entwürfe-als-eigenen-ablauf-ausdrücken"
   },
   {
@@ -230,10 +221,10 @@
   {
    "id": "slot-6",
    "lane": "refactoring",
-   "title": "Slot 6: Agentenstart lokal und SSH bündeln (mit AUD-04)",
+   "title": "Slot 6: Agentenstart lokal und SSH bündeln",
    "plan": "2027 KW 2",
    "status": "open",
-   "summary": "",
+   "summary": "Bestehende Startpfade hinter einem Vertrag bündeln. SSH-Startmeldung ist der separate Fix AUD-04.",
    "ref": "docs/MAINTENANCE-ROADMAP.md#slot-6--lokalen-und-ssh-agentenstart-bündeln"
   },
   {
@@ -297,6 +288,15 @@
    "plan": "2027 KW 9",
    "status": "open",
    "summary": "Nach Themen statt «neu in 0.x».",
+   "ref": ""
+  },
+  {
+   "id": "r-css",
+   "lane": "refactoring",
+   "title": "app.css nach Bereichen aufteilen",
+   "plan": "2027 KW 10",
+   "status": "open",
+   "summary": "1'188 von 1'200 Zeilen; Teile nach static/css wie seit 0.49.",
    "ref": ""
   }
  ],

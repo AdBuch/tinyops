@@ -4,6 +4,10 @@
 
 **Stand 3. Dezember 2026.** Der Audit hat den Commit [`8d093a3`](https://github.com/AdBuch/tinyops/commit/8d093a301c7645071736dd2a6ca44a4094feaa08) inventarisiert. Die Umsetzungseinstiege unten orientieren sich an [`919bd88` · 0.49.1](https://github.com/AdBuch/tinyops/commit/919bd8801f4fb89f7f632fd2f8e3346257b0e068). Der [CI-Lauf für 0.49.1](https://github.com/AdBuch/tinyops/actions/runs/47058917136/job/144089176506) ist grün. Die Dokumentation ist angelegt. **Slot 1 ist umgesetzt (2026.50.1), die übrigen Slots sind offen.**
 
+## Zielarchitektur
+
+Die gemeinsamen Regeln in [AGENTS.md](../AGENTS.md) beschreiben den modularen Monolithen mit Ports & Adapters. Die Slots bereiten explizite Abhängigkeiten und isoliert testbare Fachabläufe vor. Für neue Features gilt dieses Zielbild bereits während des schrittweisen Umbaus.
+
 ## Wochenrhythmus
 
 - Höchstens **ein Refactoring pro Woche**, mit einem Thema und einem PR. Braucht es länger, läuft derselbe Slot in der folgenden Woche weiter. Es gibt keine festen Kalender- oder Release-Termine.
@@ -41,13 +45,13 @@ Die gezielte Nachprüfung auf 0.49.1 zeigt weiterhin getrennte Entscheidungen f�
 
 - **Einstieg:** `routes.make_handler`, darin `_gate`, `_route` und `_pair_route`. `devices.is_remote` klassifiziert die Herkunft. Das LAN-Testgerüst steht in `tests/test_v46.py`. [routes.py:255](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/routes.py#L255), [routes.py:304](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/routes.py#L304), [routes.py:427](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/routes.py#L427), [devices.py:51](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/devices.py#L51), [tests/test_v46.py:177](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/tests/test_v46.py#L177)
 - **PR:** Bestehende Aktionen und Zugriffsentscheidungen in einer kleinen prüfbaren Funktion zusammenführen. HTTP-Tests ergänzen, die lokale Sitzungen, gekoppelte Geräte, Netz-Schlüssel und fehlende Authentifizierung unterscheiden.
-- **Abnahme:** Tests erfassen vorhandene Statuscodes und Antwortheader für repräsentative Lese- und Schreibaktionen. Healthcheck, Pairing und Gerätewiderruf haben eigene Fälle. Die dokumentierte Soll-Policy für AUD-01 bleibt eine separate Entscheidung.
+- **Abnahme:** Tests erfassen vorhandene Statuscodes und Antwortheader für repräsentative Lese- und Schreibaktionen. Healthcheck, Pairing und Gerätewiderruf haben eigene Fälle. Die in 2026.49.3 geschärfte Grenze für Netz-Zugriffsschlüssel bleibt Teil des bestehenden Vertrags.
 
 ### Slot 2 · Review-Prozessauftrag kapseln
 
 - **Einstieg:** `IdeArea._renv_start` und `_env_worker`, Vorlagen in `reviewenv.py`, Vergleichspunkt `agentwrap.py`. [area_ide.py:269](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/area_ide.py#L269), [area_ide.py:287](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/area_ide.py#L287), [reviewenv.py:62](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/reviewenv.py#L62), [agentwrap.py:32](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/agentwrap.py#L32)
 - **PR:** Befehl, Arbeitsordner, Timeout und Prozessumgebung als expliziten Auftrag übergeben. Die bestehende Fehler- und Ergebnisabbildung am Aufrufer behalten.
-- **Abnahme:** Mit einem Ersatzprozess sind Start, Stop, Exit-Code und Timeout prüfbar. AUD-02 bleibt als eigene Entscheidung sichtbar, inklusive der Frage, welche projektspezifischen Variablen Review-Umgebungen brauchen.
+- **Abnahme:** Mit einem Ersatzprozess sind Start, Stop, Exit-Code und Timeout prüfbar. Die Secret-Filterung aus 2026.49.3 gehört zum bestehenden Prozessvertrag und bleibt beim Kapseln wirksam.
 
 ### Slot 3 · Universumserstellung aufteilen
 
@@ -94,25 +98,32 @@ Die gezielte Nachprüfung auf 0.49.1 zeigt weiterhin getrennte Entscheidungen f�
 | 11 | Bestehende Tests für Agentenlauf und Universen nach fachlicher Zuständigkeit auffindbar machen. Test-Discovery, Assertions und Plattform-Skips prüfen. [tests/test_agents.py:105](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/tests/test_agents.py#L105), [tests/test_v48.py:156](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/tests/test_v48.py#L156), [tests/test_v49.py:280](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/tests/test_v49.py#L280), [.github/workflows/tests.yml:25](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/.github/workflows/tests.yml#L25) |
 | 12 | Lokale Log-Lesepfade für Bericht und Tail vergleichen. Auszug, Dekodierung, Kürzung und Session-Erkennung mit kleinen und grossen Fixtures prüfen. [agents.py:638](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/agents.py#L638), [agents.py:964](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/agents.py#L964) |
 
+## Bilanz nach Slot 8
+
+- **Quellenabgleich und Übersicht:** Prüfen, wie Abruf, pro Quelle ausgewiesene Aktualität und Erzeugung der Übersicht in aufeinander aufbauende Slots passen. Abnahme für den ersten Slot: Die Übersicht lässt sich aus vorgegebenen Quelldaten aufbauen, ohne externe Dienste abzufragen.
+- **BCS und Persistenz:** Einen separaten Slot für Vorschau, Bestätigung und Abgleich mit einer schmalen Store-Schnittstelle zuschneiden. Abnahme: Der bestehende BCS-Ablauf und seine Fehlerzustände lassen sich mit Ersatzadapter und SQLite-Fixture prüfen. Änderungen an der Wiederaufnahme nach einem Absturz sind ein eigener Fix.
+
+Die beiden Themen werden nach der Bilanz in kleine PRs geschnitten und erst dann in die ausführbare Wochenliste aufgenommen.
+
 ## Offene Fix-Entscheidungen
 
 Wenn ein Fix vorgezogen wird, nimmt er den Wochenplatz ein. Die Akzeptanz wird im Fix-PR gegen den gewünschten Vertrag geprüft.
 
 | Befund | Vor dem PR klären |
 |---|---|
-| AUD-01 · Rechner-Aktionen | Bestimmen, welche Aktionen ein Netz-Zugriffsschlüssel je Betriebsart autorisiert. Die resultierende Policy über dieselben HTTP-Verträge wie Slot 1 absichern. |
-| AUD-02 · Prozessumgebung | Festlegen, welche Env-Werte Review-Umgebungen benötigen und wie Zugangsdaten an der Prozessgrenze getrennt werden. |
 | AUD-03 · Universen | Reservierung, Verhalten bei gleichzeitigen Aktionen und Eigentum der Worktrees verbindlich definieren. Speziell festlegen, wann ein angefangener Aufbau als registriert gilt und was bei Abbruch bereinigt wird. |
 | AUD-04 · SSH-Startstatus | Erfolg an den tatsächlichen Start der Remote-Sitzung binden. Fehlschlag als Ergebnis des Startaufrufs behandeln. |
 | AUD-05 · GitLab-Entwürfe | Bei einem Ersatzverfahren Regeln für Teilfehler und Wiederaufnahme nach bereits erfolgten Schritten festlegen. Die Kontrolle über fremde oder manuell angelegte Entwürfe bleibt beim bestehenden GitLab-Vertrag. |
 
 Weitere Themen für spätere Entscheidungen stehen im [Audit](reviews/codebase-audit-0.49.0.md#5-inventur-und-weitere-befunde). Dazu gehören MR-Checkout, Serialisierung von Shell-Dateien, Jira-Duplikate, Settings-Reload, Zeitlimits und Übersichtsschreibzugriffe. Coverage ohne Startschwelle, ein erster mypy-Bereich, Messung des BCS-Aufruffächers und der Abgleich des README-Kopfs sind mögliche Wartungsslots nach der ersten Bilanz. Neue Kubernetes-Universen, zusätzliche Schreibfunktionen und Feature-Ausbau folgen der [Produktroadmap](ROADMAP.md).
 
+**Bereits geliefert:** [2026.49.3](https://github.com/AdBuch/tinyops/releases/tag/v2026.49.3) hat AUD-01 (Schreibgrenzen für Netz-Zugriffsschlüssel) und AUD-02 (Secret-Filterung für Review-Prozesse und Compose) umgesetzt.
+
 ## Fortschrittsprotokoll
 
 | Datum | Slot | Status | PR oder Commit | Ergebnis und Übergabe |
 |---|---|---|---|---|
 | 2026-12-03 | Dokumentation | Erfasst | Dieser Dokumentationscommit | Audit archiviert, Wartungsroadmap verlinkt, 0.49.1 für die Universen-Einstiege nachgeprüft. Als Nächstes AUD-01 als möglicher Fix-Slot entscheiden oder Slot 1 mit einem verhaltensbewahrenden HTTP-Vertrag starten. |
-| 2026-12-08 | Slot 1 | Umgesetzt | [#3](https://github.com/AdBuch/tinyops/pull/3), Release [v2026.50.1](https://github.com/AdBuch/tinyops/releases/tag/v2026.50.1) | **Geändert:** `routes.py` — neue reine Funktionen `decide()` (Host, öffentliche Pfade, gekoppeltes Gerät, Zugangsschlüssel, Custom-Header; Ergebnis `Access` mit `deny`, `redirect`, `log`, `other_device`), `machine_only()` (Sperrliste der Rechner-Aktionen) und `allowed_hosts()`; `_gate`, `_pair_route` und `_route` rufen sie nur noch auf. **Verträge:** `tests/test_access.py` — `WithoutKey` und `WithKey` über HTTP (vor dem Umbau gegen den alten Code grün): Statuscodes, Meldungen und Header je Herkunft (dieser Rechner, Gerät per Cookie und Bearer, Zugangsschlüssel, ohne Anmeldung), Healthcheck, Host-Prüfung, App-Hülle, Koppeln, Gerätewiderruf; `Decide` prüft die Funktionen ohne Server. **Offen:** Soll-Policy AUD-01 bleibt eine eigene Entscheidung; die Quelltextprüfungen in älteren Tests (z. B. `test_updater`, `test_v49`) bleiben, bis Slot 11 die Tests nach Fachthema ordnet. |
+| 2026-12-08 | Slot 1 | Umgesetzt | [#3](https://github.com/AdBuch/tinyops/pull/3), Release [v2026.50.1](https://github.com/AdBuch/tinyops/releases/tag/v2026.50.1) | **Geändert:** `routes.py` — neue reine Funktionen `decide()` (Host, öffentliche Pfade, gekoppeltes Gerät, Zugangsschlüssel, Custom-Header; Ergebnis `Access` mit `deny`, `redirect`, `log`, `other_device`), `machine_only()` (Sperrliste der Rechner-Aktionen) und `allowed_hosts()`; `_gate`, `_pair_route` und `_route` rufen sie nur noch auf. **Verträge:** `tests/test_access.py` — `WithoutKey` und `WithKey` über HTTP (vor dem Umbau gegen den alten Code grün): Statuscodes, Meldungen und Header je Herkunft (dieser Rechner, Gerät per Cookie und Bearer, Zugangsschlüssel, ohne Anmeldung), Healthcheck, Host-Prüfung, App-Hülle, Koppeln, Gerätewiderruf; `Decide` prüft die Funktionen ohne Server. **Offen:** Die Quelltextprüfungen in älteren Tests (z. B. `test_updater`, `test_v49`) bleiben, bis Slot 11 die Tests nach Fachthema ordnet. |
 
 Für jeden umgesetzten Slot in dieser Tabelle festhalten, welche Codepfade geändert wurden, welche Verträge die Tests absichern und welche Arbeit offen blieb. Für die kombinierte Suite gilt der CI-Einstieg `TINYOPS_NO_WATCHDOG=1 python -m unittest discover -s . -p 'test_*.py'` aus `tests/`. Der Selbsttest läuft vom Repo-Root mit `TINYOPS_NO_WATCHDOG=1 python server.py --selftest`. [.github/workflows/tests.yml:19](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/.github/workflows/tests.yml#L19)
