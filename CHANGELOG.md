@@ -5,6 +5,18 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.50.1]
+
+Refactoring der Woche: **Slot 1 · HTTP-Zugriffsentscheidungen bündeln** (Wartungsroadmap). Gebaut von der Pipeline im Dienstagslauf; das Stück ist das oberste offene der Lane «refactoring» in `docs/roadmap.json`. Für dich ändert sich nichts: gleiche Antworten, gleiche Sperren, gleiche Meldungen.
+
+### Intern
+- **Eine Entscheidung je Anfrage:** Wer fragt (dieser Rechner, gekoppeltes Gerät, Sitzung mit Zugangsschlüssel, niemand) und was gilt, entscheidet jetzt die Funktion `routes.decide()`; welche Schreibaktionen nur am Rechner gehen, steht in `routes.machine_only()`, die erlaubten Host-Namen in `routes.allowed_hosts()`. Warum: bisher lagen diese Regeln verteilt in `_gate`, `_pair_route` und `_route`; eine Änderung an einer Zugriffsregel (z. B. die Soll-Policy zu AUD-01) ist so an einer Stelle und ohne Server testbar.
+- **HTTP-Verträge je Herkunft** (`tests/test_access.py`, vor dem Umbau gegen den alten Code geschrieben): Statuscodes, Meldungen und Antwortheader für dieser Rechner, gekoppeltes Gerät (Cookie und Bearer), Zugangsschlüssel (Tausch gegen Cookie, falscher Schlüssel) und von aussen ohne Anmeldung; dazu Healthcheck, Host-Prüfung, App-Hülle, Koppeln und Gerätewiderruf.
+
+### Grenzen
+- Kein Verhalten geändert. Die Soll-Policy für AUD-01 (was ein Zugangsschlüssel je Betriebsart darf) bleibt eine eigene Entscheidung; die Tests halten nur fest, was heute gilt.
+- Die CORS-Vorabfrage (`OPTIONS`) und der Live-Strom (`/api/events`) laufen weiter über dieselben Wege wie bisher; nur ein Fall der Vorabfrage ist neu getestet.
+
 ## [2026.49.9]
 
 Feature der Woche, klein: **Branch aus dem Ticket** (dein Wunsch vom 04.12.). Gebaut von der Pipeline. Der Wochenbericht war für diesen Lauf nicht lesbar; die Reihenfolge kam aus `docs/roadmap.json` (nach den Korrekturen in 2026.49.8 das oberste offene, nicht blockierte Stück der Lane «feature»).

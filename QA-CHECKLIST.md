@@ -102,6 +102,14 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.50.1
+
+Refactoring: Zugriffsentscheidungen gebündelt, Verhalten unverändert (von Hand weiter mit den Punkten zu Handy und Zugangsschlüssel aus 0.46 und 2026.49.3).
+
+- [ ] `r5001-01` Zugriff je Herkunft über HTTP: dieser Rechner, gekoppeltes Gerät, Zugangsschlüssel, ohne Anmeldung; Healthcheck, Koppeln, Gerätewiderruf [auto: test_access.WithoutKey]
+- [ ] `r5001-02` Mit Zugangsschlüssel: Tausch gegen Cookie, falscher Schlüssel, keine Rechner-Aktionen von aussen [auto: test_access.WithKey]
+- [ ] `r5001-03` Entscheidung und Sperrliste einzeln geprüft [auto: test_access.Decide]
+
 ## 2026.49.9
 
 Branch aus dem Ticket.

@@ -261,6 +261,82 @@ def find_route(method, path):
     return None, None
 
 
+# ---------------------------------------------------------------- Zugriff (Slot 1): eine Entscheidung je Anfrage
+# Wer fragt (dieser Rechner, gekoppeltes Gerät, Sitzung mit Zugangsschlüssel, niemand) und was gilt, an einer Stelle.
+# Die Funktionen hier lesen nur; Antworten schreibt der Handler. Verträge: tests/test_access.py.
+
+class Access:
+    """Ergebnis von decide(). remote: nicht direkt von diesem Rechner; dev: gekoppeltes Gerät oder None; public: App-Hülle
+    oder Koppeln (ohne Login). deny = (status, meldung, seite) beendet die Anfrage, redirect = Sitzungswert tauscht den
+    Schlüssel gegen ein Cookie; log = (format, *args) für das Zugriffs-Log."""
+    __slots__ = ("remote", "dev", "public", "deny", "redirect", "log")
+
+    def __init__(self, remote=False, dev=None, public=False, deny=None, redirect=None, log=None):
+        self.remote, self.dev, self.public, self.deny, self.redirect, self.log = remote, dev, public, deny, redirect, log
+
+    @property
+    def ok(self):
+        return self.deny is None and self.redirect is None
+
+    @property
+    def other_device(self):
+        """Gekoppelt oder von aussen (auch mit Zugangsschlüssel, 2026.49.3 AUD-01): keine Einstellungen, keine Aktionen am Rechner."""
+        return self.dev is not None or self.remote
+
+
+def allowed_hosts(cfg_hosts, phone_host, sock_ip):
+    """Host-Namen, unter denen tinyops antwortet (gegen DNS-Rebinding). 0.46: die Adresse, über die die Anfrage kam
+    (Handy im WLAN: http://192.168.…), ist kein DNS-Rebinding."""
+    allowed = {"localhost", "127.0.0.1", "[::1]"} | {h.lower() for h in cfg_hosts} | ({phone_host} if phone_host else set())
+    if sock_ip:
+        sock_ip = sock_ip.lower()
+        allowed |= {sock_ip, "[%s]" % sock_ip} if sock_ip not in ("0.0.0.0", "::") else set()
+    return allowed
+
+
+def machine_only(method, path):
+    """Schreibende Aktionen, die nur am Rechner selbst gehen (nicht vom gekoppelten Gerät, nicht mit Zugangsschlüssel von aussen)."""
+    return method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/prompts/template") or path.startswith("/api/branch/") or path.startswith("/api/universes/") or path == "/api/feedback/send")
+
+
+def decide(method, path, query, headers, client_ip, allowed, token, session, check_device):
+    """Zugang für eine Anfrage: Host-Header (DNS-Rebinding), gekoppeltes Gerät, Zugriffsschlüssel, Custom-Header.
+    check_device(cookie, authorization) wird höchstens einmal gerufen, und nur wenn die Anfrage nicht öffentlich ist."""
+    host = (headers.get("Host") or "").lower()
+    host = host.rsplit(":", 1)[0] if not host.endswith("]") else host
+    if host not in allowed:
+        return Access(deny=(403, "Host nicht erlaubt (allowed_hosts in der config.json).", False),
+                      log=("Abgelehnt: Host %r von %s nicht in allowed_hosts", host, client_ip))
+    remote = devices.is_remote(client_ip, headers.get("Host"), headers)
+    if (method == "GET" and path in PUBLIC_GET) or (method == "POST" and path == "/api/pair/claim"):
+        # 0.36: App-Hülle und Koppeln brauchen kein Login (verraten nichts)
+        if method != "GET" and headers.get("X-Requested-With") != "tinyops":
+            return Access(remote, public=True, deny=(403, "Header X-Requested-With fehlt.", False))
+        return Access(remote, public=True)
+    dev = check_device(headers.get("Cookie", ""), headers.get("Authorization", ""))
+    if dev is None and remote and not token:
+        # 0.36: von woanders (Handy, Proxy, anderer Host-Name) nur mit gekoppeltem Gerät
+        return Access(remote, deny=(401, "Dieses Gerät ist nicht gekoppelt. Am Rechner: Einstellungen → App und Handy.",
+                                    method == "GET" and path == "/"),
+                      log=("Abgelehnt: %s %s von %s ohne gekoppeltes Gerät", method, path, client_ip))
+    if token and dev is None and remote:    # 0.46: der Schlüssel gilt für Anfragen von aussen, dieser Rechner bleibt frei
+        given = (urllib.parse.parse_qs(query).get("token") or [""])[0]
+        if given and _eq(given, token):
+            return Access(remote, redirect=session)     # Token einmal gegen ein Cookie tauschen und aus der Adresszeile entfernen
+        cookie_val = ""
+        for part in headers.get("Cookie", "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == "tinyops":
+                cookie_val = v
+        if not cookie_val or not _eq(cookie_val, session):
+            return Access(remote, deny=(401, "Zugriffstoken fehlt: Seite einmal mit ?token=... öffnen.", False),
+                          log=("Abgelehnt: kein gültiger Zugriffstoken von %s (%s)", client_ip, method))
+    if method != "GET" and headers.get("X-Requested-With") != "tinyops":
+        return Access(remote, dev, deny=(403, "Header X-Requested-With fehlt.", False),
+                      log=("Abgelehnt: %s ohne X-Requested-With von %s", method, client_ip))
+    return Access(remote, dev)
+
+
 def make_handler(app, base, version, load_config):
     """Baut die Handler-Klasse für eine App. base, version und load_config kommen aus server.py (dort bleibt die Config)."""
     BASE, VERSION = base, version
@@ -309,61 +385,32 @@ def make_handler(app, base, version, load_config):
         def _err(self, code, msg):
             self._send(code, {"error": scrub(msg)})
 
-        # -- Schutz: Host-Header (DNS-Rebinding), Zugriffstoken, Custom-Header
+        # -- Schutz: Host-Header (DNS-Rebinding), Zugriffstoken, Custom-Header; entschieden in decide() oben
         def _gate(self, parsed):
-            host = (self.headers.get("Host") or "").lower()
-            host = host.rsplit(":", 1)[0] if not host.endswith("]") else host
-            phone_host = devices.phone_url((cfg.get("app") or {}).get("phone_url"))[1]
-            allowed = {"localhost", "127.0.0.1", "[::1]"} | {h.lower() for h in cfg["allowed_hosts"]} | ({phone_host} if phone_host else set())
-            try:                                # 0.46: die Adresse, über die die Anfrage kam (Handy im WLAN: http://192.168.…), ist kein DNS-Rebinding
-                sock_ip = self.connection.getsockname()[0].lower()
-                allowed |= {sock_ip, "[%s]" % sock_ip} if sock_ip not in ("0.0.0.0", "::") else set()
+            try:
+                sock_ip = self.connection.getsockname()[0]
             except (OSError, AttributeError, IndexError):
-                pass
-            if host not in allowed:
-                alog.warning("Abgelehnt: Host %r von %s nicht in allowed_hosts", host, self.client_address[0])
-                self._err(403, "Host nicht erlaubt (allowed_hosts in der config.json).")
+                sock_ip = ""
+            phone_host = devices.phone_url((cfg.get("app") or {}).get("phone_url"))[1]
+            acc = decide(self.command, parsed.path, parsed.query, self.headers, self.client_address[0],
+                         allowed_hosts(cfg["allowed_hosts"], phone_host, sock_ip), token, session, app.devices.check)
+            self._access = acc
+            self._remote, self._dev, self._public = acc.remote, acc.dev, acc.public
+            if acc.log:
+                alog.warning(*acc.log)
+            if acc.redirect is not None:
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.send_header("Set-Cookie", "tinyops=%s; HttpOnly; SameSite=Strict; Path=/" % acc.redirect)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
                 return None
-            self._remote = devices.is_remote(self.client_address[0], self.headers.get("Host"), self.headers)
-            self._dev = None
-            self._public = False
-            if (self.command == "GET" and parsed.path in PUBLIC_GET) or (self.command == "POST" and parsed.path == "/api/pair/claim"):
-                self._public = True             # 0.36: App-Hülle und Koppeln brauchen kein Login (verraten nichts)
-                if self.command != "GET" and self.headers.get("X-Requested-With") != "tinyops":
-                    self._err(403, "Header X-Requested-With fehlt.")
-                    return None
-                return {}
-            self._dev = app.devices.check(self.headers.get("Cookie", ""), self.headers.get("Authorization", ""))
-            if self._dev is None and self._remote and not token:
-                # 0.36: von woanders (Handy, Proxy, anderer Host-Name) nur mit gekoppeltem Gerät
-                alog.warning("Abgelehnt: %s %s von %s ohne gekoppeltes Gerät", self.command, parsed.path, self.client_address[0])
-                if self.command == "GET" and parsed.path == "/":
-                    self._send(401, devices.NOT_PAIRED_PAGE.encode("utf-8"), "text/html")
+            if acc.deny is not None:
+                code, msg, page = acc.deny
+                if page:
+                    self._send(code, devices.NOT_PAIRED_PAGE.encode("utf-8"), "text/html")
                 else:
-                    self._err(401, "Dieses Gerät ist nicht gekoppelt. Am Rechner: Einstellungen → App und Handy.")
-                return None
-            if token and self._dev is None and self._remote:    # 0.46: der Schlüssel gilt für Anfragen von aussen, dieser Rechner bleibt frei
-                given = (urllib.parse.parse_qs(parsed.query).get("token") or [""])[0]
-                if given and _eq(given, token):
-                    # Token einmal gegen ein Cookie tauschen und aus der Adresszeile entfernen
-                    self.send_response(302)
-                    self.send_header("Location", "/")
-                    self.send_header("Set-Cookie", "tinyops=%s; HttpOnly; SameSite=Strict; Path=/" % session)
-                    self.send_header("Content-Length", "0")
-                    self.end_headers()
-                    return None
-                cookie_val = ""
-                for part in self.headers.get("Cookie", "").split(";"):
-                    k, _, v = part.strip().partition("=")
-                    if k == "tinyops":
-                        cookie_val = v
-                if not cookie_val or not _eq(cookie_val, session):
-                    alog.warning("Abgelehnt: kein gültiger Zugriffstoken von %s (%s)", self.client_address[0], self.command)
-                    self._err(401, "Zugriffstoken fehlt: Seite einmal mit ?token=... öffnen.")
-                    return None
-            if self.command != "GET" and self.headers.get("X-Requested-With") != "tinyops":
-                alog.warning("Abgelehnt: %s ohne X-Requested-With von %s", self.command, self.client_address[0])
-                self._err(403, "Header X-Requested-With fehlt.")
+                    self._err(code, msg)
                 return None
             return {}
 
@@ -392,7 +439,7 @@ def make_handler(app, base, version, load_config):
                     return self._send(200, {"ok": True, "device": dev["name"], "token": val, "version": VERSION})
                 secure = (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" or (cfg.get("app") or {}).get("phone_url", "").startswith("https://")
                 return self._send(200, {"ok": True, "device": dev["name"]}, extra={"Set-Cookie": devices.cookie(val, secure)})
-            if self._dev is not None or self._remote:      # 2026.49.3 (AUD-01): auch nicht mit dem Zugangsschlüssel von aussen
+            if self._access.other_device:      # 2026.49.3 (AUD-01): auch nicht mit dem Zugangsschlüssel von aussen
                 return self._err(403, "Geräte koppeln und entfernen geht nur am Rechner selbst.")
             if method == "GET" and path == "/api/pair/devices":
                 return self._send(200, {"devices": app.devices.list(), "phone_url": (cfg.get("app") or {}).get("phone_url", "")})
@@ -447,7 +494,7 @@ def make_handler(app, base, version, load_config):
                     return self._public_get(path)
                 if path.startswith("/api/pair/"):
                     return self._pair_route(method, path)
-                if (self._dev is not None or self._remote) and method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/prompts/template") or path.startswith("/api/branch/") or path.startswith("/api/universes/") or path == "/api/feedback/send"):
+                if self._access.other_device and machine_only(method, path):
                     return self._err(403, "Einstellungen ändern und Aktionen am Rechner gehen nur am Rechner selbst, nicht von einem anderen Gerät (gekoppelt oder mit Zugangsschlüssel).")
                 if method == "GET" and path == "/":
                     return self._send(200, html, "text/html", extra)
