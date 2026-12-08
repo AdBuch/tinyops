@@ -5,6 +5,27 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.50.2]
+
+Dringend, auf deinen Wunsch vom 08.12. («erste Integration, darf über einen Umschalter oder ein eigenes Tab sein»): das Design «Die Weiche» als **eigener Tab zum Ausprobieren**. Fokus bleibt, wie er ist. Dazu, was dir wichtig ist: Agenten per Ziehen, der Token-Stand je Agent und zuerst die Testumgebung, dann die Entwicklung.
+
+### Neu
+- **Tab «Weiche»** neben Fokus (ein Experiment):
+  - **Links die Aufgaben in fester Reihenfolge:** einmal gesehen, behält eine Aufgabe ihren Platz; neue kommen unten dazu. Je Aufgabe ein Streifen mit den Stationen. Orange («du») heisst: du bist dran; Blau: ein Agent arbeitet; sonst bleibt es still. Ideen und Geplantes eingeklappt darunter. Oben ein Feld für einen Ticket-Key oder eine Idee.
+  - **In der Mitte genau eine Entscheidung:** der nächste Schritt mit seinem Knopf, oder ausdrücklich «Nichts für dich», wenn CI, andere oder ein Agent dran sind.
+  - **Darunter die Aufstellung, in dieser Reihenfolge:** 1. Ticket und Branch («Branch anlegen», wenn er fehlt), 2. Testumgebung («Universum anlegen», danach steht dort das Universum mit IntelliJ und Umsystemen), 3. Rollen: **Planer (1 bis 3), Entwickler, Reviewer, Tester**. Jede Rolle sagt in einem Satz, was sie tut. «Starten» an einer Rolle öffnet den gewohnten Auftragsdialog mit dieser Phase.
+  - **Unten alle Agenten** mit Stand (frei oder «arbeitet: Aufgabe») und **Token-Stand** als Balken: der freie Anteil im knappsten Fenster des Abos, lokal «ohne Kontingent». **Ziehen** auf eine Rolle besetzt sie; ohne Maus: Agent anklicken, dann die Rolle (auch mit Enter).
+- **Rollen je Aufgabe** werden in tinyops gespeichert (`/api/crew`), gelten also auch nach dem Neuladen und vom Handy aus. Im Verlauf: «Rollen besetzt».
+
+### Grenzen
+- Ein Experiment: Board, Listen und die Seitenleiste im Fokus bleiben unverändert, bis du entschieden hast, was davon wegfällt (Funktionskarte im Design-Entwurf).
+- Rollen besetzen startet nichts. Mehrere Planer stehen in der Besetzung; gestartet wird vorerst der erste. Die Planungsrunde mit mehreren Agenten kommt mit «Planen im Gespräch».
+- Kubernetes als Testumgebung kommt mit Universen II; bis dahin bietet die Aufstellung das Universum an.
+
+### Intern
+- Neue Dateien `static/js/weiche.js` und `static/css/weiche.css`, eingetragen in `ui.PARTS` und `ui.CSS_PARTS`. Die Weiche benutzt dieselben Knöpfe und Wege wie Fokus (`data-fgo`, `data-uni`, `data-nbr`, `openAgentDlg`); neu ist nur die Besetzung.
+- `area_agents`: `crew_view`, `crew_set` (Speicher `kv` unter `crew`, höchstens 300 Aufgaben). Routen `GET` und `POST /api/crew`. Tests: `tests/test_weiche.py`.
+
 ## [2026.50.1]
 
 Refactoring der Woche: **Slot 1 · HTTP-Zugriffsentscheidungen bündeln** (Wartungsroadmap). Gebaut von der Pipeline im Dienstagslauf; das Stück ist das oberste offene der Lane «refactoring» in `docs/roadmap.json`. Für dich ändert sich nichts: gleiche Antworten, gleiche Sperren, gleiche Meldungen.
