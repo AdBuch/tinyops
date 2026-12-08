@@ -1,6 +1,6 @@
 # Pipeline: jede Woche ein Feature und ein Refactoring
 
-**Stand:** 2026-12-07 (ein Lauf je Lane: bauen, höchstens drei Codex-Review-Runden, direkt releasen). Ursprünglich dein Vorschlag vom 03.12. (abends bauen, morgens releasen); seit dem 07.12. auf deinen Wunsch in einem Abendlauf. Dieses Dokument ist die Anleitung für die geplanten Läufe; jeder Lauf beginnt ohne Erinnerung und liest zuerst diese Datei.
+**Stand:** 2026-12-08 (ein Lauf je Lane: bauen, höchstens drei Codex-Review-Runden, direkt releasen; Dienstag ohne Bericht). Ursprünglich dein Vorschlag vom 03.12. (abends bauen, morgens releasen); seit dem 07.12. auf deinen Wunsch in einem Abendlauf. Dieses Dokument ist die Anleitung für die geplanten Läufe; jeder Lauf beginnt ohne Erinnerung und liest zuerst diese Datei.
 
 ## Woche
 
@@ -8,9 +8,9 @@
 |---|---|---|
 | Freitag 18 Uhr | tinyops bei dir | Wochenbericht als Commit auf `bericht/<jahr>-<kw>` in dein privates Repo (Einstellung unter Prüfen → Wochenbericht) |
 | Sonntag ca. 20 Uhr | Claude, geplanter Lauf «Feature bauen und releasen» | offene PRs der Lane zuerst abschliessen, Bericht lesen, oberstes offenes Feature bauen, PR, bis zu drei Codex-Review-Runden, mergen, Release |
-| Dienstag ca. 20 Uhr | Claude, «Refactoring bauen und releasen» | dasselbe für das oberste offene Refactoring |
+| Dienstag ca. 20 Uhr | Claude, «Refactoring bauen und releasen» | offene PRs der Lane zuerst abschliessen, oberstes offenes Refactoring aus `docs/roadmap.json` bauen (ohne Bericht), PR, bis zu drei Codex-Review-Runden, mergen, Release |
 
-Die Morgenläufe (Montag, Mittwoch) gibt es seit dem 07.12. nicht mehr.
+Die Morgenläufe (Montag, Mittwoch) gibt es seit dem 07.12. nicht mehr. **Seit 08.12.:** Der Dienstagslauf (Refactoring) liest keinen Wochenbericht und braucht keinen Zugriff auf das Feedback-Repo; er arbeitet nach der Reihenfolge in `docs/roadmap.json`. Der Bericht kommt weiter nur freitags und wird im Sonntagslauf eingearbeitet.
 
 Installiert wird weiter nur auf deinen Klick in tinyops (mit Selbsttest und Rückfall). Dringendes geht jederzeit als nächste Laufnummer dazwischen.
 
@@ -23,18 +23,18 @@ Installiert wird weiter nur auf deinen Klick in tinyops (mit Selbsttest und Rüc
    - `problems`: Warnungen und Fehler aus dem Log der Woche, zusammengefasst.
    - Nutzung und deine `tinyops:`-Wünsche stehen in `bericht.md`.
 2. **Roadmap im Repo:** `docs/roadmap.json` (Punkte, Lane, Plan-Woche, Status), `docs/ROADMAP.md` (Inhalt je Punkt), `docs/MAINTENANCE-ROADMAP.md` (Slots mit Einstieg und Abnahme), `docs/DECISIONS.md` (was gilt).
-3. Vor jedem geplanten Bau-Lauf den Zugriff auf das private Feedback-Repo mit der Identität des geplanten Laufs prüfen (z. B. `gh repo view` und `gh api` für den neuesten Berichtsbranch). Die Claude-Code-GitHub-Integration muss für beide Repos autorisiert sein; alternativ eine separat konfigurierte, nur lesende GitHub-App- oder Fine-grained-Token-Identität mit Contents: read für das Feedback-Repo verwenden. Zugangsdaten ausschliesslich im geschützten Laufzeit-Secret, niemals in Agentenprompts, Logs, öffentlichen PRs oder Commits. Keine Tokens aus tinyops übernehmen. Bei 401/403/404 zuerst zwischen fehlender Berechtigung und tatsächlich fehlendem Bericht unterscheiden; einen Zugriffsausfall ausdrücklich als Blockade melden und keine neuen Feature-/Refactoring-Arbeiten auf Basis eines vermeintlich leeren Berichts starten. Bereits offene Sicherheitskorrekturen dürfen weiterlaufen. Nur bei nachweislich zugänglichem Repo und tatsächlich fehlendem Wochenbericht gilt die Reihenfolge aus `docs/roadmap.json`; das steht dann im PR.
+3. Gilt nur für den Sonntagslauf (Feature); der Dienstagslauf (Refactoring) liest keinen Bericht und überspringt diesen Punkt. Vor jedem geplanten Feature-Lauf den Zugriff auf das private Feedback-Repo mit der Identität des geplanten Laufs prüfen (z. B. `gh repo view` und `gh api` für den neuesten Berichtsbranch). Die Claude-Code-GitHub-Integration muss für beide Repos autorisiert sein; alternativ eine separat konfigurierte, nur lesende GitHub-App- oder Fine-grained-Token-Identität mit Contents: read für das Feedback-Repo verwenden. Zugangsdaten ausschliesslich im geschützten Laufzeit-Secret, niemals in Agentenprompts, Logs, öffentlichen PRs oder Commits. Keine Tokens aus tinyops übernehmen. Bei 401/403/404 zuerst zwischen fehlender Berechtigung und tatsächlich fehlendem Bericht unterscheiden; einen Zugriffsausfall ausdrücklich als Blockade melden und keine neuen Feature-/Refactoring-Arbeiten auf Basis eines vermeintlich leeren Berichts starten. Bereits offene Sicherheitskorrekturen dürfen weiterlaufen. Nur bei nachweislich zugänglichem Repo und tatsächlich fehlendem Wochenbericht gilt die Reihenfolge aus `docs/roadmap.json`; das steht dann im PR.
 
 ## Bauen (Sonntag Feature, Dienstag Refactoring)
 
-1. `main` holen. Den neuesten Bericht lesen. Lane `feature` (Sonntag) oder `refactoring` (Dienstag).
+1. `main` holen. Lane `feature` (Sonntag) oder `refactoring` (Dienstag). Nur sonntags den neuesten Bericht lesen und Schritte 2–3 ausführen; dienstags direkt weiter mit Schritt 4 nach `docs/roadmap.json`.
 2. **Bericht einarbeiten** (vor allem anderen, eigener kleiner Commit direkt auf `main`, «Roadmap: Bericht <jahr>-<kw> eingearbeitet»):
    - **Wünsche:** `bericht.json → wishes` hat für jeden Wunsch eine Kennung (`wunsch-JJJJMMTTHHMM`). Jeder Wunsch, dessen Kennung noch in keinem `items[].wishes` steht, wird eingebaut: passt er zu einem bestehenden Stück, dort ergänzen (Summary, Kennung in `wishes`); sonst ein neues Stück direkt nach dem verwandten. Sinngemäss, ohne interne Namen.
    - **Klein heisst sofort:** Ist ein Wunsch in unter einer Stunde machbar und ohne Entscheidung von dir, `small: true` und ganz oben in der Lane einplanen; kleine Stücke laufen im nächsten Release mit (höchstens drei je Release). Fehler bekommen `fix: true` und kommen vor allem anderen.
    - **Antworten:** `bericht.json → questions` enthält deine Antworten. Beantwortete Fragen in `docs/roadmap.json` auf `closed`, das Stück entsprechend anpassen (Blockade lösen, Summary schärfen), Entscheidungen in `docs/DECISIONS.md`.
    - **Neue Fragen:** Braucht ein Stück eine Entscheidung oder Auskunft, die nur du geben kannst, eine Frage unter `questions` anlegen (`id`, `item`, `text`, wenn möglich 2–4 `options`, `hint`, `status: open`, `asked`). tinyops holt `docs/roadmap.json` von `main` (höchstens alle 6 Stunden) und zeigt die Fragen im Fokus und im Tab Roadmap; deine Antwort kommt mit dem nächsten Bericht. Fragen allgemein formulieren, ohne interne Namen.
 3. **Zuerst Fehler:** Hat die Prüfliste im Bericht ✗ zu einem Release der letzten zwei Wochen, oder steht im Log ein neuer Fehler, der sich einem Code-Pfad zuordnen lässt: zuerst eine eigene Korrektur (eigener PR, eigene Laufnummer, «Korrektur» im Changelog). Dann weiter mit Schritt 3.
-4. **Stück wählen:** `next.<lane>` aus dem Bericht, sonst das oberste offene, nicht blockierte Stück aus `docs/roadmap.json`. Ist es zu gross für eine Nacht, den ersten sinnvollen Teil bauen und den Rest im PR und in `docs/roadmap.json` (Status bleibt `open`, Notiz im Summary) festhalten.
+4. **Stück wählen:** sonntags `next.feature` aus dem Bericht, dienstags und ohne Bericht das oberste offene, nicht blockierte Stück aus `docs/roadmap.json`. Ist es zu gross für eine Nacht, den ersten sinnvollen Teil bauen und den Rest im PR und in `docs/roadmap.json` (Status bleibt `open`, Notiz im Summary) festhalten.
 5. **Version:** `python3 tools/release.py next`. Branch `pipeline/<version>-<id>`.
 6. **Bauen** nach den Regeln unten, mit Tests. Je Akzeptanzkriterium ein oder mehrere Commits; die Nachricht beginnt mit dem Kriterium (`AK1: …`) und sagt, was der Commit tut.
 7. **Dokumentieren:** `VERSION` in `server.py`, `CHANGELOG.md` (Abschnitt `## [<version>]` mit `### Neu/Geändert/Behoben/Intern/Grenzen`, Änderungen für dich mit Grund), `QA-CHECKLIST.md` (`## <version>`, höchstens 6 Punkte von Hand, insgesamt höchstens 59; dafür alte zusammenlegen; was ein Test prüft, mit `[auto: test_modul.Klasse]`), README falls Bedienung neu, `docs/roadmap.json` (Status `running`), `docs/ROADMAP.md` (Zeile im Wochenplan), bei Refactorings das Fortschrittsprotokoll in `docs/MAINTENANCE-ROADMAP.md`, neue Regeln in `docs/DECISIONS.md`.
