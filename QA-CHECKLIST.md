@@ -102,6 +102,14 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.50.3
+
+Weiche, zweiter Schritt: Ersatz-Agenten, Branches und Worktrees, Gespräch, Kriterien mit drei Haken (`r42-02` geht in `r5003-01` auf).
+
+- [ ] `r5003-01` Weiche, Aufgabe mit Kriterien: Entwickler und Tester besetzen, Entwickeln starten, danach Test starten (der Auftrag nennt, was der Entwickler gemeldet hat) → unter «Kriterien» stehen die Haken von Entwickler und Tester; widerspricht der Tester, ist die Zeile orange und «Widerspruch zurück an …» schickt es in die Sitzung des Entwicklers; ein Kriterium selbst mit ✓ abnehmen, eines mit ✗ und einem Satz; die Branches der Agenten stehen unter Schritt 1 mit «Lauf …» zum Übernehmen; im Gespräch eine Frage an den Entwickler senden (gleiche Sitzung); Haupt-Entwickler beschäftigt → «Starten» nimmt den Ersatz und sagt das
+- [ ] `r5003-02` Haken je Kriterium von Entwickler und Tester, Widerspruch, Auftrag an den Tester mit den Meldungen, mutigere Vorlagen [auto: test_weiche.ThreeTicks]
+- [ ] `r5003-03` Ersatz, Branches, Gespräch und Kriterien verdrahtet [auto: test_weiche.Lane]
+
 ## 2026.50.2
 
 Dringend, Experiment: Tab «Weiche» (Aufstellung mit Testumgebung zuerst, Rollen per Ziehen, Token-Stand je Agent).
@@ -252,7 +260,6 @@ Voice Prompting: diktieren und Sprachbefehle an Agenten, erkannt auf deinem Serv
 Seit 0.42 prüft ein Test `b-13`, `b-14` und `b-15` (Schritt ohne Ticket, tiny-Ticket, Teilschritte); dafür ist Platz für die drei Punkte unten.
 
 - [ ] `r42-01` Aufgabe in «Testen» mit MR (oder fertigem Agenten-Lauf): Fokus zeigt sie unter «Wartet auf deinen Test»; Details → «Jetzt testen» → IntelliJ geht auf dem Commit des MR auf, die Review-Umgebung startet (wenn eingetragen); die Prüfliste zeigt die Akzeptanzkriterien und die Testschritte
-- [ ] `r42-02` Einen Punkt ✗ mit einem Satz, «↺ Fehler zurück an …» → der Entwickler bessert in seiner Sitzung nach, der Punkt ist wieder offen; nach dem Nachtesten alles ✓ → «Alles ok: Getestet» → Abnahme am Commit
 - [ ] `r42-03` MR eines Kollegen → «▶ Review mit Agent» → Agent wählen (ein nicht erlaubter ist ausgegraut mit Grund), Ticket ist erkannt, ein Satz als Ziel → «Review starten» → nach dem Lauf sagt der Bericht, ob das Ziel erreicht ist; Befunde mit Datei:Zeile im Detail-Panel; dasselbe mit einem anderen Agenten (Codex, Vibe …) → stehen seine Befunde nur im Bericht, liest tinyops sie dort und sagt es dazu; «Bearbeiten» → Zeile ändern, einen löschen, einen hinzufügen, «Speichern»; mit Review-Token «als Entwürfe in GitLab» → im MR stehen sie als ausstehendes Review an den richtigen Zeilen, nichts ist abgeschickt; noch einmal → nur die von tinyops werden ersetzt; seit 0.45.1 dasselbe an deinem eigenen Draft-MR: Detail-Panel deiner Aufgabe → «Co-Review mit Agent» → ein Agent, der nicht mitgebaut hat, ist vorgewählt, der Bericht nennt es ein Co-Review
 - [ ] `r42-04` Prüfliste: Quellen, Fehler nur mit Satz, eigene Punkte, Fehler zurück, Abnahme nur ohne Fehler [auto: test_v42.Checklist]
 - [ ] `r42-07` Review-Start: Agenten mit Grund, Ticket aus dem MR, Ziel, Kriterien und geschwärzte MR-Beschreibung im Auftrag [auto: test_v42.ReviewStart]

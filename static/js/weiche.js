@@ -4,10 +4,11 @@
 // Die Weiche zeigt nur, was Fokus schon weiss, und benutzt dieselben Knöpfe (data-fgo, data-uni, data-nbr …). Neu ist nur die
 // Besetzung der Rollen je Aufgabe (/api/crew). Gestartet wird weiter über den Auftragsdialog, mit allen Sperren.
 let WSEL = LS.get('weiche.sel', null), WPICK = null, CREW = null, WUNI = false;
+// 2026.50.3: Entwickler, Reviewer und Tester mit bis zu zwei Ersatz-Agenten (der erste ist der Haupt-Agent)
 const W_ROLES = [['plan', 'Planer', 3, 'Liest nur und plant. Mehrere planen unabhängig; Streitpunkte entscheidest du.'],
-  ['develop', 'Entwickler', 1, 'Schreibt Code und Unit-Tests, behebt Sonar-Befunde und alles, was zurückkommt.'],
-  ['review', 'Reviewer', 1, 'Liest den Diff gegen Ticket und Kriterien. Ändert nichts; Befunde mit Datei und Zeile.'],
-  ['test', 'Tester', 1, 'Fährt das System in der Testumgebung: Systemtests, fehlende Tests, deine Prüfliste.']];
+  ['develop', 'Entwickler', 3, 'Schreibt Code und Unit-Tests. Hakt ein Kriterium ab, sobald ein Test es grün zeigt.'],
+  ['review', 'Reviewer', 3, 'Liest den Diff gegen Ticket und Kriterien. Ändert nichts; Befunde mit Datei und Zeile.'],
+  ['test', 'Tester', 3, 'Prüft jedes Kriterium im laufenden Universum gegen und widerspricht, wo es nicht stimmt.']];
 const W_MIME = 'application/x-tinyops-weiche';
 const wYou = e => e.d.next.owner === 'me' && e.d.next.kind !== 'done' && e.d.next.kind !== 'wait';
 const wAgentBusy = e => e.d.next.owner === 'agent';
@@ -55,7 +56,8 @@ function wStep(n, ok, title, body) {
 function wSetup(e) {
   if (e.t !== 'card' || e.c.idea_id) return '';
   const c = e.c, key = c.key || '', brs = c.items.filter(x => x.branch);
-  const s1 = key && brs.length ? `<code>${esc(key)}</code> · ${brs.map(x => `<code>${esc(short(x.branch, 34))}</code>`).join(' ')}`
+  const nbBtn = key ? `<button type="button" class="quiet-btn" data-nbr="${esc(JSON.stringify({ key, src: nbSrc(e) }))}">${ic('plus')} Branch in weiterem Repo</button>` : '';
+  const s1 = key && brs.length ? `<code>${esc(key)}</code> · ${brs.map(x => `<code title="${esc(x.project || '')}">${esc(short(x.branch, 34))}</code>`).join(' ')}${nbBtn}${wTrees(e)}`
     : key ? (e.d.next.id === 'branch' ? 'Branch fehlt: oben anlegen.' : `Branch fehlt. <button type="button" data-nbr="${esc(JSON.stringify({ key, src: nbSrc(e) }))}">${ic('branch')} Branch anlegen</button>`)
       : `Ticket fehlt. ${e.d.next.id === 'ticket' ? goBtn(e, 'primary') : '<span class="quiet">Im Board oder in den Details zuordnen.</span>'}`;
   const u = key && UNI && (UNI.items || []).find(x => x.key === key);
@@ -66,11 +68,11 @@ function wSetup(e) {
   const crew = wCrew(e), runs = wRuns(e), names = Object.fromEntries(AG().agents.map(a => [a.id, a.name]));
   const slots = W_ROLES.map(([id, lab, most, what]) => {
     const who = crew[id] || [];
-    const chips = who.map(aid => { const r = runs.find(x => x.agent === aid && x.phase === id);
-      return `<span class="wwho">${esc(names[aid] || aid)}${r ? ` <small class="${r.active ? 'run' : ''}" data-arun="${r.id}" title="Lauf ${r.id} öffnen">${esc(r.status)}</small>` : ''}<button type="button" class="quiet-btn" data-wrm="${esc(id + ':' + aid)}" aria-label="${esc(names[aid] || aid)} als ${esc(lab)} entfernen">${ic('x')}</button></span>`; }).join('');
+    const chips = who.map((aid, i) => { const r = runs.find(x => x.agent === aid && x.phase === id);
+      return `<span class="wwho${id !== 'plan' && i ? ' alt' : ''}">${id !== 'plan' && i ? '<i>Ersatz</i>' : ''}${esc(names[aid] || aid)}${r ? ` <small class="${r.active ? 'run' : ''}" data-arun="${r.id}" title="Lauf ${r.id} öffnen">${esc(r.status)}</small>` : ''}<button type="button" class="quiet-btn" data-wrm="${esc(id + ':' + aid)}" aria-label="${esc(names[aid] || aid)} als ${esc(lab)} entfernen">${ic('x')}</button></span>`; }).join('');
     const go = who.length ? `<button type="button" class="wgo" data-wgo="${esc(id)}" title="Auftragsdialog für ${esc(lab)} öffnen">${ic('play')} Starten</button>` : '';
-    return `<div class="wslot${WPICK ? ' pick' : ''}" data-wrole="${esc(id)}" ${WPICK ? 'role="button" tabindex="0"' : ''}><div class="wsh"><b>${esc(lab)}</b><small>${who.length} von ${most}</small></div>
-      <div class="small quiet">${esc(what)}</div>${chips}${who.length ? '' : `<div class="small quiet wdrop">${WPICK ? 'Klick: hier besetzen' : 'Agent hierher ziehen'}</div>`}${go}</div>`;
+    return `<div class="wslot${WPICK ? ' pick' : ''}" data-wrole="${esc(id)}" ${WPICK ? 'role="button" tabindex="0"' : ''}><div class="wsh"><b>${esc(lab)}</b><small>${id === 'plan' ? who.length + ' von ' + most : who.length > 1 ? '+ ' + (who.length - 1) + ' Ersatz' : ''}</small></div>
+      <div class="small quiet">${esc(what)}</div>${chips}${who.length < most ? `<div class="small quiet wdrop">${WPICK ? 'Klick: hier besetzen' : who.length ? (id === 'plan' ? 'weiteren Planer hierher ziehen' : 'Ersatz hierher ziehen') : 'Agent hierher ziehen'}</div>` : ''}${go}</div>`;
   }).join('');
   const ready = key && brs.length, env = !!u;
   return `<section class="wsetup" aria-label="Aufstellung"><h3>Aufstellung <small>erst die Umgebung, dann die Agenten</small></h3>
@@ -106,9 +108,11 @@ function renderWeiche() {
   $('wList').innerHTML = `<div class="wadd"><input id="wAddIn" type="text" maxlength="200" autocomplete="off" placeholder="Ticket-Key oder Idee …" aria-label="Neue Aufgabe oder Idee"><button type="button" id="wAddBtn">${ic('plus')}</button></div>
     <div class="wlist">${main.map(e => wRow(e, cur && e.id === cur.id)).join('') || '<div class="quiet small">Keine Aufgaben.</div>'}</div>
     ${ideas.length ? `<details class="wideas"><summary>Ideen und Geplantes <small>${ideas.length}</small></summary>${ideas.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}`;
-  $('wMain').innerHTML = cur ? `<div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${trackHtml(cur.d, true)}${wDecision(cur)}${wSetup(cur)}`
+  const keep = ['wMsg', 'wAnsIn', 'wTo'].filter(id => $(id)).map(id => ({ id, v: $(id).value, f: document.activeElement === $(id) }));     // Eingaben überstehen das Neuzeichnen
+  $('wMain').innerHTML = cur ? `<div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${trackHtml(cur.d, true)}${wDecision(cur)}${wSetup(cur)}${wCriteria(cur)}${wChat(cur)}`
     : '<div class="wdec calm"><h2>Noch keine Aufgabe.</h2><p>Links oben einen Ticket-Key eintragen.</p></div>';
   $('wDock').innerHTML = wDock();
+  keep.forEach(k => { const x = $(k.id); if (x) { x.value = k.v; if (k.f) x.focus(); } });
 }
 async function wCrewSave(task, roles) {
   try { CREW = (await post('/api/crew', { task, roles })).crew || {}; } catch (e) { toast(e.message); }
@@ -117,7 +121,7 @@ async function wCrewSave(task, roles) {
 function wAssign(role, aid) {
   const e = WSEL && fEntry(WSEL); if (!e || e.t !== 'card') { toast('Rollen gibt es für Aufgaben mit Ticket oder Branch.'); return; }
   const r = W_ROLES.find(x => x[0] === role), cur = Object.assign({}, wCrew(e)), list = (cur[role] || []).filter(x => x !== aid);
-  cur[role] = r[2] === 1 ? [aid] : list.concat(aid).slice(-r[2]);
+  cur[role] = list.concat(aid).slice(0, r[2]);
   WPICK = null; wCrewSave(e.id, cur);
 }
 async function wAdd() {
@@ -134,8 +138,7 @@ document.addEventListener('click', ev => {
   const rm = t.closest('[data-wrm]');
   if (rm) { const [role, aid] = rm.dataset.wrm.split(':'), e = fEntry(WSEL); if (!e) return; const cur = Object.assign({}, wCrew(e)); cur[role] = (cur[role] || []).filter(x => x !== aid); wCrewSave(e.id, cur); return; }
   const go = t.closest('[data-wgo]');
-  if (go) { const e = fEntry(WSEL), aid = (wCrew(e)[go.dataset.wgo] || [])[0]; if (!e || !aid) return;
-    agentRow(e.c.id, e.c.key || '', e.c.title, e.c.url, e.c.items); openAgentDlg({ ticket: e.c.id, agent: aid, phase: go.dataset.wgo }); return; }
+  if (go) { wGo(go.dataset.wgo); return; }
   if (t.closest('#wAddBtn')) { wAdd(); return; }
   const sl = WPICK && t.closest('[data-wrole]'); if (sl && !t.closest('button')) wAssign(sl.dataset.wrole, WPICK);
 });
@@ -159,3 +162,112 @@ document.addEventListener('drop', ev => {
   if (!s || !ev.dataTransfer.types.includes(W_MIME)) return;
   ev.preventDefault(); s.classList.remove('dropok'); wAssign(s.dataset.wrole, ev.dataTransfer.getData(W_MIME));
 });
+
+// -- 2026.50.3: Starten mit Ersatz. Der erste besetzte Agent, der frei ist und Tokens hat; sonst der nächste. Review und Test
+// prüfen den letzten fertigen Entwickeln-Lauf (derselbe Stand für beide).
+function wPickAgent(ids) {
+  const ag = AG().agents, busy = new Set(AG().runs.filter(r => r.active).map(r => r.agent));
+  const ok = id => { const a = ag.find(x => x.id === id); if (!a) return false; const q = typeof agQuota === 'function' ? agQuota(a) : null; return !busy.has(id) && !(q && q.pct === 0); };
+  return ids.find(ok) || null;
+}
+function wGo(role) {
+  const e = fEntry(WSEL); if (!e || e.t !== 'card') return;
+  const ids = wCrew(e)[role] || [], aid = wPickAgent(ids);
+  if (!aid) { toast('Alle Agenten dieser Rolle sind beschäftigt oder ohne Tokens. Ersatz hinzufügen oder warten.'); return; }
+  if (aid !== ids[0]) toast('Ersatz springt ein: ' + ((AG().agents.find(a => a.id === aid) || {}).name || aid));
+  const o = { ticket: e.c.id, agent: aid, phase: role };
+  if (role === 'review' || role === 'test') {
+    const dev = wRuns(e).filter(r => r.phase === 'develop' && r.status === 'fertig').sort((a, b) => b.id - a.id)[0];
+    if (!dev) { toast(role === 'review' ? 'Review braucht zuerst einen fertigen Entwickeln-Lauf.' : 'Test braucht zuerst einen fertigen Entwickeln-Lauf.'); return; }
+    o.parent = dev.id; o.pid = dev.project_id;
+  }
+  agentRow(e.c.id, e.c.key || '', e.c.title, e.c.url, e.c.items); openAgentDlg(o);
+}
+// -- Branches und Worktrees der Agenten an dieser Aufgabe: wo sie liegen, wie weit sie sind, übernehmen im Lauf («Übernehmen in …»)
+function wTrees(e) {
+  const rs = wRuns(e).filter(r => r.out_branch || r.mode === 'worktree').sort((a, b) => b.id - a.id).slice(0, 6);
+  if (!rs.length) return '';
+  return `<ul class="wtrees">${rs.map(r => `<li><code class="ag">${esc(r.out_branch || r.branch || '?')}</code><span>${esc(r.agent_name)} · ${esc(r.phase_label || '')} · ${esc(r.where || '')}${r.mode === 'worktree' ? ' · eigener Worktree' : r.mode ? ' · ' + esc(r.mode) : ''}</span>
+    <span class="quiet">${esc(r.taken ? 'übernommen' : r.status)}</span><button type="button" class="quiet-btn" data-arun="${r.id}" title="Lauf ${r.id}: Änderungen, «Übernehmen in …»">Lauf ${r.id}</button></li>`).join('')}</ul>`;
+}
+// -- Kriterien mit drei Haken: Entwickler (Test grün), Tester (im laufenden System), du (Abnahme). Daten aus der Prüfliste je Ticket.
+const WTC = {};
+function wTcLoad(key, force) {
+  const c = WTC[key];
+  if (!force && c && (c.busy || Date.now() - c.t < 20000)) return;
+  WTC[key] = Object.assign(c || {}, { busy: true, t: Date.now() });
+  post('/api/test/list', { key }).then(d => { WTC[key] = { d, t: Date.now() }; if (view === 'weiche') renderWeiche(); })
+    .catch(err => { WTC[key] = { err: err.message, t: Date.now() }; });
+}
+const W_MARK = { ok: ['✓', 'y', 'erfüllt'], open: ['✗', 'n', 'offen'], unclear: ['?', 'q', 'unklar'], '': ['·', '', 'nicht gemeldet'] };
+function wMark(st, note, who) {
+  if (st === null || st === undefined) return `<span class="wck" title="${esc(who)}: noch kein Lauf">–</span>`;
+  const [g, c, l] = W_MARK[st] || W_MARK[''];
+  return `<span class="wck ${c}" title="${esc(who)}: ${esc(l)}${note ? ' · ' + esc(note) : ''}">${g}</span>`;
+}
+function wCriteria(e) {
+  if (e.t !== 'card' || !e.c.key || e.c.idea_id) return '';
+  wTcLoad(e.c.key);
+  const c = WTC[e.c.key] || {}, d = c.d;
+  if (c.err) return `<section class="wcrit"><h3>Kriterien</h3><div class="small quiet">${esc(c.err)}</div></section>`;
+  if (!d) return '<section class="wcrit"><h3>Kriterien</h3><div class="small quiet">lädt …</div></section>';
+  const rows = d.items.filter(i => i.source === 'Kriterium');
+  if (!rows.length) return '';
+  const clash = rows.filter(i => i.clash).length;
+  return `<section class="wcrit"><h3>Kriterien <small>Entwickler · Tester · du</small></h3>
+    <div class="wct"><div class="wch"><span>Kriterium</span><span>Entw.</span><span>Tester</span><span>Du</span></div>
+    ${rows.map(i => `<div class="wcr${i.clash ? ' clash' : ''}" data-wtc="${esc(i.id)}"><div><b>${esc(i.text)}</b>${i.dev_note || i.test_note ? `<small>${esc([i.dev_note && 'Entwickler: ' + i.dev_note, i.test_note && 'Tester: ' + i.test_note].filter(Boolean).join(' · '))}</small>` : ''}${i.clash ? '<small class="you-t">Widerspruch: Entwickler sagt erfüllt, der Tester bestätigt es nicht.</small>' : ''}</div>
+      ${wMark(i.dev, i.dev_note, 'Entwickler')}${wMark(i.test, i.test_note, 'Tester')}
+      <span class="wme"><button type="button" class="${i.state === 'ok' ? 'on' : ''}" data-wtcset="ok" aria-label="Abnehmen" title="Abnehmen">${ic('check')}</button><button type="button" class="${i.state === 'fail' ? 'on bad' : ''}" data-wtcset="fail" aria-label="Geht nicht" title="Geht nicht">${ic('x')}</button></span></div>`).join('')}</div>
+    ${clash && d.dev_run ? `<div class="wbtns"><button type="button" data-wtcback="1">↺ ${clash} Widerspruch${clash > 1 ? 'e' : ''} zurück an ${esc(d.dev_agent)}</button></div>` : ''}</section>`;
+}
+async function wTcSet(id, state) {
+  const e = fEntry(WSEL); if (!e || !e.c.key) return;
+  let note;
+  if (state === 'fail') { note = prompt('Was ging nicht? Ein Satz reicht, er geht so an den Entwickler.'); if (!note) return; }
+  try { WTC[e.c.key] = { d: await post('/api/test/check', { key: e.c.key, id, state: (WTC[e.c.key].d.items.find(i => i.id === id) || {}).state === state ? '' : state, note }), t: Date.now() }; }
+  catch (err) { toast(err.message); }
+  renderWeiche();
+}
+async function wTcBack() {
+  const e = fEntry(WSEL), d = e && (WTC[e.c.key] || {}).d; if (!d || !d.dev_run) return;
+  const rows = d.items.filter(i => i.clash).map(i => `- ${i.text}: Tester meldet ${i.test === 'open' ? 'offen' : i.test || 'nichts'}${i.test_note ? ' («' + i.test_note + '»)' : ''}`);
+  try { const x = await post('/api/agents/back', { run: d.dev_run, note: 'Der Tester bestätigt diese Kriterien nicht:\n' + rows.join('\n') }); toast(`Zurück an ${d.dev_agent}: Lauf ${x.id}`); await load(); }
+  catch (err) { toast(err.message); }
+}
+// -- Gespräch: alle Läufe der Aufgabe in einem Verlauf, je Sprecher mit Rolle. Offene Frage oben mit Antwort; Nachricht in die Sitzung.
+function wChat(e) {
+  if (e.t !== 'card') return '';
+  const rs = wRuns(e).slice().sort((a, b) => a.id - b.id);
+  if (!rs.length) return '';
+  const by = Object.fromEntries(rs.map(r => [r.id, r])), seen = new Set(), msgs = [];
+  rs.forEach(r => (r.thread || []).forEach(m => { const k = m.run + '|' + m.who + '|' + m.text; if (!seen.has(k)) { seen.add(k); msgs.push(m); } }));
+  const q = rs.find(r => r.question);
+  const line = m => { const r = by[m.run] || {}, me = m.who === 'du';
+    return `<li class="${me ? 'me' : 'ag ph-' + esc(r.phase || 'develop')}${m.busy ? ' busy' : ''}"><div class="wmh"><b>${me ? 'Du' : esc(r.agent_name || 'Agent')}</b><small>${esc(r.phase_label || '')} · Lauf ${m.run}</small></div><div class="wmt">${esc(m.text)}</div></li>`; };
+  const ask = q ? `<div class="wq"><b>${esc(q.agent_name)} fragt:</b> ${esc(q.question.question)}<div class="wbtns">${(q.question.options || []).map(o => `<button type="button" data-wans="${q.id}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}
+    <input id="wAnsIn" maxlength="2000" placeholder="Eigene Antwort …" aria-label="Antwort"><button type="button" class="primary" data-wans="${q.id}">Antworten</button></div></div>` : '';
+  const done = rs.filter(r => !r.active && r.status !== 'zugewiesen'), last = {};
+  done.forEach(r => { last[r.agent] = r; });
+  const tg = Object.values(last).sort((a, b) => b.id - a.id);
+  const comp = tg.length ? `<div class="wcomp"><label class="small quiet" for="wTo">an</label><select id="wTo">${tg.map(r => `<option value="${r.id}">${esc(r.agent_name)} · ${esc(r.phase_label || '')}</option>`).join('')}</select>
+    <input id="wMsg" maxlength="4000" placeholder="Frage oder Auftrag, geht in dieselbe Sitzung …" aria-label="Nachricht"><button type="button" class="primary" id="wSend">Senden</button></div>` : '';
+  return `<section class="wchat"><h3>Gespräch <small>${rs.length} Läufe</small></h3>${ask}<ol class="wmsgs">${msgs.slice(-40).map(line).join('')}</ol>${comp}</section>`;
+}
+async function wAnswer(rid, text) {
+  const r = AG().runs.find(x => x.id === rid); if (!r || !r.question || !text) return;
+  try { await post('/api/agents/answer', { run: rid, qid: r.question.id, text }); toast('Antwort geschickt. Der Agent arbeitet weiter.'); await load(); } catch (err) { toast(err.message); }
+}
+async function wSend() {
+  const text = ($('wMsg').value || '').trim(), rid = +$('wTo').value; if (!text) { $('wMsg').focus(); return; }
+  try { const x = await post('/api/agents/continue', { run: rid, text }); $('wMsg').value = ''; toast(x.session ? 'Gesendet: gleiche Sitzung, Lauf ' + x.id : 'Neue Sitzung, Lauf ' + x.id); await load(); }
+  catch (err) { toast(err.message); }
+}
+document.addEventListener('click', ev => {
+  const t = ev.target; if (!t.closest || !t.closest('#viewWeiche')) return;
+  const tc = t.closest('[data-wtcset]'); if (tc) { wTcSet(tc.closest('[data-wtc]').dataset.wtc, tc.dataset.wtcset); return; }
+  if (t.closest('[data-wtcback]')) { wTcBack(); return; }
+  const an = t.closest('[data-wans]'); if (an) { wAnswer(+an.dataset.wans, an.dataset.v || ($('wAnsIn') ? $('wAnsIn').value.trim() : '')); return; }
+  if (t.closest('#wSend')) wSend();
+});
+document.addEventListener('keydown', ev => { if (ev.target.id === 'wMsg' && ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); wSend(); } });

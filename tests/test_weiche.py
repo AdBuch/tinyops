@@ -1,5 +1,6 @@
 """2026.50.2: Weiche (Experiment) – Rollen je Aufgabe (/api/crew) und der neue Tab in der Oberfläche."""
 import json
+import time
 import os
 import sys
 import tempfile
@@ -11,6 +12,7 @@ sys.path.insert(0, str(ROOT))
 os.environ.setdefault("TINYOPS_HOME", tempfile.mkdtemp())
 import routes  # noqa: E402
 import server  # noqa: E402
+import briefing  # noqa: E402
 import ui  # noqa: E402
 from common import UserError  # noqa: E402
 
@@ -36,8 +38,10 @@ class Crew(unittest.TestCase):
         self.assertIn("Planer: dev, rev", last["detail"]["crew"])
 
     def test_limits_and_unknown_agents(self):
-        with self.assertRaisesRegex(UserError, "Entwickler: höchstens 1"):
-            self.app.crew_set({"task": "T-1", "roles": {"develop": ["dev", "rev"]}})
+        with self.assertRaisesRegex(UserError, "Entwickler: höchstens 3"):          # 2026.50.3: Haupt-Agent und zwei Ersatz
+            self.app.crew_set({"task": "T-1", "roles": {"develop": ["dev", "rev", "p3", "p4"]}})
+        self.assertEqual(self.app.crew_set({"task": "T-1", "roles": {"develop": ["dev", "rev"]}})["crew"]["T-1"]["develop"], ["dev", "rev"])
+        self.app.crew_set({"task": "T-1", "roles": {}})
         with self.assertRaisesRegex(UserError, "Planer: höchstens 3"):
             self.app.crew_set({"task": "T-1", "roles": {"plan": ["dev", "rev", "p3", "p4"]}})
         with self.assertRaisesRegex(UserError, "gibt es nicht"):
@@ -74,6 +78,61 @@ class Page(unittest.TestCase):
             self.assertIn(name, js)
         # Ein Platz je Funktion: die Testumgebung steht in der Aufstellung, nicht ein zweites Mal bei der Entscheidung
         self.assertNotIn("testBtns(", (ROOT / "static" / "js" / "weiche.js").read_text(encoding="utf-8"))
+
+
+class ThreeTicks(unittest.TestCase):
+    """2026.50.3: je Kriterium, was Entwickler und Tester gemeldet haben, neben deinem Haken; Widerspruch, wenn der Tester nicht bestätigt."""
+    def setUp(self):
+        c = server.load_config(None)
+        c.update(data_dir=tempfile.mkdtemp(), projects=[{"id": 1, "name": "core"}])
+        self.app = server.App(c, False, {}, Path("/nonexistent/c.json"), watchdog=False)
+        st, crit = self.app.store, json.dumps([{"n": 1, "text": "Link öffnet"}, {"n": 2, "text": "Link läuft ab"}])
+        self.dev = st.agent_run_add("a1", "T-7", 1, "feature/T-7", "Link")
+        st.agent_run_update(self.dev, status="fertig", started=time.time() - 60, finished=time.time(), criteria=crit, phase="develop",
+                            ak=json.dumps([{"n": 1, "state": "ok", "note": "LinkTest grün"}, {"n": 2, "state": "ok", "note": "ExpiryTest grün"}]))
+
+    def rows(self):
+        return [i for i in self.app.test_list("T-7")["items"] if i["source"] == "Kriterium"]
+
+    def test_without_tester(self):
+        r = self.rows()
+        self.assertEqual([(x["dev"], x["test"], x["clash"]) for x in r], [("ok", None, False), ("ok", None, False)])
+        self.assertEqual(r[0]["dev_note"], "LinkTest grün")
+
+    def test_tester_contradicts(self):
+        st = self.app.store
+        t = st.agent_run_add("a2", "T-7", 1, "feature/T-7", "Link")
+        st.agent_run_update(t, status="fertig", started=time.time() - 30, finished=time.time(), phase="test",
+                            criteria=json.dumps([{"n": 1, "text": "Link öffnet"}, {"n": 2, "text": "Link läuft ab"}]),
+                            ak=json.dumps([{"n": 1, "state": "ok", "note": "im System gesehen"}, {"n": 2, "state": "open", "note": "alter Link geht noch"}]))
+        r = self.rows()
+        self.assertEqual([(x["dev"], x["test"], x["clash"]) for x in r], [("ok", "ok", False), ("ok", "open", True)])
+        self.assertEqual(r[1]["test_note"], "alter Link geht noch")
+        self.assertEqual(self.app.test_list("T-7")["test_run"], t)
+
+    def test_tester_brief_keeps_criteria_clean(self):
+        run = self.app.agents.run_view(self.app.store.agent_run(self.dev)) if self.app.agents else None
+        run = run or {"id": self.dev, "criteria": [{"n": 1, "text": "Link öffnet", "state": "ok", "note": "LinkTest grün"}, {"n": 2, "text": "Link läuft ab", "state": "", "note": ""}]}
+        text = briefing.test_brief(run)
+        self.assertEqual([m.group(2) for m in briefing.AK_LINE.finditer(text)], ["Link öffnet", "Link läuft ab"])     # nur die Kriterien selbst
+        self.assertIn("- AK1: erfüllt («LinkTest grün»)", text)
+        self.assertIn("widersprich", text)
+
+    def test_prompts_ask_for_courage_and_counter_check(self):
+        tools = (ROOT / "prompts" / "agent-tools.md").read_text(encoding="utf-8")
+        test = (ROOT / "prompts" / "agent-test.md").read_text(encoding="utf-8")
+        self.assertIn("meldest du «erfüllt»", tools)
+        self.assertNotIn("besser als ein «erfüllt» ohne Beleg", tools)
+        self.assertIn("Gegenprüfen", test)
+
+
+class Lane(unittest.TestCase):
+    """2026.50.3: Ersatz-Agenten, Branches und Worktrees, Gespräch und Kriterien in der Weiche."""
+    def test_wired(self):
+        js = (ROOT / "static" / "js" / "weiche.js").read_text(encoding="utf-8")
+        for name in ("function wPickAgent", "function wTrees", "function wCriteria", "function wChat", "/api/agents/continue", "/api/agents/answer",
+                     "/api/agents/back", "/api/test/check", "o.parent = dev.id"):
+            self.assertIn(name, js)
 
 
 if __name__ == "__main__":
