@@ -308,5 +308,89 @@ class WithKey(_Server):
         self.assertEqual(self.req("GET", "/healthz", OUTSIDE)[0], 200)
 
 
+class Decide(unittest.TestCase):
+    """decide() und machine_only() ohne Server: dieselben Fälle, schnell und einzeln prüfbar."""
+    ALLOWED = {"localhost", "127.0.0.1", "[::1]", "rechner.local"}
+
+    def run_decide(self, method="GET", path="/api/overview", query="", headers=None, ip="127.0.0.1", token="", dev=None):
+        import routes
+        calls = []
+
+        def check(cookie, auth):
+            calls.append((cookie, auth))
+            return dev
+        h = {"Host": "127.0.0.1:8765"}
+        h.update(headers or {})
+        acc = routes.decide(method, path, query, h, ip, self.ALLOWED, token, SESSION if token else "", check)
+        return acc, calls
+
+    def test_host(self):
+        acc, calls = self.run_decide(headers={"Host": "boese.example"})
+        self.assertEqual(acc.deny[:2], (403, BAD_HOST))
+        self.assertEqual(calls, [], "kein Gerät nachgeschlagen")
+        self.assertEqual(acc.log[1:], ("boese.example", "127.0.0.1"))
+        self.assertTrue(self.run_decide(headers={"Host": "[::1]:8765"})[0].ok)
+
+    def test_local(self):
+        acc, _ = self.run_decide()
+        self.assertTrue(acc.ok)
+        self.assertFalse(acc.other_device)
+        self.assertEqual(self.run_decide("POST")[0].deny[:2], (403, NO_XRW))
+        self.assertTrue(self.run_decide("POST", headers={"X-Requested-With": "tinyops"})[0].ok)
+        self.assertTrue(self.run_decide(token=KEY)[0].ok, "der Schlüssel gilt nur von aussen")
+
+    def test_outside(self):
+        for h, ip in ((OUTSIDE, "127.0.0.1"), ({"Host": "rechner.local"}, "127.0.0.1"), ({}, "192.168.1.50")):
+            acc, _ = self.run_decide(headers=h, ip=ip)
+            self.assertEqual(acc.deny, (401, NOT_PAIRED, False), (h, ip))
+            self.assertTrue(acc.remote)
+        self.assertEqual(self.run_decide(path="/", headers=OUTSIDE)[0].deny, (401, NOT_PAIRED, True), "Seite statt JSON")
+
+    def test_public(self):
+        acc, calls = self.run_decide(path="/sw.js", headers=OUTSIDE)
+        self.assertTrue(acc.ok and acc.public and acc.remote)
+        self.assertEqual(calls, [])
+        self.assertEqual(self.run_decide("POST", "/api/pair/claim", headers=OUTSIDE)[0].deny[:2], (403, NO_XRW))
+        acc, _ = self.run_decide("POST", "/api/pair/claim", headers=dict(OUTSIDE, **XRW), token=KEY)
+        self.assertTrue(acc.ok and acc.public)
+
+    def test_device(self):
+        dev = {"id": 1, "name": "Handy"}
+        acc, calls = self.run_decide(headers=dict(OUTSIDE, Cookie="tinyops_dev=1.x", Authorization="Bearer y"), dev=dev, token=KEY)
+        self.assertTrue(acc.ok)
+        self.assertIs(acc.dev, dev)
+        self.assertTrue(acc.other_device)
+        self.assertEqual(calls, [("tinyops_dev=1.x", "Bearer y")])
+        self.assertTrue(self.run_decide(dev=dev)[0].other_device, "auch am Rechner bleibt ein Gerät ein Gerät")
+
+    def test_key(self):
+        acc, _ = self.run_decide(headers=OUTSIDE, token=KEY)
+        self.assertEqual(acc.deny[:2], (401, NO_KEY))
+        acc, _ = self.run_decide(query="token=" + KEY, headers=OUTSIDE, token=KEY)
+        self.assertEqual((acc.redirect, acc.deny, acc.ok), (SESSION, None, False))
+        self.assertEqual(self.run_decide(query="token=x", headers=OUTSIDE, token=KEY)[0].deny[:2], (401, NO_KEY))
+        acc, _ = self.run_decide(headers=dict(OUTSIDE, Cookie="a=b; tinyops=" + SESSION), token=KEY)
+        self.assertTrue(acc.ok)
+        self.assertTrue(acc.other_device, "Sitzung mit Schlüssel von aussen hat die Grenzen eines Geräts (AUD-01)")
+        acc, _ = self.run_decide("POST", headers=dict(OUTSIDE, Cookie="tinyops=" + SESSION), token=KEY)
+        self.assertEqual(acc.deny[:2], (403, NO_XRW))
+
+    def test_machine_only(self):
+        import routes
+        for path in MACHINE_POSTS + ("/api/settings", "/api/m365/x", "/api/universes/x/remove"):
+            self.assertTrue(routes.machine_only("POST", path), path)
+            self.assertTrue(routes.machine_only("DELETE", path), path)
+            self.assertFalse(routes.machine_only("GET", path), path)
+        for path in ("/api/roadmap/answer", "/api/roadmap/prio", "/api/ideas", "/api/pair/claim", "/api/universes", "/api/branchx"):
+            self.assertFalse(routes.machine_only("POST", path), path)
+
+    def test_allowed_hosts(self):
+        import routes
+        self.assertEqual(routes.allowed_hosts(["Rechner.Local"], "", ""), {"localhost", "127.0.0.1", "[::1]", "rechner.local"})
+        self.assertIn("handy.ts.net", routes.allowed_hosts([], "handy.ts.net", ""))
+        self.assertTrue({"192.168.1.9", "[192.168.1.9]"} <= routes.allowed_hosts([], "", "192.168.1.9"))
+        self.assertEqual(routes.allowed_hosts([], "", "0.0.0.0"), {"localhost", "127.0.0.1", "[::1]"})
+
+
 if __name__ == "__main__":
     unittest.main()
