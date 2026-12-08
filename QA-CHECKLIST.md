@@ -102,6 +102,14 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.50.2
+
+Dringend, Experiment: Tab «Weiche» (Aufstellung mit Testumgebung zuerst, Rollen per Ziehen, Token-Stand je Agent).
+
+- [ ] `r5002-01` Tab «Weiche», eine Aufgabe mit Ticket-Key ohne Branch wählen → in der Aufstellung «Branch anlegen» (zwei Repos anhaken: Branch in beiden, dein Checkout steht noch wo vorher, kein Push), dann «Universum anlegen» (Schritt 2 zeigt danach sein Universum), dann einen Agenten aus der Leiste unten auf «Entwickler» ziehen und «Starten» → Auftragsdialog mit Phase Entwickeln; der Token-Stand unten passt zum KI-Kontingent; die Rollen stehen nach dem Neuladen und auf dem Handy noch da
+- [ ] `r5002-02` Rollen je Aufgabe: höchstens 3 Planer, je 1 Entwickler, Reviewer, Tester, nur bekannte Agenten, leere Besetzung löscht, Eintrag im Verlauf [auto: test_weiche.Crew]
+- [ ] `r5002-03` Tab, Ansicht und Skriptteil verdrahtet; die Testumgebung steht nur in der Aufstellung [auto: test_weiche.Page]
+
 ## 2026.50.1
 
 Refactoring: Zugriffsentscheidungen gebündelt, Verhalten unverändert (von Hand weiter mit den Punkten zu Handy und Zugangsschlüssel aus 0.46 und 2026.49.3).
@@ -112,9 +120,8 @@ Refactoring: Zugriffsentscheidungen gebündelt, Verhalten unverändert (von Hand
 
 ## 2026.49.9
 
-Branch aus dem Ticket.
+Branch aus dem Ticket (`r4909-01` geht in `r5002-01` auf).
 
-- [ ] `r4909-01` Aufgabe mit Ticket-Key → «Branch anlegen» (Detail-Panel oder Mitte), zwei Repos anhaken, «Anlegen» → in beiden Repos gibt es `feature/<KEY>` vom aktuellen Ziel-Branch, dein Checkout steht noch wo vorher, auf GitLab gibt es den Branch erst nach dem kopierten Push-Befehl
 - [ ] `r4909-02` Name nach Muster, Ziel-Branch frisch, kein Umschalten, kein Push, Branch auf origin wird übernommen [auto: test_v4909.NewBranch]
 - [ ] `r4909-03` Geschützte Namen und fremde Pfade abgelehnt, Routen und Oberfläche verdrahtet [auto: test_v4909.Wiring]
 
