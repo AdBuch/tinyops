@@ -169,7 +169,7 @@
    "lane": "refactoring",
    "title": "Slot 1: HTTP-Zugriffsentscheidungen bündeln",
    "plan": "KW 50",
-   "status": "running",
+   "status": "done",
    "summary": "Eine prüfbare Funktion für Zugriff und Gerätesperren, HTTP-Tests je Herkunft.",
    "ref": "docs/MAINTENANCE-ROADMAP.md#slot-1--http-zugriffsentscheidungen-bündeln"
   },
