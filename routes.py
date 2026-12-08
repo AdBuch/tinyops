@@ -168,6 +168,8 @@ EXACT = {
     ("GET", "/api/sonar/report"): lambda app, cfg, r: app.sonar_report(int(r.q("project_id")), r.q("iid") or None, r.q("branch") or None),
     ("POST", "/api/usage/push"): lambda app, cfg, r: app.usage_push(r.body()),
     ("GET", "/api/usage"): _usage,
+    ("GET", "/api/crew"): lambda app, cfg, r: {"crew": app.crew_view()},       # 2026.50.2: Rollen je Aufgabe (Weiche)
+    ("POST", "/api/crew"): lambda app, cfg, r: app.crew_set(r.body()),
     ("GET", "/api/overview"): _overview,
     ("GET", "/api/log"): _log,
     ("POST", "/api/ideas"): _idea_add,
