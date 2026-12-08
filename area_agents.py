@@ -29,7 +29,8 @@ class AgentArea:
 
     # -- 2026.50.2: Rollen je Aufgabe für die Weiche (Planer 1 bis 3, Entwickler, Reviewer, Tester). Nur die Besetzung;
     # gestartet wird weiter über den Auftragsdialog, mit allen Sperren (restricted, Kontingent, ein Lauf je Ordner).
-    CREW_MAX = {"plan": 3, "develop": 1, "review": 1, "test": 1}
+    # 2026.50.3: Entwickler, Reviewer und Tester haben bis zu zwei Ersatz-Agenten; der erste ist der Haupt-Agent.
+    CREW_MAX = {"plan": 3, "develop": 3, "review": 3, "test": 3}
     CREW_LABEL = {"plan": "Planer", "develop": "Entwickler", "review": "Reviewer", "test": "Tester"}
 
     def crew_view(self):

@@ -68,3 +68,35 @@
     .wslots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #wDock { position: static; }
   }
+  /* 2026.50.3: Ersatz, Branches und Worktrees, Kriterien mit drei Haken, Gespräch */
+  .wwho.alt { background: var(--raised); color: var(--ink); font-weight: 500; }
+  .wwho i { font-style: normal; font-size: 10.5px; color: var(--quiet); text-transform: uppercase; letter-spacing: .06em; }
+  .wtrees { list-style: none; margin: 6px 0 0; padding: 0; flex-basis: 100%; display: flex; flex-direction: column; gap: 3px; }
+  .wtrees li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+  .wtrees code.ag { color: var(--focus); }
+  .wcrit h3, .wchat h3 { margin: 0 0 8px; font-size: 15px; } .wcrit h3 small, .wchat h3 small { font-weight: 400; color: var(--quiet); }
+  .wct { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .wch, .wcr { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px 92px; align-items: center; }
+  .wch { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--quiet); background: var(--raised); }
+  .wch span { padding: 7px 12px; } .wch span + span { text-align: center; padding: 7px 0; }
+  .wcr { border-top: 1px solid var(--line); }
+  .wcr > div { padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; } .wcr small { color: var(--quiet); }
+  .wcr.clash { background: var(--you-bg); }
+  .wck { justify-self: center; width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-weight: 700; background: var(--raised); color: var(--quiet); }
+  .wck.y { background: var(--focus); color: var(--ground); } .wck.n { background: var(--you-bg); color: var(--you); border: 1px solid var(--you); } .wck.q { color: var(--warn); }
+  .wme { justify-self: center; display: flex; gap: 4px; }
+  .wme button { width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; border-color: var(--you); color: var(--you); }
+  .wme button.on { background: var(--you); color: var(--ground); } .wme button.on.bad { background: var(--bad); border-color: var(--bad); }
+  .wq { border: 1.5px solid var(--you); background: var(--you-bg); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
+  .wq input, .wcomp input { flex: 1 1 220px; min-width: 0; font: inherit; font-size: 13.5px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+  .wmsgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow: auto; }
+  .wmsgs li { max-width: 82%; border-radius: 12px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--focus); }
+  .wmsgs li.me { align-self: flex-end; background: var(--ink); color: var(--ground); border: 0; }
+  .wmsgs li.me small { color: inherit; opacity: .7; }
+  .wmsgs li.ph-plan { border-left-color: var(--quiet); } .wmsgs li.ph-review { border-left-color: var(--jira); } .wmsgs li.ph-test { border-left-color: var(--hd); }
+  .wmsgs li.busy { opacity: .7; font-style: italic; }
+  .wmh { display: flex; gap: 8px; align-items: baseline; font-size: 12px; } .wmh small { color: var(--quiet); }
+  .wmt { white-space: pre-wrap; font-size: 13.5px; margin-top: 2px; }
+  .wcomp { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .wcomp select { max-width: 220px; }
+  @media (max-width: 960px) { .wch, .wcr { grid-template-columns: minmax(0, 1fr) 44px 44px 80px; } .wmsgs li { max-width: 100%; } }

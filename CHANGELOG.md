@@ -5,6 +5,29 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.50.3]
+
+Weiche, zweiter Schritt, auf deine Rückmeldung vom 09.12. («erst alles parat machen, dann kontrolliert durchlaufen», Agenten-Einstellungen erweiterbar, Branch- und Worktree-Handling, schöne Chatfenster, Kriterien mit mehr Mut zum Abhaken). Baut auf 2026.50.2 auf.
+
+### Neu
+- **Kriterien mit drei Haken** in der Weiche: je Kriterium, was der **Entwickler** gemeldet hat (ein Test zeigt es grün), was der **Tester** im laufenden System bestätigt oder widerlegt hat, und dein Haken (✓ abnehmen, ✗ mit einem Satz). Sagt der Entwickler «erfüllt» und der Tester nicht, ist die Zeile orange; «Widerspruch zurück an …» schickt die Punkte mit den Gründen des Testers in die Sitzung des Entwicklers. Dein Haken ist derselbe wie in der Prüfliste im Detail-Panel.
+- **Gespräch:** alle Läufe der Aufgabe in einem Verlauf, je Sprecher mit Rolle und Lauf. Eine offene Rückfrage steht oben mit ihren Antworten zum Anklicken. Unten «an …»: eine Frage oder ein Auftrag geht in die Sitzung dieses Agenten.
+- **Ersatz-Agenten:** Entwickler, Reviewer und Tester haben bis zu zwei Ersatz. «Starten» nimmt den ersten, der frei ist und Tokens hat, und sagt, wenn ein Ersatz einspringt.
+- **Branches und Worktrees** unter Schritt 1: jeder Agent-Branch der Aufgabe mit Agent, Phase, Ort und ob er übernommen ist; «Lauf …» öffnet ihn mit «Übernehmen in …». «Branch in weiterem Repo» geht jederzeit.
+
+### Geändert
+- **Mehr Mut beim Abhaken** (Vorlagen): Mit einem grünen Test über `tinyops-check`, der das Kriterium zeigt, meldet der Entwickler jetzt «erfüllt»; ohne Test «offen» mit dem fehlenden Test, «unklar» nur mit einer Frage. Bisher stand dort «offen ist besser als erfüllt ohne Beleg», und die Agenten hakten kaum ab. Warum es jetzt geht: der Tester prüft gegen.
+- **Der Tester prüft gegen:** Sein Auftrag nennt, was der Entwickler je Kriterium gemeldet hat, und bittet ausdrücklich darum, mit Grund zu widersprechen.
+- «Starten» für Review und Test nimmt den letzten **fertigen** Entwickeln-Lauf als Stand; ohne ihn sagt die Weiche, was fehlt.
+
+### Grenzen
+- Ein Ersatz springt beim Starten ein, nicht mitten im Lauf. Scheitert ein Lauf, startest du neu, und die Weiche nimmt dann den Ersatz.
+- Neue Repos und Branches kommen über «Branch anlegen»; einen bestehenden fremden Branch an die Aufgabe hängen geht weiter im Board oder in den Details.
+- Das Universum zieht bei einer neuen Runde noch nicht von selbst nach.
+
+### Intern
+- `area_test.test_list`: je Kriterium `dev`, `dev_note`, `test`, `test_note`, `clash`. `briefing.test_brief`: Meldungen des Entwicklers als eigene Liste, damit die Zeilen «AKn:» die Kriterien selbst bleiben. Rollen: bis zu 3 je Rolle.
+
 ## [2026.50.2]
 
 Dringend, auf deinen Wunsch vom 08.12. («erste Integration, darf über einen Umschalter oder ein eigenes Tab sein»): das Design «Die Weiche» als **eigener Tab zum Ausprobieren**. Fokus bleibt, wie er ist. Dazu, was dir wichtig ist: Agenten per Ziehen, der Token-Stand je Agent und zuerst die Testumgebung, dann die Entwicklung.
