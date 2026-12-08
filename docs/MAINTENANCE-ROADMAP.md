@@ -2,7 +2,7 @@
 
 **Ziel:** Eine Änderung an einer Zugriffsregel, einem Agentenlauf oder einer Universen-Variante soll in wenigen Modulen verständlich und mit kleinen Tests überprüfbar sein. Dieses Dokument ist der Einstieg für die technische Wartung. Die [Produktroadmap](ROADMAP.md) führt Features und Releases. Der [Codebase-Audit 0.49.0](reviews/codebase-audit-0.49.0.md) enthält die Evidenz und die ausführliche Bewertung.
 
-**Stand 3. Dezember 2026.** Der Audit hat den Commit [`8d093a3`](https://github.com/AdBuch/tinyops/commit/8d093a301c7645071736dd2a6ca44a4094feaa08) inventarisiert. Die Umsetzungseinstiege unten orientieren sich an [`919bd88` · 0.49.1](https://github.com/AdBuch/tinyops/commit/919bd8801f4fb89f7f632fd2f8e3346257b0e068). Der [CI-Lauf für 0.49.1](https://github.com/AdBuch/tinyops/actions/runs/47058917136/job/144089176506) ist grün. Die Dokumentation ist angelegt. **Alle Umsetzungsslots sind offen.**
+**Stand 3. Dezember 2026.** Der Audit hat den Commit [`8d093a3`](https://github.com/AdBuch/tinyops/commit/8d093a301c7645071736dd2a6ca44a4094feaa08) inventarisiert. Die Umsetzungseinstiege unten orientieren sich an [`919bd88` · 0.49.1](https://github.com/AdBuch/tinyops/commit/919bd8801f4fb89f7f632fd2f8e3346257b0e068). Der [CI-Lauf für 0.49.1](https://github.com/AdBuch/tinyops/actions/runs/47058917136/job/144089176506) ist grün. Die Dokumentation ist angelegt. **Slot 1 ist umgesetzt (2026.50.1), die übrigen Slots sind offen.**
 
 ## Wochenrhythmus
 
@@ -16,7 +16,7 @@
 
 | Slot | Welle | Ein PR | Aufwand | Status |
 |---:|---|---|:---:|---|
-| 1 | Risiken prüfbar machen | HTTP-Zugriffsentscheidungen bündeln | M | Offen |
+| 1 | Risiken prüfbar machen | HTTP-Zugriffsentscheidungen bündeln | M | Umgesetzt (2026.50.1) |
 | 2 | Risiken prüfbar machen | Review-Prozessauftrag kapseln | S–M | Offen |
 | 3 | Risiken prüfbar machen | Universumserstellung in prüfbare Schritte aufteilen | M | Offen |
 | 4 | Risiken prüfbar machen | Ersetzen von GitLab-Entwürfen als eigenen Ablauf ausdrücken | M | Offen |
@@ -113,5 +113,6 @@ Weitere Themen für spätere Entscheidungen stehen im [Audit](reviews/codebase-a
 | Datum | Slot | Status | PR oder Commit | Ergebnis und Übergabe |
 |---|---|---|---|---|
 | 2026-12-03 | Dokumentation | Erfasst | Dieser Dokumentationscommit | Audit archiviert, Wartungsroadmap verlinkt, 0.49.1 für die Universen-Einstiege nachgeprüft. Als Nächstes AUD-01 als möglicher Fix-Slot entscheiden oder Slot 1 mit einem verhaltensbewahrenden HTTP-Vertrag starten. |
+| 2026-12-08 | Slot 1 | Umgesetzt | 2026.50.1, Branch `pipeline/2026.50.1-slot-1` | **Geändert:** `routes.py` — neue reine Funktionen `decide()` (Host, öffentliche Pfade, gekoppeltes Gerät, Zugangsschlüssel, Custom-Header; Ergebnis `Access` mit `deny`, `redirect`, `log`, `other_device`), `machine_only()` (Sperrliste der Rechner-Aktionen) und `allowed_hosts()`; `_gate`, `_pair_route` und `_route` rufen sie nur noch auf. **Verträge:** `tests/test_access.py` — `WithoutKey` und `WithKey` über HTTP (vor dem Umbau gegen den alten Code grün): Statuscodes, Meldungen und Header je Herkunft (dieser Rechner, Gerät per Cookie und Bearer, Zugangsschlüssel, ohne Anmeldung), Healthcheck, Host-Prüfung, App-Hülle, Koppeln, Gerätewiderruf; `Decide` prüft die Funktionen ohne Server. **Offen:** Soll-Policy AUD-01 bleibt eine eigene Entscheidung; die Quelltextprüfungen in älteren Tests (z. B. `test_updater`, `test_v49`) bleiben, bis Slot 11 die Tests nach Fachthema ordnet. |
 
 Für jeden umgesetzten Slot in dieser Tabelle festhalten, welche Codepfade geändert wurden, welche Verträge die Tests absichern und welche Arbeit offen blieb. Für die kombinierte Suite gilt der CI-Einstieg `TINYOPS_NO_WATCHDOG=1 python -m unittest discover -s . -p 'test_*.py'` aus `tests/`. Der Selbsttest läuft vom Repo-Root mit `TINYOPS_NO_WATCHDOG=1 python server.py --selftest`. [.github/workflows/tests.yml:19](https://github.com/AdBuch/tinyops/blob/919bd8801f4fb89f7f632fd2f8e3346257b0e068/.github/workflows/tests.yml#L19)
