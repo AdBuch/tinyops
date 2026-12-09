@@ -27,6 +27,7 @@ CALLS = [
     ("GET", "/api/m365", None), ("GET", "/api/m365/callback?error=x", None), ("GET", "/api/pair/devices", None), ("GET", "/api/qa", None),
     ("GET", "/api/sonar/report?project_id=1&iid=1", None), ("GET", "/api/time/day?date=2026-11-18", None), ("GET", "/api/update/news", None),
     ("GET", "/api/usage", None), ("GET", "/api/ux/report?days=7", None), ("GET", "/api/workspaces", None), ("GET", "/api/nichts", None),
+    ("GET", "/api/crew", None), ("POST", "/api/crew", {}),
     ("POST", "/api/groups", {}), ("POST", "/api/helpdesk/seen", {}), ("POST", "/api/ide/close", {}), ("POST", "/api/ide/open", {}),
     ("POST", "/api/ideas", {"text": ""}), ("POST", "/api/links", {}), ("POST", "/api/links/delete", {}), ("POST", "/api/mr/env", {}),
     ("POST", "/api/pair/claim", {"code": "AAAA-AAAA"}), ("POST", "/api/pair/revoke", {"id": 999}), ("POST", "/api/prompt", {}),

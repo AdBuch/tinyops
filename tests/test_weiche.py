@@ -13,6 +13,7 @@ os.environ.setdefault("TINYOPS_HOME", tempfile.mkdtemp())
 import routes  # noqa: E402
 import server  # noqa: E402
 import briefing  # noqa: E402
+import crew  # noqa: E402
 import ui  # noqa: E402
 from common import UserError  # noqa: E402
 
@@ -55,6 +56,20 @@ class Crew(unittest.TestCase):
         self.app.crew_set({"task": "T-1", "roles": {"review": ["rev"]}})
         self.app.crew_set({"task": "T-2", "roles": {"review": ["rev"]}})
         self.assertEqual(self.app.crew_set({"task": "T-1", "roles": {}})["crew"], {"T-2": {"review": ["rev"]}})
+
+    def test_rules_without_app(self):
+        """Die Regeln aus crew.py mit Ersatzspeicher, ohne App (AGENTS.md: Fachregeln mit Ersatzadaptern testbar)."""
+        class Mem:
+            def __init__(self): self.d = {}
+            def kv_get(self, k): return self.d.get(k)
+            def kv_set(self, k, v): self.d[k] = v
+        log, st = [], Mem()
+        out = crew.save(st, {"task": "A", "roles": {"test": ["x", "y"]}}, {"x", "y"}, lambda *a, **k: log.append((a, k)))
+        self.assertEqual(out["crew"], {"A": {"test": ["x", "y"]}})
+        self.assertEqual(log[0][0], ("crew.set", "A"))
+        many = {"T%d" % i: {"plan": ["x"]} for i in range(crew.KEEP)}
+        self.assertEqual(list(crew.merged(many, "neu", {"plan": ["x"]}))[-1], "neu")
+        self.assertEqual(len(crew.merged(many, "neu", {"plan": ["x"]})), crew.KEEP)
 
     def test_broken_value_reads_empty(self):
         self.app.store.kv_set("crew", "kein json")

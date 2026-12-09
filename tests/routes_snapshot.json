@@ -41,6 +41,13 @@
   "status": 200,
   "type": "application/json"
  },
+ "GET /api/crew": {
+  "keys": [
+   "crew"
+  ],
+  "status": 200,
+  "type": "application/json"
+ },
  "GET /api/focus/brief?key=TINY-999&title=x": {
   "keys": [
    "comments",
@@ -355,6 +362,11 @@
  },
  "POST /api/branch/x": {
   "error": "Unbekannte Aktion.",
+  "status": 400,
+  "type": "application/json"
+ },
+ "POST /api/crew": {
+  "error": "Welche Aufgabe? Die Kennung fehlt.",
   "status": 400,
   "type": "application/json"
  },

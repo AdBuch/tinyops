@@ -3,11 +3,11 @@
 Bereich von App (0.38 aus server.py gelöst). Gemeinsames (cfg, store, Audit, Cache) kommt von App;
 Aufrufe in andere Bereiche stehen in USES und werden von tests/test_areas.py geprüft."""
 
-import json
 import threading
 import time
 
 import agents
+import crew
 import briefing
 import github
 import review
@@ -27,51 +27,14 @@ class AgentArea:
     # Aufrufe in andere Bereiche (tests/test_areas.py prüft, dass genau diese benutzt werden)
     USES = {"area_ide": ("run_checkout", "run_env", "run_try"), "area_tickets": ("ticket_brief",), "area_workspaces": ("_ws_hosts", "_ws_projects")}
 
-    # -- 2026.50.2: Rollen je Aufgabe für die Weiche (Planer 1 bis 3, Entwickler, Reviewer, Tester). Nur die Besetzung;
-    # gestartet wird weiter über den Auftragsdialog, mit allen Sperren (restricted, Kontingent, ein Lauf je Ordner).
-    # 2026.50.3: Entwickler, Reviewer und Tester haben bis zu zwei Ersatz-Agenten; der erste ist der Haupt-Agent.
-    CREW_MAX = {"plan": 3, "develop": 3, "review": 3, "test": 3}
-    CREW_LABEL = {"plan": "Planer", "develop": "Entwickler", "review": "Reviewer", "test": "Tester"}
-
+    # -- 2026.50.2: Rollen je Aufgabe für die Weiche. Die Regeln stehen in crew.py; hier nur der alte Einstieg, der Speicher,
+    # die bekannten Agenten und das Protokoll ausdrücklich hineinreicht (AGENTS.md: keine neue Fachlogik in App-Mixins).
     def crew_view(self):
-        try:
-            crew = json.loads(self.store.kv_get("crew") or "{}")
-        except ValueError:
-            return {}
-        return crew if isinstance(crew, dict) else {}
+        return crew.load(self.store)
 
     def crew_set(self, b):
-        task = str((b or {}).get("task") or "").strip()
-        if not task or len(task) > 120:
-            raise UserError("Welche Aufgabe? Die Kennung fehlt.")
-        roles = b.get("roles")
-        if not isinstance(roles, dict):
-            raise UserError("Rollen fehlen.")
         known = {a["id"] for a in (self.agents.agent_list() if self.agents else [])}
-        out = {}
-        for k, most in self.CREW_MAX.items():
-            v = roles.get(k) or []
-            if not isinstance(v, list):
-                raise UserError("%s: Liste von Agenten erwartet." % self.CREW_LABEL[k])
-            ids = []
-            for x in v:
-                x = str(x)
-                if x not in known:
-                    raise UserError("Diesen Agenten gibt es nicht: %s" % x[:40])
-                if x not in ids:
-                    ids.append(x)
-            if len(ids) > most:
-                raise UserError("%s: höchstens %d." % (self.CREW_LABEL[k], most))
-            if ids:
-                out[k] = ids
-        crew = self.crew_view()
-        crew.pop(task, None)
-        if out:
-            crew[task] = out
-        crew = dict(list(crew.items())[-300:])          # neueste zuletzt; alte Aufgaben fallen irgendwann weg
-        self.store.kv_set("crew", json.dumps(crew, ensure_ascii=False))
-        self.audit("crew.set", task, crew=" · ".join("%s: %s" % (self.CREW_LABEL[k], ", ".join(v)) for k, v in out.items()) or "leer")
-        return {"crew": crew}
+        return crew.save(self.store, b or {}, known, self.audit)
 
     # -- Coding-Agenten an Tickets
     def timeline_today(self, now=None):
