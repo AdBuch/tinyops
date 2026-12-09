@@ -37,3 +37,9 @@
 .nbres { margin: 10px 0 0; padding-left: 18px; }
 .nbpush { max-height: 20vh; white-space: pre-wrap; }
 @media (max-width: 560px) { .nbrow { grid-template-columns: auto 1fr; } .nbrow > span:last-child { grid-column: 2; } }
+  /* 2026.50.2: Repos nur auf Wunsch laden */
+  .udadd { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 4px; }
+  .udadd button { display: inline-flex; gap: 5px; align-items: center; font-size: 12.5px; padding: 5px 10px; }
+  .udadd button.hit { border-color: var(--focus); }
+  .udadd button small { font-family: var(--mono); color: var(--focus); }
+  .udrepos td:last-child { width: 1%; white-space: nowrap; }

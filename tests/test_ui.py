@@ -314,9 +314,12 @@ class ThemeAndUniverse(UiCase):
         b.scroll_into_view_if_needed()
         b.click()
         pg.click("#wsDlg[open] [data-uni]")
-        pg.wait_for_selector("#uniDlg[open] [data-urk]")
+        pg.wait_for_selector("#uniDlg[open] [data-udadd]")
         self.assertFalse(pg.evaluate("document.getElementById('wsDlg').open"))
-        self.assertEqual(pg.locator("#uniDlg [data-urk]").count(), 3)                 # 0.49.1: je Repo ein Branch-Wähler
+        self.assertEqual(pg.locator("#uniDlg [data-urk]").count(), 0)                 # 2026.50.2: Standard «nicht laden»
+        self.assertEqual(pg.locator("#uniDlg [data-udadd]").count(), 3)               # je Repo ein Knopf zum Hinzufügen
+        pg.click("#uniDlg [data-udadd=dlp-core]")
+        self.assertEqual(pg.locator("#uniDlg [data-urk]").count(), 1)                 # geladen, mit Branch-Wähler
         self.assertGreater(pg.locator("#uniDlg [data-udc]").count(), 0)               # Run-Configs zum Ankreuzen
         self.assertEqual(pg.locator("#uniDlg [data-udm]").count(), 3)                 # Compose-Dienste
         pg.click("#uniGo")
@@ -328,6 +331,8 @@ class ThemeAndUniverse(UiCase):
         pg.wait_for_selector("#uniDlg[open] #udKey")
         pg.fill("#udKey", "DLP-900")
         pg.dispatch_event("#udKey", "change")
+        self.wait_js("!!document.querySelector('#uniDlg [data-udadd=dlp-core].hit')")             # passender Branch nur als Vorschlag
+        pg.click("#uniDlg [data-udadd=dlp-core]")
         self.wait_js("[...document.querySelectorAll('#uniDlg [data-urk]')].some(s => s.value === 'b:feature/DLP-900-filter')")
         pg.keyboard.press("Escape")
         pg.click("#uniVarBtn")

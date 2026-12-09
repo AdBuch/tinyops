@@ -102,6 +102,23 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.50.2
+
+Dringend, Wunsch vom 08. und 09.12.: Tab «Weiche» (Aufstellung mit Testumgebung zuerst, Rollen mit Ersatz per Ziehen, Token-Stand, Gespräch, Kriterien mit drei Haken, reine Review-Jobs), Universum als Worktree des Aggregators mit Repos nur auf Wunsch und «Bearbeiten», Aufräumen abgeschlossener Tickets. `r4909-01` geht in `r5002-01` auf, `r42-02` in `r5002-04`, `r49-01` und `r49-02` in `r5002-05`.
+
+- [ ] `r5002-01` Tab «Weiche», eine Aufgabe mit Ticket-Key ohne Branch wählen → in der Aufstellung «Branch anlegen» (zwei Repos anhaken: Branch in beiden, dein Checkout steht noch wo vorher, kein Push), dann «Universum anlegen» (Schritt 2 zeigt danach sein Universum), dann einen Agenten aus der Leiste unten auf «Entwickler» ziehen und «Starten» → Auftragsdialog mit Phase Entwickeln; der Token-Stand unten passt zum KI-Kontingent; die Rollen stehen nach dem Neuladen und auf dem Handy noch da
+- [ ] `r5002-04` Weiche, Aufgabe mit Kriterien: Entwickler und Tester besetzen, Entwickeln starten, danach Test starten (der Auftrag nennt, was der Entwickler gemeldet hat) → unter «Kriterien» stehen die Haken von Entwickler und Tester; widerspricht der Tester, ist die Zeile orange und «Widerspruch zurück an …» schickt es in die Sitzung des Entwicklers; ein Kriterium selbst mit ✓ abnehmen, eines mit ✗ und einem Satz; die Branches der Agenten stehen unter Schritt 1 mit «Lauf …» zum Übernehmen; im Gespräch eine Frage an den Entwickler senden (gleiche Sitzung); Haupt-Entwickler beschäftigt → «Starten» nimmt den Ersatz und sagt das
+- [ ] `r5002-05` Dein Aggregator (das Universe-Projekt) ist ein Git-Repo: bei einem Ticket «Universum» → im Dialog ist kein Repo geladen, Repos mit passendem Branch sind hervorgehoben; zwei laden (eines «alle mit passendem Branch»), eine Vorlage mit Profil wählen, «Als Vorlage merken», anlegen → IntelliJ öffnet den Worktree des Aggregators mit nur diesen Modulen und Run-Configs, «App starten» läuft auf eigenen Ports; `git status` im Aggregator und im Universum ist sauber. Danach «Bearbeiten», ein drittes Repo dazu, «Universum aktualisieren» → gleicher Ordner, Modul ist da; im Fokus heisst der Knopf jetzt «In IntelliJ öffnen» (Universum). Ein Name, den es schon gibt, ergibt eine Meldung und hinterlässt nichts
+- [ ] `r5002-06` Ein Ticket mit Agenten-Läufen (auch auf dem SSH-Rechner) und Universum auf «Fertig» setzen → in der Weiche zeigt die Aufgabe «Aufräumen» mit Universum und Worktrees je Ort; «… aufräumen» entfernt sie, ein geänderter Worktree bleibt mit Grund, Branches bleiben; unten links «Abgeschlossenes aufräumen» zeigt danach nichts mehr
+- [ ] `r5002-02` Rollen je Aufgabe: höchstens 3 Planer, je 1 Entwickler, Reviewer, Tester, nur bekannte Agenten, leere Besetzung löscht, Eintrag im Verlauf [auto: test_weiche.Crew]
+- [ ] `r5002-03` Tab, Ansicht und Skriptteil verdrahtet; die Testumgebung steht nur in der Aufstellung [auto: test_weiche.Page]
+- [ ] `r5002-07` Haken je Kriterium von Entwickler und Tester, Widerspruch, Auftrag an den Tester mit den Meldungen, mutigere Vorlagen [auto: test_weiche.ThreeTicks]
+- [ ] `r5002-08` Ersatz, Branches, Gespräch und Kriterien verdrahtet [auto: test_weiche.Lane]
+- [ ] `r5002-09` Universum als Worktree: Links umgebogen, Status sauber, Bearbeiten im selben Ordner, ganz oder gar nicht, Entfernen mit Schutz, Vorlagen mit «load» [auto: test_universe_wt.Worktree]
+- [ ] `r5002-10` Vorwahl im Dialog: ohne Vorlage nichts geladen, Vorschläge, alte Vorlagen behalten ihre Bedeutung [auto: test_universe_wt.DefaultPicks]
+- [ ] `r5002-11` Aufräumen abgeschlossener Tickets: nur Abgeschlossenes, nur Sauberes, nur Gewähltes [auto: test_closed.Rules]
+- [ ] `r5002-12` Aufräumen über die App, mit Verlauf [auto: test_closed.App]
+
 ## 2026.50.1
 
 Refactoring: Zugriffsentscheidungen gebündelt, Verhalten unverändert (von Hand weiter mit den Punkten zu Handy und Zugangsschlüssel aus 0.46 und 2026.49.3).
@@ -112,9 +129,8 @@ Refactoring: Zugriffsentscheidungen gebündelt, Verhalten unverändert (von Hand
 
 ## 2026.49.9
 
-Branch aus dem Ticket.
+Branch aus dem Ticket (`r4909-01` geht in `r5002-01` auf).
 
-- [ ] `r4909-01` Aufgabe mit Ticket-Key → «Branch anlegen» (Detail-Panel oder Mitte), zwei Repos anhaken, «Anlegen» → in beiden Repos gibt es `feature/<KEY>` vom aktuellen Ziel-Branch, dein Checkout steht noch wo vorher, auf GitLab gibt es den Branch erst nach dem kopierten Push-Befehl
 - [ ] `r4909-02` Name nach Muster, Ziel-Branch frisch, kein Umschalten, kein Push, Branch auf origin wird übernommen [auto: test_v4909.NewBranch]
 - [ ] `r4909-03` Geschützte Namen und fremde Pfade abgelehnt, Routen und Oberfläche verdrahtet [auto: test_v4909.Wiring]
 
@@ -167,8 +183,6 @@ Korrektur aus dem Audit: AUD-01 (Zugangsschlüssel wie gekoppeltes Gerät) und A
 
 Universen I, «Was sich für dich ändert», Darstellung. Damit es unter 60 Punkten von Hand bleibt: `r32-05` geht in `r32-04` auf, `r32-06` in `r34-04`, `r25-01` in `r25-05`.
 
-- [ ] `r49-01` Bei einer Aufgabe mit Ticket (Werkzeuge rechts oder Detail-Panel oben) «Universum» → Dialog mit deinem Mailhandler-Aggregator; je Repo ist der Branch zum Ticket vorgewählt (z. B. `feature/DLP-…`), sonst «dein Checkout»; «Branches abholen» bringt neue von origin; Run-Configs von Mailhandler, James und Scanner-Mock ankreuzen, postgres, redis und activemq; «Als Vorlage merken», anlegen → IntelliJ öffnet `u-<name>`: nur diese Run-Configs plus «tinyops · Universum starten»; starten → zuerst die Umsysteme (`docker ps`: `tinyops-<name>-…`, Ports ab 21000), dann die Anwendungen; im Projektbaum stehen die gewählten Branches als Worktree, die anderen Module sind deine Checkouts (seit 0.49.1)
-- [ ] `r49-02` Zweite Vorlage «Backend und Frontend» mit Profil `h2` (und eine mit deinem persönlichen Profil für Oracle oder MSSQL), ein Repo auf «als Release»: Universum für ein zweites Ticket, während das erste läuft → beide nebeneinander und neben deiner normalen Umgebung, keine Portkollision; Frontend ruft über den Proxy das Backend des eigenen Universums; Synctools mit ActiveMQ ebenso; «Entfernen» → Container und Volumes weg, Ordner weg, saubere Worktrees des Universums weg, Branches und deine Checkouts bleiben (seit 0.49.1)
 - [ ] `r49-03` ◐ oben: Bahnhof, Dunkel, Hell, wie das System → jede Ansicht lesbar (Fokus, Board, Listen, Zeit, Prüfen, Einstellungen, Agentenpanel, Dialoge), nach Neuladen bleibt die Wahl, auf dem Handy eigene Wahl; nach dem nächsten Update zeigt das Banner «Was sich für dich ändert» mit Gründen
 - [ ] `r49-04` Universum aus einem Aggregator: POM mit Worktree, `.idea` ohne Persönliches, Run-Configs mit eigenen Ports, Profil `tinyops`, Compose ohne feste Namen, James-Konfiguration, npm-Proxy, nur markierte Ordner löschen [auto: test_v49.Plan]
 - [ ] `r49-05` Varianten speichern, höchstens drei Universen, Block-Nummern werden wieder frei, Vorbilder in den Workspaces finden [auto: test_v49.Area]
@@ -245,7 +259,6 @@ Voice Prompting: diktieren und Sprachbefehle an Agenten, erkannt auf deinem Serv
 Seit 0.42 prüft ein Test `b-13`, `b-14` und `b-15` (Schritt ohne Ticket, tiny-Ticket, Teilschritte); dafür ist Platz für die drei Punkte unten.
 
 - [ ] `r42-01` Aufgabe in «Testen» mit MR (oder fertigem Agenten-Lauf): Fokus zeigt sie unter «Wartet auf deinen Test»; Details → «Jetzt testen» → IntelliJ geht auf dem Commit des MR auf, die Review-Umgebung startet (wenn eingetragen); die Prüfliste zeigt die Akzeptanzkriterien und die Testschritte
-- [ ] `r42-02` Einen Punkt ✗ mit einem Satz, «↺ Fehler zurück an …» → der Entwickler bessert in seiner Sitzung nach, der Punkt ist wieder offen; nach dem Nachtesten alles ✓ → «Alles ok: Getestet» → Abnahme am Commit
 - [ ] `r42-03` MR eines Kollegen → «▶ Review mit Agent» → Agent wählen (ein nicht erlaubter ist ausgegraut mit Grund), Ticket ist erkannt, ein Satz als Ziel → «Review starten» → nach dem Lauf sagt der Bericht, ob das Ziel erreicht ist; Befunde mit Datei:Zeile im Detail-Panel; dasselbe mit einem anderen Agenten (Codex, Vibe …) → stehen seine Befunde nur im Bericht, liest tinyops sie dort und sagt es dazu; «Bearbeiten» → Zeile ändern, einen löschen, einen hinzufügen, «Speichern»; mit Review-Token «als Entwürfe in GitLab» → im MR stehen sie als ausstehendes Review an den richtigen Zeilen, nichts ist abgeschickt; noch einmal → nur die von tinyops werden ersetzt; seit 0.45.1 dasselbe an deinem eigenen Draft-MR: Detail-Panel deiner Aufgabe → «Co-Review mit Agent» → ein Agent, der nicht mitgebaut hat, ist vorgewählt, der Bericht nennt es ein Co-Review
 - [ ] `r42-04` Prüfliste: Quellen, Fehler nur mit Satz, eigene Punkte, Fehler zurück, Abnahme nur ohne Fehler [auto: test_v42.Checklist]
 - [ ] `r42-07` Review-Start: Agenten mit Grund, Ticket aus dem MR, Ziel, Kriterien und geschwärzte MR-Beschreibung im Auftrag [auto: test_v42.ReviewStart]

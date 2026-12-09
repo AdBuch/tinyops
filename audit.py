@@ -30,7 +30,7 @@ LABELS = {
     "pool.create": "Kategorie angelegt", "pool.rename": "Kategorie umbenannt", "pool.delete": "Kategorie gelöscht",
     "link.set": "Branch mit Ticket verknüpft", "link.delete": "Verknüpfung gelöst",
     "flow.accept": "Abgenommen", "flow.complete": "Schritt erledigt", "flow.tiny": "tiny-Ticket angelegt", "flow.pin": "Fokus geändert", "flow.name": "Aufgabe benannt", "worktree.clean": "Worktrees aufgeräumt", "prompt.template": "Vorlage geändert",
-    "agent.assign": "Agent zugewiesen", "agent.start": "Agent gestartet", "agent.stop": "Agent gestoppt",
+    "agent.assign": "Agent zugewiesen", "crew.set": "Rollen besetzt", "worktree.closed": "Abgeschlossenes aufgeräumt", "universe.update": "Universum bearbeitet", "agent.start": "Agent gestartet", "agent.stop": "Agent gestoppt",
     "agent.expire": "Agent nach Zeitlimit beendet", "agent.finish": "Agent fertig", "agent.remove": "Agentenlauf entfernt",
     "agent.question": "Agent fragt", "agent.gate": "Phase freigegeben/zurückgegeben", "agent.checkout": "Agenten-Branch ausgecheckt", "review.env.up": "Review-Umgebung gestartet", "review.env.down": "Review-Umgebung gestoppt", "agent.answer": "Agent geantwortet", "review.export": "Review-Punkte exportiert",
         "agent.takeover": "Agenten-Ergebnis übernommen", "agent.retention": "Alte Agenten-Logs gelöscht",

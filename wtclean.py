@@ -107,7 +107,40 @@ def kind_of(path):
         return "ide", None
     if name.startswith("integrate"):
         return "integrate", None
+    if re.search(r"(?:^|-)u-[a-z0-9][a-z0-9-]*$", name):      # 2026.50.2: Universum (Aggregator u-<name>, Repos <repo>-u-<name>)
+        return "universe", None
     return "other", None
+
+
+# -- 2026.50.2: aufräumen, wenn ein Ticket abgeschlossen ist
+def ticket_closed(ticket, open_cards):
+    """Abgeschlossen: tinyops kennt das Ticket nicht mehr als offene Aufgabe, oder sie steht auf «Fertig». Ohne Ticket: nie."""
+    if not ticket:
+        return False
+    c = (open_cards or {}).get(ticket)
+    return c is None or c.get("stage") == "done"
+
+
+def universe_name(path):
+    """Name des Universums aus einem Worktree-Pfad (u-<name> oder <repo>-u-<name>), sonst leer."""
+    name = path.rstrip("/").rsplit("/", 1)[-1]
+    m = re.search(r"(?:^|-)u-([a-z0-9][a-z0-9-]*)$", name)
+    return m.group(1) if m else ""
+
+
+def closed_plan(locations, universes, open_cards):
+    """Was beim Abschluss weg kann: Universen abgeschlossener Tickets (als Ganzes, mit ihren Umsystemen) und je Ort die sauberen
+    Worktrees, deren Lauf zu einem abgeschlossenen Ticket gehört. Worktrees eines Universums laufen über das Universum.
+    locations: Ergebnis von App.worktrees()["locations"]; universes: store.uni_all(). Gibt {universes, items, kept} zurück."""
+    unis = [u for u in universes or [] if ticket_closed(u.get("key"), open_cards)]
+    items, kept = [], []
+    for loc in locations or []:
+        for w in loc.get("items") or []:
+            if w.get("kind") == "universe" or not ticket_closed(w.get("ticket"), open_cards):
+                continue
+            row = {"loc": loc["id"], "where": loc["name"], "path": w["path"], "ticket": w["ticket"], "branch": w.get("branch") or "", "why": w.get("why") or ""}
+            (items if w.get("can") else kept).append(row)
+    return {"universes": [{"name": u["name"], "key": u.get("key") or "", "path": u.get("path") or ""} for u in unis], "items": items, "kept": kept}
 
 
 def verdict(w, run=None):

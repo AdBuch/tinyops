@@ -7,6 +7,7 @@ import threading
 import time
 
 import agents
+import crew
 import briefing
 import github
 import review
@@ -25,6 +26,15 @@ log = tlog.get("app")
 class AgentArea:
     # Aufrufe in andere Bereiche (tests/test_areas.py prüft, dass genau diese benutzt werden)
     USES = {"area_ide": ("run_checkout", "run_env", "run_try"), "area_tickets": ("ticket_brief",), "area_workspaces": ("_ws_hosts", "_ws_projects")}
+
+    # -- 2026.50.2: Rollen je Aufgabe für die Weiche. Die Regeln stehen in crew.py; hier nur der alte Einstieg, der Speicher,
+    # die bekannten Agenten und das Protokoll ausdrücklich hineinreicht (AGENTS.md: keine neue Fachlogik in App-Mixins).
+    def crew_view(self):
+        return crew.load(self.store)
+
+    def crew_set(self, b):
+        known = {a["id"] for a in (self.agents.agent_list() if self.agents else [])}
+        return crew.save(self.store, b or {}, known, self.audit)
 
     # -- Coding-Agenten an Tickets
     def timeline_today(self, now=None):

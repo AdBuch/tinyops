@@ -99,7 +99,8 @@ function setView(v) {
   if (v === 'ideas' && !matchMedia('(max-width: 960px)').matches) v = 'focus';
   view = v;
   $('viewFocus').hidden = v !== 'focus';
-  document.getElementById('viewOverview').hidden = ['settings', 'board', 'focus', 'time', 'qa', 'ws'].includes(v);
+  $('viewWeiche').hidden = v !== 'weiche';            // 2026.50.2: Experiment «Weiche»
+  document.getElementById('viewOverview').hidden = ['settings', 'board', 'focus', 'time', 'qa', 'ws', 'weiche'].includes(v);
   $('viewWs').hidden = v !== 'ws';
   if (v === 'ws') loadWs(false);
   $('viewTime').hidden = v !== 'time';
@@ -112,6 +113,7 @@ function setView(v) {
   if (v === 'settings') loadSettings();
   if (v === 'time') loadTime();
   if (v === 'qa') loadQa();
+  if (v === 'weiche') renderWeiche();
 }
 document.querySelectorAll('.tab, .bn').forEach(t => t.onclick = () => setView(t.dataset.view));
 document.querySelectorAll('#pGl, #pJi').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); setView('settings'); }));

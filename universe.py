@@ -15,6 +15,11 @@ unter `.tinyops-wt/u-<name>` an:
 - `.tinyops-universe.json`: woran tinyops erkennt, dass es diesen Ordner angelegt hat. Ohne die Datei löscht es nichts.
 
 Im Repo ändert sich nichts. Reine Funktionen; Dateien schreibt nur `write`, Compose rendert eine hineingereichte Funktion.
+
+2026.50.2: Ist der Aggregator ein eigenes Git-Repo, ist `.tinyops-wt/u-<name>` ein **Worktree des Aggregators** (losgelöst, auf seinem
+Stand) statt einer Teilkopie: alles, was im Aggregator liegt, ist da. tinyops schreibt darüber nur, was es umbiegt (`inplace=True`):
+Module und Run-Configs zeigen auf die Worktrees der gewählten Repos, nicht gewählte Run-Configs fallen weg (`remove`). Welche Repos
+geladen werden, entscheidet `default_picks`: ohne Vorlage keines (Standard «nicht laden»), passende Branches nur als Vorschlag.
 """
 import json
 import os
@@ -322,9 +327,9 @@ def rewrite_conf(text, ports, label):
 
 
 # -- Pfade aus dem Vorbild ins Universum
-def path_rewriter(tpl, udir, swap):
+def path_rewriter(tpl, udir, swap, inplace=False):
     """`$PROJECT_DIR$/../<repo>` des Vorbilds zeigt im Universum auf denselben Ordner (oder auf den Worktree, wenn eingetauscht);
-    `$PROJECT_DIR$/<etwas>` auf das Vorbild selbst."""
+    `$PROJECT_DIR$/<etwas>` auf das Vorbild selbst, ausser das Universum ist ein Worktree des Vorbilds (inplace): dann liegt es schon da."""
     tpl, udir = Path(tpl), Path(udir)
 
     def rel(target):
@@ -337,6 +342,8 @@ def path_rewriter(tpl, udir, swap):
 
     def fn(text):
         text = re.sub(r"\$PROJECT_DIR\$/\.\./([^/\"'\s,;:<>]+)((?:/[^\"'\s,;:<>]*)?)", one, text)
+        if inplace:
+            return text
         text = re.sub(r"\$PROJECT_DIR\$/(?!\.\./)(?=[^\"'\s,;:<>])", lambda m: "$PROJECT_DIR$/" + rel(tpl) + "/", text)
         return text
     return fn
@@ -381,19 +388,45 @@ def match_branches(branches, key, setting):
     return hits[0]["name"] if hits else ""
 
 
-def rewrite_pom(text, tpl, udir, swap, drop):
+def default_picks(repos, key, setting, variant=None, src_repo="", src_kind=""):
+    """Vorwahl je Repo für den Dialog. repos: [{name, exists, branches}] (branches wie bei match_branches).
+    Standard (2026.50.2): nichts laden, d. h. Modul fällt weg und Maven nimmt das Release. Eine Vorlage mit `load` lädt diese Repos
+    (passender Branch, sonst dein Checkout); alte Vorlagen ohne `load` laden alles ausser `drop`. Die Quelle (MR, Lauf) ist immer geladen.
+    Setzt je Repo `pick` und `suggest` (passender Branch oder leer) und gibt nichts zurück."""
+    v = variant or {}
+    load = set(v["load"]) if "load" in v else (None if v else set())
+    for r in repos:
+        best = match_branches(r.get("branches") or [], key, setting) if r.get("exists") else ""
+        r["suggest"] = best
+        if src_repo and r["name"] == src_repo:
+            r["pick"] = {"kind": src_kind}
+        elif load is None:
+            r["pick"] = {"kind": "release"} if r["name"] in (v.get("drop") or []) else ({"kind": "branch", "ref": best} if best else {"kind": "checkout"})
+        elif r["name"] in load and r.get("exists"):
+            r["pick"] = {"kind": "branch", "ref": best} if best else {"kind": "checkout"}
+        else:
+            r["pick"] = {"kind": "release"}
+
+
+def rewrite_pom(text, tpl, udir, swap, drop, inplace=False):
     tpl, udir = Path(tpl), Path(udir)
+
+    def where(target):              # inplace: was im Vorbild selbst liegt, liegt auch im Worktree
+        t = Path(target)
+        if inplace and (t == tpl or str(t).startswith(str(tpl) + os.sep)):
+            return str(udir / os.path.relpath(str(t), str(tpl)))
+        return str(t)
 
     def mod(m):
         target = (tpl / m.group(2)).resolve()
         name = target.name
         if name in drop:
             return ""
-        t = swap.get(name) or str(target)
+        t = swap.get(name) or where(target)
         return "%s%s%s" % (m.group(1), os.path.relpath(t, str(udir)).replace(os.sep, "/"), m.group(3))
     text = re.sub(r"(\s*<module>\s*)([^<]+?)(\s*</module>)", mod, text)
     text = re.sub(r"(<relativePath>\s*)([^<]+?)(\s*</relativePath>)",
-                  lambda m: "%s%s%s" % (m.group(1), os.path.relpath(str((tpl / m.group(2)).resolve()), str(udir)).replace(os.sep, "/"), m.group(3)), text)
+                  lambda m: "%s%s%s" % (m.group(1), os.path.relpath(where((tpl / m.group(2)).resolve()), str(udir)).replace(os.sep, "/"), m.group(3)), text)
     return text
 
 
@@ -447,7 +480,7 @@ def cfg_file(name):
 
 
 # -- Der Plan: alle Dateien eines Universums, ohne etwas zu schreiben
-def plan(tpl, udir, name, title, slot, variant, swap=None, drop=(), render=None, env_extra=None):
+def plan(tpl, udir, name, title, slot, variant, swap=None, drop=(), render=None, env_extra=None, inplace=False):
     """tpl: Vorbild-Ordner; udir: Ziel; swap: {Repo-Name: Worktree-Pfad}; variant: {configs: [Namen], profiles: [zusätzliche],
     compose: [{file, services}]}; render(files) → dict wie `docker compose config --format json`.
     Gibt {files: {relpfad: text}, copies: [(quelle, ziel)], ports: [...], compose: bool, warnings: [...]} zurück."""
@@ -459,8 +492,8 @@ def plan(tpl, udir, name, title, slot, variant, swap=None, drop=(), render=None,
     repos = [str((tpl / m).resolve()) for m in info["modules"]]
     repos_eff = [swap.get(Path(r).name, r) for r in repos]
     ports, files, copies, warn = Ports(slot), {}, [], []
-    rw = path_rewriter(tpl, udir, swap)
-    files["pom.xml"] = rewrite_pom((tpl / "pom.xml").read_text(encoding="utf-8"), tpl, udir, swap, set(drop))
+    rw = path_rewriter(tpl, udir, swap, inplace)
+    files["pom.xml"] = rewrite_pom((tpl / "pom.xml").read_text(encoding="utf-8"), tpl, udir, swap, set(drop), inplace)
     # .idea ohne Persönliches und Module; Pfade umgeschrieben
     idea = tpl / ".idea"
     if idea.is_dir():
@@ -609,13 +642,19 @@ def plan(tpl, udir, name, title, slot, variant, swap=None, drop=(), render=None,
     meta = {"name": name, "title": title, "template": str(tpl), "slot": slot, "ports": [{"name": n, "port": p, "orig": o} for n, p, o in ports.named],
             "swap": swap, "drop": sorted(drop), "compose": has_compose, "variant": variant}
     files[MARK] = json.dumps(meta, indent=2, ensure_ascii=False) + "\n"
-    return {"files": files, "copies": copies, "ports": meta["ports"], "compose": has_compose, "warnings": warn, "meta": meta}
+    # inplace: die Run-Configs des Vorbilds liegen im Worktree; nur die gewählten (umgeschrieben, oben) bleiben
+    remove = sorted(r for r in (str(f.relative_to(tpl)) for f in config_files(tpl)) if r not in files) if inplace else []
+    return {"files": files, "copies": copies, "ports": meta["ports"], "compose": has_compose, "warnings": warn, "meta": meta, "remove": remove}
 
 
-def write(p, udir):
+def write(p, udir, inplace=False):
     udir = Path(udir)
-    if udir.exists() and not (udir / MARK).is_file():
+    if udir.exists() and not (udir / MARK).is_file() and not (inplace and (udir / ".git").is_file()):
         raise ValueError("%s gibt es schon und ist kein Universum von tinyops." % udir)
+    for rel in p.get("remove") or []:
+        f = udir / rel
+        if f.is_file() and "/.tinyops-wt/" in str(udir).replace("\\", "/") + "/":
+            f.unlink()
     for rel, text in p["files"].items():
         f = udir / rel
         f.parent.mkdir(parents=True, exist_ok=True)

@@ -71,6 +71,17 @@ class TestArea:
         for r in have.values():                  # eigene Punkte und solche, deren Quelle sich geändert hat (z. B. neuer Bericht)
             items.append({"id": r["id"], "text": r["text"], "source": r["source"], "hint": "" if r["source"] == "du" else "nicht mehr in der Quelle",
                           "state": r["state"], "note": r["note"], "sha": r["sha"], "own": r["source"] == "du"})
+        # 2026.50.3: drei Haken je Kriterium. Was Entwickler und Tester gemeldet haben, steht neben deinem Haken;
+        # «clash» heisst: der Entwickler sagt erfüllt, der Tester hat es im laufenden System nicht bestätigt.
+        norm = lambda t: " ".join(str(t or "").split()).lower()
+        said = lambda r: {norm(c["text"]): c for c in (r or {}).get("criteria") or []}
+        dsaid, tsaid = said(dev), said(test)
+        for i in items:
+            if i["source"] != "Kriterium":
+                continue
+            d, t = dsaid.get(norm(i["text"])) or {}, tsaid.get(norm(i["text"])) or {}
+            i.update(dev=d.get("state", ""), dev_note=d.get("note", ""), test=t.get("state", "") if test else None, test_note=t.get("note", ""),
+                     clash=d.get("state") == "ok" and bool(test) and t.get("state") != "ok")
         card = (getattr(self, "_cards", None) or {}).get(key) or {}
         mrs = [x for x in card.get("items") or [] if x.get("iid")]
         n = {s: sum(1 for i in items if i["state"] == s) for s in STATES}

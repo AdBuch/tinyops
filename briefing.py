@@ -317,8 +317,12 @@ def test_brief(run):
         parts += ["", "**Schon belegt:**"] + ["- Exit %s: `%s`" % (c["exit"], c["cmd"]) for c in checks[:15]]
     rows = run.get("criteria") or []
     if rows:
-        parts += ["", "**Akzeptanzkriterien.** Teste jedes und melde es mit `tinyops-ak`:", ""]
+        parts += ["", "**Akzeptanzkriterien.** Prüf jedes selbst, auch die, die der Entwickler als erfüllt meldet, und melde es mit `tinyops-ak`:", ""]
         parts += ["AK%d: %s" % (i, r["text"]) for i, r in enumerate(rows, 1)]
+        # 2026.50.3: was der Entwickler gemeldet hat, als eigene Liste (die Zeilen «AKn:» bleiben die Kriterien selbst)
+        parts += ["", "**Was der Entwickler gemeldet hat** (prüf es nach, widersprich mit Grund, wo es nicht stimmt):", ""]
+        parts += ["- AK%d: %s%s" % (i, STATE_LABEL.get(r.get("state") or "", "nicht gemeldet"), " («%s»)" % r["note"][:200] if r.get("note") else "")
+                  for i, r in enumerate(rows, 1)]
     if run.get("gate_note"):
         parts += ["", "**Hinweis aus dem Review:** " + run["gate_note"]]
     return "\n".join(parts).strip() + "\n"

@@ -11,7 +11,7 @@
 {workspace_line}
 1. **Automatisch:** Führe die bestehenden Tests mit `tinyops-check` aus. Fehlt ein Test für ein Akzeptanzkriterium, schreib ihn – klein, im Stil des Projekts – und committe ihn einzeln.
 2. **Von Hand:** Beschreib für jedes Kriterium, wie ein Mensch es im laufenden System prüft: `tinyops-manual "Schritt" "Erwartet"`. Konkret: welche Seite, welche Eingabe, was zu sehen sein muss.
-3. Melde jedes Kriterium mit `tinyops-ak`.
+3. **Gegenprüfen:** Prüf jedes Kriterium im laufenden System, auch die, die der Entwickler als erfüllt meldet. Melde mit `tinyops-ak`: «erfüllt», wenn du es mit einem Beleg (`tinyops-check`) im laufenden System gesehen hast; «offen» mit dem Grund, wenn es nicht geht oder du es widerlegst. Ein begründetes «offen» gegen ein «erfüllt» des Entwicklers ist ausdrücklich erwünscht: genau dafür bist du da.
 
 Den Produktionscode änderst du nicht. Findest du einen Fehler, beschreib ihn im Bericht, statt ihn zu beheben.
 

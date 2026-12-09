@@ -25,7 +25,7 @@ log = tlog.get("app")
 
 class WorkspaceArea:
     # Aufrufe in andere Bereiche (tests/test_areas.py prüft, dass genau diese benutzt werden)
-    USES = {"area_tickets": ("board_action",), "area_ide": ("_repo_of",)}
+    USES = {"area_tickets": ("board_action",), "area_ide": ("_repo_of",), "area_universe": ("_uni_remove", "_uni_get")}
 
     # -- Workspaces (0.25): lokale Repos, ungepushte Arbeit, Worktrees der Agenten
     def _ws_projects(self):
@@ -182,6 +182,8 @@ class WorkspaceArea:
                 runs[r["id"]] = r
         names = self.store.names()
         locs = self._wt_locations()
+        unis = {u["name"]: u for u in self.store.uni_all()}
+        open_cards = getattr(self, "_cards", None) or {}
 
         def one(loc):
             out = {"id": loc["id"], "name": loc["name"], "agents": loc["agents"], "repos": len(loc["repos"]), "error": "", "items": []}
@@ -204,6 +206,10 @@ class WorkspaceArea:
                 if run:
                     w["run_status"], w["ticket"] = run["status"], run["ticket"]
                     w["name"] = names.get(run["ticket"]) or run["title"] or ""
+                if kind == "universe":                 # 2026.50.2: gehört zu einem Universum; das räumt sich als Ganzes auf
+                    u = unis.get(wtclean.universe_name(w["path"]))
+                    w.update(can=False, why="über das Universum entfernen" if u else "Universum, das tinyops nicht (mehr) kennt", ticket=(u or {}).get("key") or "")
+                w["closed"] = wtclean.ticket_closed(w.get("ticket"), open_cards)
                 out["items"].append(w)
             out["items"].sort(key=lambda w: (not w["can"], -w["age_s"]))
             return out
@@ -242,6 +248,49 @@ class WorkspaceArea:
         self.audit("worktree.clean", loc_id, removed=len(removed), kept=len(kept))
         return {"removed": len(removed), "kept": kept,
                 "message": "%d entfernt%s." % (len(removed), ", %d bleiben" % len(kept) if kept else "")}
+
+    # -- 2026.50.2: Ticket abgeschlossen → Worktrees lokal und auf den Agenten-Rechnern und seine Universen aufräumen.
+    # Die Regel steht in wtclean.closed_plan; hier nur Einlesen (lesend, je Ort ein Aufruf) und auf deinen Klick Entfernen.
+    def closed_worktrees(self):
+        if self.demo:
+            return {"universes": [], "items": [], "kept": [], "demo": True}
+        scan = self.worktrees()
+        plan = wtclean.closed_plan(scan["locations"], self.store.uni_all(), getattr(self, "_cards", None) or {})
+        return dict(plan, errors=[{"where": x["name"], "error": x["error"]} for x in scan["locations"] if x.get("error")])
+
+    def closed_clean(self, b):
+        """Entfernt, was closed_worktrees gezeigt hat: zuerst die Universen (Umsysteme stoppen, Aggregator-Worktree, eigene saubere
+        Worktrees), dann je Ort die sauberen Worktrees. Geprüft wird am Ort noch einmal; Geändertes bleibt mit Grund."""
+        if self.demo:
+            return {"removed": 0, "universes": 0, "kept": [], "message": "Demo: nichts entfernt."}
+        plan = self.closed_worktrees()
+        only = set(str(k) for k in (b.get("keys") or []))
+        pick = lambda key: not only or key in only               # noqa: E731
+        kept, gone_u = [], 0
+        for u in plan["universes"]:
+            if not pick(u["key"]):
+                continue
+            try:
+                r = self._uni_remove(self._uni_get(u["name"]), False)
+                gone_u += 1
+                kept += [{"path": p, "why": "geändert"} for p in r.get("kept") or []]
+            except UserError as e:
+                kept.append({"path": u["path"], "why": str(e)[:200]})
+        removed = 0
+        by_loc = {}
+        for it in plan["items"]:
+            if pick(it["ticket"]):
+                by_loc.setdefault(it["loc"], []).append(it["path"])
+        for loc, paths in by_loc.items():
+            try:
+                r = self.worktrees_clean({"loc": loc, "paths": paths})
+                removed += r["removed"]
+                kept += r["kept"]
+            except UserError as e:
+                kept += [{"path": p, "why": str(e)[:200]} for p in paths]
+        self.audit("worktree.closed", ",".join(sorted(only)) or "alle", removed=removed, universes=gone_u, kept=len(kept))
+        return {"removed": removed, "universes": gone_u, "kept": kept + [{"path": x["path"], "why": x["why"]} for x in plan["kept"] if pick(x["ticket"])],
+                "message": "%d Worktrees und %d Universen entfernt%s." % (removed, gone_u, ", %d bleiben" % len(kept) if kept else "")}
 
     def _ws_repo_for(self, host, pid):
         """Ohne eingetragenen Pfad: den Checkout aus Workspaces nehmen, dessen Remote zum Projekt passt (0.34, «automatisch verbunden»).

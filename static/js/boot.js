@@ -3,10 +3,12 @@ mistralPush(); addEventListener('hashchange', mistralPush);
 if (location.hash === '#settings') setTimeout(() => setView('settings'), 0);
 if (location.hash === '#board') setTimeout(() => setView('board'), 0);
 if (location.hash === '#ws') setTimeout(() => setView('ws'), 0);
+if (location.hash === '#weiche') setTimeout(() => setView('weiche'), 0);
 if (location.hash === '#overview' || location.hash === '#lists') setTimeout(() => setView('overview'), 0);
 if (!location.hash || location.hash === '#focus') setTimeout(() => setView('focus'), 0);
 $('fRailUsage').appendChild($('usageBox'));
 load();
+if (typeof uniLoad === 'function') setTimeout(() => uniLoad(), 1500);    // 2026.50.2: «In IntelliJ öffnen» kennt die Universen
 setInterval(() => { if (!(state && state.sync && state.sync.running)) load(); }, 300000);   // der Server gleicht ohnehin nur alle cache_seconds ab
 setInterval(() => {   // laufende Agenten: Stand nachfragen, aber keine offene Auswahl wegrendern. Seit 0.48 nur ohne Live-Verbindung.
   const ae = document.activeElement;

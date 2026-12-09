@@ -125,7 +125,7 @@ class Service(unittest.TestCase):
 
     def test_routes_keep_paired_devices_out(self):
         src = (ROOT / "routes.py").read_text(encoding="utf-8")
-        self.assertIn('path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/prompts/template")', src)
+        self.assertIn('path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/worktrees/closed", "/api/prompts/template")', src)
 
 
 if __name__ == "__main__":
