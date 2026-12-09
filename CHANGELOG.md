@@ -5,49 +5,46 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
-## [2026.50.3]
-
-Weiche, zweiter Schritt, auf deine Rückmeldung vom 09.12. («erst alles parat machen, dann kontrolliert durchlaufen», Agenten-Einstellungen erweiterbar, Branch- und Worktree-Handling, schöne Chatfenster, Kriterien mit mehr Mut zum Abhaken). Baut auf 2026.50.2 auf.
-
-### Neu
-- **Kriterien mit drei Haken** in der Weiche: je Kriterium, was der **Entwickler** gemeldet hat (ein Test zeigt es grün), was der **Tester** im laufenden System bestätigt oder widerlegt hat, und dein Haken (✓ abnehmen, ✗ mit einem Satz). Sagt der Entwickler «erfüllt» und der Tester nicht, ist die Zeile orange; «Widerspruch zurück an …» schickt die Punkte mit den Gründen des Testers in die Sitzung des Entwicklers. Dein Haken ist derselbe wie in der Prüfliste im Detail-Panel.
-- **Gespräch:** alle Läufe der Aufgabe in einem Verlauf, je Sprecher mit Rolle und Lauf. Eine offene Rückfrage steht oben mit ihren Antworten zum Anklicken. Unten «an …»: eine Frage oder ein Auftrag geht in die Sitzung dieses Agenten.
-- **Ersatz-Agenten:** Entwickler, Reviewer und Tester haben bis zu zwei Ersatz. «Starten» nimmt den ersten, der frei ist und Tokens hat, und sagt, wenn ein Ersatz einspringt.
-- **Branches und Worktrees** unter Schritt 1: jeder Agent-Branch der Aufgabe mit Agent, Phase, Ort und ob er übernommen ist; «Lauf …» öffnet ihn mit «Übernehmen in …». «Branch in weiterem Repo» geht jederzeit.
-
-### Geändert
-- **Mehr Mut beim Abhaken** (Vorlagen): Mit einem grünen Test über `tinyops-check`, der das Kriterium zeigt, meldet der Entwickler jetzt «erfüllt»; ohne Test «offen» mit dem fehlenden Test, «unklar» nur mit einer Frage. Bisher stand dort «offen ist besser als erfüllt ohne Beleg», und die Agenten hakten kaum ab. Warum es jetzt geht: der Tester prüft gegen.
-- **Der Tester prüft gegen:** Sein Auftrag nennt, was der Entwickler je Kriterium gemeldet hat, und bittet ausdrücklich darum, mit Grund zu widersprechen.
-- «Starten» für Review und Test nimmt den letzten **fertigen** Entwickeln-Lauf als Stand; ohne ihn sagt die Weiche, was fehlt.
-
-### Grenzen
-- Ein Ersatz springt beim Starten ein, nicht mitten im Lauf. Scheitert ein Lauf, startest du neu, und die Weiche nimmt dann den Ersatz.
-- Neue Repos und Branches kommen über «Branch anlegen»; einen bestehenden fremden Branch an die Aufgabe hängen geht weiter im Board oder in den Details.
-- Das Universum zieht bei einer neuen Runde noch nicht von selbst nach.
-
-### Intern
-- `area_test.test_list`: je Kriterium `dev`, `dev_note`, `test`, `test_note`, `clash`. `briefing.test_brief`: Meldungen des Entwicklers als eigene Liste, damit die Zeilen «AKn:» die Kriterien selbst bleiben. Rollen: bis zu 3 je Rolle.
-
 ## [2026.50.2]
 
-Dringend, auf deinen Wunsch vom 08.12. («erste Integration, darf über einen Umschalter oder ein eigenes Tab sein»): das Design «Die Weiche» als **eigener Tab zum Ausprobieren**. Fokus bleibt, wie er ist. Dazu, was dir wichtig ist: Agenten per Ziehen, der Token-Stand je Agent und zuerst die Testumgebung, dann die Entwicklung.
+Dringend, auf deine Wünsche vom 08. und 09.12.: das Design «Die Weiche» als **eigener Tab** (Fokus bleibt, wie er ist), erst alles parat machen und dann kontrolliert durchlaufen; dazu die **Universen neu**, weil das Anlegen nicht so war, wie es sein sollte («das Universum liess sich nicht öffnen, was eigentlich das Hauptziel ist»), reine Review-Jobs und das Aufräumen, wenn ein Ticket abgeschlossen ist.
 
 ### Neu
 - **Tab «Weiche»** neben Fokus (ein Experiment):
   - **Links die Aufgaben in fester Reihenfolge:** einmal gesehen, behält eine Aufgabe ihren Platz; neue kommen unten dazu. Je Aufgabe ein Streifen mit den Stationen. Orange («du») heisst: du bist dran; Blau: ein Agent arbeitet; sonst bleibt es still. Ideen und Geplantes eingeklappt darunter. Oben ein Feld für einen Ticket-Key oder eine Idee.
   - **In der Mitte genau eine Entscheidung:** der nächste Schritt mit seinem Knopf, oder ausdrücklich «Nichts für dich», wenn CI, andere oder ein Agent dran sind.
-  - **Darunter die Aufstellung, in dieser Reihenfolge:** 1. Ticket und Branch («Branch anlegen», wenn er fehlt), 2. Testumgebung («Universum anlegen», danach steht dort das Universum mit IntelliJ und Umsystemen), 3. Rollen: **Planer (1 bis 3), Entwickler, Reviewer, Tester**. Jede Rolle sagt in einem Satz, was sie tut. «Starten» an einer Rolle öffnet den gewohnten Auftragsdialog mit dieser Phase.
-  - **Unten alle Agenten** mit Stand (frei oder «arbeitet: Aufgabe») und **Token-Stand** als Balken: der freie Anteil im knappsten Fenster des Abos, lokal «ohne Kontingent». **Ziehen** auf eine Rolle besetzt sie; ohne Maus: Agent anklicken, dann die Rolle (auch mit Enter).
-- **Rollen je Aufgabe** werden in tinyops gespeichert (`/api/crew`), gelten also auch nach dem Neuladen und vom Handy aus. Im Verlauf: «Rollen besetzt».
+  - **Darunter die Aufstellung, in dieser Reihenfolge:** 1. Ticket und Branches, mit allen Branches und Worktrees der Agenten (Ort, Phase, übernommen?) und «Branch in weiterem Repo»; 2. Testumgebung (Universum); 3. Rollen: **Planer (1 bis 3), Entwickler, Reviewer, Tester**, je Rolle bis zu zwei **Ersatz-Agenten**. «Starten» nimmt den ersten, der frei ist und Tokens hat, und sagt, wenn ein Ersatz einspringt; Review und Test nehmen den letzten fertigen Entwickeln-Lauf.
+  - **Unten alle Agenten** mit Stand und **Token-Stand** (freier Anteil im knappsten Fenster, lokal «ohne Kontingent»). **Ziehen** auf eine Rolle besetzt sie; ohne Maus: Agent anklicken, dann die Rolle.
+  - **Kriterien mit drei Haken:** was der Entwickler gemeldet hat (ein Test zeigt es grün), was der Tester im laufenden System bestätigt oder widerlegt hat, und dein Haken (✓ abnehmen, ✗ mit einem Satz; derselbe wie in der Prüfliste). Widerspricht der Tester, ist die Zeile orange; «Widerspruch zurück an …» schickt seine Gründe in die Sitzung des Entwicklers.
+  - **Gespräch:** alle Läufe der Aufgabe in einem Verlauf, je Sprecher mit Rolle. Eine offene Rückfrage steht oben zum Beantworten; «an …» schickt eine Frage oder einen Auftrag in die Sitzung eines Agenten.
+  - **Reine Review-Jobs** (MR eines Kollegen, Co-Review deines MR ohne Agenten-Lauf): der MR, optional ein Universum aus genau diesem Stand, der Reviewer mit Ersatz und einem Ziel; die Befunde legst du wie bisher als deine Entwürfe in GitLab an.
+  - **Ticket abgeschlossen → aufräumen:** Steht eine Aufgabe auf «Fertig» (oder kennt tinyops das Ticket nicht mehr als offen), zeigt die Weiche, was davon übrig ist: Universen und die Worktrees der Agenten hier und auf den Agenten-Rechnern. Ein Klick räumt auf: Universen mit ihren Umsystemen, saubere Worktrees; Geändertes bleibt mit Grund, Branches bleiben. Unten links «Abgeschlossenes aufräumen» für alle Tickets.
+- **Rollen je Aufgabe** werden in tinyops gespeichert (`/api/crew`), gelten also nach dem Neuladen und vom Handy aus. Im Verlauf: «Rollen besetzt».
+- **Universum bearbeiten:** «Bearbeiten» an jedem Universum öffnet den Dialog mit deiner Auswahl von damals; weitere Repos dazunehmen, Branches oder Run-Configs ändern, «Universum aktualisieren». Gleicher Ordner, gleicher Port-Block.
+
+### Geändert
+- **Universum = Worktree deines Aggregators.** Ist dein Aggregator (das Universe-Projekt) ein eigenes Git-Repo, legt tinyops `.tinyops-wt/u-<name>` als Worktree davon an, mit allem, was darin liegt, und biegt nur um, was nötig ist: Module und Run-Configs zeigen auf die Worktrees der gewählten Repos, nicht gewählte Run-Configs fallen weg. `git status` bleibt sauber (die umgebogenen Dateien sind mit skip-worktree markiert, nur in diesem Worktree); dein Aggregator bleibt unberührt. Ohne eigenes Git-Repo kopiert tinyops wie bisher.
+- **Standard: kein Repo laden.** Im Dialog stehen alle Repos des Aggregators zum Hinzufügen bereit; was zum Ticket passt, ist hervorgehoben («alle mit passendem Branch»), aber nicht gewählt. Was du nicht lädst, fällt aus dem Projekt; Maven nimmt das Release. Vorlagen merken sich, welche Repos sie laden; ältere Vorlagen laden wie bisher alles ausser «als Release».
+- **«In IntelliJ öffnen» öffnet das Universum der Aufgabe**, wenn es eines gibt (Fokus, Werkzeuge rechts); sonst wie bisher den Commit des MR.
+- **Mehr Mut beim Abhaken** (Vorlagen): Mit einem grünen Test über `tinyops-check` meldet der Entwickler «erfüllt»; ohne Test «offen» mit dem fehlenden Test. Der Tester bekommt die Meldungen des Entwicklers und soll mit Grund widersprechen.
+
+### Behoben
+- **Universum anlegen ist jetzt ganz oder gar nicht:** Schlug etwas fehl (z. B. nach «gibt es schon» und einem zweiten Versuch), blieben Worktrees oder ein halber Ordner liegen, und das Universum liess sich nicht öffnen. Jetzt nimmt tinyops zurück, was der Versuch angelegt hat.
+- «Als Vorlage merken» speichert erst, wenn das Universum steht, und ersetzt eine Vorlage mit gleichem Namen, statt eine zweite anzulegen.
+- Die Auswahl je Repo ging nach «Branches abholen» oder dem Ändern des Tickets verloren; jetzt bleibt sie.
+- Profile und Compose-Dienste eines Universums wurden nicht gespeichert; jetzt schon (Voraussetzung für «Bearbeiten»).
 
 ### Grenzen
-- Ein Experiment: Board, Listen und die Seitenleiste im Fokus bleiben unverändert, bis du entschieden hast, was davon wegfällt (Funktionskarte im Design-Entwurf).
-- Rollen besetzen startet nichts. Mehrere Planer stehen in der Besetzung; gestartet wird vorerst der erste. Die Planungsrunde mit mehreren Agenten kommt mit «Planen im Gespräch».
-- Kubernetes als Testumgebung kommt mit Universen II; bis dahin bietet die Aufstellung das Universum an.
+- Die Weiche ist ein Experiment: Board, Listen und die Seitenleiste im Fokus bleiben, bis du entscheidest, was wegfällt.
+- Ein Ersatz springt beim Starten ein, nicht mitten im Lauf. Mehrere Planer werden gespeichert; gestartet wird vorerst der erste.
+- Beim Bearbeiten können sich Ports verschieben, wenn Run-Configs dazukommen. Ein Universum zieht bei einer neuen Runde nicht von selbst nach.
+- Liegt der Aggregator in einem Unterordner eines grösseren Repos, kopiert tinyops wie bisher.
+- Kubernetes als Testumgebung kommt mit Universen II.
 
 ### Intern
-- Neue Dateien `static/js/weiche.js` und `static/css/weiche.css`, eingetragen in `ui.PARTS` und `ui.CSS_PARTS`. Die Weiche benutzt dieselben Knöpfe und Wege wie Fokus (`data-fgo`, `data-uni`, `data-nbr`, `openAgentDlg`); neu ist nur die Besetzung.
-- `area_agents`: `crew_view`, `crew_set` (Speicher `kv` unter `crew`, höchstens 300 Aufgaben). Routen `GET` und `POST /api/crew`. Tests: `tests/test_weiche.py`.
+- Neu: `crew.py` (Regeln der Besetzung, Speicher und Protokoll hineingereicht; nach AGENTS.md), `static/js/weiche.js`, `static/css/weiche.css`, Routen `GET`/`POST /api/crew`, `POST /api/universes/update`, `GET`/`POST /api/worktrees/closed` (POST nur am Rechner).
+- `universe.py`: `default_picks`, `plan(…, inplace)`; `wtclean.py`: `ticket_closed`, `closed_plan`, Universen-Worktrees erkannt; `area_test.test_list` liefert je Kriterium die Meldungen von Entwickler und Tester; `briefing.test_brief` nennt sie als eigene Liste.
+- Tests: `test_weiche`, `test_universe_wt` (echtes git), `test_closed`; Anpassungen in `test_v49` und `test_ui` an den neuen Standard.
 
 ## [2026.50.1]
 

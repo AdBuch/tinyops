@@ -100,7 +100,7 @@ function udDraw() {
   const has = (a, x) => (a || []).includes(x);
   const tpls = [...new Set((P.templates || []).concat(UD.template ? [UD.template] : []))];
   $('uniDlgBody').innerHTML = `<h2 style="margin-top:0">${ic('planet')} ${P.edit ? 'Universum «' + esc(P.edit.name) + '» bearbeiten' : 'Universum'}${P.key ? ' für ' + esc(P.key) : ''}</h2>
-    <div class="small quiet">Ein eigener Ordner neben deinen Repos: dein Aggregator mit den gewählten Ständen als Worktree, nur die gewählten Run-Configs (eigene Ports, Profil <code>tinyops</code>) und die Umsysteme aus Docker Compose. Deine Checkouts bleiben, wie sie sind.</div>
+    <div class="small quiet">Ein Worktree deines Aggregators neben deinen Repos${P.git === false ? ' (hier als Kopie: der Aggregator ist kein eigenes Git-Repo)' : ''}: nur die Repos, die du lädst, je als Worktree auf ihrem Branch, nur die gewählten Run-Configs (eigene Ports, Profil <code>tinyops</code>) und die Umsysteme aus Docker Compose. Deine Checkouts bleiben, wie sie sind.</div>
     <div class="udgrid">
       ${UD.ask ? `<label>Ticket <input id="udKey" value="${esc(UD.key)}" placeholder="z. B. DLP-124" spellcheck="false"></label>` : ''}
       <label>Name <input id="uniName" value="${esc(UD.name || uniSlug(P.key) || 'test')}" spellcheck="false" ${P.edit ? 'disabled' : ''}></label>

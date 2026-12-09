@@ -109,7 +109,7 @@ function renderWeiche() {
     <div class="wlist">${main.map(e => wRow(e, cur && e.id === cur.id)).join('') || '<div class="quiet small">Keine Aufgaben.</div>'}</div>
     ${ideas.length ? `<details class="wideas"><summary>Ideen und Geplantes <small>${ideas.length}</small></summary>${ideas.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}
     <details class="wideas" id="wClosed" ${WCL.open ? 'open' : ''}><summary>Abgeschlossenes aufräumen${WCL.d ? ` <small>${WCL.d.items.length + WCL.d.universes.length}</small>` : ''}</summary>${wClosedHtml(null)}</details>`;
-  const keep = ['wMsg', 'wAnsIn', 'wTo'].filter(id => $(id)).map(id => ({ id, v: $(id).value, f: document.activeElement === $(id) }));     // Eingaben überstehen das Neuzeichnen
+  const keep = ['wMsg', 'wAnsIn', 'wTo', 'wGoal'].filter(id => $(id)).map(id => ({ id, v: $(id).value, f: document.activeElement === $(id) }));     // Eingaben überstehen das Neuzeichnen
   $('wMain').innerHTML = cur ? `<div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${trackHtml(cur.d, true)}${wDecision(cur)}${wDone(cur)}${cur.t === 'review' ? wReview(cur) : wSetup(cur)}${wCriteria(cur)}${wChat(cur)}`
     : '<div class="wdec calm"><h2>Noch keine Aufgabe.</h2><p>Links oben einen Ticket-Key eintragen.</p></div>';
   $('wDock').innerHTML = wDock();
@@ -285,7 +285,7 @@ function wReview(e) {
   if (!m) return `<section class="wsetup"><h3>Review</h3><div class="small quiet">Für diese Quelle gibt es noch kein Review mit Agent (nur GitLab-MRs).</div></section>`;
   const crew = wCrew(e), who = crew.review || [], names = Object.fromEntries(AG().agents.map(a => [a.id, a.name]));
   const runs = AG().runs.filter(r => r.mr && r.mr.iid === m.iid && r.mr.project_id === m.project_id).sort((a, b) => b.id - a.id);
-  const u = UNI && (UNI.items || []).find(x => x.source === 'mr' && (x.repos || {}) && Object.values(x.repos).some(l => String(l).startsWith('MR !' + m.iid + ' ')));
+  const u = UNI && (UNI.items || []).find(x => x.source === 'mr' && Object.values(x.repos || {}).some(l => String(l).startsWith('MR !' + m.iid + ' ')));
   const src = { kind: 'mr', host: m.host || 'gitlab', project_id: m.project_id, iid: m.iid, key: '' };
   const chips = who.map((aid, i) => `<span class="wwho${i ? ' alt' : ''}">${i ? '<i>Ersatz</i>' : ''}${esc(names[aid] || aid)}<button type="button" class="quiet-btn" data-wrm="${esc('review:' + aid)}" aria-label="entfernen">${ic('x')}</button></span>`).join('');
   return `<section class="wsetup" aria-label="Review"><h3>Review <small>nur lesen, Befunde werden deine Entwürfe in GitLab</small></h3>
