@@ -100,3 +100,9 @@
   .wcomp { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
   .wcomp select { max-width: 220px; }
   @media (max-width: 960px) { .wch, .wcr { grid-template-columns: minmax(0, 1fr) 44px 44px 80px; } .wmsgs li { max-width: 100%; } }
+  .wslots.one { grid-template-columns: minmax(0, 420px); }
+  .wslot label { display: grid; gap: 3px; } .wslot label input { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); }
+  .wcl ul { list-style: none; margin: 4px 0 8px; padding: 0 4px; display: flex; flex-direction: column; gap: 4px; }
+  .wcl li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .wcl .ic { width: 14px; height: 14px; }
+  #wClosed .wcl { padding: 4px 10px 8px; }

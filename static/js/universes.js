@@ -6,7 +6,16 @@ async function uniLoad(full) {
   try { UNI = await api('GET', '/api/universes' + (full ? '?full=1' : '')); UNI_T = Date.now(); } catch (e) { return; }
   if ($('uniBox')) $('uniBox').innerHTML = uniHtml();
   if (typeof renderRail === 'function' && $('fRailCards')) renderRail();
+  if (view === 'focus' && typeof renderFocus === 'function' && state && state.flow) renderFocus();     // 2026.50.2: Knöpfe «In IntelliJ öffnen»
   if ((UNI.items || []).some(u => u.job === 'startet' || u.job === 'stoppt')) setTimeout(() => uniLoad(), 2500);
+}
+// 2026.50.2: «In IntelliJ öffnen» einer Aufgabe öffnet ihr Universum, wenn es eines gibt (Rückmeldung vom 09.12.: «genau das, was der
+// IntelliJ-Knopf machen sollte»); sonst wie bisher den Commit des MR.
+function uniOf(key) { return key && UNI ? (UNI.items || []).find(u => u.key === key && u.exists !== false) || null : null; }
+function uniIdeBtns(u, cls, tool) {
+  const lab = (t, sm) => tool ? `<span>${t}</span><small>${esc(sm)}</small>` : `<span>${t}</span>`;
+  return `<button type="button" class="${cls || ''}" data-uopen="${esc(u.name)}" title="Universum ${esc(u.name)} in IntelliJ: alle geladenen Repos, nur seine Run-Configs, eigene Ports">${ic('ide')}${lab('In IntelliJ öffnen', 'Universum ' + u.name)}</button>`
+    + `<button type="button" class="${cls || ''}" data-uedit="${esc(u.name)}" title="Repos dazunehmen, Branches oder Run-Configs ändern">${ic('planet')}${lab('Universum bearbeiten', u.name)}</button>`;
 }
 const uniSlug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
 function uniState(u) {
@@ -165,15 +174,16 @@ async function udCreate(btn) {
   P.repos.forEach(r => { repos[r.name] = r.pick; });
   await busy(btn, 'Lege an …', async () => {
     try {
-      if (save) {
-        const vs = (P.variants || []).filter(v => v.name !== save).concat([{ name: save, template: P.template.path, configs: S.configs, profiles: S.profiles, compose: S.compose,
-          drop: P.repos.filter(r => r.pick.kind === 'release').map(r => r.name), load: P.repos.filter(r => r.pick.kind !== 'release').map(r => r.name) }]);
-        const sv = await post('/api/universes/variants', { variants: vs });
-        UD.variant = (sv.variants.find(v => v.name === save) || {}).id || '';
-        LS.set('uniVar', UD.variant);
-      }
       const r = await post(P.edit ? '/api/universes/update' : '/api/universes/create', { name: P.edit ? P.edit.name : UD.name, key: UD.key || P.key || '', template: P.template.path, variant: UD.variant || '',
         configs: S.configs, profiles: S.profiles, compose: S.compose, repos, source: UD.src, open });
+      if (save) {                                     // 2026.50.2: erst wenn das Universum steht (vorher blieb sie auch bei einem Fehler)
+        try {
+          const vs = (P.variants || []).filter(v => v.name !== save).concat([{ name: save, template: P.template.path, configs: S.configs, profiles: S.profiles, compose: S.compose,
+            drop: P.repos.filter(r => r.pick.kind === 'release').map(r => r.name), load: P.repos.filter(r => r.pick.kind !== 'release').map(r => r.name) }]);
+          const sv = await post('/api/universes/variants', { variants: vs });
+          LS.set('uniVar', (sv.variants.find(v => v.name === save) || {}).id || '');
+        } catch (e) { setTimeout(() => toast('Universum steht, Vorlage nicht gespeichert: ' + e.message), 1500); }
+      }
       $('uniDlg').close();
       toast(r.launched ? `IntelliJ öffnet ${r.name}` : (r.hint || (P.edit ? `Universum ${r.name} aktualisiert` : `Universum ${r.name} bereit`)));
       if (!r.launched && open && !state.demo) copyText(r.path, 'Pfad des Universums');
@@ -237,7 +247,7 @@ document.addEventListener('change', ev => {
   }
 });
 document.addEventListener('click', async ev => {
-  const t = ev.target.closest && ev.target.closest('[data-uni],[data-uact],#uniVarBtn,#uniNewBtn,#uniGo,#udFetch,[data-uvsel],[data-uvnew],[data-uvdel],#uvSave,[data-udadd],[data-udrm]');
+  const t = ev.target.closest && ev.target.closest('[data-uni],[data-uopen],[data-uedit],[data-uact],#uniVarBtn,#uniNewBtn,#uniGo,#udFetch,[data-uvsel],[data-uvnew],[data-uvdel],#uvSave,[data-udadd],[data-udrm]');
   if (!t) return;
   if (t.dataset.udadd || t.dataset.udrm) {              // 2026.50.2: Repos laden und wieder herausnehmen
     udRead();
@@ -249,6 +259,14 @@ document.addEventListener('click', async ev => {
     return udDraw();
   }
   if (t.dataset.uni) { ev.preventDefault(); return openUniDlg(JSON.parse(t.dataset.uni)); }
+  if (t.dataset.uedit) { ev.preventDefault(); return openUniDlg({ edit: t.dataset.uedit }); }
+  if (t.dataset.uopen) {
+    ev.preventDefault();
+    return busy(t, 'öffne …', async () => {
+      try { const r = await post('/api/universes/open', { name: t.dataset.uopen }); toast(r.launched ? 'IntelliJ öffnet ' + t.dataset.uopen : (r.hint || 'Pfad kopiert')); if (!r.launched) copyText(r.path, 'Pfad'); }
+      catch (e) { toast(e.message); }
+    });
+  }
   if (t.id === 'uniVarBtn') return openUniVarDlg();
   if (t.id === 'uniNewBtn') return openUniDlg({});
   if (t.id === 'uniGo') return udCreate(t);

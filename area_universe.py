@@ -299,6 +299,20 @@ class UniverseArea:
         return self._uni_build(b, self._uni_get(b.get("name")))
 
     def _uni_build(self, b, old):
+        """Ganz oder gar nicht (2026.50.2, Rückmeldung vom 09.12.: nach «Name gibt es schon» und einem zweiten Versuch liess sich
+        das Universum nicht öffnen): schlägt etwas fehl, räumt tinyops weg, was dieser Versuch angelegt hat."""
+        undo = []
+        try:
+            return self._uni_build_steps(b, old, undo)
+        except Exception:
+            for fn in reversed(undo):
+                try:
+                    fn()
+                except Exception as e:                 # noqa: BLE001  Aufräumen darf den eigentlichen Fehler nicht verdecken
+                    log.warning("Universum: Zurücknehmen unvollständig: %s", e)
+            raise
+
+    def _uni_build_steps(self, b, old, undo):
         if self.demo:
             return {"name": universe.slug(b.get("name") or "demo"), "path": "/home/demo/work/.tinyops-wt/u-demo", "launched": False,
                     "hint": "Demo: nichts angelegt.", "ports": [], "warnings": []}
@@ -339,6 +353,7 @@ class UniverseArea:
                     swap[rn] = path
                 if new:
                     made.append([rp, path])
+                    undo.append(lambda rp=rp, path=path: self._git(rp, "worktree", "remove", "--force", path))
                 labels[rn] = pk.get("ref")
             elif k == "mr" and src.get("kind") == "mr":
                 r = self.ide_open({"host": src.get("host"), "project_id": src.get("project_id"), "iid": src.get("iid")}, launch=False)
@@ -376,6 +391,9 @@ class UniverseArea:
             rc, _, err = self._git(tpl, "worktree", "add", "--detach", str(udir), "HEAD", timeout=180)
             if rc:
                 raise UserError("Worktree des Aggregators nicht angelegt: %s" % scrub(err)[:300])
+            undo.append(lambda: self._git(tpl, "worktree", "remove", "--force", str(udir)))
+        elif not old:
+            undo.append(lambda: udir.exists() and (udir / universe.MARK).is_file() and universe.remove(udir))
         title = "%s · %s" % (key or name, v.get("name") or info["name"])
         render = self._uni_render if shutil.which("docker") else None
         inplace = mode == "worktree"

@@ -8,6 +8,7 @@ if (location.hash === '#overview' || location.hash === '#lists') setTimeout(() =
 if (!location.hash || location.hash === '#focus') setTimeout(() => setView('focus'), 0);
 $('fRailUsage').appendChild($('usageBox'));
 load();
+if (typeof uniLoad === 'function') setTimeout(() => uniLoad(), 1500);    // 2026.50.2: «In IntelliJ öffnen» kennt die Universen
 setInterval(() => { if (!(state && state.sync && state.sync.running)) load(); }, 300000);   // der Server gleicht ohnehin nur alle cache_seconds ab
 setInterval(() => {   // laufende Agenten: Stand nachfragen, aber keine offene Auswahl wegrendern. Seit 0.48 nur ohne Live-Verbindung.
   const ae = document.activeElement;

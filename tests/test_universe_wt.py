@@ -125,6 +125,23 @@ class Worktree(unittest.TestCase):
         self.assertNotIn(str(ud), _git(self.agg, "worktree", "list"))
         self.assertIn("feature/SHOP-7", _git(self.w / "shop-web", "branch", "--list", "feature/SHOP-7"))     # Branches bleiben
 
+    def test_failure_leaves_nothing_behind(self):
+        """Rückmeldung vom 09.12.: nach einem Fehler beim Anlegen liess sich ein zweiter Versuch nicht öffnen. Jetzt: ganz oder gar nicht."""
+        import universe as U
+        real = U.write
+        U.write = lambda *a, **k: (_ for _ in ()).throw(OSError("Platte voll"))
+        try:
+            with self.assertRaises(OSError):
+                self.create({"shop-web": {"kind": "branch", "ref": "feature/SHOP-7"}})
+        finally:
+            U.write = real
+        self.assertFalse((self.w / ".tinyops-wt" / "u-shop-7").exists())
+        self.assertFalse((self.w / ".tinyops-wt" / "shop-web-u-shop-7").exists())
+        self.assertEqual(self.app.store.uni_all(), [])
+        self.assertNotIn("u-shop-7", _git(self.agg, "worktree", "list"))
+        u = self.create({"shop-web": {"kind": "branch", "ref": "feature/SHOP-7"}})     # derselbe Name geht danach
+        self.assertTrue((Path(u["path"]) / ".git").is_file())
+
     def test_without_git_aggregator_copy_as_before(self):
         import shutil
         shutil.rmtree(self.agg / ".git")

@@ -107,9 +107,10 @@ function renderWeiche() {
   $('wHead').innerHTML = `<b class="${you ? 'you-t' : ''}">${you ? you + ' warten auf dich' : 'Nichts wartet auf dich'}</b><span class="quiet">${run ? run + (run === 1 ? ' Agent arbeitet' : ' Agenten arbeiten') : 'kein Agent arbeitet'}</span><span class="quiet small">Experiment · Fokus bleibt, wie er ist</span>`;
   $('wList').innerHTML = `<div class="wadd"><input id="wAddIn" type="text" maxlength="200" autocomplete="off" placeholder="Ticket-Key oder Idee …" aria-label="Neue Aufgabe oder Idee"><button type="button" id="wAddBtn">${ic('plus')}</button></div>
     <div class="wlist">${main.map(e => wRow(e, cur && e.id === cur.id)).join('') || '<div class="quiet small">Keine Aufgaben.</div>'}</div>
-    ${ideas.length ? `<details class="wideas"><summary>Ideen und Geplantes <small>${ideas.length}</small></summary>${ideas.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}`;
+    ${ideas.length ? `<details class="wideas"><summary>Ideen und Geplantes <small>${ideas.length}</small></summary>${ideas.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}
+    <details class="wideas" id="wClosed" ${WCL.open ? 'open' : ''}><summary>Abgeschlossenes aufräumen${WCL.d ? ` <small>${WCL.d.items.length + WCL.d.universes.length}</small>` : ''}</summary>${wClosedHtml(null)}</details>`;
   const keep = ['wMsg', 'wAnsIn', 'wTo'].filter(id => $(id)).map(id => ({ id, v: $(id).value, f: document.activeElement === $(id) }));     // Eingaben überstehen das Neuzeichnen
-  $('wMain').innerHTML = cur ? `<div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${trackHtml(cur.d, true)}${wDecision(cur)}${wSetup(cur)}${wCriteria(cur)}${wChat(cur)}`
+  $('wMain').innerHTML = cur ? `<div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${trackHtml(cur.d, true)}${wDecision(cur)}${wDone(cur)}${cur.t === 'review' ? wReview(cur) : wSetup(cur)}${wCriteria(cur)}${wChat(cur)}`
     : '<div class="wdec calm"><h2>Noch keine Aufgabe.</h2><p>Links oben einen Ticket-Key eintragen.</p></div>';
   $('wDock').innerHTML = wDock();
   keep.forEach(k => { const x = $(k.id); if (x) { x.value = k.v; if (k.f) x.focus(); } });
@@ -119,7 +120,8 @@ async function wCrewSave(task, roles) {
   renderWeiche();
 }
 function wAssign(role, aid) {
-  const e = WSEL && fEntry(WSEL); if (!e || e.t !== 'card') { toast('Rollen gibt es für Aufgaben mit Ticket oder Branch.'); return; }
+  const e = WSEL && fEntry(WSEL);
+  if (!e || !(e.t === 'card' || (e.t === 'review' && role === 'review'))) { toast(e && e.t === 'review' ? 'Bei einem Review gibt es nur den Reviewer.' : 'Rollen gibt es für Aufgaben mit Ticket oder Branch.'); return; }
   const r = W_ROLES.find(x => x[0] === role), cur = Object.assign({}, wCrew(e)), list = (cur[role] || []).filter(x => x !== aid);
   cur[role] = list.concat(aid).slice(0, r[2]);
   WPICK = null; wCrewSave(e.id, cur);
@@ -171,14 +173,17 @@ function wPickAgent(ids) {
   return ids.find(ok) || null;
 }
 function wGo(role) {
-  const e = fEntry(WSEL); if (!e || e.t !== 'card') return;
+  const e = fEntry(WSEL); if (!e) return;
+  if (e.t === 'review') return wReviewStart(e);
+  if (e.t !== 'card') return;
   const ids = wCrew(e)[role] || [], aid = wPickAgent(ids);
   if (!aid) { toast('Alle Agenten dieser Rolle sind beschäftigt oder ohne Tokens. Ersatz hinzufügen oder warten.'); return; }
   if (aid !== ids[0]) toast('Ersatz springt ein: ' + ((AG().agents.find(a => a.id === aid) || {}).name || aid));
   const o = { ticket: e.c.id, agent: aid, phase: role };
   if (role === 'review' || role === 'test') {
     const dev = wRuns(e).filter(r => r.phase === 'develop' && r.status === 'fertig').sort((a, b) => b.id - a.id)[0];
-    if (!dev) { toast(role === 'review' ? 'Review braucht zuerst einen fertigen Entwickeln-Lauf.' : 'Test braucht zuerst einen fertigen Entwickeln-Lauf.'); return; }
+    if (!dev && role === 'review' && typeof rvMr === 'function' && rvMr(e)) return wReviewStart(e);      // eigener MR ohne Agenten-Lauf: Co-Review
+    if (!dev) { toast(role === 'review' ? 'Review braucht zuerst einen fertigen Entwickeln-Lauf oder einen MR.' : 'Test braucht zuerst einen fertigen Entwickeln-Lauf.'); return; }
     o.parent = dev.id; o.pid = dev.project_id;
   }
   agentRow(e.c.id, e.c.key || '', e.c.title, e.c.url, e.c.items); openAgentDlg(o);
@@ -271,3 +276,69 @@ document.addEventListener('click', ev => {
   if (t.closest('#wSend')) wSend();
 });
 document.addEventListener('keydown', ev => { if (ev.target.id === 'wMsg' && ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); wSend(); } });
+
+// -- 2026.50.2: reine Review-Jobs (MR eines Kollegen, Co-Review deines MR ohne Agenten-Lauf). Aufstellung: der MR, optional eine
+// Testumgebung aus genau diesem Stand, der Reviewer (mit Ersatz). Gestartet wird über /api/review/start wie im Detail-Panel;
+// die Befunde bearbeitest du dort und legst sie als deine Entwürfe in GitLab an (E14).
+function wReview(e) {
+  const m = typeof rvMr === 'function' ? rvMr(e) : null;
+  if (!m) return `<section class="wsetup"><h3>Review</h3><div class="small quiet">Für diese Quelle gibt es noch kein Review mit Agent (nur GitLab-MRs).</div></section>`;
+  const crew = wCrew(e), who = crew.review || [], names = Object.fromEntries(AG().agents.map(a => [a.id, a.name]));
+  const runs = AG().runs.filter(r => r.mr && r.mr.iid === m.iid && r.mr.project_id === m.project_id).sort((a, b) => b.id - a.id);
+  const u = UNI && (UNI.items || []).find(x => x.source === 'mr' && (x.repos || {}) && Object.values(x.repos).some(l => String(l).startsWith('MR !' + m.iid + ' ')));
+  const src = { kind: 'mr', host: m.host || 'gitlab', project_id: m.project_id, iid: m.iid, key: '' };
+  const chips = who.map((aid, i) => `<span class="wwho${i ? ' alt' : ''}">${i ? '<i>Ersatz</i>' : ''}${esc(names[aid] || aid)}<button type="button" class="quiet-btn" data-wrm="${esc('review:' + aid)}" aria-label="entfernen">${ic('x')}</button></span>`).join('');
+  return `<section class="wsetup" aria-label="Review"><h3>Review <small>nur lesen, Befunde werden deine Entwürfe in GitLab</small></h3>
+    ${wStep(1, true, 'Der MR', `<code>!${esc(m.iid)}</code> ${esc(m.title || '')}${m.sha ? ` · Stand <code>${esc(m.sha.slice(0, 8))}</code>` : ''}${m.url ? ` · <a href="${esc(m.url)}" target="_blank" rel="noopener">in GitLab</a>` : ''}`)}
+    ${wStep(2, !!u, 'Testumgebung (wenn du es laufen sehen willst)', u ? uniCard(u, true) : `<button type="button" data-uni="${esc(JSON.stringify(src))}">${ic('planet')} Universum aus dem MR</button><span class="quiet">Nur der Stand des MR wird geladen, sonst nichts.</span>`)}
+    ${wStep(3, who.length > 0, 'Reviewer', 'Agent unten auf «Reviewer» ziehen; wer am MR mitgebaut hat, ist keine zweite Meinung.')}
+    <div class="wslots one"><div class="wslot${WPICK ? ' pick' : ''}" data-wrole="review" ${WPICK ? 'role="button" tabindex="0"' : ''}><div class="wsh"><b>Reviewer</b><small>${who.length > 1 ? '+ ' + (who.length - 1) + ' Ersatz' : ''}</small></div>
+      ${chips}${who.length < 3 ? `<div class="small quiet wdrop">${WPICK ? 'Klick: hier besetzen' : who.length ? 'Ersatz hierher ziehen' : 'Agent hierher ziehen'}</div>` : ''}
+      <label class="small quiet">Ziel (optional, geht wörtlich an den Reviewer)<input id="wGoal" maxlength="2000" placeholder="Worauf soll er achten?"></label>
+      ${who.length ? `<button type="button" class="wgo primary" data-wgo="review">${ic('play')} Review starten</button>` : ''}</div></div>
+    ${runs.length ? `<div class="small">Letzter Lauf ${runs[0].id}: ${esc(runs[0].status)}${(runs[0].findings || []).length ? ` · ${runs[0].findings.length} Befunde` : ''} · <button type="button" class="linkish" data-rvfx="${esc(e.id)}">Befunde ansehen und als Entwürfe anlegen</button></div>` : ''}
+  </section>`;
+}
+async function wReviewStart(e) {
+  const m = rvMr(e), aid = wPickAgent(wCrew(e).review || []);
+  if (!m) return;
+  if (!aid) { toast((wCrew(e).review || []).length ? 'Alle Reviewer sind beschäftigt oder ohne Tokens. Ersatz hinzufügen oder warten.' : 'Erst einen Reviewer besetzen.'); return; }
+  const goal = $('wGoal') ? $('wGoal').value.trim() : '';
+  try {
+    const r = await post('/api/review/start', { host: 'gitlab', project_id: m.project_id, iid: m.iid, agent: aid, ticket: e.t === 'card' ? (e.c.key || '') : '', goal });
+    toast(`${r.agent} prüft !${m.iid} (Lauf ${r.id}). Die Befunde erscheinen hier und im Detail-Panel.`); await load();
+  } catch (err) { toast(err.message); }
+}
+
+// -- 2026.50.2: Ticket abgeschlossen → Worktrees lokal und auf den Agenten-Rechnern und seine Universen weg. Eingelesen wird erst,
+// wenn du es aufklappst oder eine fertige Aufgabe ansiehst (je Agenten-Rechner ein SSH-Aufruf); entfernt nur auf deinen Klick, nur Sauberes.
+const WCL = { d: null, t: 0, busy: false, open: false, err: '' };
+function wClosedLoad(force) {
+  if (WCL.busy || (!force && WCL.d && Date.now() - WCL.t < 60000)) return;
+  WCL.busy = true;
+  api('GET', '/api/worktrees/closed').then(d => { WCL.d = d; WCL.err = ''; }).catch(e => { WCL.err = e.message; })
+    .finally(() => { WCL.busy = false; WCL.t = Date.now(); if (view === 'weiche') renderWeiche(); });
+}
+function wClosedHtml(key) {
+  if (!WCL.d) { if (key || WCL.open) wClosedLoad(); return `<div class="small quiet wcl">${WCL.err ? esc(WCL.err) : 'Lese Worktrees hier und auf den Agenten-Rechnern …'}</div>`; }
+  const d = WCL.d, U = d.universes.filter(u => !key || u.key === key), I = d.items.filter(i => !key || i.ticket === key), K = d.kept.filter(i => !key || i.ticket === key);
+  if (!U.length && !I.length && !K.length) return `<div class="small quiet wcl">${key ? 'Nichts mehr übrig: keine Worktrees und kein Universum zu diesem Ticket.' : 'Von abgeschlossenen Tickets liegt nichts mehr herum.'}</div>`;
+  return `<div class="wcl small"><ul>${U.map(u => `<li>${ic('planet')} Universum <b>${esc(u.name)}</b>${key ? '' : ' · ' + esc(u.key)} <span class="quiet">mit Umsystemen und eigenen Worktrees</span></li>`).join('')}
+    ${I.map(i => `<li>${ic('branch')} <code>${esc(i.branch || i.path)}</code> <span class="quiet">${esc(i.where)}${key ? '' : ' · ' + esc(i.ticket)}</span></li>`).join('')}
+    ${K.map(i => `<li class="quiet">${ic('x')} <code>${esc(i.branch || i.path)}</code> bleibt: ${esc(i.why)}</li>`).join('')}</ul>
+    ${U.length || I.length ? `<button type="button" class="primary" data-wclean="${esc(key || '')}">${ic('check')} ${U.length + I.length} aufräumen</button>` : ''}
+    ${(d.errors || []).map(x => `<div class="warn-t">${esc(x.where)}: ${esc(x.error)}</div>`).join('')}</div>`;
+}
+function wDone(e) {
+  if (e.d.next.kind !== 'done' || e.t !== 'card') return '';
+  return `<section class="wsetup"><h3>Aufräumen <small>das Ticket ist abgeschlossen</small></h3>${wClosedHtml(e.id)}</section>`;
+}
+document.addEventListener('toggle', ev => { if (ev.target.id === 'wClosed') { WCL.open = ev.target.open; if (WCL.open) wClosedLoad(true); } }, true);
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest && ev.target.closest('#viewWeiche [data-wclean]'); if (!b) return;
+  const key = b.dataset.wclean;
+  if (!confirm(key ? `Alles zu ${key} aufräumen?\n\nUniversen stoppen (mit ihren Daten), saubere Worktrees hier und auf den Agenten-Rechnern entfernen. Geänderte bleiben, Branches bleiben.` : 'Alles von abgeschlossenen Tickets aufräumen?\n\nGeänderte Worktrees bleiben, Branches bleiben.')) return;
+  b.disabled = true;
+  try { const r = await post('/api/worktrees/closed', key ? { keys: [key] } : {}); toast(r.message); WCL.d = null; wClosedLoad(true); uniLoad(); }
+  catch (err) { toast(err.message); b.disabled = false; }
+});

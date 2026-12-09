@@ -191,6 +191,8 @@ EXACT = {
     ("POST", "/api/prompts/template"): lambda app, cfg, r: app.prompt_templates(r.body()),     # 0.47: eigene Fassung speichern/zurücksetzen
     ("GET", "/api/worktrees"): lambda app, cfg, r: app.worktrees(),                          # 0.46: Worktrees je Ort (lesend)
     ("POST", "/api/worktrees/clean"): lambda app, cfg, r: app.worktrees_clean(r.body()),     # 0.46: saubere entfernen, nur am Rechner
+    ("GET", "/api/worktrees/closed"): lambda app, cfg, r: app.closed_worktrees(),             # 2026.50.2: was von abgeschlossenen Tickets übrig ist
+    ("POST", "/api/worktrees/closed"): lambda app, cfg, r: app.closed_clean(r.body()),        # aufräumen, nur am Rechner
     ("GET", "/api/universes"): lambda app, cfg, r: app.universes(r.q("full") == "1"),                          # 0.49: Universen zum Testen
     ("GET", "/api/universes/template"): lambda app, cfg, r: app.universe_template(r.q("path")),
     ("GET", "/api/universes/prepare"): lambda app, cfg, r: app.universe_prepare(r.q),        # 0.49.1: Dialog mit Branches je Repo
@@ -299,7 +301,7 @@ def allowed_hosts(cfg_hosts, phone_host, sock_ip):
 
 def machine_only(method, path):
     """Schreibende Aktionen, die nur am Rechner selbst gehen (nicht vom gekoppelten Gerät, nicht mit Zugangsschlüssel von aussen)."""
-    return method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/prompts/template") or path.startswith("/api/branch/") or path.startswith("/api/universes/") or path == "/api/feedback/send")
+    return method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/worktrees/closed", "/api/prompts/template") or path.startswith("/api/branch/") or path.startswith("/api/universes/") or path == "/api/feedback/send")
 
 
 def decide(method, path, query, headers, client_ip, allowed, token, session, check_device):

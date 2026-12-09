@@ -255,6 +255,16 @@
   "status": 200,
   "type": "application/json"
  },
+ "GET /api/worktrees/closed": {
+  "keys": [
+   "demo",
+   "items",
+   "kept",
+   "universes"
+  ],
+  "status": 200,
+  "type": "application/json"
+ },
  "GET /healthz": {
   "keys": [
    "ok",
@@ -514,6 +524,18 @@
  "POST /api/time/x": {
   "error": "Diesen Entwurf gibt es nicht.",
   "status": 400,
+  "type": "application/json"
+ },
+ "POST /api/universes/update": {
+  "keys": [
+   "hint",
+   "launched",
+   "name",
+   "path",
+   "ports",
+   "warnings"
+  ],
+  "status": 200,
   "type": "application/json"
  },
  "POST /api/update/run": {
