@@ -195,6 +195,7 @@ EXACT = {
     ("GET", "/api/universes/template"): lambda app, cfg, r: app.universe_template(r.q("path")),
     ("GET", "/api/universes/prepare"): lambda app, cfg, r: app.universe_prepare(r.q),        # 0.49.1: Dialog mit Branches je Repo
     ("POST", "/api/universes/create"): lambda app, cfg, r: app.universe_create(r.body()),    # nur am Rechner (wie unten)
+    ("POST", "/api/universes/update"): lambda app, cfg, r: app.universe_update(r.body()),    # 2026.50.2: Universum bearbeiten, Repos dazunehmen
     ("POST", "/api/universes/variants"): lambda app, cfg, r: app.universe_variants(r.body()),
     ("POST", "/api/universes/fetch"): lambda app, cfg, r: app.universe_fetch(r.body()),
     ("GET", "/api/branch/new"): lambda app, cfg, r: app.branch_new_prepare(r.q),             # 2026.49.9: Branch aus dem Ticket (lesen)

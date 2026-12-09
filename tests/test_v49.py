@@ -400,27 +400,27 @@ class BranchPick(unittest.TestCase):
         p = self.app.universe_prepare(self.q(key="SHOP-7"))
         self.assertEqual(p["template"]["name"], "shop-universe")
         rows = {r["name"]: r for r in p["repos"]}
-        self.assertEqual(rows["shop-core"]["pick"], {"kind": "branch", "ref": "feature/SHOP-7-remote"})
+        # 2026.50.2: passende Branches sind ein Vorschlag (suggest); geladen ist ohne Vorlage nichts
+        self.assertEqual(rows["shop-core"]["suggest"], "feature/SHOP-7-remote")
         self.assertFalse(next(b for b in rows["shop-core"]["branches"] if b["match"])["local"])
-        self.assertEqual(rows["shop-web"]["pick"], {"kind": "branch", "ref": "feature/SHOP-7"})
-        self.assertEqual(rows["shop-mail"]["pick"]["ref"], "bugfix/shop-7")
+        self.assertEqual(rows["shop-web"]["suggest"], "feature/SHOP-7")
+        self.assertEqual(rows["shop-mail"]["suggest"], "bugfix/shop-7")
         self.assertEqual(rows["shop-mail"]["current"], "bugfix/shop-7")
         self.assertTrue(rows["shop-web"]["branches"][0]["match"])        # passende zuerst
+        self.assertTrue(all(r["pick"] == {"kind": "release"} for r in p["repos"]))
         p2 = self.app.universe_prepare(self.q(key=""))
-        self.assertTrue(all(r["pick"]["kind"] == "checkout" for r in p2["repos"]))
+        self.assertTrue(all(r["pick"]["kind"] == "release" and not r["suggest"] for r in p2["repos"]))
 
     def test_pattern_setting(self):
         self.app.universe_variants({"variants": [], "branch_pattern": "feature/{key}"})
         p = self.app.universe_prepare(self.q(key="SHOP-7"))
-        rows = {r["name"]: r["pick"] for r in p["repos"]}
-        self.assertEqual(rows["shop-web"], {"kind": "branch", "ref": "feature/SHOP-7"})
-        self.assertEqual(rows["shop-core"], {"kind": "checkout"})
-        self.assertEqual(rows["shop-mail"], {"kind": "checkout"})
+        rows = {r["name"]: r["suggest"] for r in p["repos"]}
+        self.assertEqual(rows, {"shop-web": "feature/SHOP-7", "shop-core": "", "shop-mail": ""})
         self.assertEqual(self.app.universes()["branch_pattern"], "feature/{key}")
 
     def test_create_with_branches_and_remove(self):
         p = self.app.universe_prepare(self.q(key="SHOP-7"))
-        repos = {r["name"]: r["pick"] for r in p["repos"]}
+        repos = {r["name"]: {"kind": "branch", "ref": r["suggest"]} for r in p["repos"]}     # alle Vorschläge übernommen
         repos["shop-mail"] = {"kind": "release"}
         repos["shop-mail"] = {"kind": "branch", "ref": "bugfix/shop-7"}
         u = self.app.universe_create({"name": "shop-7", "key": "SHOP-7", "template": str(self.agg), "configs": ["Backend"], "profiles": [], "compose": [],
@@ -443,7 +443,8 @@ class BranchPick(unittest.TestCase):
         self.assertIn("feature/SHOP-7-remote", _git(self.w / "shop-core", "branch", "--list", "feature/SHOP-7-remote"))
 
     def test_release_drops_module_and_bad_branch(self):
-        u = self.app.universe_create({"name": "rel", "template": str(self.agg), "configs": [], "repos": {"shop-web": {"kind": "release"}}})
+        u = self.app.universe_create({"name": "rel", "template": str(self.agg), "configs": [],
+                                      "repos": {"shop-web": {"kind": "release"}, "shop-core": {"kind": "checkout"}, "shop-mail": {"kind": "checkout"}}})
         self.assertEqual(universe.modules_of((Path(u["path"]) / "pom.xml").read_text()), ["../../shop-core", "../../shop-mail"])
         self.assertTrue(any("Keine Run-Config" in w for w in u["warnings"]))
         with self.assertRaises(Exception):
