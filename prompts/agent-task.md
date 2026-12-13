@@ -11,6 +11,7 @@
 {workspace_line}
 - Ist ein freigegebener Plan dabei, halte dich daran. Weichst du ab, sag es im Bericht.
 - Beschreibe am Ende 1–5 Schritte, mit denen ein Mensch das Ergebnis **von Hand** prüft: `tinyops-manual "Schritt" "Erwartet"`.
+- **Ein Commit je Kriterium oder Teilschritt.** Die Nachricht beginnt mit dem Kriterium (`AK2: …`, mehrere: `AK1, AK3: …`) und sagt, was der Commit tut. Was zu keinem Kriterium gehört, beginnt mit `Vorbereitung:` oder `Aufräumen:`. Im Bericht sagt unter «Was und warum» jede Datei, ob sie nur verdrahtet (Integration, Konfiguration, Tests) oder welche Funktion sie ändert.
 {push_line}
 - Entscheidungen, die das Ticket nicht klärt: nicht raten. Frag mit `tinyops-ask -d` und warte. Geht das nicht, schreib sie in den Bericht unter `## Offene Entscheidungen` (je Punkt «Frage? Optionen: A | B») und hör an dieser Stelle auf.
 
