@@ -5,6 +5,18 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.50.3]
+
+Korrektur, auf deinen Wunsch vom 08.12. («Agent-Sitzungen vermischen sich, … checke auch eindeutige IDs»).
+
+### Behoben
+- **Gespräche mit Agenten vermischen sich nicht mehr.** Kannte tinyops die Kennung der Sitzung eines Laufs nicht (Vibe oder Codex hatten sie nicht im Log genannt), setzte «Weiterführen» die *letzte* Sitzung des Agenten fort (`--continue`, `resume --last`). Die konnte einem anderen Lauf gehören, etwa einem Test zu einem anderen Ticket. Jetzt führt tinyops nur mit der eigenen Kennung des Laufs weiter; sonst startet ein neuer Lauf mit Zusammenfassung, und das Gespräch sagt, warum.
+- **Goose-Sitzungen haben eindeutige Namen** (`tinyops-<Lauf>-<Zufall>`). Bisher hiess eine Sitzung nur `tinyops-<Lauf>`; nach einer neuen Datenbank oder mit einer zweiten Instanz auf demselben Agenten-Rechner traf ein neuer Lauf auf die alte Sitzung.
+
+### Grenzen
+- opencode kann eine Sitzung nur als «letzte» fortsetzen; mit opencode ist «Weiterführen» deshalb immer ein neuer Lauf mit Zusammenfassung. Dasselbe bei Vibe und Codex, wenn sie ihre Kennung nicht nennen.
+- Läufe zweier Instanzen auf demselben Agenten-Rechner teilen sich weiter den Ordner `~/.tinyops/runs` mit Laufnummern; das trennt erst der zweite Bereich (E7).
+
 ## [2026.50.2]
 
 Dringend, auf deine Wünsche vom 08. und 09.12.: das Design «Die Weiche» als **eigener Tab** (Fokus bleibt, wie er ist), erst alles parat machen und dann kontrolliert durchlaufen; dazu die **Universen neu**, weil das Anlegen nicht so war, wie es sein sollte («das Universum liess sich nicht öffnen, was eigentlich das Hauptziel ist»), reine Review-Jobs und das Aufräumen, wenn ein Ticket abgeschlossen ist.

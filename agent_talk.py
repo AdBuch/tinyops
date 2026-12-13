@@ -23,8 +23,13 @@ class ConversationMixin:
             return False, "Der Arbeitsordner dieses Laufs ist nicht mehr da (entfernt, übernommen oder schon weitergeführt)."
         if old.get("next_run"):
             return False, "Dieser Lauf ist schon weitergeführt (Lauf %s)." % old["next_run"]
-        if SESSIONS[a["kind"]].get("own") and not old.get("session"):
-            return False, "Der Lauf stammt aus einer Version vor 0.40 und hat keine Sitzung: neuer Lauf mit Zusammenfassung."
+        if not old.get("session"):           # 2026.50.3: ohne eigene Kennung nie «die letzte Sitzung» (vermischte Gespräche)
+            if SESSIONS[a["kind"]].get("own"):
+                return False, "Der Lauf stammt aus einer Version vor 0.40 und hat keine Sitzung: neuer Lauf mit Zusammenfassung."
+            return False, ("%s hat die Kennung seiner Sitzung nicht genannt. Die letzte Sitzung könnte zu einem anderen Lauf gehören: "
+                           "neuer Lauf mit Zusammenfassung." % KINDS[a["kind"]]["label"])
+        if not any(k in SESSIONS[a["kind"]] for k in ("resume", "resume_argv")):
+            return False, "%s kann eine bestimmte Sitzung nicht fortsetzen: neuer Lauf mit Zusammenfassung." % KINDS[a["kind"]]["label"]
         if old["status"] in ("verloren",):
             return False, "Der Lauf ist verloren gegangen; seine Sitzung ist unsicher."
         return True, ""
