@@ -47,7 +47,8 @@ KINDS = {
 
 # Weiterführen in derselben Sitzung (0.40): der Agent behält den ganzen Kontext. Aufrufe aus der Dokumentation der CLIs.
 # own: tinyops vergibt die Kennung beim Start (Claude Code: UUID, Goose: Name); find: die CLI nennt sie im Log;
-# last: ohne Kennung die letzte Sitzung im Arbeitsordner. Geprüft gegen die echten Programme ist das noch nicht.
+# last: ohne Kennung die letzte Sitzung des Agenten. Seit 2026.50.3 benutzt tinyops «last» nicht mehr: Die letzte Sitzung
+# kann einem anderen Lauf gehören (anderes Ticket, Test), dann vermischen sich die Gespräche. Ohne Kennung: neuer Lauf.
 SESSION = "\0SESSION\0"
 EXTRA = "\0EXTRA\0"
 SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$")
@@ -69,7 +70,9 @@ def can_resume(agent):
 def new_session(agent, rid):
     """Kennung, die tinyops beim Start selbst vergibt, sonst leer (dann liest tinyops sie nach dem Lauf aus dem Log)."""
     own = SESSIONS.get(agent.get("kind"), {}).get("own")
-    return str(uuid.uuid4()) if own == "uuid" else "tinyops-%d" % int(rid) if own == "name" else ""
+    # 2026.50.3: Goose-Namen mit Zufallsteil. Nur «tinyops-<Lauf>» wiederholte sich nach einer neuen Datenbank oder in einer
+    # zweiten Instanz auf demselben Agenten-Rechner, und Goose setzte dann die alte Sitzung fort.
+    return str(uuid.uuid4()) if own == "uuid" else "tinyops-%d-%s" % (int(rid), uuid.uuid4().hex[:8]) if own == "name" else ""
 
 
 def find_session(agent, text):
@@ -147,15 +150,19 @@ def command_argv(agent, sess=None):
     sid = (sess or {}).get("id") or ""
     if sid and not SESSION_RE.match(sid):
         raise AgentError("Ungültige Kennung der Agenten-Sitzung.")
+    if ss and sess.get("resume") and not sid:          # 2026.50.3: nie «letzte Sitzung», sie kann einem anderen Lauf gehören
+        raise AgentError("Ohne Kennung der Sitzung führt tinyops nicht weiter: Die letzte Sitzung des Agenten kann zu einem anderen Lauf gehören.")
     if ss and sess.get("resume") and "resume_argv" in ss:
         out = []
-        for a in ss["resume_argv"] if sid else ss["last_argv"]:
+        for a in ss["resume_argv"]:
             out += extra if a == EXTRA else [sid] if a == SESSION else [a]
         return out
     out = agent_args(agent)
     if ss:
         if sess.get("resume"):
-            add = [sid if x == SESSION else x for x in ss["resume"]] if sid and "resume" in ss else list(ss.get("last") or [])
+            if "resume" not in ss:
+                raise AgentError("%s kann eine Sitzung nur als «letzte Sitzung» fortsetzen; das macht tinyops nicht mehr." % KINDS[agent["kind"]]["label"])
+            add = [sid if x == SESSION else x for x in ss["resume"]]
         else:
             add = [sid if x == SESSION else x for x in ss.get("start", [])] if sid else []
         at = ss.get("at")

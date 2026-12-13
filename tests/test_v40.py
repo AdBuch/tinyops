@@ -6,6 +6,7 @@ import stat
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,23 +40,31 @@ class Argv(unittest.TestCase):
         cx = self.a("codex", extra_args="--full-auto")
         self.assertEqual(agent_cmd.command_argv(cx, {"id": "019a-aaaa-bbbb-cccc-ddddeeeeffff", "resume": True}),
                          ["codex", "exec", "--full-auto", "resume", "019a-aaaa-bbbb-cccc-ddddeeeeffff", P])
-        self.assertEqual(agent_cmd.command_argv(cx, {"id": "", "resume": True}), ["codex", "exec", "--full-auto", "resume", "--last", P])
+        with self.assertRaises(agents.AgentError):                    # 2026.50.3: nie «resume --last», die Sitzung kann fremd sein
+            agent_cmd.command_argv(cx, {"id": "", "resume": True})
         self.assertEqual(agent_cmd.command_argv(cx, {"id": "", "resume": False}), ["codex", "exec", P, "--full-auto"])
         vb = self.a("vibe")
-        self.assertIn("--continue", agent_cmd.command_argv(vb, {"id": "", "resume": True}))
+        with self.assertRaises(agents.AgentError):                    # 2026.50.3: nie «--continue»
+            agent_cmd.command_argv(vb, {"id": "", "resume": True})
         self.assertEqual(agent_cmd.command_argv(vb, {"id": "s-123456", "resume": True})[-2:], ["--resume", "s-123456"])
         gs = self.a("goose", model="qwen", provider="ollama")
         self.assertEqual(agent_cmd.command_argv(gs, {"id": "tinyops-7", "resume": True})[:6], ["goose", "run", "--name", "tinyops-7", "--resume", "-i"])
         self.assertEqual(agent_cmd.command_argv(gs, {"id": "tinyops-7", "resume": False})[:5], ["goose", "run", "--name", "tinyops-7", "-i"])
         oc = self.a("opencode", model="qwen", provider="ollama")
-        self.assertEqual(agent_cmd.command_argv(oc, {"id": "", "resume": True})[-1], "--continue")
+        with self.assertRaises(agents.AgentError):                    # opencode kennt nur «--continue»: kein Weiterführen mehr
+            agent_cmd.command_argv(oc, {"id": "", "resume": True})
+        with self.assertRaises(agents.AgentError):
+            agent_cmd.command_argv(oc, {"id": "ses-123456", "resume": True})
         self.assertFalse(agent_cmd.can_resume(self.a("custom")))
         with self.assertRaises(agents.AgentError):
             agent_cmd.command_argv(self.a("claude"), {"id": "x; rm -rf /", "resume": True})
 
     def test_new_and_found_sessions(self):
         self.assertRegex(agent_cmd.new_session(self.a("claude"), 4), r"^[0-9a-f-]{36}$")
-        self.assertEqual(agent_cmd.new_session(self.a("goose"), 4), "tinyops-4")
+        g1, g2 = agent_cmd.new_session(self.a("goose"), 4), agent_cmd.new_session(self.a("goose"), 4)
+        self.assertRegex(g1, r"^tinyops-4-[0-9a-f]{8}$")
+        self.assertNotEqual(g1, g2)                                   # 2026.50.3: eindeutig, auch nach neuer Datenbank
+        self.assertTrue(agent_cmd.SESSION_RE.match(g1))
         self.assertEqual(agent_cmd.new_session(self.a("codex"), 4), "")
         self.assertEqual(agent_cmd.find_session(self.a("codex"), "workdir: /x\nsession id: 0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b\n--------"),
                          "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")
@@ -223,6 +232,35 @@ class Conversation(unittest.TestCase):
         self.assertNotEqual(new["session"], dev["session"])
         self.assertIn("--session-id", self.args()[-1])
         self.assertTrue(a.agents.run_view(new)["thread"][2]["fresh"])
+
+    def test_without_session_id_no_last_session(self):
+        """2026.50.3 (Wunsch vom 08.12.: Sitzungen vermischen sich): Hat der Agent seine Kennung nicht genannt, setzt tinyops
+        nicht «die letzte Sitzung» fort, sondern startet einen neuen Lauf mit Zusammenfassung."""
+        a = self.app
+        dev = self.start(self.body, a.agent_action("prompt", self.body))
+        a.agents.store.agent_run_update(dev["id"], session="")                              # z. B. Vibe ohne Kennung im Log
+        for kind in ("vibe", "codex"):
+            with unittest.mock.patch.object(a.agents, "agent_list", return_value=[dict(x, kind=kind) for x in a.agents.agent_list()]):
+                ok, why = a.agents.can_continue(a.store.agent_run(dev["id"]))
+            self.assertFalse(ok)
+            self.assertIn("anderen Lauf", why)
+        self.assertFalse(a.agents.can_continue(a.store.agent_run(dev["id"]))[0])
+        out = a.agent_action("continue", {"run": dev["id"], "text": "weiter"})
+        self.assertFalse(out["session"])
+        new = self.finish(out["id"])
+        self.assertEqual((new["fresh"], new["resume_of"]), ("1", str(dev["id"])))
+        self.assertTrue(new["session"])
+        self.assertIn("--session-id", self.args()[-1])
+        self.assertNotIn("--resume", self.args()[-1])
+
+    def test_kinds_without_resume_by_id_never_continue(self):
+        a = self.app
+        dev = self.start(self.body, a.agent_action("prompt", self.body))
+        old = dict(a.store.agent_run(dev["id"]), session="ses-123456")
+        with unittest.mock.patch.object(a.agents, "agent_list", return_value=[dict(x, kind="opencode") for x in a.agents.agent_list()]):
+            ok, why = a.agents.can_continue(old)
+        self.assertFalse(ok)
+        self.assertIn("bestimmte Sitzung", why)
 
 
 if __name__ == "__main__":
