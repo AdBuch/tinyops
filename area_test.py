@@ -11,6 +11,7 @@ IntelliJ darauf, und die Review-Umgebung, wenn eine eingerichtet ist. Nur auf de
 Bereich von App; Aufrufe in andere Bereiche stehen in USES und werden von tests/test_areas.py geprüft."""
 import hashlib
 
+import changes
 from common import UserError
 
 STATES = ("", "ok", "fail")
@@ -55,13 +56,13 @@ class TestArea:
             if k not in seen:
                 seen.add(k)
                 uniq.append((src, text, hint))
-        return uniq, dev, test
+        return uniq, dev, test, runs
 
     def test_list(self, key):
         key = str(key or "").strip()
         if not key:
             raise UserError("Ticket fehlt.")
-        sources, dev, test = self._test_sources(key)
+        sources, dev, test, runs = self._test_sources(key)
         have = {r["id"]: r for r in self.store.tcheck_list(key)}
         items = []
         for src, text, hint in sources:
@@ -82,10 +83,21 @@ class TestArea:
             d, t = dsaid.get(norm(i["text"])) or {}, tsaid.get(norm(i["text"])) or {}
             i.update(dev=d.get("state", ""), dev_note=d.get("note", ""), test=t.get("state", "") if test else None, test_note=t.get("note", ""),
                      clash=d.get("state") == "ok" and bool(test) and t.get("state") != "ok")
+        # 2026.50.4 (f-changes, erster Teil): je Kriterium die Commits, die es umsetzen, aus allen Entwickeln-Läufen der Aufgabe.
+        devs = [r for r in reversed(runs) if (r.get("phase") or "develop") == "develop" and r.get("result")]
+        chg = changes.view((dev or {}).get("criteria") or [], changes.union((r["result"] or {}).get("commits") for r in devs),
+                           ((dev or {}).get("review_brief") or {}).get("without_reason", 0)) if dev else None
+        if chg:
+            by_n = {c["n"]: c["commits"] for c in chg["criteria"]}
+            for i in items:
+                d = dsaid.get(norm(i["text"])) if i["source"] == "Kriterium" else None
+                if d:
+                    i.update(n=d["n"], commits=by_n.get(d["n"], []))
         card = (getattr(self, "_cards", None) or {}).get(key) or {}
         mrs = [x for x in card.get("items") or [] if x.get("iid")]
         n = {s: sum(1 for i in items if i["state"] == s) for s in STATES}
         return {"key": key, "items": items, "ok": n["ok"], "fail": n["fail"], "open": n[""],
+                "changes": {k: chg[k] for k in ("loose", "other", "unknown", "missing", "hints", "commits")} if chg else None,
                 "dev_run": dev["id"] if dev else None, "dev_agent": dev.get("agent_name") if dev else "", "test_run": test["id"] if test else None,
                 "target": ({"mr": {"host": mrs[0].get("host") or "gitlab", "project_id": mrs[0]["project_id"], "iid": mrs[0]["iid"], "sha": (mrs[0].get("sha") or "")[:8]}}
                            if mrs else {"run": dev["id"]} if dev and dev.get("out_branch") else {})}

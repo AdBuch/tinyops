@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 
 import briefing
+import changes
 import prompt_log
 import review_findings
 import secretscan
@@ -405,6 +406,7 @@ class Service(ConversationMixin):
         v["guard_warnings"] = guard_warnings(v.get("result"), guards_cfg(self.cfg)) if v["phase"] in ("develop", "test") else []
         v["ack"] = bool(r.get("ack"))
         v["review_brief"] = briefing.review_brief(v) if v["phase"] != "plan" and v.get("result") and r["status"] not in ("zugewiesen", "läuft") else None
+        v["changes"] = changes.view(v["criteria"], v["result"].get("commits"), v["review_brief"]["without_reason"]) if v["review_brief"] and v["phase"] == "develop" else None  # 2026.50.4
         v["checks_ok"] = all(c["exit"] == 0 for c in v["checks"]) if v["checks"] else None
         v["decisions"] = briefing.decisions(v)                                                       # 0.36: mit tinyops-ask -d entschieden
         th = self.thread(r)                                                                            # 0.40: Gespräch und Sitzung
