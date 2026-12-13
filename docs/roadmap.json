@@ -3,14 +3,77 @@
  "note": "Reihenfolge = Vorschlag; deine Reihenfolge, Notizen, Antworten und Wünsche kommen mit dem Wochenbericht. Die Pipeline (docs/PIPELINE.md) baut jeden Wunsch hier ein (Feld wishes = Kennungen aus dem Bericht), stellt offene Fragen unter questions, baut das oberste offene Stück jeder Lane, kleine Stücke (small) gleich mit, Fehler (fix) zuerst. tinyops liest diese Datei von GitHub, ohne Update.",
  "items": [
   {
+   "id": "fix-sessions",
+   "lane": "feature",
+   "title": "Korrektur: Agenten-Sitzungen vermischen sich nicht mehr",
+   "plan": "KW 50",
+   "status": "open",
+   "fix": true,
+   "small": true,
+   "summary": "Dein Wunsch vom 08.12.: Sitzungen der Agenten vermischen sich. Ohne bekannte Sitzungskennung setzte tinyops «die letzte Sitzung» des Agenten fort, die einem anderen Lauf gehören kann. Jetzt nur noch mit eindeutiger Kennung weiterführen, sonst neuer Lauf mit Zusammenfassung; Goose-Sitzungen bekommen eindeutige Namen.",
+   "ref": "",
+   "wishes": [
+    "wunsch-202612081551"
+   ]
+  },
+  {
+   "id": "fix-review-range",
+   "lane": "feature",
+   "title": "Korrektur: Review-Befunde an der richtigen Zeile, mit Bereich und Seite des Diffs",
+   "plan": "",
+   "status": "open",
+   "fix": true,
+   "summary": "Deine Antwort vom 11.12. zu q-review-lines: Zeilenangaben waren teils falsch oder kamen nicht an die Zeile (vermutlich bei einem bestimmten Agenten). Befunde mit Bereich von–bis, und die Seite des Diffs (neue oder alte Zeile) richtig wählen; passt die Zeile nicht zum Diff, sagt tinyops das.",
+   "ref": "",
+   "wishes": []
+  },
+  {
+   "id": "f-weiche-done",
+   "lane": "feature",
+   "title": "Weiche: fertige Aufgaben nur noch im Archiv",
+   "plan": "",
+   "status": "open",
+   "small": true,
+   "summary": "Dein Wunsch vom 11.12.: Fertige Aufgaben stehen in der Weiche nicht mehr in der Liste, sondern nur unter «Archiv» (aufklappbar).",
+   "ref": "",
+   "wishes": [
+    "wunsch-202612111518"
+   ]
+  },
+  {
+   "id": "f-sidebar",
+   "lane": "feature",
+   "title": "Seitenleiste: Umbruch statt Scrollbalken, Agenten-Stand oben",
+   "plan": "",
+   "status": "open",
+   "small": true,
+   "summary": "Dein Wunsch vom 07.12.: Text in der Seitenleiste bricht nicht um, es entstehen Scrollbalken, obwohl links und rechts Platz ist. Dazu den Stand der Agenten und die Agenten zum Ziehen weiter oben oder fest, ohne mitzuscrollen.",
+   "ref": "",
+   "wishes": [
+    "wunsch-202612071502"
+   ]
+  },
+  {
    "id": "f-k8s",
    "lane": "feature",
    "title": "Universen II: Kubernetes",
    "plan": "KW 50",
    "status": "blocked",
-   "blocked": "Antworten fehlen: Commit-Tag in der Pipeline, Deploy-Art (Kustomize, Helm, eigene), ServiceAccount für den Agent-Namespace",
-   "summary": "Feste Namespaces (deiner, der des Agenten), Image aus der Pipeline, Port-Forward, Remote Debug, tinyops-env für Agenten; dieselbe Auswahl je Repo wie bei Compose.",
+   "blocked": "Deine Antworten vom 11.12.: Helm, mehrere Universen gehen, der ServiceAccount ist auf dem Agenten-Rechner aktiv. Offen: Die Pipeline baut das Image noch nicht automatisch, und es gibt nur einen Branch-Tag statt eines Commit-Tags (Frage q-k8s-image).",
+   "summary": "Feste Namespaces (deiner, der des Agenten), Deploy mit Helm, mehrere Universen nebeneinander, Image aus der Pipeline (Tag je Branch), Port-Forward, Remote Debug, tinyops-env für Agenten mit dem ServiceAccount auf dem Agenten-Rechner; lokal mit deiner angemeldeten Sitzung. Dieselbe Auswahl je Repo wie bei Compose.",
    "ref": "docs/ROADMAP.md#050"
+  },
+  {
+   "id": "f-universe-live",
+   "lane": "feature",
+   "title": "Testen mit einem Klick: Universum je aktiver Aufgabe, nach jedem Lauf aktuell",
+   "plan": "",
+   "status": "open",
+   "summary": "Dein Wunsch vom 11.12.: Testen im Universum oder in Kubernetes mit einem Klick; aktive Aufgaben haben ihr Universum offen, und nach einem neuen Entwickeln-Lauf zieht es den Stand nach. Wie weit IntelliJ mitgeht, klären wir beim Bau. Baut auf Universen II auf.",
+   "ref": "",
+   "wishes": [
+    "wunsch-202612111604"
+   ]
   },
   {
    "id": "fix-review-lines",
@@ -51,13 +114,30 @@
    ]
   },
   {
+   "id": "f-branch-push",
+   "lane": "feature",
+   "title": "Angelegte Branches aus tinyops pushen",
+   "plan": "",
+   "status": "blocked",
+   "blocked": "Braucht deinen Entscheid (Frage q-branch-push): Bisher gilt «tinyops pusht nie Code».",
+   "summary": "Deine Wünsche vom 07.12. und 11.12.: Branches, die tinyops aus dem Ticket anlegt, auch über die Oberfläche pushen, am liebsten gleich beim Anlegen; danach bei Rebases durch Agenten aufpassen.",
+   "ref": "",
+   "wishes": [
+    "wunsch-202612071415",
+    "wunsch-202612111612"
+   ]
+  },
+  {
    "id": "f-changes",
    "lane": "feature",
    "title": "Änderungen je Aufgabe: Kriterien mit Commits, Git-Bild, Jira-Abschluss",
    "plan": "KW 51",
    "status": "open",
-   "summary": "Je Kriterium die Commits, die es umsetzen; je Datei Integration oder welche Funktion; Branches aller Repos als Bild; Jira-Kommentar zum Abschluss auf Klick (E16).",
-   "ref": "docs/ROADMAP.md#051"
+   "summary": "Je Kriterium die Commits, die es umsetzen; je Datei Integration oder welche Funktion; Branches aller Repos als Bild; Jira-Kommentar zum Abschluss auf Klick (E16). Jira-Abschluss entschieden (E16, 11.12.): ein Kommentar, nur auf deinen Klick nach Ansicht des Entwurfs, mit eigenem Schalter. Erster Teil 2026.50.4: Kriterien mit ihren Commits und Hinweise; Git-Bild und Jira-Abschluss folgen.",
+   "ref": "docs/ROADMAP.md#051",
+   "wishes": [
+    "wunsch-202611251752"
+   ]
   },
   {
    "id": "f-today",
@@ -65,10 +145,11 @@
    "title": "Heute: Schritt für Schritt, was jetzt dran ist",
    "plan": "KW 51",
    "status": "open",
-   "summary": "Dein Wunsch vom 04.12.: eine klare Abfolge für den Tag statt vieler Optionen. Ein Schritt nach dem anderen, gross und mit einem Knopf; erledigt gibt sichtbaren Fortschritt; alles andere eingeklappt. Baut auf dem Dashboard (Mitte) auf.",
+   "summary": "Dein Wunsch vom 04.12.: eine klare Abfolge für den Tag statt vieler Optionen. Ein Schritt nach dem anderen, gross und mit einem Knopf; erledigt gibt sichtbaren Fortschritt; alles andere eingeklappt. Baut auf dem Dashboard (Mitte) auf. Reihenfolge (deine Antwort vom 11.12.): zuerst, was andere blockiert; dann nach Tageszeit und dem, was du erfahrungsgemäss wann erledigst (dafür misst tinyops mit); dazu Bonuszeit für Aufräumen (Worktrees, Universen). Dazu eine Übersicht, mit welchem Agenten du gerade worüber im Gespräch bist.",
    "ref": "",
    "wishes": [
-    "wunsch-202612040809"
+    "wunsch-202612040809",
+    "wunsch-202612041149"
    ]
   },
   {
@@ -98,8 +179,23 @@
    "title": "Prompts: Verlauf und Verbesserung",
    "plan": "KW 53",
    "status": "open",
-   "summary": "Je Vorlage, was du von Hand änderst und was es bringt; Verbesserungen als Diff zum Übernehmen.",
-   "ref": "docs/ROADMAP.md#053"
+   "summary": "Je Vorlage, was du von Hand änderst und was es bringt; Verbesserungen als Diff zum Übernehmen. Dazu: nach einem Review mit dem Agenten weiter diskutieren, damit er nachdenkt oder neue Aspekte aufnimmt; wichtige Hinweise ordnet der Agent ein und sie fliessen in künftige Vorlagen.",
+   "ref": "docs/ROADMAP.md#053",
+   "wishes": [
+    "wunsch-202612041148"
+   ]
+  },
+  {
+   "id": "f-tester",
+   "lane": "feature",
+   "title": "Tester-Rolle schärfen: Integrationstests und Browser-Tests durch den Agenten",
+   "plan": "",
+   "status": "open",
+   "summary": "Dein Wunsch vom 07.12.: Die Rolle Tester klar definieren: Integrationstests schreiben und, wo möglich, im Browser von Hand testen. Im Auftrag immer alle Rollen-Vorlagen zur Wahl, damit du eine andere übersteuern kannst.",
+   "ref": "",
+   "wishes": [
+    "wunsch-202612072317"
+   ]
   },
   {
    "id": "f-planning",
@@ -304,7 +400,7 @@
   {
    "id": "q-k8s-tag",
    "item": "f-k8s",
-   "status": "open",
+   "status": "closed",
    "asked": "2026-12-04",
    "text": "Kann eure gemeinsame CI-Vorlage zusätzlich den Commit als Image-Tag setzen?",
    "options": [
@@ -312,12 +408,13 @@
     "Nein, nur Versionen und latest",
     "Weiss nicht, ich kläre es"
    ],
-   "hint": "Ohne Commit-Tag gibt es Branch-Stände in Kubernetes nur über freigegebene Versionen oder main."
+   "hint": "Ohne Commit-Tag gibt es Branch-Stände in Kubernetes nur über freigegebene Versionen oder main.",
+   "answer": "Nein; die Pipeline setzt einen Tag je Branch, baut das Image aber noch nicht automatisch (11.12.)."
   },
   {
    "id": "q-k8s-deploy",
    "item": "f-k8s",
-   "status": "open",
+   "status": "closed",
    "asked": "2026-12-04",
    "text": "Wie wird in deinen Namespace deployt, und dürfen dort mehrere Universen gleichzeitig stehen?",
    "options": [
@@ -326,24 +423,26 @@
     "Kustomize",
     "Eigene Manifeste"
    ],
-   "hint": "Mehrere nebeneinander brauchen Platz im Quota; tinyops trennt sie über Namenszusatz und Label."
+   "hint": "Mehrere nebeneinander brauchen Platz im Quota; tinyops trennt sie über Namenszusatz und Label.",
+   "answer": "Helm, mehrere gehen (11.12.)."
   },
   {
    "id": "q-k8s-sa",
    "item": "f-k8s",
-   "status": "open",
+   "status": "closed",
    "asked": "2026-12-04",
    "text": "Gibt es den ServiceAccount für den Agent-Namespace schon?",
    "options": [
     "Ja, gibt es",
     "Nein, tinyops soll eine Anleitung für die IT erzeugen"
    ],
-   "hint": "Der Agent bekommt nie deinen Zugang; die Grenze setzt RBAC im Namespace des Agenten (E17)."
+   "hint": "Der Agent bekommt nie deinen Zugang; die Grenze setzt RBAC im Namespace des Agenten (E17).",
+   "answer": "Ja; aktiv auf dem Agenten-Rechner über SSH, lokal mit deiner angemeldeten Sitzung (11.12.)."
   },
   {
    "id": "q-today-order",
    "item": "f-today",
-   "status": "open",
+   "status": "closed",
    "asked": "2026-12-04",
    "text": "Was soll die Tagesanleitung zuerst vorschlagen?",
    "options": [
@@ -351,20 +450,22 @@
     "Was du testen musst",
     "Entscheide nach Wartezeit"
    ],
-   "hint": "Je klarer die Regel, desto weniger Optionen siehst du."
+   "hint": "Je klarer die Regel, desto weniger Optionen siehst du.",
+   "answer": "Zuerst, was andere blockiert; dann nach Tageszeit und Erfahrung, dazu Bonuszeit fürs Aufräumen (11.12.)."
   },
   {
    "id": "q-review-lines",
    "item": "fix-review-lines",
-   "status": "open",
+   "status": "closed",
    "asked": "2026-12-04",
    "text": "Bei welchem MR oder Agenten kamen die Review-Entwürfe als allgemeine Kommentare statt an der Zeile?",
-   "hint": "Ein Beispiel (MR-Nummer, Agent, ungefähr wann) hilft, den Fall nachzubauen. Interne Namen bleiben in deinem privaten Bericht."
+   "hint": "Ein Beispiel (MR-Nummer, Agent, ungefähr wann) hilft, den Fall nachzubauen. Interne Namen bleiben in deinem privaten Bericht.",
+   "answer": "Vermutlich bei einem bestimmten Agenten; Zeilen teils falsch, Bereiche und alte/neue Seite des Diffs beachten (11.12.). Daraus fix-review-range."
   },
   {
    "id": "q-changes-jira",
    "item": "f-changes",
-   "status": "open",
+   "status": "closed",
    "asked": "2026-12-06",
    "text": "Darf tinyops beim Abschluss einer Aufgabe einen Kommentar ins Jira-Ticket schreiben?",
    "options": [
@@ -372,7 +473,34 @@
     "Nein, nur zum Kopieren wie bisher",
     "Ja, und dazu den Status setzen"
    ],
-   "hint": "Entscheid E16. Ohne Antwort baut die Pipeline «Änderungen je Aufgabe» zuerst ohne Jira-Abschluss; der Kommentar kommt, sobald du entschieden hast."
+   "hint": "Entscheid E16. Ohne Antwort baut die Pipeline «Änderungen je Aufgabe» zuerst ohne Jira-Abschluss; der Kommentar kommt, sobald du entschieden hast.",
+   "answer": "Ja, nur einen Kommentar, nur auf deinen Klick nach Ansicht des Entwurfs, mit eigenem Schalter (11.12., E16)."
+  },
+  {
+   "id": "q-k8s-image",
+   "item": "f-k8s",
+   "status": "open",
+   "asked": "2026-12-13",
+   "text": "Die Pipeline baut das Image noch nicht automatisch. Wie soll Universen II damit umgehen?",
+   "options": [
+    "Warten, bis die Pipeline das Image je Branch baut",
+    "Jetzt bauen, nur mit Images, die es schon gibt (Versionen, main)",
+    "Jetzt bauen und den Build in der Pipeline von Hand anstossen lassen"
+   ],
+   "hint": "tinyops baut und pusht keine Images (Entscheid vom 02.12.). Mit Branch-Tag zeigt ein Universum den letzten gebauten Stand des Branches, nicht zwingend den neuesten Commit."
+  },
+  {
+   "id": "q-branch-push",
+   "item": "f-branch-push",
+   "status": "open",
+   "asked": "2026-12-13",
+   "text": "Darf tinyops einen Branch, den es aus dem Ticket angelegt hat, selbst pushen?",
+   "options": [
+    "Ja, nur diesen neuen Branch, nur auf meinen Klick, ohne --force",
+    "Ja, gleich beim Anlegen (Haken im Dialog)",
+    "Nein, Push-Befehl zum Kopieren reicht"
+   ],
+   "hint": "Heute gilt: tinyops pusht nie Code (nur der Wochenbericht, E19). Ein Push bräuchte deinen Git-Zugang am Rechner; nie main, master, develop, release/*, hotfix/*."
   }
  ]
 }
