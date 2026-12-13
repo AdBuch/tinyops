@@ -218,12 +218,15 @@ function wCriteria(e) {
   if (!d) return '<section class="wcrit"><h3>Kriterien</h3><div class="small quiet">lädt …</div></section>';
   const rows = d.items.filter(i => i.source === 'Kriterium');
   if (!rows.length) return '';
-  const clash = rows.filter(i => i.clash).length;
+  const clash = rows.filter(i => i.clash).length, chg = d.changes;
+  // 2026.50.4: Commits je Kriterium aus allen Entwickeln-Läufen der Aufgabe, Hinweise darunter
+  const cm = i => !chg || !chg.commits || !i.commits ? '' : `<small class="wcm">${i.commits.length ? i.commits.map(x => `<code title="${esc(x.subject)}">${esc(x.sha)}</code>`).join(' ') : '<span class="you-t">noch kein Commit</span>'}</small>`;
   return `<section class="wcrit"><h3>Kriterien <small>Entwickler · Tester · du</small></h3>
     <div class="wct"><div class="wch"><span>Kriterium</span><span>Entw.</span><span>Tester</span><span>Du</span></div>
-    ${rows.map(i => `<div class="wcr${i.clash ? ' clash' : ''}" data-wtc="${esc(i.id)}"><div><b>${esc(i.text)}</b>${i.dev_note || i.test_note ? `<small>${esc([i.dev_note && 'Entwickler: ' + i.dev_note, i.test_note && 'Tester: ' + i.test_note].filter(Boolean).join(' · '))}</small>` : ''}${i.clash ? '<small class="you-t">Widerspruch: Entwickler sagt erfüllt, der Tester bestätigt es nicht.</small>' : ''}</div>
+    ${rows.map(i => `<div class="wcr${i.clash ? ' clash' : ''}" data-wtc="${esc(i.id)}"><div><b>${esc(i.text)}</b>${i.dev_note || i.test_note ? `<small>${esc([i.dev_note && 'Entwickler: ' + i.dev_note, i.test_note && 'Tester: ' + i.test_note].filter(Boolean).join(' · '))}</small>` : ''}${i.clash ? '<small class="you-t">Widerspruch: Entwickler sagt erfüllt, der Tester bestätigt es nicht.</small>' : ''}${cm(i)}</div>
       ${wMark(i.dev, i.dev_note, 'Entwickler')}${wMark(i.test, i.test_note, 'Tester')}
       <span class="wme"><button type="button" class="${i.state === 'ok' ? 'on' : ''}" data-wtcset="ok" aria-label="Abnehmen" title="Abnehmen">${ic('check')}</button><button type="button" class="${i.state === 'fail' ? 'on bad' : ''}" data-wtcset="fail" aria-label="Geht nicht" title="Geht nicht">${ic('x')}</button></span></div>`).join('')}</div>
+    ${chg && chg.hints.length ? `<ul class="whint small">${chg.hints.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
     ${clash && d.dev_run ? `<div class="wbtns"><button type="button" data-wtcback="1">↺ ${clash} Widerspruch${clash > 1 ? 'e' : ''} zurück an ${esc(d.dev_agent)}</button></div>` : ''}</section>`;
 }
 async function wTcSet(id, state) {

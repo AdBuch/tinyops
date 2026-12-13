@@ -199,7 +199,8 @@ function agManualHtml(r) {
 function agGateHtml(r) {
   if (r.active || r.status === 'zugewiesen') return '';
   const lab = r.phase_label || 'Entwickeln', m = r.manual || [], left = m.length - (r.manual_done || 0);
-  const warn = (r.guard_warnings || []).length ? `<ul class="gwarn">${r.guard_warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : '';
+  const gw = (r.guard_warnings || []).concat(r.changes ? r.changes.hints : []);       // 2026.50.4: Hinweise aus Commits und Bericht
+  const warn = gw.length ? `<ul class="gwarn">${gw.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : '';
   const agentSel = (id, ph) => { const best = agBest(ph, r.agent); return `<select id="${id}" aria-label="Agent für die nächste Phase">${AG().agents.map(a => `<option value="${esc(a.id)}" ${a.id === best ? 'selected' : ''}>${esc(agOptLabel(a, ph))}${a.cloud ? '' : ' · lokal'}</option>`).join('')}</select>`; };
   if (r.gate === 'ok') {
     const nx = NEXT_PH[r.phase];
@@ -332,13 +333,17 @@ function agContinueHtml(r) {
 const AKS = { ok: ['sq-ok', 'erfüllt'], open: ['sq-bad', 'offen'], unclear: ['warn', 'unklar'], '': ['sq-none', 'nicht gemeldet'] };
 function agCritHtml(r) {
   const ck = (r.checks || []).map(c => `<li><span class="chip ${c.exit === 0 ? 'sq-ok' : 'sq-bad'}">Exit ${c.exit}</span><code>${esc(c.cmd)}</code><span class="quiet">${c.secs} s</span></li>`).join('');
-  const crit = r.criteria || [];
-  const ak = crit.map(c => `<li><span class="chip ${AKS[c.state][0]}">${AKS[c.state][1]}</span><span class="txt"><b>AK${c.n}</b> ${esc(c.text)}</span>${c.note ? `<span class="note">${esc(c.note)}</span>` : ''}</li>`).join('');
+  const crit = r.criteria || [], chg = r.changes;
+  // 2026.50.4: je Kriterium die Commits, die es umsetzen (Nachricht beginnt mit «AK<Nr>:»)
+  const cm = n => { if (!chg || !chg.commits) return ''; const l = ((chg.criteria || []).find(x => x.n === n) || {}).commits || [];
+    return `<span class="akc">${l.length ? l.map(x => `<code title="${esc(x.subject)}">${esc(x.sha)}</code>`).join('') : '<span class="warn-t">kein Commit</span>'}</span>`; };
+  const ak = crit.map(c => `<li><span class="chip ${AKS[c.state][0]}">${AKS[c.state][1]}</span><span class="txt"><b>AK${c.n}</b> ${esc(c.text)}</span>${c.note ? `<span class="note">${esc(c.note)}</span>` : ''}${cm(c.n)}</li>`).join('');
   const parts = [];
   parts.push(ak ? `<div class="small"><b>Akzeptanzkriterien</b> <span class="quiet">${r.active ? '(Stand bei Abschluss)' : `${r.ak.ok} von ${r.ak.total} als erfüllt gemeldet. Das sind Angaben des Agenten: Beleg prüfen.`}</span><ul class="aklist">${ak}</ul></div>`
     : '<div class="small quiet">Dieser Auftrag hatte keine Akzeptanzkriterien.</div>');
   parts.push(ck ? `<div class="small"><b>Belege</b> <span class="quiet">(mit tinyops-check gelaufen, Exit-Code zählt)</span><ul class="agchk">${ck}</ul></div>`
     : (!r.active ? '<div class="small quiet">Keine Belege: Der Agent hat keine Tests über <code>tinyops-check</code> laufen lassen. Was er im Bericht «getestet» nennt, ist nicht belegt.</div>' : ''));
+  if (chg && (chg.loose.length || chg.other.length)) parts.push(`<div class="small"><b>Commits ohne Kriterium</b><ul class="agfiles">${chg.loose.map(x => `<li><code>${esc(x.sha)}</code><span>${esc(x.subject)}</span></li>`).join('')}${chg.other.map(x => `<li><code>${esc(x.sha)}</code><span class="quiet">${esc(x.subject)}</span></li>`).join('')}</ul></div>`);
   parts.push(agManualHtml(r));
   if ((r.decisions || []).length) parts.push(`<div class="small"><b>Entscheidungen</b> <span class="quiet">(von dir, gehen in Review und MR-Beschreibung)</span><ul class="agchk">${r.decisions.map(d => `<li>${esc(d.q)} → <b>${esc(d.a)}</b></li>`).join('')}</ul></div>`);
   return `<div class="agrep">${parts.join('')}</div>`;
