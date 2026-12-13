@@ -12,10 +12,30 @@ import re
 
 MAX_COMMITS = 60
 # «AK2: …», «AK1-3: …», «AK1, AK3: …», «AK1+AK2 …», «AK6–8 …»; auch klein geschrieben. Nur am Anfang oder nach «Refs: <KEY>».
-_AK = r"AK\s?(\d{1,2})(?:\s*[-–]\s*(?:AK\s?)?(\d{1,2}))?"
-_LEAD = re.compile(r"^\s*(?:\[?\s*)((?:%s)(?:\s*[,+/&]\s*(?:%s))*)" % (_AK, _AK), re.I)
-_REFS = re.compile(r"\bRefs?:\s*(?:[A-Z][A-Z0-9_]*-\d+\s+)?((?:%s)(?:\s*[,+/&]\s*(?:%s))*)" % (_AK, _AK), re.I)
-_ONE = re.compile(_AK, re.I)
+# Jede Nummer und jeder Bereich zählt nur als ganzes Wort: «AK100», «AK1-100» oder «AK2foo» sind keine Zuordnung (Review 2026.50.4).
+_TOK = re.compile(r"AK\s?(\d+)(?:\s*[-–]\s*(?:AK\s?)?(\d+))?(?![\w-])", re.I)
+_SEP = re.compile(r"\s*[,+/&]\s*(?=AK)", re.I)
+_LEAD = re.compile(r"^\s*\[?\s*(?=AK)", re.I)
+_REFS = re.compile(r"\bRefs?:\s*(?:[A-Z][A-Z0-9_]*-\d+\s+)?(?=AK)", re.I)
+
+
+def _ak_list(s, pos):
+    """Liste von Kriterien ab pos («AK1, AK3», «AK1-3»), oder None, wenn ein Teil davon keine gültige Nummer ist."""
+    out = []
+    while True:
+        m = _TOK.match(s, pos)
+        if not m:
+            return None
+        lo, hi = int(m.group(1)), int(m.group(2) or m.group(1))
+        if not (1 <= lo <= hi <= 99 and hi - lo < 20):
+            return None
+        out += [n for n in range(lo, hi + 1) if n not in out]
+        sep = _SEP.match(s, m.end())
+        if not sep:
+            return out
+        pos = sep.end()
+
+
 # Commits ohne Kriterium, die ausdrücklich keines brauchen (wie im Plan: «Vorbereitung» oder «Aufräumen»).
 KINDS = (("prep", ("vorbereitung", "prep", "chore")), ("cleanup", ("aufräumen", "cleanup", "refactor")),
          ("review", ("review",)), ("docs", ("doku", "docs")), ("merge", ("merge",)))
@@ -25,13 +45,8 @@ KIND_LABEL = {"prep": "Vorbereitung", "cleanup": "Aufräumen", "review": "Review
 def refs(subject):
     """Kriterien eines Commits aus seiner ersten Zeile: {"ak": [Nummern], "kind": "ak" | "prep" | … | ""}."""
     s = str(subject or "")
-    m = _LEAD.match(s) or _REFS.search(s)
-    if m:
-        out = []
-        for a, b in _ONE.findall(m.group(1)):
-            lo, hi = int(a), int(b or a)
-            if 1 <= lo <= hi <= 99 and hi - lo < 20:
-                out += [n for n in range(lo, hi + 1) if n not in out]
+    for m in (_LEAD.match(s), _REFS.search(s)):
+        out = _ak_list(s, m.end()) if m else None
         if out:
             return {"ak": out, "kind": "ak"}
     head = s.strip().lower()
@@ -60,7 +75,8 @@ def by_criterion(criteria, commits, without_reason=0):
     Ergebnis: {"rows": {n: [commits]}, "loose": [Commits ohne Kriterium], "other": [Vorbereitung, Aufräumen, …],
     "unknown": [Commits mit einer Nummer, die es nicht gibt], "missing": [Kriterien ohne Commit], "hints": [Sätze]}.
     Ohne Commits gibt es keine Hinweise: dann ist (noch) nichts zu vergleichen."""
-    nums = [int(c["n"]) for c in criteria or [] if str(c.get("n", "")).isdigit()]
+    # Nur Kriterien aus dem Auftrag zählen; was der Agent zusätzlich gemeldet hat («nicht im Auftrag», extra), nicht (Review 2026.50.4)
+    nums = [int(c["n"]) for c in criteria or [] if str(c.get("n", "")).isdigit() and not c.get("extra")]
     rows = {n: [] for n in nums}
     loose, other, unknown = [], [], []
     for c in commits or []:

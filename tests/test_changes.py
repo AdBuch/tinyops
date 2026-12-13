@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+import briefing  # noqa: E402
 import changes  # noqa: E402
 import server  # noqa: E402
 
@@ -28,6 +29,11 @@ class Refs(unittest.TestCase):
             self.assertEqual(changes.refs(subject)["kind"], kind, subject)
         self.assertEqual(changes.refs("AK0: nichts")["ak"], [])
         self.assertEqual(changes.refs("AK3-1: verkehrt")["ak"], [])
+        # Review 2026.50.4: nur ganze Nummern und Bereiche, kein gültig aussehender Anfang
+        for bad in ("AK100: zu gross", "AK1-100: Bereich zu gross", "AK2foo", "AK2-x: halb", "AK1, AK100: Teil ungültig", "Refs: DLP-1 AK123"):
+            self.assertEqual(changes.refs(bad), {"ak": [], "kind": ""}, bad)
+        self.assertEqual(changes.refs("AK99: Grenze")["ak"], [99])
+        self.assertEqual(changes.refs("AK2ü")["ak"], [])
 
     def test_union_keeps_order_without_duplicates(self):
         a = [{"sha": "aaa1111", "subject": "AK1: a"}, {"sha": "bbb2222", "subject": "AK2: b"}]
@@ -55,6 +61,15 @@ class ByCriterion(unittest.TestCase):
         v = changes.view(CRIT, [])
         self.assertEqual((v["missing"], v["hints"], v["commits"]), ([], [], 0))
         self.assertEqual(changes.view([], [{"sha": "a1", "subject": "AK1: x"}])["hints"], ["1 Commit nennt ein Kriterium, das es im Auftrag nicht gibt (a1)."])
+
+    def test_extra_criteria_from_agent_do_not_count(self):
+        """Review 2026.50.4: meldet der Agent AK9, das nicht im Auftrag stand, bleibt AK9 unbekannt (briefing.merge markiert es extra)."""
+        crit = briefing.merge(CRIT, [{"n": 9, "state": "ok", "note": "selbst ausgedacht"}])
+        self.assertTrue(crit[-1]["extra"])
+        v = changes.view(crit, [{"sha": "a1", "subject": "AK9: eigenes Kriterium"}, {"sha": "b2", "subject": "AK1-3: alles"}])
+        self.assertEqual([c["n"] for c in v["criteria"]], [1, 2, 3])
+        self.assertEqual([x["sha"] for x in v["unknown"]], ["a1"])
+        self.assertTrue(any("im Auftrag nicht gibt (a1)" in h for h in v["hints"]))
 
     def test_all_assigned_is_quiet(self):
         commits = [{"sha": "a1", "subject": "AK1: a"}, {"sha": "b2", "subject": "AK2-3: b"}, {"sha": "c3", "subject": "Aufräumen: c"}]
@@ -94,6 +109,19 @@ class InTheApp(unittest.TestCase):
         self.assertEqual([c["sha"] for c in out["changes"]["loose"]], ["0c0ffee"])
         self.assertEqual(out["changes"]["missing"], [3])
         self.assertEqual(out["changes"]["commits"], 3)
+
+    def test_extra_reported_criterion_in_app(self):
+        """Review 2026.50.4: AK9 vom Agenten gemeldet, aber nicht im Auftrag: weder in der Lauf-Ansicht noch in der Prüfliste ein Kriterium für Commits."""
+        st = self.app.store
+        st.agent_run_update(self.dev2, ak=json.dumps([{"n": 9, "state": "ok", "note": "extra"}]),
+                            result=json.dumps({"commits": [{"sha": "9999999", "subject": "AK9: extra"}], "files": [], "stat": "", "dirty": 0, "secrets": []}))
+        v = self.app.agents.run_view(st.agent_run(self.dev2))
+        self.assertEqual([c["n"] for c in v["changes"]["criteria"]], [1, 2, 3])
+        self.assertEqual([x["sha"] for x in v["changes"]["unknown"]], ["9999999"])
+        out = self.app.test_list("T-7")
+        self.assertEqual([x["sha"] for x in out["changes"]["unknown"]], ["9999999"])
+        extra = [i for i in out["items"] if i["source"] == "Kriterium" and i["text"] == "(nicht im Auftrag)"]
+        self.assertTrue(all("commits" not in i for i in extra))
 
     def test_without_agent_runs(self):
         self.assertIsNone(self.app.test_list("T-8")["changes"])

@@ -91,8 +91,8 @@ class TestArea:
             by_n = {c["n"]: c["commits"] for c in chg["criteria"]}
             for i in items:
                 d = dsaid.get(norm(i["text"])) if i["source"] == "Kriterium" else None
-                if d:
-                    i.update(n=d["n"], commits=by_n.get(d["n"], []))
+                if d and d["n"] in by_n:
+                    i.update(n=d["n"], commits=by_n[d["n"]])
         card = (getattr(self, "_cards", None) or {}).get(key) or {}
         mrs = [x for x in card.get("items") or [] if x.get("iid")]
         n = {s: sum(1 for i in items if i["state"] == s) for s in STATES}

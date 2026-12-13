@@ -335,7 +335,7 @@ function agCritHtml(r) {
   const ck = (r.checks || []).map(c => `<li><span class="chip ${c.exit === 0 ? 'sq-ok' : 'sq-bad'}">Exit ${c.exit}</span><code>${esc(c.cmd)}</code><span class="quiet">${c.secs} s</span></li>`).join('');
   const crit = r.criteria || [], chg = r.changes;
   // 2026.50.4: je Kriterium die Commits, die es umsetzen (Nachricht beginnt mit «AK<Nr>:»)
-  const cm = n => { if (!chg || !chg.commits) return ''; const l = ((chg.criteria || []).find(x => x.n === n) || {}).commits || [];
+  const cm = n => { const e = chg && chg.commits && (chg.criteria || []).find(x => x.n === n); if (!e) return ''; const l = e.commits;
     return `<span class="akc">${l.length ? l.map(x => `<code title="${esc(x.subject)}">${esc(x.sha)}</code>`).join('') : '<span class="warn-t">kein Commit</span>'}</span>`; };
   const ak = crit.map(c => `<li><span class="chip ${AKS[c.state][0]}">${AKS[c.state][1]}</span><span class="txt"><b>AK${c.n}</b> ${esc(c.text)}</span>${c.note ? `<span class="note">${esc(c.note)}</span>` : ''}${cm(c.n)}</li>`).join('');
   const parts = [];
