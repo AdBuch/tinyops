@@ -46,7 +46,7 @@ function renderQa() {
   const item = i => `<div class="qitem st-${esc(i.status)}"><span class="qb" role="group" aria-label="Ergebnis">
       <button class="${i.status === 'ok' ? 'on ok' : ''}" data-qset="${esc(i.id)}" data-s="ok" title="ok">${ic('check')}</button><button class="${i.status === 'fehler' ? 'on fehler' : ''}" data-qset="${esc(i.id)}" data-s="fehler" title="Fehler">${ic('x')}</button><button class="${i.status === 'übersprungen' ? 'on übersprungen' : ''}" data-qset="${esc(i.id)}" data-s="übersprungen" title="übersprungen">–</button></span>
     <div class="qtxt" data-qtxt="${esc(i.id)}" title="Klick: Notiz schreiben · Klick auf Code: kopieren"><div class="tx">${md(i.text)}</div>${i.expect ? `<div class="ex">erwartet: ${md(i.expect)}</div>` : ''}${i.changed ? '<div class="ex" style="color:var(--warn)">Text geändert, bitte neu prüfen</div>' : ''}</div>
-    <span class="qid" title="${i.checked_in ? 'geprüft in ' + esc(i.checked_in) : ''}">${esc(i.id)}</span>
+    <button type="button" class="qid" data-qcopy="${esc(i.id)}" title="Punkt kopieren (Kennung, Aufgabe, erwartet)${i.checked_in ? ' · geprüft in ' + esc(i.checked_in) : ''}">${esc(i.id)} ${ic('copy')}</button>
     ${i.status === 'fehler' ? `<textarea data-qnote="${esc(i.id)}" placeholder="Was ist passiert? (wird mit «Ergebnis kopieren» mitgegeben)">${esc(i.note)}</textarea><div style="grid-column:2/-1"><button class="quiet-btn" data-qtask="${esc(i.id)}">Als Aufgabe ins Board</button></div>`
       : QNOTE.has(i.id) || i.note ? `<textarea data-qnote="${esc(i.id)}" data-keep="1" placeholder="Notiz zu diesem Punkt (geht mit ok oder Fehler mit)">${esc(i.note)}</textarea>` : ''}</div>`;
   // Testsitzung (0.31): die nächsten fünf offenen Punkte, dieses Release zuerst. Ältere Releases ruhen, bis du sie holst.
@@ -99,6 +99,8 @@ $('viewQa').addEventListener('click', async ev => {
     finally { QPEND.delete(b.dataset.qset); }
     return;
   }
+  const qc = t.closest('[data-qcopy]');      // 2026.50.4 Feinschliff: Text wurde markiert, um ihn zu kopieren
+  if (qc) { const i = QA.sections.flatMap(x => x.items).find(x => x.id === qc.dataset.qcopy); if (i) copyText(`${i.id} ${i.text}${i.expect ? ' → ' + i.expect : ''}`, 'Prüfpunkt'); return; }
   const cd = t.closest('.qtxt code');
   if (cd) { copyText(cd.textContent, 'Befehl'); return; }
   const qt = t.closest('[data-qtxt]');
