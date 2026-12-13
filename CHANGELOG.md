@@ -5,6 +5,28 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.50.4]
+
+Feature der Woche aus deinem Bericht 2026-50: **Änderungen je Aufgabe, erster Teil** (`f-changes`; dein Wunsch vom 02. und 03.12.: «ich weiss nicht mehr, was geändert wurde und wieso», je Kriterium die Commits). Dazu klein dein Wunsch vom 11.12. zur Weiche und Feinschliff aus der Nutzung.
+
+### Neu
+- **Kriterien mit ihren Commits.** Im Lauf (Reiter «Kriterien») steht unter jedem Akzeptanzkriterium, welche Commits es umsetzen; ein Kriterium ohne Commit fällt mit «kein Commit» auf. Commits ohne Kriterium stehen gesammelt darunter. Erkannt wird die erste Zeile der Commit-Nachricht: `AK2: …`, `AK1-3: …`, `AK1, AK3: …` und `Refs: DLP-124 AK2`; `Vorbereitung:`, `Aufräumen:`, `Review:` und `Doku:` gelten als bewusst ohne Kriterium. Für deine eigenen Commits gilt dieselbe Form freiwillig.
+- **In der Weiche** zeigt «Kriterien» dieselben Commits je Zeile, gesammelt aus allen Entwickeln-Läufen der Aufgabe (auch nach «Weiterführen» oder «Zurück ans Entwickeln»).
+- **Hinweise im Freigabe-Kasten** und in der Weiche: Commit ohne Kriterium, Commit mit einem Kriterium, das es im Auftrag nicht gibt, Kriterium ohne Commit, Datei ohne Begründung im Bericht. Hinweise sperren nichts; sie zeigen, wo Bericht und Code nicht zusammenpassen.
+
+### Geändert
+- **Regel in den Vorlagen** (Entwickeln, Nachbessern, Weiterführen): ein Commit je Kriterium oder Teilschritt, die Nachricht beginnt mit dem Kriterium; was zu keinem gehört, mit «Vorbereitung:» oder «Aufräumen:». Im Bericht sagt jede Datei, ob sie nur verdrahtet (Integration, Konfiguration, Tests) oder welche Funktion sie ändert. Grund: Nur so lässt sich nach dem Lauf zeigen, wo genau ein Kriterium umgesetzt ist. Hast du eine Vorlage selbst angepasst, bleibt deine Fassung; die Regel steht dann nicht drin.
+- **Weiche: fertige Aufgaben nur noch im Archiv** (dein Wunsch vom 11.12.: «fertige Tickets sollten nicht mehr angezeigt werden, oder nur im Archiv»). Sie stehen eingeklappt unter «Archiv» und lassen sich dort weiter öffnen, etwa zum Aufräumen.
+
+### Feinschliff (aus der Nutzung)
+- **Gespräch in der Weiche springt zum Neuesten:** In der Liste der Nachrichten wurde 21-mal fast ganz nach unten gescrollt; das Neueste steht unten. Jetzt steht es beim Wechsel der Aufgabe und bei neuen Nachrichten im Blick; scrollst du selbst, bleibt deine Position, bis etwas Neues kommt.
+- **Prüfpunkt kopieren:** Unter Prüfen wurde der Text eines Punkts 10-mal markiert und 24-mal ins Leere geklickt. Die Kennung rechts (z. B. `r5004-02`) ist jetzt ein Knopf, der Kennung, Aufgabe und Erwartung kopiert. Der Klick auf den Text öffnet weiter die Notiz.
+
+### Grenzen
+- Erster Teil von `f-changes`: Das Bild der Branches aller Repos und der Kommentar ins Jira-Ticket zum Abschluss (E16, entschieden am 11.12.) kommen in einem nächsten Release.
+- tinyops sieht die Commits, die ein Agenten-Lauf seit seinem Ausgangsstand gemacht hat (höchstens 30 je Lauf). Deine eigenen Commits auf dem Branch ohne Agenten-Lauf zeigt es noch nicht.
+- Nur die erste Zeile der Nachricht zählt; «Refs:» in weiteren Zeilen erkennt tinyops nicht.
+
 ## [2026.50.3]
 
 Korrektur, auf deinen Wunsch vom 08.12. («Agent-Sitzungen vermischen sich, … checke auch eindeutige IDs»).

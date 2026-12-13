@@ -150,5 +150,17 @@ class Lane(unittest.TestCase):
             self.assertIn(name, js)
 
 
+class Archive(unittest.TestCase):
+    """2026.50.4: fertige Aufgaben nur im Archiv; Feinschliff: Gespräch springt zum Neuesten, Prüfpunkt kopieren."""
+    def test_wired(self):
+        js = (ROOT / "static" / "js" / "weiche.js").read_text(encoding="utf-8")
+        self.assertIn("e.d.next.kind !== 'done'", js)
+        self.assertIn('id="wArch"', js)
+        self.assertIn("ml.scrollTop = ml.scrollHeight", js)
+        qa = (ROOT / "static" / "js" / "qa.js").read_text(encoding="utf-8")
+        self.assertIn("data-qcopy", qa)
+        self.assertIn("copyText(`${i.id} ${i.text}", qa)
+
+
 if __name__ == "__main__":
     unittest.main()

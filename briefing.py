@@ -188,7 +188,7 @@ def merge(crit, ak):
     by = {a["n"]: a for a in ak or []}
     out = [{"n": c["n"], "text": c["text"], "state": (by.get(c["n"]) or {}).get("state", ""), "note": (by.get(c["n"]) or {}).get("note", "")} for c in crit or []]
     known = {c["n"] for c in crit or []}
-    out += [{"n": a["n"], "text": "(nicht im Auftrag)", "state": a["state"], "note": a["note"]} for a in ak or [] if a["n"] not in known]
+    out += [{"n": a["n"], "text": "(nicht im Auftrag)", "state": a["state"], "note": a["note"], "extra": True} for a in ak or [] if a["n"] not in known]
     return out
 
 

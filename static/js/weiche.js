@@ -100,7 +100,9 @@ function renderWeiche() {
   if (CREW === null) { CREW = {}; api('GET', '/api/crew').then(r => { CREW = r.crew || {}; renderWeiche(); }).catch(() => {}); }
   if (!WUNI && typeof uniLoad === 'function') { WUNI = true; uniLoad().then(() => renderWeiche()); }
   if (!state.flow) { $('wMain').innerHTML = '<div class="quiet">lädt …</div>'; return; }
-  const es = wEntries(), main = es.filter(e => !(e.t === 'card' && e.c.idea_id)), ideas = es.filter(e => e.t === 'card' && e.c.idea_id);
+  const es = wEntries(), ideas = es.filter(e => e.t === 'card' && e.c.idea_id);
+  // 2026.50.4 (Wunsch vom 11.12.): fertige Aufgaben nicht mehr in der Liste, nur noch unter «Archiv»
+  const done = es.filter(e => !(e.t === 'card' && e.c.idea_id) && e.d.next.kind === 'done'), main = es.filter(e => !(e.t === 'card' && e.c.idea_id) && e.d.next.kind !== 'done');
   let cur = es.find(e => e.id === WSEL) || main.find(wYou) || main[0];
   WSEL = cur ? cur.id : null;
   const you = main.filter(wYou).length, run = AG().runs.filter(r => r.active).length;
@@ -108,13 +110,20 @@ function renderWeiche() {
   $('wList').innerHTML = `<div class="wadd"><input id="wAddIn" type="text" maxlength="200" autocomplete="off" placeholder="Ticket-Key oder Idee …" aria-label="Neue Aufgabe oder Idee"><button type="button" id="wAddBtn">${ic('plus')}</button></div>
     <div class="wlist">${main.map(e => wRow(e, cur && e.id === cur.id)).join('') || '<div class="quiet small">Keine Aufgaben.</div>'}</div>
     ${ideas.length ? `<details class="wideas"><summary>Ideen und Geplantes <small>${ideas.length}</small></summary>${ideas.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}
+    ${done.length ? `<details class="wideas" id="wArch" ${done.some(e => cur && e.id === cur.id) ? 'open' : ''}><summary>Archiv <small>${done.length} fertig</small></summary>${done.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}
     <details class="wideas" id="wClosed" ${WCL.open ? 'open' : ''}><summary>Abgeschlossenes aufräumen${WCL.d ? ` <small>${WCL.d.items.length + WCL.d.universes.length}</small>` : ''}</summary>${wClosedHtml(null)}</details>`;
   const keep = ['wMsg', 'wAnsIn', 'wTo', 'wGoal'].filter(id => $(id)).map(id => ({ id, v: $(id).value, f: document.activeElement === $(id) }));     // Eingaben überstehen das Neuzeichnen
   $('wMain').innerHTML = cur ? `<div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${trackHtml(cur.d, true)}${wDecision(cur)}${wDone(cur)}${cur.t === 'review' ? wReview(cur) : wSetup(cur)}${wCriteria(cur)}${wChat(cur)}`
     : '<div class="wdec calm"><h2>Noch keine Aufgabe.</h2><p>Links oben einen Ticket-Key eintragen.</p></div>';
   $('wDock').innerHTML = wDock();
   keep.forEach(k => { const x = $(k.id); if (x) { x.value = k.v; if (k.f) x.focus(); } });
+  // 2026.50.4 Feinschliff: im Gespräch wurde fast immer ganz nach unten gescrollt; das Neueste steht unten, also dorthin,
+  // sobald eine andere Aufgabe gewählt ist oder eine Nachricht dazukommt (sonst bleibt deine Position)
+  const ml = document.querySelector('#wMain ol.wmsgs'), mk = ml ? WSEL + ':' + ml.children.length : '';
+  if (ml && mk !== W_MSGK) ml.scrollTop = ml.scrollHeight;
+  W_MSGK = mk;
 }
+let W_MSGK = '';
 async function wCrewSave(task, roles) {
   try { CREW = (await post('/api/crew', { task, roles })).crew || {}; } catch (e) { toast(e.message); }
   renderWeiche();
@@ -218,12 +227,15 @@ function wCriteria(e) {
   if (!d) return '<section class="wcrit"><h3>Kriterien</h3><div class="small quiet">lädt …</div></section>';
   const rows = d.items.filter(i => i.source === 'Kriterium');
   if (!rows.length) return '';
-  const clash = rows.filter(i => i.clash).length;
+  const clash = rows.filter(i => i.clash).length, chg = d.changes;
+  // 2026.50.4: Commits je Kriterium aus allen Entwickeln-Läufen der Aufgabe, Hinweise darunter
+  const cm = i => !chg || !chg.commits || !i.commits ? '' : `<small class="wcm">${i.commits.length ? i.commits.map(x => `<code title="${esc(x.subject)}">${esc(x.sha)}</code>`).join(' ') : '<span class="you-t">noch kein Commit</span>'}</small>`;
   return `<section class="wcrit"><h3>Kriterien <small>Entwickler · Tester · du</small></h3>
     <div class="wct"><div class="wch"><span>Kriterium</span><span>Entw.</span><span>Tester</span><span>Du</span></div>
-    ${rows.map(i => `<div class="wcr${i.clash ? ' clash' : ''}" data-wtc="${esc(i.id)}"><div><b>${esc(i.text)}</b>${i.dev_note || i.test_note ? `<small>${esc([i.dev_note && 'Entwickler: ' + i.dev_note, i.test_note && 'Tester: ' + i.test_note].filter(Boolean).join(' · '))}</small>` : ''}${i.clash ? '<small class="you-t">Widerspruch: Entwickler sagt erfüllt, der Tester bestätigt es nicht.</small>' : ''}</div>
+    ${rows.map(i => `<div class="wcr${i.clash ? ' clash' : ''}" data-wtc="${esc(i.id)}"><div><b>${esc(i.text)}</b>${i.dev_note || i.test_note ? `<small>${esc([i.dev_note && 'Entwickler: ' + i.dev_note, i.test_note && 'Tester: ' + i.test_note].filter(Boolean).join(' · '))}</small>` : ''}${i.clash ? '<small class="you-t">Widerspruch: Entwickler sagt erfüllt, der Tester bestätigt es nicht.</small>' : ''}${cm(i)}</div>
       ${wMark(i.dev, i.dev_note, 'Entwickler')}${wMark(i.test, i.test_note, 'Tester')}
       <span class="wme"><button type="button" class="${i.state === 'ok' ? 'on' : ''}" data-wtcset="ok" aria-label="Abnehmen" title="Abnehmen">${ic('check')}</button><button type="button" class="${i.state === 'fail' ? 'on bad' : ''}" data-wtcset="fail" aria-label="Geht nicht" title="Geht nicht">${ic('x')}</button></span></div>`).join('')}</div>
+    ${chg && chg.hints.length ? `<ul class="whint small">${chg.hints.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
     ${clash && d.dev_run ? `<div class="wbtns"><button type="button" data-wtcback="1">↺ ${clash} Widerspruch${clash > 1 ? 'e' : ''} zurück an ${esc(d.dev_agent)}</button></div>` : ''}</section>`;
 }
 async function wTcSet(id, state) {

@@ -102,6 +102,16 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.50.4
+
+Änderungen je Aufgabe, erster Teil (Kriterien mit ihren Commits, Hinweise, Regel in den Vorlagen); klein: Weiche mit Archiv; Feinschliff aus der Nutzung. `r34-03` geht in `r34-02` auf, `r26-09` in `r32-03`.
+
+- [ ] `r5004-01` Agent entwickeln lassen (Aufgabe mit mindestens zwei Kriterien); im Worktree einen Commit ohne «AK…:» dazu → im Lauf, Reiter «Kriterien»: unter jedem Kriterium die Commits, die es umsetzen, bei einem ohne Commit «kein Commit»; darunter «Commits ohne Kriterium»; im Freigabe-Kasten die Hinweise (Commit ohne Kriterium, Kriterium ohne Commit, Datei ohne Begründung); in der Weiche unter «Kriterien» dieselben Commits je Zeile und die Hinweise. Der Auftrag (Log → Gesendeter Prompt) nennt die Regel «Ein Commit je Kriterium»
+- [ ] `r5004-02` Weiche: eine Aufgabe auf «Fertig» → sie steht nicht mehr in der Liste, sondern unter «Archiv»; im Gespräch einer Aufgabe mit vielen Nachrichten steht beim Öffnen die neueste unten im Blick; Prüfen: Klick auf die Kennung eines Punkts (z. B. `r5004-02`) kopiert Kennung, Aufgabe und Erwartung
+- [ ] `r5004-03` Commits je Kriterium: «AK2:», «AK1-3:», «AK1, AK3:», «Refs: KEY AK2», Vorbereitung und Aufräumen; Hinweise nur, wenn es Commits gibt [auto: test_changes.ByCriterion]
+- [ ] `r5004-04` Lauf-Ansicht und Prüfliste je Ticket zeigen Commits aller Entwickeln-Läufe je Kriterium [auto: test_changes.InTheApp]
+- [ ] `r5004-05` Weiche mit Archiv, Gespräch springt zum Neuesten, Prüfpunkt kopieren verdrahtet [auto: test_weiche.Archive]
+
 ## 2026.50.3
 
 Korrektur, Wunsch vom 08.12.: Agenten-Sitzungen vermischen sich nicht mehr.
@@ -339,8 +349,7 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 ## 0.34.0
 
 - [ ] `r34-01` Helpdesk: ein Ticket aus der Queue oder «Ich beobachte» öffnen → «Als Fokus anheften, Zeit starten» → Hero zeigt das Ticket, «Zeit läuft»; Tab «Zeit» zeigt einen Abschnitt darauf
-- [ ] `r34-02` Einstellungen → IntelliJ und Review-Umgebung: Pfad bei einem Projekt leer lassen, das in Workspaces liegt → Platzhalter «aus Workspaces: …»; «In IntelliJ öffnen» an einem MR nimmt diesen Checkout
-- [ ] `r34-03` Review-Umgebung eines Projekts mit Compose-Datei → «Vorschlag: Docker Compose mit …» → Umsysteme anhaken (z. B. PostgreSQL, ein zweites Repo), speichern
+- [ ] `r34-02` Einstellungen → IntelliJ und Review-Umgebung: Pfad bei einem Projekt leer lassen, das in Workspaces liegt → Platzhalter «aus Workspaces: …»; «In IntelliJ öffnen» an einem MR nimmt diesen Checkout. Bei einem Projekt mit Compose-Datei → «Vorschlag: Docker Compose mit …» → Umsysteme anhaken (z. B. PostgreSQL, ein zweites Repo), speichern
 - [ ] `r34-04` MR im Fokus → «Ausprobieren» → Prompt kopieren, git-Befehle kopieren; «Starten» → läuft, «Öffnen» geht auf den Port, `docker ps` zeigt die Umsysteme; «Stoppen» räumt auf; dasselbe im Lauf eines Agenten (Ausprobieren → Review-Umgebung starten)
 - [ ] `r34-05` Tab «Zeit» und Einstellungen → Zeiterfassung → nirgends mehr MCP oder Projectron, Buchen nur über BCS [auto: test_ui.Views]
 
@@ -352,7 +361,7 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 
 - [ ] `r32-01` Fokus → unter dem Titel Repo und Branch als Piktogramm; derselbe Branch hat in der Liste darunter dasselbe Bild [auto: test_ui.Views]
 - [ ] `r32-02` Umsetzen-Lauf fertig → oben «Kurz vorab»: ein Satz, jede Datei mit +/− und Begründung; eine Datei ohne Begründung ist markiert [auto: test_ui.AgentCycle]
-- [ ] `r32-03` «Als MR-Beschreibung kopieren» → in einen GitLab-MR einfügen → Vorschau zeigt Abschnitte und Checkliste sauber
+- [ ] `r32-03` «Als MR-Beschreibung kopieren» → in einen GitLab-MR einfügen → Vorschau zeigt Abschnitte und Checkliste sauber; «Als Ticket-Kommentar kopieren» → in Jira eingefügt lesbar, tinyops selbst hat nichts ins Ticket geschrieben
 - [ ] `r32-04` Einstellungen → IntelliJ und Review-Umgebung → Pfad zum Checkout eintragen → im Lauf «In IntelliJ öffnen» → IntelliJ öffnet `.tinyops-wt/…-run<nr>`, dein Checkout ist unverändert; bei einem Agenten auf dem SSH-Rechner holt es den Branch von dort (dein Schlüssel muss funktionieren)
 
 ## 0.31.0
@@ -425,7 +434,6 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 - [ ] `r26-06` Lauf starten und abwarten → auf der Karte «fertig · n/m AK»; im Lauf je Kriterium erfüllt, offen, unklar oder nicht gemeldet, mit Beleg [auto: test_v26.RunResult]
 - [ ] `r26-07` Im beendeten Lauf steht «Änderungen» mit Commits und Dateien; sie stimmen mit `git log` auf dem Branch `agent/…` überein [auto: test_v26.RunResult]
 - [ ] `r26-08` «Nachbessern …» mit einer Anmerkung → neuer Auftrag mit den offenen Kriterien, Ausgang ist der Branch des ersten Laufs; der neue Lauf sieht dessen Commits [auto: test_v26.ServerActions]
-- [ ] `r26-09` «Als Ticket-Kommentar kopieren» → Text in der Zwischenablage, in Jira eingefügt lesbar; tinyops selbst hat nichts ins Ticket geschrieben
 - [ ] `r26-10` Lokale Aufgabe mit zwei offenen Teilschritten → sie stehen als Kriterien im Auftrag [auto: test_v26.ServerBrief]
 - [ ] `r26-11` Helpdesk-Ticket und Cloud-Agent → «Beschreibung mitschicken» ist nicht angehakt [auto: test_v26.ServerBrief]
 
