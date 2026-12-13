@@ -102,6 +102,12 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.50.3
+
+Korrektur, Wunsch vom 08.12.: Agenten-Sitzungen vermischen sich nicht mehr.
+
+- [ ] `r5003-01` Weiterführen nur mit der eigenen Kennung des Laufs, sonst neuer Lauf mit Zusammenfassung und Grund; nie «letzte Sitzung»; Goose-Namen eindeutig [auto: test_v40.Conversation]
+
 ## 2026.50.2
 
 Dringend, Wunsch vom 08. und 09.12.: Tab «Weiche» (Aufstellung mit Testumgebung zuerst, Rollen mit Ersatz per Ziehen, Token-Stand, Gespräch, Kriterien mit drei Haken, reine Review-Jobs), Universum als Worktree des Aggregators mit Repos nur auf Wunsch und «Bearbeiten», Aufräumen abgeschlossener Tickets. `r4909-01` geht in `r5002-01` auf, `r42-02` in `r5002-04`, `r49-01` und `r49-02` in `r5002-05`.

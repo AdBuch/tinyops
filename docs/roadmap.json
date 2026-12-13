@@ -7,7 +7,7 @@
    "lane": "feature",
    "title": "Korrektur: Agenten-Sitzungen vermischen sich nicht mehr",
    "plan": "KW 50",
-   "status": "open",
+   "status": "running",
    "fix": true,
    "small": true,
    "summary": "Dein Wunsch vom 08.12.: Sitzungen der Agenten vermischen sich. Ohne bekannte Sitzungskennung setzte tinyops «die letzte Sitzung» des Agenten fort, die einem anderen Lauf gehören kann. Jetzt nur noch mit eindeutiger Kennung weiterführen, sonst neuer Lauf mit Zusammenfassung; Goose-Sitzungen bekommen eindeutige Namen.",
