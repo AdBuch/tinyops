@@ -7,7 +7,6 @@ import json
 import os
 import re
 import shlex
-import shutil
 import subprocess
 import threading
 import time
@@ -18,9 +17,10 @@ import github
 import links
 import integrate
 import reviewenv
+import reviewproc
 import tlog
 from common import UserError
-from secretstore import child_env, scrub
+from secretstore import scrub
 
 log = tlog.get("app")
 
@@ -290,18 +290,7 @@ class IdeArea:
                 time.sleep(0.3)
                 rc, out = 0, "Demo: Befehl nicht ausgeführt:\n%s" % cmd
             else:
-                shx = shutil.which("sh")
-                if not shx:
-                    rc, out = 127, "Für die Review-Umgebung braucht tinyops «sh» (Windows: Git\\bin von Git for Windows im PATH)."
-                else:
-                    try:
-                        p = subprocess.run([shx, "-c", cmd], cwd=path, capture_output=True, text=True, timeout=1800, stdin=subprocess.DEVNULL,
-                                           env=child_env(REVIEW_NAME=vals["name"], REVIEW_PORT=vals["port"], COMPOSE_PROJECT_NAME=vals["name"]))
-                        rc, out = p.returncode, (p.stdout or "") + (p.stderr or "")
-                    except subprocess.TimeoutExpired:
-                        rc, out = 124, "Nach 30 Minuten abgebrochen."
-                    except OSError as e:
-                        rc, out = 126, str(e)
+                rc, out = reviewproc.run(reviewproc.job_for(cmd, path, vals))      # Slot 2: Prozessauftrag, Ergebnis bildet dieser Aufrufer ab
             ok = rc == 0
             st.update(state=("läuft" if ok else "fehler") if st["action"] == "up" else ("gestoppt" if ok else "fehler"), rc=rc,
                       log=scrub("\n".join(out.splitlines()[-40:]))[-4000:], done=time.time())
