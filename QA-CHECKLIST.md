@@ -102,6 +102,13 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.51.1
+
+Refactoring: Prozessauftrag der Review-Umgebung gekapselt, Verhalten unverändert (von Hand weiter mit den Punkten zur Review-Umgebung aus 0.32 und 0.34).
+
+- [ ] `r5101-01` Review-Umgebung starten und stoppen: Zustand, Exit-Code, Timeout, fehlendes sh, Ordner, Umgebung ohne Secrets, Log-Auszug, Audit [auto: test_reviewproc.Worker]
+- [ ] `r5101-02` Prozessauftrag ohne App mit Ersatzprozess: Start, Stop, Exit-Code, Timeout, Startfehler [auto: test_reviewproc.Run]
+
 ## 2026.50.4
 
 Änderungen je Aufgabe, erster Teil (Kriterien mit ihren Commits, Hinweise, Regel in den Vorlagen); klein: Weiche mit Archiv; Feinschliff aus der Nutzung. `r34-03` geht in `r34-02` auf, `r26-09` in `r32-03`.

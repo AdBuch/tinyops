@@ -5,6 +5,18 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.51.1]
+
+Refactoring der Woche: **Slot 2 · Review-Prozessauftrag kapseln** (Wartungsroadmap). Gebaut von der Pipeline im Dienstagslauf; das Stück ist das oberste offene der Lane «refactoring» in `docs/roadmap.json`. Für dich ändert sich nichts: «Starten» und «Stoppen» der Review-Umgebung führen dieselben Befehle im selben Ordner aus, mit denselben Meldungen.
+
+### Intern
+- **Ein Auftrag je Befehl der Review-Umgebung:** Befehl, Arbeitsordner, zusätzliche Umgebung (`REVIEW_NAME`, `REVIEW_PORT`, `COMPOSE_PROJECT_NAME`) und Timeout (30 Minuten) stehen jetzt in `reviewproc.Job`; `reviewproc.run()` führt ihn mit `sh -c` aus und gibt Exit-Code und Ausgabe zurück. Warum: bisher lag der Prozessstart mitten in `IdeArea._env_worker`; Start, Stop, Exit-Code und Timeout lassen sich so mit einem Ersatzprozess ohne App prüfen. Was aus dem Ergebnis wird (Zustand, Log-Auszug, Audit), entscheidet weiter der Aufrufer.
+- **Prozessvertrag festgehalten** (`tests/test_reviewproc.py`, vor dem Umbau gegen den alten Code geschrieben): Zustände nach Start und Stop, Exit-Code, Timeout, fehlendes `sh`, Startfehler, Arbeitsordner, leeres stdin, letzte 40 Zeilen höchstens 4000 Zeichen, geschwärzte Secrets, Audit, Demo-Betrieb. Die Secret-Filterung aus 2026.49.3 (AUD-02) bleibt Teil des Auftrags und ist eigens geprüft.
+
+### Grenzen
+- Kein Verhalten geändert. Ein laufender Befehl lässt sich weiter nicht abbrechen; «Stoppen» ist wie bisher ein eigener Befehl.
+- Compose-Plan und erzeugte Datei (`_renv_vals`) und der Start von IntelliJ sind nicht Teil dieses Slots.
+
 ## [2026.50.4]
 
 Feature der Woche aus deinem Bericht 2026-50: **Änderungen je Aufgabe, erster Teil** (`f-changes`; dein Wunsch vom 02. und 03.12.: «ich weiss nicht mehr, was geändert wurde und wieso», je Kriterium die Commits). Dazu klein dein Wunsch vom 11.12. zur Weiche und Feinschliff aus der Nutzung.
