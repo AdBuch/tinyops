@@ -15,6 +15,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import reviewproc  # noqa: E402
 import secretstore  # noqa: E402
 import server  # noqa: E402
 
@@ -148,6 +149,92 @@ class Worker(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.a._env_worker("run:8", "x", self.dir, dict(VALS), {"action": "up"})
         self.assertNotIn("run:8", self.a._renv_live)
+
+
+class Job(unittest.TestCase):
+    """Der Auftrag ohne App: aus Befehl, Ordner und Werten der Umgebung."""
+
+    def test_job_for(self):
+        job = reviewproc.job_for("docker compose up", "/r", {"name": "review-x", "port": 21000, "url": "egal"})
+        self.assertEqual(job, reviewproc.Job(cmd="docker compose up", cwd="/r", timeout=1800,
+                                             env={"REVIEW_NAME": "review-x", "REVIEW_PORT": 21000, "COMPOSE_PROJECT_NAME": "review-x"}))
+        with self.assertRaises(Exception):
+            job.cmd = "anders"                                         # unveränderlich
+
+
+class FakeRunner:
+    """Ersatzprozess: merkt sich den Aufruf und liefert ein vorgegebenes Ergebnis oder wirft."""
+
+    def __init__(self, rc=0, out="", err="", exc=None):
+        self.rc, self.out, self.err, self.exc, self.calls = rc, out, err, exc, []
+
+    def __call__(self, argv, **kw):
+        self.calls.append((argv, kw))
+        if self.exc:
+            raise self.exc
+        return subprocess.CompletedProcess(argv, self.rc, self.out, self.err)
+
+
+class Run(unittest.TestCase):
+    """reviewproc.run mit Ersatzprozess: Start, Stop, Exit-Code, Timeout, Umgebung."""
+
+    JOB = reviewproc.Job(cmd="make up", cwd="/r", env={"REVIEW_NAME": "n", "REVIEW_PORT": 21000}, timeout=5)
+
+    def run_job(self, runner, job=None, sh="/bin/sh"):
+        return reviewproc.run(job or self.JOB, runner=runner, which=lambda name: sh if name == "sh" else None)
+
+    def test_start_and_output(self):
+        r = FakeRunner(out="a\n", err="b\n")
+        self.assertEqual(self.run_job(r), (0, "a\nb\n"))
+        argv, kw = r.calls[0]
+        self.assertEqual(argv, ["/bin/sh", "-c", "make up"])
+        self.assertEqual((kw["cwd"], kw["timeout"], kw["stdin"], kw["capture_output"], kw["text"]), ("/r", 5, subprocess.DEVNULL, True, True))
+
+    def test_stop_is_just_another_job(self):
+        r = FakeRunner()
+        self.assertEqual(self.run_job(r, reviewproc.Job(cmd="make down", cwd="/r")), (0, ""))
+        self.assertEqual((r.calls[0][0][2], r.calls[0][1]["timeout"]), ("make down", 1800))
+
+    def test_exit_code_and_missing_output(self):
+        self.assertEqual(self.run_job(FakeRunner(rc=3, out=None, err="kaputt")), (3, "kaputt"))
+
+    def test_timeout(self):
+        self.assertEqual(self.run_job(FakeRunner(exc=subprocess.TimeoutExpired("sh", 5))), (124, "Nach 30 Minuten abgebrochen."))
+
+    def test_start_fails(self):
+        self.assertEqual(self.run_job(FakeRunner(exc=OSError("nicht ausführbar"))), (126, "nicht ausführbar"))
+
+    def test_without_sh(self):
+        r = FakeRunner()
+        rc, out = self.run_job(r, sh=None)
+        self.assertEqual((rc, r.calls), (127, []))
+        self.assertIn("«sh»", out)
+
+    def test_env_without_secrets(self):
+        old = dict(os.environ)
+        try:
+            os.environ.update(TINYOPS_GITLAB_TOKEN="glpat-geheim", TINYOPS_ACCESS_TOKEN="x", MEIN_PFAD="/ok")
+            r = FakeRunner()
+            self.run_job(r)
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+        env = r.calls[0][1]["env"]
+        self.assertNotIn("TINYOPS_GITLAB_TOKEN", env)
+        self.assertNotIn("TINYOPS_ACCESS_TOKEN", env)
+        self.assertEqual((env["MEIN_PFAD"], env["REVIEW_NAME"], env["REVIEW_PORT"]), ("/ok", "n", "21000"))
+
+    @unittest.skipUnless(HAS_SH, "braucht sh")
+    def test_real_process(self):
+        d = tempfile.mkdtemp()
+        rc, out = reviewproc.run(reviewproc.Job(cmd='echo "$REVIEW_NAME"; pwd; exit 4', cwd=d, env={"REVIEW_NAME": "echt"}))
+        lines = out.splitlines()
+        self.assertEqual((rc, lines[0], os.path.realpath(lines[1])), (4, "echt", os.path.realpath(d)))
+
+    @unittest.skipUnless(HAS_SH, "braucht sh")
+    def test_real_timeout(self):
+        rc, out = reviewproc.run(reviewproc.Job(cmd="sleep 5", cwd=tempfile.gettempdir(), timeout=0.3))
+        self.assertEqual(rc, 124)
 
 
 if __name__ == "__main__":
