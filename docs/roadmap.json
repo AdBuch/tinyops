@@ -283,7 +283,7 @@
    "lane": "refactoring",
    "title": "Slot 2: Review-Prozessauftrag kapseln",
    "plan": "KW 51",
-   "status": "running",
+   "status": "done",
    "summary": "Befehl, Ordner, Timeout und Umgebung als Auftrag; mit Ersatzprozess testbar.",
    "ref": "docs/MAINTENANCE-ROADMAP.md#slot-2--review-prozessauftrag-kapseln"
   },
