@@ -22,6 +22,7 @@ Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mi
 | KW 51 | Änderungen je Aufgabe: Kriterien mit Commits, Git-Bild, Jira-Abschluss (bisher 0.51, E16 entschieden am 11.12.). Erster Teil als 2026.50.4: Kriterien mit ihren Commits, Hinweise, Regel in den Vorlagen; dazu klein: Weiche mit Archiv. Git-Bild und Jira-Abschluss folgen | Slot 2: Review-Prozessauftrag kapseln (geliefert als 2026.51.1) |
 | KW 51 (direkt) | Dein Wunsch vom 16.12. zur Weiche (2026.51.2): Details in der Mitte, links höchstens drei Aufgaben, je Agent ein Gesprächsreiter, Agenten sprechen über tinyops miteinander (`tinyops-say`, zugestellt auf deinen Klick) | – |
 | KW 51 (direkt) | Dein Wunsch vom 16.12. nachmittags (2026.51.3): **Ablauf je Aufgabe**, fertige Läufe gehen mit ihrem Ergebnis an die nächste Rolle, Plan geht mit, Befunde zurück, erneut prüfen; du gibst frei und nimmst ab | – |
+| KW 51 (direkt) | Dein Wunsch vom 16.12. abends (2026.51.4): Review-Aufgaben mit eigenen Schritten und How-to, Vorprüfung im Ablauf, Review ohne geklontes Repository über die API, Testen von Hand mit einem Klick | – |
 | KW 52 | Reviews ohne Projekt, Lern-Review (bisher 0.52) | Slot 3: Universumserstellung aufteilen. AUD-03 als eigener Fix |
 | KW 53 | Prompts: Verlauf und Verbesserung (bisher 0.53) | Slot 4: GitLab-Entwürfe als eigener Ablauf. AUD-05 als eigener Fix. Danach Bilanz |
 | 2027 KW 1 | Planen im Gespräch (bisher 0.54) | Slot 5: Live-Ereignisse je Store |
