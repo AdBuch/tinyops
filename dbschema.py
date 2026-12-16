@@ -131,6 +131,11 @@ def _m5_kv(c):
     c.execute("create table if not exists kv(key text primary key, value text not null, ts real not null)")
 
 
+def _m6_says(c):
+    """2026.51.2: Nachrichten eines Agenten an andere Agenten derselben Aufgabe (tinyops-say), mit Zustellung."""
+    _add_columns(c, "agent_runs", ("says",))
+
+
 # (Nummer, was sie tut, Funktion). Nur anhängen, nie ändern.
 MIGRATIONS = (
     (1, "Stand 0.44: alle Tabellen an einer Stelle, fehlende Spalten älterer Versionen", _m1_baseline),
@@ -138,6 +143,7 @@ MIGRATIONS = (
     (3, "0.48: Vorlage und vorgeschlagener Prompt je Lauf", _m3_prompt_log),
     (4, "0.49: Universen zum Testen", _m4_universes),
     (5, "2026.49.4: Roadmap-Reihenfolge und Wochenbericht", _m5_kv),
+    (6, "2026.51.2: Nachrichten zwischen Agenten", _m6_says),
 )
 LATEST = MIGRATIONS[-1][0]
 

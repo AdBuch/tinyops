@@ -8,6 +8,7 @@ import time
 
 import agents
 import crew
+import relay
 import briefing
 import github
 import review
@@ -151,6 +152,8 @@ class AgentArea:
                 return {"id": rid}
             if action == "continue":         # 0.36: weiterführen; seit 0.40 in derselben Sitzung des Agenten, wenn er das kann
                 return self._agent_continue(svc, b)
+            if action == "relay":            # 2026.51.2: Agenten sprechen über tinyops, zugestellt auf deinen Klick
+                return relay.handle(svc.store, b, lambda aid: svc.agent(aid)["name"], lambda rid, text: self._relay_send(svc, rid, text), self.audit)
             if action == "back":             # 0.40: Befund aus Review/Test (oder deine Notiz) zurück in die Sitzung des Entwicklers
                 return self._agent_back(svc, b)
             if action == "again":            # 0.40: derselbe Reviewer prüft den nachgebesserten Stand in seiner Sitzung
@@ -278,6 +281,13 @@ class AgentArea:
         if not r or (r.get("phase") or "develop") != "develop":
             raise UserError("Zu diesem Lauf gibt es keinen Entwickeln-Lauf mehr.")
         return svc.chain(r)[-1]
+
+    def _relay_send(self, svc, rid, text):
+        """Zustellen heisst Weiterführen in der Sitzung des Empfängers; Fehler eines Empfängers als UserError, damit die anderen ankommen."""
+        try:
+            return self._agent_continue(svc, {"run": rid, "text": text})
+        except agents.AgentError as e:
+            raise UserError(str(e))
 
     def _agent_back(self, svc, b):
         """Zurück ans Entwickeln: aus einem Review- oder Test-Lauf geht der Befund (mit deiner Notiz) an den Entwickler,

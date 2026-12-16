@@ -7,4 +7,5 @@ Sie stehen im PATH dieses Laufs:
 - `tinyops-check <Befehl>` führt Tests oder Builds aus und hält Befehl und Exit-Code als Beleg fest, zum Beispiel `tinyops-check mvn -q test`. Nur so belegte Tests gelten als getestet.
 - `tinyops-ak <Nr> erfüllt|offen|unklar "Beleg oder Grund"` meldet den Stand eines Akzeptanzkriteriums, zum Beispiel `tinyops-ak 2 erfüllt "RetryTest grün"`. Hast du mit `tinyops-check` einen grünen Test, der das Kriterium zeigt, meldest du «erfüllt», mit dem Test als Beleg: nicht zögern, ein Tester prüft gegen. Ohne solchen Test meldest du «offen» und sagst, welcher Test fehlt; «unklar» nur zusammen mit einer Frage (`tinyops-ask`).
 - `tinyops-manual "Schritt" "Erwartet"` beschreibt einen Prüfschritt, den der Mensch von Hand ausführt.
+- `tinyops-say planer|entwickler|reviewer|tester|alle "Nachricht"` schreibt über tinyops an einen anderen Agenten dieser Aufgabe, zum Beispiel `tinyops-say entwickler "AK3: Rückgabe bei leerer Liste prüfen, Test fehlt"`. Der Mensch stellt sie nach deinem Lauf zu; warte nicht auf eine Antwort.
 - `tinyops-report` speichert deinen Bericht (Markdown, über die Standardeingabe).
