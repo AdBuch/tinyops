@@ -111,3 +111,31 @@
   .aklist .akc { grid-column: 2; font-size: 12px; overflow-wrap: anywhere; }
   .whint { margin: 8px 0 0; padding-left: 18px; color: var(--warn); }
   @media (max-width: 600px) { .aklist .akc { grid-column: 1; } }
+  /* 2026.51.2: Details in der Mitte, die Übersicht rutscht nach rechts; links höchstens drei; je Agent ein Gesprächsreiter */
+  #wList { grid-column: 1; grid-row: 2; } #wMain { grid-column: 2; grid-row: 2; }
+  #wFx { display: none; }
+  #viewWeiche.wfx { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(360px, 32%); }
+  #viewWeiche.wfx #wFx { display: block; grid-column: 2; grid-row: 2; min-width: 0; border-right: 1px solid var(--line); }
+  #viewWeiche.wfx #wMain { grid-column: 3; padding: 18px 18px 28px; gap: 16px; animation: wswipe .24s ease-out; background: var(--raised); }
+  #wFx #fx { position: sticky; top: calc(52px + var(--bar, 0px)); height: calc(100vh - 52px - var(--bar, 0px)); width: auto; transform: none; transition: none; box-shadow: none; border-left: 0; z-index: auto; }
+  @keyframes wswipe { from { transform: translateX(-55%); opacity: .25; } to { transform: none; opacity: 1; } }
+  #viewWeiche.wfx #wMain { cursor: w-resize; } #viewWeiche.wfx #wMain :is(button, input, select, a, label, summary, code) { cursor: auto; }
+  #viewWeiche.wfx #wMain button { cursor: pointer; }
+  #viewWeiche.wfx .whead h1 { font-size: 20px; } #viewWeiche.wfx .wdec h2 { font-size: 18px; }
+  #viewWeiche.wfx .wslots { grid-template-columns: repeat(2, minmax(0, 1fr)); } #viewWeiche.wfx .wslot { min-height: 0; }
+  #viewWeiche.wfx .wch, #viewWeiche.wfx .wcr { grid-template-columns: minmax(0, 1fr) 40px 40px 78px; }
+  #viewWeiche.wfx .wmsgs li { max-width: 100%; }
+  #wMore summary small { font-weight: 400; }
+  .wtabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+  .wtab { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: baseline; gap: 6px; padding: 7px 12px 8px; border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 13px; }
+  .wtab small { color: var(--quiet); font-size: 11.5px; } .wtab:hover { background: var(--raised); }
+  .wtab.on { border-bottom-color: var(--focus); } .wtab.rund.on { border-bottom-color: var(--ink); }
+  .wtab:focus-visible { outline: 2px solid var(--focus); }
+  .wdot { font-style: normal; min-width: 8px; height: 16px; border-radius: 8px; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; align-self: center; }
+  .wdot.you { background: var(--you); color: var(--ground); } .wdot.ag { background: var(--focus); width: 8px; height: 8px; padding: 0; }
+  .wmsgs li.relay { border-left-color: var(--ink); background: var(--raised); }
+  .wmsgs li.say { border-style: dashed; border-left-style: solid; }
+  .wmsgs li.me.all { background: var(--focus); }
+  .wsay { margin-top: 6px; } .wsay button { display: inline-flex; gap: 5px; align-items: center; }
+  .wempty { border: 0 !important; background: transparent !important; max-width: 100% !important; }
+  .wfwd { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
