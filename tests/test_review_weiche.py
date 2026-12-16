@@ -1,0 +1,241 @@
+"""2026.51.4 (Wunsch vom 16.12.): Review-Aufgaben in der Weiche mit eigenen Schritten, Vorprüfung im Ablauf, Review ohne geklontes
+Repository nur über die GitLab-API, Testen von Hand mit einem Klick vorbereitet."""
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault("TINYOPS_HOME", tempfile.mkdtemp())
+import ablauf  # noqa: E402
+import agent_scripts  # noqa: E402
+import mrfiles  # noqa: E402
+import server  # noqa: E402
+from common import UserError  # noqa: E402
+
+CHANGES = [{"old_path": "src/A.java", "new_path": "src/A.java", "diff": "@@ -1 +1 @@\n-a\n+b\n"},
+           {"old_path": "src/New.java", "new_path": "src/New.java", "diff": "@@ -0,0 +1 @@\n+neu\n", "new_file": True},
+           {"old_path": "src/Old.java", "new_path": "src/Old.java", "diff": "@@ -1 +0,0 @@\n-weg\n", "deleted_file": True},
+           {"old_path": "img/x.png", "new_path": "img/x.png", "diff": "Binary"},
+           {"old_path": "doc/a.md", "new_path": "doc/b.md", "diff": "", "renamed_file": True},
+           {"old_path": "../../etc/passwd", "new_path": "../../etc/passwd", "diff": "x"}]
+FILES = {"src/A.java": b"class A { b }\n", "src/New.java": b"neu\n", "img/x.png": b"\x89PNG\0\0", "doc/b.md": b"x" * (mrfiles.MAX_FILE + 1),
+         "../../etc/passwd": b"root"}
+
+
+def names(blob):
+    with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tf:
+        return {m.name: tf.extractfile(m).read() for m in tf.getmembers()}
+
+
+class Pack(unittest.TestCase):
+    def test_diff_changes_and_files(self):
+        blob, info = mrfiles.build(CHANGES, FILES.get)
+        got = names(blob)
+        self.assertEqual(sorted(k for k in got if k.startswith("files/")), ["files/src/A.java", "files/src/New.java"])
+        self.assertIn(b"diff --git a/src/A.java b/src/A.java", got["MR.diff"])
+        self.assertIn(b"+++ /dev/null", got["MR.diff"])                       # gelöscht
+        ch = got["CHANGES.txt"].decode()
+        self.assertIn("umbenannt von doc/a.md", ch)
+        self.assertIn("img/x.png (binär)", ch)
+        self.assertIn("doc/b.md (grösser als", ch)
+        self.assertEqual((info["files"], info["changed"]), (2, 6))
+        self.assertNotIn("files/../../etc/passwd", got)                     # kein Pfad aus dem Ordner hinaus
+
+    def test_only_released_paths_in_export_mode(self):
+        blob, info = mrfiles.build(CHANGES, FILES.get, paths=["src"])
+        got = names(blob)
+        self.assertEqual(sorted(k for k in got if k.startswith("files/")), ["files/src/A.java", "files/src/New.java"])
+        self.assertNotIn(b"doc/", got["MR.diff"])
+        self.assertEqual(info["hidden"], 3)
+        self.assertIn("ausserhalb der freigegebenen Pfade", got["CHANGES.txt"].decode())
+
+    @unittest.skipUnless(shutil.which("sh") and shutil.which("base64") and shutil.which("tar"), "sh, base64 oder tar fehlt")
+    def test_prepare_script_unpacks_on_the_agent(self):
+        blob, _ = mrfiles.build(CHANGES[:2], FILES.get)
+        root, rd = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        sc = agent_scripts.api_prepare_script("'%s'" % root, 7, mrfiles.b64(blob)) + 'echo "WD=$WD"\n'
+        r = subprocess.run(["sh", "-c", 'R="%s"; ID=7; ' % rd + sc], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        wd = Path(r.stdout.strip().split("WD=")[-1])
+        self.assertEqual((wd / "files" / "src" / "A.java").read_text(), "class A { b }\n")
+        self.assertTrue((wd / "MR.diff").is_file())
+        self.assertFalse((rd / "7.mr.b64").exists())
+        self.assertIn("rm -rf", agent_scripts.cleanup_script("api", "'r'", str(wd), 7))
+
+
+class Api(unittest.TestCase):
+    """Review starten ohne Repository beim Agenten: Stand über die API, eigene Vorlage, Modus api."""
+    def setUp(self):
+        d = Path(tempfile.mkdtemp())
+        c = server.load_config(None)
+        c.update(data_dir=str(d / "data"), projects=[{"id": 1, "name": "dlp-core", "data_class": "internal"}], connections=[],
+                 agents=[{"id": "lokal", "name": "Qwen", "kind": "goose", "model": "qwen3", "cloud": False, "connection": "local", "workspace_root": str(d / "ws")},
+                         {"id": "shared", "name": "Alt", "kind": "goose", "model": "qwen3", "cloud": False, "connection": "local", "workspace_root": str(d / "ws"), "isolation": "shared"}])
+        self.app = app = server.App(c, False, {}, d / "config.json", watchdog=False)
+        self.mr = {"host": "gitlab", "project_id": 1, "iid": 9, "branch": "feature/DLP-7", "title": "Export", "sha": "c0ffee1234567890", "keys": [], "url": "u"}
+        app._find_mr = lambda host, pid, iid: self.mr if (pid, iid) == (1, 9) else None
+        self.fetched = []
+
+        class C:
+            def mr_detail(s, pid, iid): return {"description": "", "target_branch": "develop"}
+            def mr_changes(s, pid, iid): return CHANGES[:2]
+            def file_at(s, pid, path, ref): self.fetched.append((path, ref)); return FILES.get(path)
+        app.client = C()
+        app.ticket_brief = lambda key, title="": None
+        self.started = []
+        app.agents.start = lambda rid, prompt, pid=None, branch=None, phase="develop", **k: self.started.append((rid, prompt, k.get("files")))
+
+    def test_auto_without_repo_goes_over_api(self):
+        out = self.app.review_start({"host": "gitlab", "project_id": 1, "iid": 9, "agent": "lokal"})     # Repo fehlt beim Agenten
+        rid, prompt, files = self.started[0]
+        self.assertTrue(out["api"])
+        self.assertIn("ohne Repository", prompt)
+        self.assertIn("2 von 2 geänderten Dateien", prompt)
+        self.assertIn("tinyops-manual", prompt)
+        self.assertEqual(names(__import__("base64").b64decode(files))["files/src/A.java"], FILES["src/A.java"])
+        self.assertEqual({r for _, r in self.fetched}, {"c0ffee1234567890"})                     # genau der Stand des MR
+        mr = json.loads(self.app.store.agent_run(rid)["mr"])
+        self.assertEqual((mr["api"], mr["files"]), (True, 2))
+
+    def test_choice_and_shared_agent(self):
+        self.app.review_start({"host": "gitlab", "project_id": 1, "iid": 9, "agent": "lokal", "api": False})
+        self.assertIsNone(self.started[-1][2])                                                    # Worktree erzwungen
+        rows = {r["id"]: r for r in self.app.review_options({"host": "gitlab", "project_id": 1, "iid": 9})["agents"]}
+        self.assertEqual((rows["shared"]["ok"], rows["shared"]["api"]), (True, True))             # früher: «arbeitet nicht in einem eigenen Worktree»
+        self.app.review_start({"host": "gitlab", "project_id": 1, "iid": 9, "agent": "shared"})
+        self.assertIsNotNone(self.started[-1][2])
+
+    def test_no_changes_is_said(self):
+        self.app.client.mr_changes = lambda pid, iid: []
+        with self.assertRaisesRegex(UserError, "keine Änderungen"):
+            self.app.review_start({"host": "gitlab", "project_id": 1, "iid": 9, "agent": "lokal", "api": True})
+
+    def test_api_mode_start_unpacks_and_cleans(self):
+        if not (shutil.which("sh") and shutil.which("base64")):
+            self.skipTest("sh oder base64 fehlt")
+        svc = self.app.agents
+        del self.app.agents.start                                                                # die echte Methode
+        svc._local_start = lambda a, rid, wd, prompt, sess=None: None
+        rid = svc.assign("lokal", "rv-1", 1, "feature/DLP-7", "t")
+        blob, _ = mrfiles.build(CHANGES[:1], FILES.get)
+        svc.start(rid, "P", 1, "feature/DLP-7", phase="review", files=mrfiles.b64(blob))
+        r = svc.store.agent_run(rid)
+        self.assertEqual((r["mode"], r["out_branch"]), ("api", ""))
+        self.assertTrue((Path(r["wt"]) / "files" / "src" / "A.java").is_file())
+
+    def test_review_manual_steps_are_shown(self):
+        svc = self.app.agents
+        rid = svc.assign("lokal", "rv-1", 1, "b", "t")
+        svc.store.agent_run_update(rid, phase="review", status="fertig", msteps=json.dumps([{"step": "Speichern ohne Adresse", "expect": "Meldung"}]))
+        man = [x for x in svc.run_view(svc.store.agent_run(rid))["manual"] if x["kind"] == "test"]
+        self.assertEqual(man[0]["step"], "Speichern ohne Adresse")
+
+
+class Flow(unittest.TestCase):
+    def R(self, i, status="fertig", sha="c0ffee12", **kw):
+        return dict({"id": i, "agent": "r", "phase": "review", "status": status, "active": status == "läuft", "sha": sha, "findings": 0, "open": [], "gate": "", "parent": ""}, **kw)
+
+    def test_decide_review(self):
+        roles, now = {"review": ["r"]}, {"sha": "c0ffee1234567890", "waiting": False}
+        self.assertEqual(ablauf.decide_review({}, [], {}, now)["who"], "du")
+        s = ablauf.decide_review(roles, [], {}, now)
+        self.assertEqual((s["do"], s["role"]), ("start", "review"))
+        self.assertEqual(ablauf.decide_review(roles, [self.R(1, "läuft")], {}, now)["who"], "agent")
+        s = ablauf.decide_review(roles, [self.R(1)], {}, now)
+        self.assertEqual((s["do"], s["who"]), ("wait", "du"))
+        self.assertIn("Befunde sichten", s["why"])
+        s = ablauf.decide_review(roles, [self.R(1, sha="aaaa")], {}, now)                     # nachgeschoben: neu vorprüfen
+        self.assertEqual((s["do"], s["after"]), ("start", 1))
+        self.assertEqual(ablauf.decide_review(roles, [], {}, {"sha": "x", "waiting": True})["who"], "other")
+        self.assertEqual(ablauf.decide_review(roles, [self.R(1, "fehlgeschlagen")], {}, now)["do"], "stop")
+
+    def test_tick_starts_review_once_and_stops_on_error(self):
+        kv, log, calls = type("K", (), {"d": {}, "kv_get": lambda s, k: s.d.get(k), "kv_set": lambda s, k, v: s.d.__setitem__(k, v)})(), [], []
+        audit = lambda *a, **k: log.append(a[0])
+        ablauf.set_on(kv, {"task": "rv:1", "on": True, "kind": "review", "project_id": 1, "iid": 9, "api": True}, audit)
+        st = ablauf.load(kv)["rv:1"]
+        self.assertEqual((st["kind"], st["iid"], st["api"]), ("review", 9, True))
+        runs = []
+        ops = {"review": lambda task, st: calls.append(task) or runs.append(self.R(5, "läuft", sha="c0ffee12")) or 5}
+        now = lambda task, st: {"sha": "c0ffee1234567890", "waiting": False}
+        crew = {"rv:1": {"review": ["r"]}}
+        ablauf.tick(kv, crew, lambda t: runs, ops, audit, now_of=now)
+        ablauf.tick(kv, crew, lambda t: runs, ops, audit, now_of=now)
+        self.assertEqual(calls, ["rv:1"])
+        ops["review"] = lambda task, st: (_ for _ in ()).throw(UserError("Kein freier Reviewer"))
+        runs[:] = [self.R(5, sha="old")]
+        ablauf.tick(kv, crew, lambda t: runs, ops, audit, now_of=now)
+        self.assertIn("Kein freier Reviewer", ablauf.load(kv)["rv:1"]["stop"])
+        self.assertEqual(ablauf.tick(kv, crew, lambda t: runs, ops, audit, now_of=now), [])    # angehalten bis «Weiter»
+        with self.assertRaisesRegex(UserError, "Projekt und MR"):
+            ablauf.set_on(kv, {"task": "rv:2", "kind": "review"}, audit)
+
+
+class InApp(unittest.TestCase):
+    def test_now_from_cache_and_review_op(self):
+        d = Path(tempfile.mkdtemp())
+        c = server.load_config(None)
+        c.update(data_dir=str(d / "data"), projects=[{"id": 1, "name": "p", "data_class": "internal"}], connections=[],
+                 agents=[{"id": "r", "name": "R", "kind": "goose", "model": "q", "cloud": False, "connection": "local", "workspace_root": str(d)}])
+        app = server.App(c, False, {}, d / "config.json", watchdog=False)
+        it = {"iid": 9, "project_id": 1, "sha": "abc", "my_review": "", "draft": False, "kind": "review", "branch": "b", "title": "t", "host": "gitlab"}
+        app.cache = {"review": [it]}
+        self.assertEqual(app._ablauf_now("rv:1", {"project_id": 1, "iid": 9}), {"sha": "abc", "waiting": False})
+        it["my_review"] = "approved"
+        self.assertTrue(app._ablauf_now("rv:1", {"project_id": 1, "iid": 9})["waiting"])
+        self.assertTrue(app._ablauf_now("rv:1", {"project_id": 1, "iid": 8})["waiting"])          # nicht in der Liste: nichts starten
+        app.crew_set({"task": "rv:1", "roles": {"review": ["r"]}})
+        got = {}
+        app.review_start = lambda b: got.update(b) or {"id": 3}
+        self.assertEqual(app._ablauf_review("rv:1", {"project_id": 1, "iid": 9, "key": "", "api": True}), 3)
+        self.assertEqual((got["agent"], got["iid"], got["api"]), ("r", 9, True))
+
+
+class Page(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "node fehlt")
+    def test_review_steps_and_howto(self):
+        harness = r"""
+const fs = require('fs'), vm = require('vm');
+const ctx = { LS: { get: (k, d) => d, set() {} }, document: { addEventListener() {}, querySelector: () => null }, esc: s => String(s ?? ''), ic: n => '',
+  state: { flow: { phases: [] } }, view: 'weiche', FXID: null, matchMedia: () => ({ matches: false }), UNI: { items: [] }, post: () => new Promise(() => {}) };
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8') + ';this.wRvSteps=wRvSteps;this.wRvDecision=wRvDecision;this.setCREW=v=>{CREW=v};this.WRV=WRV;', ctx);
+const m = { project_id: 1, iid: 9, sha: 'c0ffee1234', url: 'u', title: 't' }, runs = [];
+ctx.rvMr = () => m; ctx.AG = () => ({ runs, agents: [] }); ctx.uniIdeBtns = () => 'IDE';
+const e = { id: 'rv:1', t: 'review', r: { waiting: false, status: 'Wartet auf dein Review' }, d: { next: {} } };
+const now = () => { const s = ctx.wRvSteps(e); return s.find(x => x.state === 'now').id + '|' + s.map(x => x.id).join(','); };
+const o = {};
+ctx.setCREW({}); o.a = now(); o.ha = ctx.wRvDecision(e).includes('Zuerst unten einen Agenten');
+ctx.setCREW({ 'rv:1': { review: ['r'] } }); o.hb = ctx.wRvDecision(e).includes('data-wgo="review"');
+runs.push({ id: 3, agent_name: 'R', status: 'läuft', active: true, mr: { iid: 9, project_id: 1, sha: 'c0ffee1234', api: true }, findings: [], manual: [] });
+o.c = now(); o.hc = ctx.wRvDecision(e).includes('über die API');
+Object.assign(runs[0], { status: 'fertig', active: false, findings: [{ severity: 'hoch' }], manual: [{ kind: 'test', i: 0, step: 's', done: false }] });
+ctx.WRV['1:9'] = { sig: '3fertig', d: { drafts: 0 } };
+o.d = now(); o.hd = ctx.wRvDecision(e).includes('data-rvfx');
+ctx.WRV['1:9'].d.drafts = 2; o.e = now(); o.he = ctx.wRvDecision(e).includes('data-wrvtest');
+runs[0].manual[0].done = true; o.f = now(); o.hf = ctx.wRvDecision(e).includes('In GitLab entscheiden');
+e.r.waiting = true; o.g = now();
+m.sha = 'beef'; e.r.waiting = false; o.h = now(); o.hh = ctx.wRvDecision(e).includes('Neuen Stand vorprüfen');
+console.log(JSON.stringify(o));
+"""
+        r = subprocess.run(["node", "-e", harness, str(ROOT / "static" / "js" / "weiche.js")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        o = json.loads(r.stdout)
+        L = "look,pre,sift,test,decide,author"
+        self.assertEqual((o["a"], o["c"], o["d"], o["e"], o["f"], o["g"]),
+                         ("pre|look,pre,sift,decide,author", "pre|look,pre,sift,decide,author", "sift|" + L, "test|" + L, "decide|" + L, "author|" + L))
+        self.assertEqual(o["h"], "pre|look,pre,sift,decide,author")                              # nachgeschoben: Vorprüfung gilt nicht mehr
+        self.assertTrue(all(o[k] for k in ("ha", "hb", "hc", "hd", "he", "hf", "hh")), o)
+
+
+if __name__ == "__main__":
+    unittest.main()
