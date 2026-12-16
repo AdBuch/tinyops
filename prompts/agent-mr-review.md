@@ -50,6 +50,14 @@ Gibt es `tinyops-finding` bei dir nicht oder schlägt es fehl, schreib die Befun
 src/main/java/Foo.java:42 | hoch | Bei leerer Liste wirft das eine NPE; Optional.ofNullable oder früh zurück.
 ```
 
+## Von Hand testen (mit `tinyops-manual`)
+
+Beschreib 1–5 Schritte, mit denen der Mensch die Änderung im laufenden System selbst ausprobiert (Oberfläche, Ablauf, Daten), je Schritt was passieren soll:
+
+```sh
+tinyops-manual "Kunde ohne Adresse speichern" "Meldung «Adresse fehlt», nichts gespeichert"
+```
+
 ## Zum Schluss (mit `tinyops-report`)
 
 Zuerst **«bereit zum Mergen»**, **«mit kleinen Punkten»** oder **«noch nicht»**. Dann: erreicht der MR sein Ziel (oben), und welches Kriterium ist offen? Zum Schluss zwei, drei Sätze zum Gesamtbild und welche Stelle ein Mensch unbedingt selbst ansehen soll.

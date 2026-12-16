@@ -49,6 +49,21 @@ class Http:
         except ValueError:
             raise UserError("%s: Antwort ist kein JSON." % self.label)
 
+    def get_raw(self, path, params=None, limit=500_000):
+        """2026.51.4: Rohinhalt (z. B. eine Datei aus dem Repository), höchstens limit+1 Bytes. None bei 404 oder zu gross."""
+        url = self.base + path + (("?" + urllib.parse.urlencode(params)) if params else "")
+        apicalls.record(self.label, "GET", path)
+        try:
+            with self.opener.open(urllib.request.Request(url, headers=self.headers), timeout=15) as r:
+                data = r.read(limit + 1)
+                return None if len(data) > limit else data
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            raise HttpStatus("%s %s: HTTP %s" % (self.label, path, e.code), e.code)
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
+            raise UserError("%s nicht erreichbar (%s)." % (self.label, scrub(getattr(e, "reason", e))))
+
     def get(self, path, params=None, quiet=False):
         """quiet (2026.49.8): Fehler nur als debug loggen; der Aufrufer meldet sie selbst (einmal statt bei jedem Abgleich)."""
         url = self.base + path

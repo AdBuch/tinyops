@@ -53,7 +53,7 @@ from agent_talk import ConversationMixin
 from agent_ssh import TOKEN_RE, _friendly, probe, run_remote, ssh_args  # noqa: F401  (0.40: Verbindung in eigenem Modul)
 from agent_scripts import (  # noqa: F401  (0.40: aus agents.py gelöst, hier weiter erreichbar)
     HELPERS, ISO_ERR, RUNNER, _HELPER_HEAD, _delim, _resolve_base,
-    answer_script, apply_script, changes_script, cleanup_script, helpers_script, parse_checks,
+    answer_script, api_prepare_script, apply_script, changes_script, cleanup_script, helpers_script, parse_checks,
     parse_question, parse_result, prepare_script, remote_kill_script, remote_report_script, remote_start_script,
     remote_status_script, result_script, write_helpers)
 
@@ -272,7 +272,8 @@ class Service(ConversationMixin):
     # 0.47: die Vorlagen der Phasen direkt bearbeiten (Wunsch: «klarer Zugriff direkt auf alle 4 default prompts»).
     # Deine Fassung liegt im Datenordner (prompts/<name>.md) und gilt für alle Tickets; ohne sie gilt die mitgelieferte.
     TEMPLATES = (("plan", "agent-plan", "Planen"), ("develop", "agent-task", "Entwickeln"), ("review", "agent-prereview", "Review"),
-                 ("test", "agent-test", "Test"), ("mr-review", "agent-mr-review", "Review eines MR"))
+                 ("test", "agent-test", "Test"), ("mr-review", "agent-mr-review", "Review eines MR"),
+                 ("mr-review-api", "agent-mr-review-api", "Review eines MR ohne Repository"))
 
     def tpl_dir(self):
         return Path(self.cfg.get("data_dir") or "data") / "prompts"
@@ -327,7 +328,7 @@ class Service(ConversationMixin):
         push = bool((agent or {}).get("push"))
         ws = (self.WORKSPACE_LINES.get(mode, self.WORKSPACE_LINES["shared"]).replace("{branch}", branch or "dem Hauptbranch").replace("{paths}", ", ".join(paths) or "-")
               .replace("{pusher}", "am Ende pushst du diesen Branch" if push else "den Branch pusht der Mensch"))
-        phase = {v: k for k, v in PHASE_TEMPLATE.items()}.get(template, "review" if template in ("agent-prereview", "agent-mr-review") else "develop")
+        phase = {v: k for k, v in PHASE_TEMPLATE.items()}.get(template, "review" if template in ("agent-prereview", "agent-mr-review", "agent-mr-review-api") else "develop")
         vals = D(key=key or "(ohne Key)", title=title or "", project=project or "", branch=branch or "(noch keiner)",
                  url_line=("Link: %s\n" % url) if url else "", workspace_line=ws, push_line=self.PUSH_LINES[push],
                  guards=guards_text(guards_cfg(self.cfg), phase))
@@ -395,7 +396,7 @@ class Service(ConversationMixin):
         items = []
         if v["phase"] in ("develop", "review"):
             items += review_items(v)
-        if v["phase"] in ("develop", "test"):
+        if v["phase"] in ("develop", "test") or (v["phase"] == "review" and steps):     # 2026.51.4: auch der Reviewer beschreibt Schritte von Hand
             items += [dict(x, kind="test") for x in steps]
             if v["phase"] == "test" or steps:
                 items.append({"kind": "test", "step": "Im laufenden System ausprobiert", "expect": "Das Ticket-Ziel ist aus Sicht eines Nutzers erreicht"})
@@ -449,7 +450,7 @@ class Service(ConversationMixin):
         self._ev("agent.assign", self.store.agent_run(rid), branch=str(branch or "")[:200])
         return rid
 
-    def start(self, run_id, prompt, pid=None, branch=None, phase="develop", parent=None, resume=None, ask="", sync=""):
+    def start(self, run_id, prompt, pid=None, branch=None, phase="develop", parent=None, resume=None, ask="", sync="", files=None):
         """resume: alter Lauf, dessen Sitzung weitergeht (0.40): derselbe Arbeitsordner, derselbe Branch, der Agent behält den Kontext."""
         with self.lock:
             r = self.store.agent_run(run_id)
@@ -470,18 +471,24 @@ class Service(ConversationMixin):
             prompt_log.apply(self, r, prompt)
             wd = self.workdir(a, pid)
             mode = self.mode(a, pid) if not resume else (resume.get("mode") or "shared")
+            if files is not None and not resume:              # 2026.51.4: Review nur über die API, ohne Repository beim Agenten
+                mode = "api"
             if mode == "shared" and not resume:
                 for o in self.store.agent_runs(status="läuft"):
                     if o["agent"] == a["id"] and o["workdir"] == wd and (o.get("mode") or "shared") == "shared":
                         raise AgentError("Auf diesem Agenten läuft in %s schon eine Aufgabe (%s). Erst beenden." % (wd, o["ticket"]))
             branch = str(branch if branch is not None else r["branch"])[:200]
-            outb = self.out_branch(r["ticket"], run_id) if mode != "shared" else ""
+            outb = self.out_branch(r["ticket"], run_id) if mode not in ("shared", "api") else ""
             repo, root = self._paths(a, pid)
             if resume:
                 outb = resume.get("out_branch") or ""
                 prep = resume_prep_script(self._q(a, resume.get("wt") or resume.get("workdir") or wd), resume["id"], sync)
                 sid = resume.get("session") or ""
                 sess = {"id": sid, "resume": True}
+            elif mode == "api":
+                prep = api_prepare_script(self._q(a, root), run_id, files)
+                sid = new_session(a, run_id) if can_resume(a) else ""
+                sess = {"id": sid, "resume": False} if sid else None
             else:
                 prep = prepare_script(mode, self._q(a, repo), self._q(a, root), run_id, outb, branch, (self.project(pid) or {}).get("cloud_paths") or [])
                 sid = new_session(a, run_id) if can_resume(a) else ""
@@ -903,7 +910,7 @@ class Service(ConversationMixin):
             try:
                 a = self.agent(r["agent"])
                 conn = self.conn_of(a)
-                if r.get("mode") in ("worktree", "export") and r.get("wt"):
+                if r.get("mode") in ("worktree", "export", "api") and r.get("wt"):
                     repo, _root = self._paths(a, r["project_id"])
                     rc, _o, err = self._sh(a, conn, cleanup_script(r["mode"], self._q(a, repo), r["wt"], run_id), run_id)
                     if "WT-LEFT" in (_o or "") or rc:          # 0.46: nicht mehr still schlucken

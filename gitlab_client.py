@@ -398,6 +398,25 @@ class GitLabClient:
         mr = self.http.get("/projects/%s/merge_requests/%s" % (project_id, iid)) or {}
         return {"title": mr.get("title") or "", "description": mr.get("description") or "", "target_branch": mr.get("target_branch") or "", "sha": mr.get("sha") or ""}
 
+    def mr_changes(self, project_id, iid):
+        """2026.51.4: Änderungen des MR (Pfade, Diff, neu/gelöscht/umbenannt) für ein Review ohne Repository. Nur GET.
+        Zuerst /diffs (GitLab ab 15.7, seitenweise), sonst /changes."""
+        out = []
+        try:
+            for page in range(1, 11):
+                rows = self.http.get("/projects/%s/merge_requests/%s/diffs" % (project_id, iid), params={"per_page": 100, "page": page}, quiet=True) or []
+                out += rows
+                if len(rows) < 100:
+                    return out
+            return out
+        except UserError:
+            ch = self.http.get("/projects/%s/merge_requests/%s/changes" % (project_id, iid)) or {}
+            return ch.get("changes") or []
+
+    def file_at(self, project_id, path, ref, limit=400_000):
+        """Eine Datei im Stand ref, roh. None, wenn es sie nicht gibt oder sie zu gross ist. Nur GET."""
+        return self.http.get_raw("/projects/%s/repository/files/%s/raw" % (project_id, urllib.parse.quote(path, safe="")), params={"ref": ref}, limit=limit)
+
     def mr(self, project_id, iid):
         mr = self.http.get("/projects/%s/merge_requests/%s" % (project_id, iid))
         return {"title": mr["title"], "branch": mr["source_branch"], "sha": mr["sha"],

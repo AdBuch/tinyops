@@ -149,7 +149,7 @@ class Templates(unittest.TestCase):
 
     def test_list_save_use_reset(self):
         lst = self.app.prompt_templates()["templates"]
-        self.assertEqual([t["id"] for t in lst], ["plan", "develop", "review", "test", "mr-review"])
+        self.assertEqual([t["id"] for t in lst], ["plan", "develop", "review", "test", "mr-review", "mr-review-api"])
         dev = next(t for t in lst if t["name"] == "agent-task")
         self.assertFalse(dev["custom"])
         self.assertTrue(dev["text"].strip())
