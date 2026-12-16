@@ -102,6 +102,17 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.51.2
+
+Weiche nach deinem Wunsch vom 16.12.: Details in der Mitte, links höchstens drei Aufgaben, je Agent ein Gesprächsreiter, Agenten sprechen über tinyops miteinander. `r5004-02` geht in `r5102-01` auf, `r40-01` in `r5102-02`.
+
+- [ ] `r5102-01` Weiche mit mehr als drei Aufgaben, einige davon in «Planen» → links stehen genau drei, zuerst die, bei denen du dran bist, Geplantes erst, wenn sonst weniger als drei da sind; der Rest unter «Weitere». «Details» → die Details stehen in der Mitte, die Übersicht der Aufgabe rutscht nach rechts; Klick auf die Übersicht oder Escape → zurück; links eine andere Aufgabe wählen, während die Details offen sind → Details wechseln mit. Eine Aufgabe auf «Fertig» → nur noch unter «Archiv»; im Gespräch steht die neueste Nachricht unten im Blick; Prüfen: Klick auf die Kennung eines Punkts kopiert Kennung, Aufgabe und Erwartung
+- [ ] `r5102-02` Aufgabe mit Entwickler (Claude Code oder Codex auf dem Agenten-Rechner) und Reviewer, beide gelaufen → unter «Gespräch» je ein Reiter, im Reiter des Entwicklers nur seine Nachrichten; dort eine Nachfrage senden → gleiche Sitzung, derselbe Ordner und Branch, während des Laufs Zeilen wie «▸ Bash: …». Der Reviewer ruft `tinyops-say entwickler "…"` auf → Reiter «Runde» zeigt die Nachricht mit «an Entwickler zustellen»; Klick → im Reiter des Entwicklers steht sie mit Absender, der Entwickler antwortet darauf. «Letzte Antwort weitergeben an …» und «An alle» in der Runde gehen ebenso
+- [ ] `r5102-03` Rollen, Empfänger (jüngster Lauf je Rolle, wer arbeitet, wird übersprungen), Absender im Text, einmal zustellen, an alle [auto: test_weiche_chat.Rules]
+- [ ] `r5102-04` `tinyops-say` schreibt, was tinyops einsammelt; beim Start weggeräumt; in der Vorlage beschrieben [auto: test_weiche_chat.Helper]
+- [ ] `r5102-05` Nachricht im Gespräch, Zustellen über `/api/agents/relay` mit Audit, Absender beim Empfänger, Einsammeln mit dem Bericht [auto: test_weiche_chat.InApp]
+- [ ] `r5102-06` Drei Aufgaben links, ein Reiter je Agent, Details in der Mitte verdrahtet; neue Spalte über Migration 6 [auto: test_weiche_chat.Page]
+
 ## 2026.51.1
 
 Refactoring: Prozessauftrag der Review-Umgebung gekapselt, Verhalten unverändert (von Hand weiter mit den Punkten zur Review-Umgebung aus 0.32 und 0.34).
@@ -114,7 +125,6 @@ Refactoring: Prozessauftrag der Review-Umgebung gekapselt, Verhalten unveränder
 Änderungen je Aufgabe, erster Teil (Kriterien mit ihren Commits, Hinweise, Regel in den Vorlagen); klein: Weiche mit Archiv; Feinschliff aus der Nutzung. `r34-03` geht in `r34-02` auf, `r26-09` in `r32-03`.
 
 - [ ] `r5004-01` Agent entwickeln lassen (Aufgabe mit mindestens zwei Kriterien); im Worktree einen Commit ohne «AK…:» dazu → im Lauf, Reiter «Kriterien»: unter jedem Kriterium die Commits, die es umsetzen, bei einem ohne Commit «kein Commit»; darunter «Commits ohne Kriterium»; im Freigabe-Kasten die Hinweise (Commit ohne Kriterium, Kriterium ohne Commit, Datei ohne Begründung); in der Weiche unter «Kriterien» dieselben Commits je Zeile und die Hinweise. Der Auftrag (Log → Gesendeter Prompt) nennt die Regel «Ein Commit je Kriterium»
-- [ ] `r5004-02` Weiche: eine Aufgabe auf «Fertig» → sie steht nicht mehr in der Liste, sondern unter «Archiv»; im Gespräch einer Aufgabe mit vielen Nachrichten steht beim Öffnen die neueste unten im Blick; Prüfen: Klick auf die Kennung eines Punkts (z. B. `r5004-02`) kopiert Kennung, Aufgabe und Erwartung
 - [ ] `r5004-03` Commits je Kriterium: «AK2:», «AK1-3:», «AK1, AK3:», «Refs: KEY AK2», Vorbereitung und Aufräumen; Hinweise nur, wenn es Commits gibt [auto: test_changes.ByCriterion]
 - [ ] `r5004-04` Lauf-Ansicht und Prüfliste je Ticket zeigen Commits aller Entwickeln-Läufe je Kriterium [auto: test_changes.InTheApp]
 - [ ] `r5004-05` Weiche mit Archiv, Gespräch springt zum Neuesten, Prüfpunkt kopieren verdrahtet [auto: test_weiche.Archive]
@@ -301,7 +311,6 @@ Erledigt ohne eigenen Haken: `r24-10` (tote Klicks nennen den Ort), das zeigen d
 Agenten: Weiterführen in derselben Sitzung, Gespräch im Lauf, vier Rollen mit Kreislauf zurück ans Entwickeln; dazu Update aus dem Panel und Dienst unter Linux.
 Abgelöst: `r36-01` (Weiterführen) durch `r40-01`, `r28-12` (Ausgabe während des Laufs) geht in `r40-01` auf, `r36-02` (Rollen, Push) in `r40-02`. `r27-12` prüft jetzt ein Test.
 
-- [ ] `r40-01` Claude Code oder Codex auf dem Agenten-Rechner: Lauf fertig → unten «Nachricht an …» mit «gleiche Sitzung», eine Nachfrage zum Ergebnis senden → derselbe Ordner und Branch, die Antwort bezieht sich auf das, was der Agent vorher getan hat; «Gespräch» zeigt beide Runden; während des Laufs kommen Zeilen wie «▸ Bash: …»
 - [ ] `r40-03` Einstellungen → Update und Dienst → «Jetzt nachsehen» zeigt das neueste Release; ist eines neuer, steht oben «tinyops … ist da» → «Jetzt aktualisieren» → kurz «startet neu», Seite lädt von selbst, oben rechts die neue Version. Geht erst ab dem Update auf 0.41
 - [ ] `r40-04` Ubuntu: «Als Dienst einrichten und neu starten» → tinyops ist nach ein paar Sekunden wieder da, `systemctl --user status tinyops` zeigt «active»; nach Ab- und Anmelden startet es von selbst
 - [ ] `r40-05` Weiterführen in derselben Sitzung, zurück ans Entwickeln, erneut prüfen, Git-Benutzer je Agent, neue Sitzung wenn der Ordner fehlt [auto: test_v40.Conversation]

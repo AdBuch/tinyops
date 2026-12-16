@@ -31,8 +31,9 @@ LATER = {
     3: {"table agent_runs": SNAP["table agent_runs"] + [[c, "TEXT", 1, "''", 0] for c in ("tpl", "tpl_ver", "prompt_default")]},
     4: {"table universes": [["name", "TEXT", 0, None, 1], ["data", "TEXT", 1, None, 0], ["created", "REAL", 1, None, 0]]},
     5: {"table kv": [["key", "TEXT", 0, None, 1], ["value", "TEXT", 1, None, 0], ["ts", "REAL", 1, None, 0]]},
+    6: {"table agent_runs": SNAP["table agent_runs"] + [[c, "TEXT", 1, "''", 0] for c in ("tpl", "tpl_ver", "prompt_default", "says")]},
 }
-NOW = dict(SNAP, **{k: v for m in LATER.values() for k, v in m.items()})
+NOW = dict(SNAP, **{k: v for _, m in sorted(LATER.items()) for k, v in m.items()})
 
 
 def schema(path):

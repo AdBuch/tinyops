@@ -4,6 +4,7 @@ import json
 import re
 
 import briefing
+import relay
 from agent_cmd import KINDS, SESSIONS, can_resume
 from agent_rules import PHASE_LABEL, STATUS_ACTIVE
 
@@ -78,7 +79,13 @@ class ConversationMixin:
             if i == 0:
                 msgs.append({"who": "du", "text": "Auftrag (%s): %s" % (ph, x.get("title") or x["ticket"]), "run": x["id"]})
             else:
-                msgs.append({"who": "du", "text": x.get("ask") or "(weiterführen)", "run": x["id"], "fresh": bool(x.get("fresh"))})
+                rl = relay.parse_ask(x.get("ask"))                                                     # 2026.51.2: von einem Agenten oder an alle
+                if rl and rl["kind"] == "from":
+                    msgs.append({"who": "relay", "from": rl["name"], "from_role": rl["role"], "from_run": rl["run"], "text": rl["text"], "run": x["id"]})
+                elif rl:
+                    msgs.append({"who": "du", "all": True, "text": rl["text"], "run": x["id"]})
+                else:
+                    msgs.append({"who": "du", "text": x.get("ask") or "(weiterführen)", "run": x["id"], "fresh": bool(x.get("fresh"))})
             try:
                 qa = json.loads(x.get("qa") or "[]")
             except ValueError:
@@ -91,4 +98,6 @@ class ConversationMixin:
             elif x["status"] != "zugewiesen":
                 short = briefing.report_sections(x.get("summary") or "").get("short", "")
                 msgs.append({"who": "agent", "text": (short or x.get("reply") or "(%s, keine Antwort)" % x["status"])[:3000], "run": x["id"], "status": x["status"]})
+                for i, m in enumerate(relay.load(x.get("says"))):                                       # 2026.51.2: an andere Agenten
+                    msgs.append({"who": "agent", "to": m["to"], "say": i, "sent": m.get("sent") or [], "text": m["text"], "run": x["id"]})
         return {"runs": [x["id"] for x in runs], "messages": msgs, "round": sum(1 for x in runs if (x.get("phase") or "develop") == "develop")}

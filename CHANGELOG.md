@@ -5,6 +5,29 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.51.2]
+
+Direkt beauftragt, dein Wunsch vom 16.12. zur Weiche: «Details» in der Mitte, links höchstens drei Aufgaben, je Agent ein eigener Gesprächsreiter, und Agenten sprechen über tinyops miteinander.
+
+### Neu
+- **Agenten sprechen über tinyops miteinander.** Neues Werkzeug im Lauf: `tinyops-say planer|entwickler|reviewer|tester|alle "Nachricht"`. tinyops sammelt die Nachricht mit dem Bericht ein; in der Weiche steht sie im Reiter «Runde» mit dem Knopf «an … zustellen». Ein Klick führt den Empfänger (der Agent mit dem jüngsten Lauf in dieser Rolle) in seiner Sitzung weiter; im Text steht, von wem sie kommt. Arbeitet der Empfänger gerade, sagt tinyops das und stellt nichts zu. Jede Nachricht geht nur einmal.
+- **Weitergeben und an alle.** Im Reiter eines Agenten gibt «Letzte Antwort weitergeben an …» seine letzte Antwort an eine andere Rolle; in der «Runde» geht deine Nachricht an alle Agenten der Aufgabe, die gerade nicht arbeiten.
+
+### Geändert
+- **Gespräch je Agent.** Statt eines gemischten Verlaufs hat jeder Agent einen eigenen Reiter mit seinen Nachrichten und einem Eingabefeld nur für ihn (die Auswahl «an …» fällt weg). Der Reiter «Runde» zeigt nur, was zwischen Agenten läuft, und deine Nachrichten an alle. Geöffnet wird der Reiter des Agenten, der dich etwas fragt, sonst die Runde, wenn etwas aufs Zustellen wartet, sonst der Agent, der gerade arbeitet.
+- **«Details» in der Mitte.** In der Weiche öffnen die Details nicht mehr als Panel über der Seite: sie stehen in der Mitte, die Übersicht der Aufgabe rutscht schmal nach rechts. Ein Klick auf die Übersicht oder Escape schliesst die Details; wählst du links eine andere Aufgabe, wechseln sie mit. In schmalen Fenstern und in den anderen Ansichten bleibt das Panel wie bisher.
+- **Links höchstens drei Aufgaben.** Zuerst die, bei denen du dran bist, dann die, an denen jemand arbeitet; was noch in «Planen» steht, rückt erst nach, wenn sonst weniger als drei da sind. Der Rest liegt eingeklappt unter «Weitere» (mit der Zahl der geplanten). Innerhalb einer Stufe bleibt die feste Reihenfolge.
+
+### Intern
+- `relay.py` (Fachbereich Agentenläufe): Regeln und Ablauf fürs Zustellen ohne App; das Weiterführen kommt als Funktion herein und ist mit Ersatzspeicher geprüft. `area_agents` reicht nur durch (Aktion `relay` unter `/api/agents/`, keine neue Route).
+- Neue Spalte `says` an `agent_runs` über Migration 6; bestehende Läufe behalten alles, die Spalte ist leer.
+- Die Gesprächsdaten der Weiche (`wChatData`) und die Auswahl der drei Aufgaben (`wSplit`) sind eigene Funktionen und in node mit Ersatzdaten geprüft.
+
+### Grenzen
+- Ein Agent sieht Nachrichten erst, wenn sein Lauf fertig ist und du zustellst; mitten in einen laufenden Lauf schreibt tinyops nichts. Er liest `tinyops-say`-Nachrichten anderer nicht selbst ab.
+- Zugestellt wird nur auf deinen Klick. Ein automatisches Zustellen gibt es bewusst nicht (Mensch im Loop, keine Token-Kaskade zwischen Agenten).
+- Agenten, die vor diesem Update gestartet wurden, kennen `tinyops-say` noch nicht.
+
 ## [2026.51.1]
 
 Refactoring der Woche: **Slot 2 · Review-Prozessauftrag kapseln** (Wartungsroadmap). Gebaut von der Pipeline im Dienstagslauf; das Stück ist das oberste offene der Lane «refactoring» in `docs/roadmap.json`. Für dich ändert sich nichts: «Starten» und «Stoppen» der Review-Umgebung führen dieselben Befehle im selben Ordner aus, mit denselben Meldungen.
