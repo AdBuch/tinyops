@@ -7,6 +7,7 @@ import threading
 import time
 
 import agents
+import ablauf
 import crew
 import relay
 import briefing
@@ -160,7 +161,11 @@ class AgentArea:
                 return self._agent_again(svc, b)
             if action == "gate":             # deine Freigabe am Ende einer Phase
                 g = str(b.get("gate") or "")
-                return svc.gate(self._rid(b), g, b.get("note") or "")
+                out = svc.gate(self._rid(b), g, b.get("note") or "")
+                if g == "ok":                # 2026.51.3: ein freigegebener Plan geht im Ablauf gleich ans Entwickeln
+                    r = svc.store.agent_run(self._rid(b))
+                    self.ablauf_tick(only=r["ticket"] if r else None)
+                return out
             if action == "manual":           # Prüfpunkt im Lauf abhaken
                 try:
                     i = int(b.get("i"))
@@ -281,6 +286,55 @@ class AgentArea:
         if not r or (r.get("phase") or "develop") != "develop":
             raise UserError("Zu diesem Lauf gibt es keinen Entwickeln-Lauf mehr.")
         return svc.chain(r)[-1]
+
+    # -- 2026.51.3: Ablauf je Aufgabe. Regeln und Ablauf in ablauf.py; hier nur die Anschlüsse an Läufe, Dialog-Bausteine und Speicher.
+    def ablauf_view(self):
+        if not self.agents:
+            return {"ablauf": {}}
+        return {"ablauf": ablauf.view(self.store, crew.load(self.store), self._ablauf_runs)}
+
+    def ablauf_set(self, b):
+        ablauf.set_on(self.store, b, self.audit)
+        self.ablauf_tick(only=str((b or {}).get("task") or ""))
+        return self.ablauf_view()
+
+    def ablauf_tick(self, only=None):
+        if not self.agents:
+            return []
+        ops = {"start": self._ablauf_start, "back": lambda run, note: self._agent_back(self.agents, {"run": run, "note": note})["id"],
+               "again": self._ablauf_again}
+        return ablauf.tick(self.store, crew.load(self.store), self._ablauf_runs, ops, self.audit, only=only)
+
+    def _ablauf_runs(self, task):
+        svc = self.agents
+        return [ablauf.norm(svc.run_view(r)) for r in svc.store.agent_runs(ticket=task)]
+
+    def _ablauf_again(self, dev_id):
+        x = self._agent_again(self.agents, {"run": dev_id})
+        return None if x.get("fallback") else x["id"]
+
+    def _ablauf_start(self, task, st, role, parent):
+        """Wie «Zuweisen & starten» im Dialog, ohne Dialog: derselbe Auftrag (mit Plan, Bericht, Kriterien des Vorgängers), dieselben
+        Sperren (restricted, ein Lauf je Ordner). Projekt und Branch kommen vom Vorgänger-Lauf."""
+        svc = self.agents
+        busy = {r["agent"] for r in svc.store.agent_runs(limit=400) if r["status"] in ("zugewiesen", "läuft")}
+        aid = ablauf.pick((crew.load(self.store).get(task) or {}).get(role), busy)
+        if not aid:
+            raise UserError("Kein freier Agent als %s (alle arbeiten oder keiner besetzt)." % crew.LABEL[role])
+        par = svc.store.agent_run(int(parent))
+        if not par:
+            raise UserError("Der Vorgänger-Lauf %s ist nicht mehr da." % parent)
+        b = {"agent": aid, "phase": role, "parent": par["id"], "ticket": task, "key": st.get("key") or task, "title": st.get("title") or par.get("title") or "",
+             "url": st.get("url") or "", "project_id": par.get("project_id"), "branch": par.get("branch") or ""}
+        info = self.agent_action("prompt", b)
+        if not info.get("allowed", True):
+            raise UserError(info.get("reason") or "Dieser Agent darf das Projekt nicht bearbeiten.")
+        br, pid = info.get("branch") or b["branch"], info.get("project_id", b["project_id"])
+        try:
+            rid = svc.assign(aid, task, pid, br, b["title"])
+            return svc.start(rid, info["prompt"], pid, br, phase=info.get("phase") or role, parent=info.get("parent") or par["id"])
+        except agents.AgentError as e:
+            raise UserError(str(e))
 
     def _relay_send(self, svc, rid, text):
         """Zustellen heisst Weiterführen in der Sitzung des Empfängers; Fehler eines Empfängers als UserError, damit die anderen ankommen."""

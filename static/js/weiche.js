@@ -115,6 +115,8 @@ function wDock() {
 function renderWeiche() {
   if (!state || view !== 'weiche') return;
   if (CREW === null) { CREW = {}; api('GET', '/api/crew').then(r => { CREW = r.crew || {}; renderWeiche(); }).catch(() => {}); }
+  const sig = AG().runs.map(r => r.id + r.status + (r.gate || '')).join(',');           // 2026.51.3: Ablauf neu holen, wenn sich Läufe ändern
+  if (sig !== WAB_SIG) { WAB_SIG = sig; wAbLoad(); }
   if (!WUNI && typeof uniLoad === 'function') { WUNI = true; uniLoad().then(() => renderWeiche()); }
   if (!state.flow) { $('wMain').innerHTML = '<div class="quiet">lädt …</div>'; return; }
   const es = wEntries(), ideas = es.filter(e => e.t === 'card' && e.c.idea_id);
@@ -134,7 +136,7 @@ function renderWeiche() {
     ${done.length ? `<details class="wideas" id="wArch" ${done.some(e => cur && e.id === cur.id) ? 'open' : ''}><summary>Archiv <small>${done.length} fertig</small></summary>${done.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}
     <details class="wideas" id="wClosed" ${WCL.open ? 'open' : ''}><summary>Abgeschlossenes aufräumen${WCL.d ? ` <small>${WCL.d.items.length + WCL.d.universes.length}</small>` : ''}</summary>${wClosedHtml(null)}</details>`;
   const keep = ['wMsg', 'wAnsIn', 'wAll', 'wGoal'].filter(id => $(id)).map(id => ({ id, v: $(id).value, f: document.activeElement === $(id) }));     // Eingaben überstehen das Neuzeichnen
-  $('wMain').innerHTML = cur ? `<div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${trackHtml(cur.d, true)}${wDecision(cur)}${wDone(cur)}${cur.t === 'review' ? wReview(cur) : wSetup(cur)}${wCriteria(cur)}${wChat(cur)}`
+  $('wMain').innerHTML = cur ? `<div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${trackHtml(cur.d, true)}${wDecision(cur)}${wDone(cur)}${cur.t === 'review' ? wReview(cur) : wSetup(cur) + wAblauf(cur)}${wCriteria(cur)}${wChat(cur)}`
     : '<div class="wdec calm"><h2>Noch keine Aufgabe.</h2><p>Links oben einen Ticket-Key eintragen.</p></div>';
   $('wDock').innerHTML = wDock();
   keep.forEach(k => { const x = $(k.id); if (x) { x.value = k.v; if (k.f) x.focus(); } });
@@ -210,6 +212,11 @@ function wGo(role) {
   if (!aid) { toast('Alle Agenten dieser Rolle sind beschäftigt oder ohne Tokens. Ersatz hinzufügen oder warten.'); return; }
   if (aid !== ids[0]) toast('Ersatz springt ein: ' + ((AG().agents.find(a => a.id === aid) || {}).name || aid));
   const o = { ticket: e.c.id, agent: aid, phase: role };
+  if (role === 'develop') {            // 2026.51.3: der freigegebene Plan geht mit (vorher fing der Entwickler hier ohne Plan an)
+    const plans = wRuns(e).filter(r => r.phase === 'plan' && r.status === 'fertig').sort((a, b) => b.id - a.id), ok = plans.find(r => r.gate === 'ok');
+    if (ok) { o.parent = ok.id; o.pid = ok.project_id; }
+    else if (plans.length && !confirm(`Der Plan aus Lauf ${plans[0].id} ist noch nicht freigegeben. Ohne Plan entwickeln?\n\nAbbrechen und oben unter «Ablauf» «Plan freigeben» klicken, damit er mitgeht.`)) return;
+  }
   if (role === 'review' || role === 'test') {
     const dev = wRuns(e).filter(r => r.phase === 'develop' && r.status === 'fertig').sort((a, b) => b.id - a.id)[0];
     if (!dev && role === 'review' && typeof rvMr === 'function' && rvMr(e)) return wReviewStart(e);      // eigener MR ohne Agenten-Lauf: Co-Review
@@ -273,6 +280,78 @@ async function wTcBack() {
   try { const x = await post('/api/agents/back', { run: d.dev_run, note: 'Der Tester bestätigt diese Kriterien nicht:\n' + rows.join('\n') }); toast(`Zurück an ${d.dev_agent}: Lauf ${x.id}`); await load(); }
   catch (err) { toast(err.message); }
 }
+// -- Ablauf (2026.51.3, Wunsch vom 16.12.): fertige Läufe gehen an die nächste Rolle, mit dem, was sie brauchen. Ohne dich geht es nicht
+// weiter bei der Plan-Freigabe, bei Rückfragen, Fehlern, nach den erlaubten Runden und bei der Abnahme. Ausgeschaltet zeigt die Kette
+// dieselben Übergaben als Knöpfe.
+let WAB = {}, WAB_SIG = '';
+function wAbLoad() { api('GET', '/api/ablauf').then(r => { WAB = r.ablauf || {}; if (view === 'weiche') renderWeiche(); }).catch(() => {}); }
+const W_PH = { plan: 'Plan', develop: 'Entwickeln', review: 'Review', test: 'Test' };
+const wFind = r => (r.findings || []).filter(f => f.severity === 'hoch' || f.severity === 'mittel').length;
+const wOpenAk = r => (r.criteria || []).filter(c => c.state === 'open' || c.state === 'unclear').length;
+function wHand(r, prev) {
+  // was dieser Lauf vom vorigen bekommen hat
+  const a = String(r.ask || '');
+  if (r.phase === 'develop' && prev && prev.phase === 'plan') return r.parent && +r.parent === prev.id ? 'mit freigegebenem Plan' : 'ohne Plan';
+  if (r.phase === 'develop' && a.startsWith('Zurück ans Entwickeln')) return 'mit Befund aus ' + (/Test/.test(a.slice(0, 60)) ? 'Test' : 'Review');
+  if (r.phase === 'review' && a.startsWith('Der Entwickler hat nachgebessert')) return 'prüft erneut';
+  if ((r.phase === 'review' || r.phase === 'test') && r.parent) return 'Bericht, Commits, Kriterien aus Lauf ' + r.parent;
+  if (a.startsWith('[tinyops] ')) return 'Nachricht über tinyops';
+  return '';
+}
+function wOut(r) {
+  if (r.active) return r.question ? 'fragt dich' : 'arbeitet';
+  if (r.status !== 'fertig') return r.status;
+  if (r.phase === 'plan') return r.gate === 'ok' ? 'freigegeben' : 'wartet auf Freigabe';
+  if (r.phase === 'review') { const n = wFind(r); return n ? n + ' Befunde' : 'keine Befunde'; }
+  if (r.phase === 'test') { const n = wOpenAk(r); return n ? n + ' nicht bestätigt' : 'alles bestätigt'; }
+  return 'fertig';
+}
+function wAblauf(e) {
+  if (e.t !== 'card' || e.c.idea_id) return '';
+  const rs = wRuns(e).slice().sort((a, b) => a.id - b.id), st = WAB[e.id] || {}, on = !!st.on, nx = st.next;
+  const last = rs[rs.length - 1], devs = rs.filter(r => r.phase === 'develop' && r.status === 'fertig');
+  const chain = rs.slice(-8).map((r, i, arr) => { const h = wHand(r, i ? arr[i - 1] : rs[rs.indexOf(r) - 1]);
+    return `${i ? `<li class="warr" aria-hidden="true">${h ? `<small>${esc(h)}</small>` : ''}→</li>` : ''}<li class="wstepr ph-${esc(r.phase)}${r.active ? ' run' : ''}"><b>${esc(W_PH[r.phase] || r.phase)}</b>
+      <small>${esc(r.agent_name)} · <button type="button" class="quiet-btn" data-arun="${r.id}">Lauf ${r.id}</button></small><span>${esc(wOut(r))}</span></li>`; }).join('');
+  // Übergaben von Hand (auch bei eingeschaltetem Ablauf: die Freigabe ist immer deine)
+  const btn = [];
+  if (last && !last.active) {
+    const plan = [...rs].reverse().find(r => r.phase === 'plan' && r.status === 'fertig');
+    if (last.phase === 'plan' && last.status === 'fertig' && !rs.some(r => r.phase === 'plan' && r.gate === 'ok')) btn.push(`<button type="button" class="primary" data-wgate="${plan.id}">${ic('check')} Plan freigeben</button>`);
+    if (!on && last.phase === 'review' && last.status === 'fertig' && wFind(last)) btn.push(`<button type="button" data-wback="${last.id}">Befunde an den Entwickler</button>`);
+    if (!on && last.phase === 'test' && last.status === 'fertig' && wOpenAk(last)) btn.push(`<button type="button" data-wback="${last.id}">Nicht Bestätigtes an den Entwickler</button>`);
+    if (!on && last.phase === 'develop' && last.status === 'fertig' && String(last.ask || '').startsWith('Zurück ans Entwickeln') && rs.some(r => r.phase === 'review')) btn.push(`<button type="button" data-wagain="${last.id}">Reviewer prüft erneut</button>`);
+  }
+  if (on && st.stop) btn.push(`<button type="button" class="primary" data-wab="retry">Weiter</button>`);
+  const crew = wCrew(e), path = ['plan', 'develop', 'review', 'test'].filter(k => (crew[k] || []).length).map(k => W_PH[k]).join(' → ') || 'noch keine Rollen besetzt';
+  const next = on ? (nx ? `<div class="wabnext ${nx.who === 'du' || nx.do === 'gate' || nx.do === 'stop' ? 'you' : ''}"><b>${nx.do === 'stop' ? 'Angehalten' : nx.who === 'agent' ? 'Läuft' : nx.who === 'du' || nx.do === 'gate' ? 'Du' : 'Als Nächstes'}:</b> ${esc(st.stop || nx.why)}</div>` : '')
+    : `<div class="small quiet">Aus: Übergaben machst du mit den Knöpfen. Ein reicht tinyops fertige Läufe selbst weiter: ${esc(path)}, Befunde zurück ans Entwickeln, dann erneut prüfen.</div>`;
+  const log = on && (st.log || []).length ? `<details class="wablog"><summary>Verlauf <small>${st.log.length}</small></summary><ol>${st.log.slice(-8).reverse().map(l => `<li><small>${esc(new Date(l.ts * 1000).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</small> ${esc(l.text)}</li>`).join('')}</ol></details>` : '';
+  return `<section class="wablauf" aria-label="Ablauf"><h3>Ablauf <small>${on ? 'an · reicht weiter' : 'aus'}</small>
+      <span class="wabctl"><label class="small">Runden zurück <select id="wAbRounds" aria-label="Höchstens so oft zurück ans Entwickeln">${[0, 1, 2, 3].map(n => `<option ${n === (st.rounds ?? 2) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <button type="button" class="${on ? '' : 'primary'}" data-wab="${on ? 'off' : 'on'}" ${!on && !Object.keys(crew).length ? 'disabled title="Zuerst Rollen besetzen"' : ''}>${on ? 'Ausschalten' : 'Einschalten'}</button></span></h3>
+    ${rs.length ? `<ol class="wchain">${chain}</ol>` : `<div class="small quiet">Noch kein Lauf. Starte den ersten Schritt oben bei der Rolle (Planer oder Entwickler)${on ? '; danach reicht der Ablauf weiter' : ''}.</div>`}
+    ${next}${btn.length ? `<div class="wbtns">${btn.join('')}</div>` : ''}${log}</section>`;
+}
+async function wAbSet(body) {
+  const e = fEntry(WSEL); if (!e) return;
+  try { WAB = (await post('/api/ablauf', Object.assign({ task: e.id, key: e.c.key || '', title: e.c.title || '', url: e.c.url || '' }, body))).ablauf || {}; await load(); }
+  catch (err) { toast(err.message); }
+  renderWeiche();
+}
+async function wHandAct(path, body, msg) {
+  try { const x = await post(path, body); toast(typeof msg === 'function' ? msg(x) : msg); await load(); wAbLoad(); } catch (err) { toast(err.message); }
+}
+document.addEventListener('click', ev => {
+  const t = ev.target; if (!t.closest || !t.closest('#viewWeiche')) return;
+  const ab = t.closest('[data-wab]');
+  if (ab) { const k = ab.dataset.wab; wAbSet(k === 'retry' ? { retry: true, reset: true } : { on: k === 'on', rounds: +($('wAbRounds') || {}).value || 0 }); return; }
+  const g = t.closest('[data-wgate]'); if (g) { wHandAct('/api/agents/gate', { run: +g.dataset.wgate, gate: 'ok', note: 'in der Weiche freigegeben' }, 'Plan freigegeben'); return; }
+  const bk = t.closest('[data-wback]'); if (bk) { wHandAct('/api/agents/back', { run: +bk.dataset.wback }, x => 'Zurück an den Entwickler: Lauf ' + x.id); return; }
+  const ag = t.closest('[data-wagain]');
+  if (ag) { post('/api/agents/again', { run: +ag.dataset.wagain }).then(async x => { if (x.fallback) { toast(x.why + ' Neues Review über den Dialog.'); wGo('review'); } else { toast('Reviewer prüft erneut: Lauf ' + x.id); await load(); } }).catch(err => toast(err.message)); }
+});
+document.addEventListener('change', ev => { if (ev.target.id === 'wAbRounds' && (WAB[WSEL] || {}).on) wAbSet({ rounds: +ev.target.value }); });
 // -- Gespräch (2026.51.2, Wunsch vom 16.12.): je Agent ein eigener Reiter, nichts vermischt. Dazu die «Runde»: was Agenten einander
 // über tinyops schreiben (tinyops-say) und deine Nachrichten an alle. Zugestellt wird auf deinen Klick, in die Sitzung des Empfängers.
 const WCHAT = {};

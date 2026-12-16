@@ -409,6 +409,8 @@ Pushen und MR erstellen bleiben bei dir. Ob ein Pfad in die Cloud darf, entschei
 
 **Rückfragen:** Im Lauf eines Agenten stehen `tinyops-ask`, `tinyops-check`, `tinyops-ak` und `tinyops-report` im PATH. Fragt der Agent, steht «Agent fragt» unter «Du bist dran». Du antwortest im Lauf-Dialog, und der Agent arbeitet weiter.
 
+**Ablauf je Aufgabe (seit 2026.51.3):** In der Weiche unter «Ablauf» einschalten. tinyops reicht dann fertige Läufe an die nächste besetzte Rolle weiter. Ein freigegebener Plan geht ans Entwickeln, der Bericht ans Review, Befunde zurück in die Sitzung des Entwicklers (danach prüft derselbe Reviewer erneut), und das Ergebnis geht an den Test. Halt ist bei der Plan-Freigabe, bei Rückfragen, Fehlern und der Abnahme und nach höchstens N Runden zurück (Standard 2). Der Wächter prüft alle 30 Sekunden.
+
 **Agenten untereinander (seit 2026.51.2):** Mit `tinyops-say entwickler "…"` (oder planer, reviewer, tester, alle) schreibt ein Agent über tinyops an einen anderen Agenten derselben Aufgabe. In der Weiche steht die Nachricht im Gesprächsreiter «Runde»; «zustellen» führt den Empfänger in seiner Sitzung weiter, mit Absender im Text. Zugestellt wird nur auf deinen Klick, nie von selbst. Jeder Agent hat dort seinen eigenen Reiter; «An alle» und «Letzte Antwort weitergeben an …» gehen über denselben Weg (`/api/agents/relay`).
 
 **Commits je Kriterium (seit 2026.50.4):** Agenten beginnen jede Commit-Nachricht mit dem Kriterium (`AK2: …`, `AK1-3: …`, `Refs: DLP-124 AK2`), sonst mit `Vorbereitung:` oder `Aufräumen:`. Im Lauf (Reiter «Kriterien») und in der Weiche steht dann unter jedem Kriterium, welche Commits es umsetzen; der Freigabe-Kasten nennt Commits ohne Kriterium, Kriterien ohne Commit und Dateien ohne Begründung.

@@ -5,6 +5,29 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.51.3]
+
+Direkt beauftragt, dein Wunsch vom 16.12.: «momentan sprechen sie nicht einfach miteinander, ein Workflow wäre nicht schlecht … die Resultate werden nicht wirklich übergeben». Nachgesehen: Review und Test bekamen den Bericht des Entwicklers, aber in der Weiche fehlten zwei Übergaben. Der Entwickler startete ohne den Plan, und die Befunde des Reviews gingen nicht zurück.
+
+### Neu
+- **Ablauf je Aufgabe.** Unter «Ablauf» in der Weiche einschalten. tinyops reicht dann jeden fertigen Lauf an die nächste besetzte Rolle weiter, mit dem, was sie braucht. Freigegebener Plan → Entwickeln (mit dem Plan). Entwickeln → Review (Bericht, Commits, Kriterien). Befunde → zurück in die Sitzung des Entwicklers, danach prüft derselbe Reviewer erneut. Keine Befunde → Test. Nicht bestätigte Kriterien → zurück ans Entwickeln, danach erneut testen. Ist alles bestätigt, nimmst du ab.
+- **Du bleibst im Loop.** Ohne dich geht es nicht weiter bei der Plan-Freigabe, bei einer Rückfrage eines Agenten, wenn ein Lauf nicht «fertig» endet, nach höchstens zwei Runden zurück ans Entwickeln (einstellbar 0 bis 3) und bei der Abnahme. Hält der Ablauf an, steht der Grund da; «Weiter» geht weiter. Den ersten Lauf startest du wie bisher im Dialog. Projekt und Branch kommen danach aus den Läufen.
+- **Kette der Läufe.** Unter «Ablauf» steht jeder Lauf der Aufgabe mit Ergebnis (freigegeben, 3 Befunde, alles bestätigt …) und zwischen den Läufen, was übergeben wurde. Dazu der nächste Schritt und ein kurzer Verlauf.
+
+### Geändert
+- **«Starten» beim Entwickler nimmt den freigegebenen Plan mit.** Ist der Plan noch nicht freigegeben, fragt die Weiche, ob ohne Plan entwickelt werden soll. «Plan freigeben» gibt es jetzt direkt in der Weiche.
+- **Übergaben von Hand**, wenn der Ablauf aus ist: «Befunde an den Entwickler», «Nicht Bestätigtes an den Entwickler» und «Reviewer prüft erneut» stehen unter «Ablauf», sobald sie passen.
+
+### Intern
+- `ablauf.py` (Fachbereich Agentenläufe): Regeln (`decide`) und Ablauf (`tick`) ohne App. Starten, Zurückgeben und erneut Prüfen kommen als Funktionen herein. Gestartet wird mit denselben Bausteinen wie im Dialog (`prompt`, `assign`, `start`, `back`, `again`), also mit denselben Sperren. Der Stand liegt in `kv` (Schlüssel `ablauf`), keine Migration.
+- Neue Route `GET`/`POST /api/ablauf`. Der Wächter (alle 30 s) und «Freigeben» stossen den Ablauf an. Eine Sperre verhindert, dass derselbe Schritt doppelt ausgelöst wird.
+
+### Grenzen
+- Als Befund zählt, was «hoch» oder «mittel» ist; nur kleine Befunde gehen nicht zurück.
+- Mehrere Planer: weiter geht es mit dem Plan, den du freigibst. Ein Abgleich der Pläne untereinander fehlt noch.
+- Der Ablauf startet keinen ersten Lauf und legt keinen Branch an.
+- Ob ein Agent noch Tokens hat, sieht tinyops beim Weiterreichen nicht; arbeitet der Haupt-Agent, springt der Ersatz ein.
+
 ## [2026.51.2]
 
 Direkt beauftragt, dein Wunsch vom 16.12. zur Weiche: «Details» in der Mitte, links höchstens drei Aufgaben, je Agent ein eigener Gesprächsreiter, und Agenten sprechen über tinyops miteinander.

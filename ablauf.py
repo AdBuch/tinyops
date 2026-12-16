@@ -1,0 +1,204 @@
+"""Ablauf je Aufgabe in der Weiche (2026.51.3, Wunsch vom 16.12.: «momentan sprechen sie nicht einfach miteinander, ein Workflow wäre
+nicht schlecht … die Resultate werden nicht wirklich übergeben»).
+
+Fachbereich Agentenläufe. Ist der Ablauf einer Aufgabe eingeschaltet, reicht tinyops das Ergebnis eines fertigen Laufs an die nächste
+besetzte Rolle weiter:
+
+    Plan ─(du gibst frei)─▶ Entwickeln ─▶ Review ─(Befunde)─▶ zurück ans Entwickeln ─▶ derselbe Reviewer prüft erneut
+                                              └─(keine)─▶ Test ─(Kriterien nicht bestätigt)─▶ zurück ans Entwickeln ─▶ Test erneut
+                                                               └─(alle bestätigt)─▶ du nimmst ab
+
+Ohne dich geht es nicht weiter: bei der Plan-Freigabe, bei einer Rückfrage (der Lauf arbeitet dann noch), wenn ein Lauf nicht «fertig»
+endet, nach höchstens `rounds` Runden zurück ans Entwickeln und bei der Abnahme. Den ersten Lauf startest du im Dialog (Projekt, Branch,
+Auftrag); danach kommen Projekt und Branch aus den Läufen.
+
+Hier stehen Regeln und Ablauf. Gespeichert wird über `kv_get`/`kv_set` (Schlüssel `ablauf`), gestartet, zurückgegeben und erneut
+geprüft über hineingereichte Funktionen, damit sich alles ohne App, SSH und Agenten prüfen lässt.
+"""
+import json
+import threading
+import time
+
+from common import UserError
+
+KEY = "ablauf"
+ROUNDS = 2                       # Standard: so oft zurück ans Entwickeln, dann fragt der Ablauf dich
+LABEL = {"plan": "Plan", "develop": "Entwickeln", "review": "Review", "test": "Test"}
+KEEP = 300
+_LOCK = threading.Lock()         # Wächter und Klicks dürfen nicht gleichzeitig denselben Schritt auslösen
+
+
+# -- Speicher
+def load(store):
+    try:
+        d = json.loads(store.kv_get(KEY) or "{}")
+    except ValueError:
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def _save(store, all_):
+    store.kv_set(KEY, json.dumps(dict(list(all_.items())[-KEEP:]), ensure_ascii=False))
+
+
+def _note(st, text):
+    st.setdefault("log", []).append({"ts": int(time.time()), "text": text[:400]})
+    st["log"] = st["log"][-20:]
+
+
+def set_on(store, body, audit):
+    """Ablauf einer Aufgabe ein- oder ausschalten, Runden setzen, nach einem Halt wieder freigeben. body: task, on, key, title, url,
+    rounds, retry. Gibt den neuen Stand aller Aufgaben zurück."""
+    b = body or {}
+    task = str(b.get("task") or "").strip()
+    if not task or len(task) > 120:
+        raise UserError("Welche Aufgabe? Die Kennung fehlt.")
+    all_ = load(store)
+    st = dict(all_.pop(task, {}))
+    if "on" in b:
+        st["on"] = bool(b["on"])
+        _note(st, "Ablauf eingeschaltet" if st["on"] else "Ablauf ausgeschaltet")
+    for k in ("key", "title", "url"):
+        if b.get(k) not in (None, ""):
+            st[k] = str(b[k])[:300]
+    if b.get("rounds") not in (None, ""):
+        try:
+            st["rounds"] = max(0, min(5, int(b["rounds"])))
+        except (TypeError, ValueError):
+            raise UserError("Runden: eine Zahl von 0 bis 5.")
+    if b.get("retry"):                   # nach einem Halt: den letzten Lauf noch einmal ansehen
+        st.pop("acted", None), st.pop("stop", None)
+        if b.get("reset"):
+            st["rounds_used"] = 0
+        _note(st, "Weiter nach Halt")
+    all_[task] = st
+    _save(store, all_)
+    audit("ablauf.set", task, on=st.get("on", False), rounds=st.get("rounds", ROUNDS))
+    return {"ablauf": all_}
+
+
+# -- Regeln
+def norm(v):
+    """Was der Ablauf von einem Lauf braucht (aus run_view)."""
+    crit = v.get("criteria") or []
+    return {"id": v["id"], "agent": v.get("agent"), "phase": v.get("phase") or "develop", "status": v.get("status"), "active": bool(v.get("active")),
+            "gate": v.get("gate") or "", "parent": str(v.get("parent") or ""),
+            "findings": sum(1 for f in (v.get("findings") or []) if f.get("severity") in ("hoch", "mittel")),
+            "open": [c for c in crit if c.get("state") in ("open", "unclear")]}
+
+
+def _step(do, why, **kw):
+    return dict(kw, do=do, why=why)
+
+
+def decide(roles, runs, st):
+    """Nächster Schritt für eine Aufgabe. roles: Besetzung (Rolle → Agenten), runs: norm() aller Läufe der Aufgabe, st: Stand des Ablaufs.
+    do: start (role, parent), back (run, note), again (run = Entwickeln-Lauf), gate (du gibst den Plan frei), wait, stop, done."""
+    roles = roles or {}
+    runs = sorted(runs, key=lambda r: r["id"])
+    if not runs:
+        return _step("wait", "Starte den ersten Schritt im Dialog; danach reicht der Ablauf weiter.", who="du")
+    if any(r["active"] for r in runs):
+        return _step("wait", "Ein Agent arbeitet.", who="agent")
+    last = runs[-1]
+    if st.get("acted") and int(st["acted"]) >= last["id"]:
+        return _step("stop", st["stop"], who="du", run=last["id"]) if st.get("stop") else _step("wait", "Erledigt bis Lauf %d." % last["id"], who="du")
+    ph, used, most = last["phase"], int(st.get("rounds_used") or 0), int(st.get("rounds", ROUNDS))
+    if last["status"] != "fertig":
+        return _step("stop", "Lauf %d (%s) endete mit «%s». Sieh ihn dir an, dann «Weiter»." % (last["id"], LABEL[ph], last["status"]), who="du", run=last["id"])
+    dev = next((r for r in reversed(runs) if r["phase"] == "develop" and r["status"] == "fertig"), None)
+    if ph == "plan":
+        if not roles.get("develop"):
+            return _step("stop", "Plan fertig, aber kein Entwickler besetzt.", who="du", run=last["id"])
+        ok = [r for r in runs if r["phase"] == "plan" and r["gate"] == "ok" and r["status"] == "fertig"]
+        if not ok:
+            return _step("gate", "Plan freigeben: dann entwickelt %s mit diesem Plan." % "der Entwickler", who="du", run=last["id"])
+        return _step("start", "Plan freigegeben: Entwickeln mit dem Plan aus Lauf %d." % ok[-1]["id"], role="develop", parent=ok[-1]["id"], after=last["id"])
+    if ph == "develop":
+        came = st.get("from")
+        if came == "review" and roles.get("review"):
+            return _step("again", "Nachgebessert: der Reviewer prüft erneut.", run=last["id"], after=last["id"])
+        if came == "test" and roles.get("test"):
+            return _step("start", "Nachgebessert: der Tester prüft erneut.", role="test", parent=last["id"], after=last["id"])
+        if roles.get("review"):
+            return _step("start", "Entwickelt: Review mit Bericht, Commits und Kriterien aus Lauf %d." % last["id"], role="review", parent=last["id"], after=last["id"])
+        if roles.get("test"):
+            return _step("start", "Entwickelt: Test mit Bericht und Kriterien aus Lauf %d." % last["id"], role="test", parent=last["id"], after=last["id"])
+        return _step("done", "Entwickelt. Kein Reviewer und kein Tester besetzt: du nimmst ab.", who="du", after=last["id"])
+    if ph == "review":
+        if last["findings"]:
+            if used >= most:
+                return _step("stop", "Nach %d %s noch %d Befunde: du entscheidest." % (used, "Runde" if used == 1 else "Runden", last["findings"]), who="du", run=last["id"])
+            return _step("back", "%d Befunde zurück ans Entwickeln (Runde %d von %d)." % (last["findings"], used + 1, most), run=last["id"], src="review", after=last["id"])
+        if roles.get("test") and dev:
+            return _step("start", "Review ohne Befunde: Test des Stands aus Lauf %d." % dev["id"], role="test", parent=dev["id"], after=last["id"])
+        return _step("done", "Review ohne wichtige Befunde. Du nimmst ab.", who="du", after=last["id"])
+    if ph == "test":
+        if last["open"]:
+            if used >= most:
+                return _step("stop", "Nach %d %s bestätigt der Tester %d Kriterien nicht: du entscheidest." % (used, "Runde" if used == 1 else "Runden", len(last["open"])), who="du", run=last["id"])
+            note = "Der Tester bestätigt diese Kriterien nicht:\n" + "\n".join(
+                "- AK%s: %s%s" % (c.get("n"), c.get("text", "")[:200], (" (" + c["note"][:300] + ")") if c.get("note") else "") for c in last["open"][:20])
+            return _step("back", "%d Kriterien nicht bestätigt: zurück ans Entwickeln (Runde %d von %d)." % (len(last["open"]), used + 1, most), run=last["id"], src="test", note=note, after=last["id"])
+        return _step("done", "Test bestätigt alle Kriterien. Du nimmst ab.", who="du", after=last["id"])
+    return _step("stop", "Unbekannte Phase.", who="du", run=last["id"])
+
+
+# -- Ablauf
+def tick(store, crew, runs_of, ops, audit, only=None):
+    """Für jede Aufgabe mit eingeschaltetem Ablauf den nächsten Schritt ausführen. runs_of(task) -> [norm], ops: start(task, st, role,
+    parent) -> neuer Lauf, back(run, note) -> neuer Lauf, again(run) -> neuer Lauf oder None (dann neues Review). Gibt die
+    ausgeführten Schritte zurück. Ein Fehler hält nur diese Aufgabe an (Grund im Stand), nie die anderen."""
+    if not _LOCK.acquire(blocking=False):
+        return []
+    try:
+        all_, did = load(store), []
+        for task, st in list(all_.items()):
+            if not st.get("on") or (only and task != only):
+                continue
+            s = decide(crew.get(task) or {}, runs_of(task), st)
+            if s["do"] not in ("start", "back", "again", "done", "stop") or (s["do"] == "stop" and st.get("stop") == s["why"]):
+                continue
+            st["acted"] = s.get("after") or s.get("run")
+            try:
+                if s["do"] == "start":
+                    new = ops["start"](task, st, s["role"], s["parent"])
+                    st.pop("from", None)
+                elif s["do"] == "back":
+                    new = ops["back"](s["run"], s.get("note", ""))
+                    st["from"], st["rounds_used"] = s["src"], int(st.get("rounds_used") or 0) + 1
+                elif s["do"] == "again":
+                    new = ops["again"](s["run"]) or ops["start"](task, st, "review", s["run"])
+                    st.pop("from", None)
+                else:
+                    new = None
+                    if s["do"] == "stop":
+                        st["stop"] = s["why"]
+                    else:
+                        st["rounds_used"] = 0
+                st.pop("stop", None) if s["do"] != "stop" else None
+                _note(st, s["why"] + (" → Lauf %d" % new if new else ""))
+                did.append(dict(s, task=task, new_run=new))
+                audit("ablauf.step", task, do=s["do"], run=st["acted"], new_run=new or "")
+            except UserError as e:
+                st["stop"] = "Angehalten: %s" % str(e)[:300]
+                _note(st, st["stop"])
+                audit("ablauf.step", task, do="stop", run=st["acted"], why=str(e)[:200])
+            all_[task] = st
+            _save(store, all_)
+        return did
+    finally:
+        _LOCK.release()
+
+
+def view(store, crew, runs_of):
+    """Stand und nächster Schritt je Aufgabe mit eingeschaltetem Ablauf, für die Weiche."""
+    out = {}
+    for task, st in load(store).items():
+        out[task] = dict(st, rounds=st.get("rounds", ROUNDS), next=decide(crew.get(task) or {}, runs_of(task), st) if st.get("on") else None)
+    return out
+
+
+def pick(ids, busy):
+    """Agent für eine Rolle: der erste der Besetzung, der gerade nirgends arbeitet (Ersatz springt ein)."""
+    return next((a for a in ids or [] if a not in busy), None)

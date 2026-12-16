@@ -170,6 +170,8 @@ EXACT = {
     ("GET", "/api/usage"): _usage,
     ("GET", "/api/crew"): lambda app, cfg, r: {"crew": app.crew_view()},       # 2026.50.2: Rollen je Aufgabe (Weiche)
     ("POST", "/api/crew"): lambda app, cfg, r: app.crew_set(r.body()),
+    ("GET", "/api/ablauf"): lambda app, cfg, r: app.ablauf_view(),                     # 2026.51.3: Ablauf je Aufgabe (Weiche)
+    ("POST", "/api/ablauf"): lambda app, cfg, r: app.ablauf_set(r.body()),
     ("GET", "/api/overview"): _overview,
     ("GET", "/api/log"): _log,
     ("POST", "/api/ideas"): _idea_add,

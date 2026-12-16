@@ -10,6 +10,13 @@
   "status": 200,
   "type": "text/html"
  },
+ "GET /api/ablauf": {
+  "keys": [
+   "ablauf"
+  ],
+  "status": 200,
+  "type": "application/json"
+ },
  "GET /api/audit": {
   "keys": [
    "instance",
@@ -318,6 +325,11 @@
  "PATCH /api/settings": {
   "error": "Nicht gefunden.",
   "status": 404,
+  "type": "application/json"
+ },
+ "POST /api/ablauf": {
+  "error": "Welche Aufgabe? Die Kennung fehlt.",
+  "status": 400,
   "type": "application/json"
  },
  "POST /api/agents/again": {

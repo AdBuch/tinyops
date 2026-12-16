@@ -63,7 +63,7 @@ from httpclient import Http  # noqa: F401
 from ideas import Ideas, similar  # noqa: F401
 from jira_client import JiraClient, jira_auth_header  # noqa: F401
 
-VERSION = "2026.51.2"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
+VERSION = "2026.51.3"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
 BASE = Path(__file__).resolve().parent
 
 
@@ -174,6 +174,7 @@ class App(SyncArea, TicketArea, AgentArea, TimeArea, FocusArea, QaArea, Workspac
             try:
                 if self.store.agent_runs(status="läuft", limit=1):
                     self.agents.poll(force=True)
+                self.ablauf_tick()                                          # 2026.51.3: fertige Läufe an die nächste Rolle reichen
                 if time.time() - getattr(self, "_fb_check", 0) >= 600:      # 2026.49.4: Wochenbericht, wenn fällig
                     self._fb_check = time.time()
                     self._feedback_tick()
