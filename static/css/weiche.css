@@ -139,3 +139,18 @@
   .wsay { margin-top: 6px; } .wsay button { display: inline-flex; gap: 5px; align-items: center; }
   .wempty { border: 0 !important; background: transparent !important; max-width: 100% !important; }
   .wfwd { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+  /* 2026.51.3: Ablauf je Aufgabe, Kette der Läufe mit Übergaben */
+  .wablauf { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--ground); }
+  .wablauf h3 { font-size: 15px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
+  .wablauf h3 small { color: var(--quiet); font-weight: 400; }
+  .wabctl { margin-left: auto; display: flex; gap: 10px; align-items: center; font-weight: 400; }
+  .wchain { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
+  .wstepr { display: flex; flex-direction: column; gap: 1px; border: 1px solid var(--line); border-left: 3px solid var(--quiet); border-radius: 6px; padding: 5px 9px; min-width: 112px; font-size: 13px; }
+  .wstepr small, .wstepr span { font-size: 11.5px; color: var(--quiet); } .wstepr span { color: var(--ink); }
+  .wstepr.ph-develop { border-left-color: var(--focus); } .wstepr.ph-review { border-left-color: var(--jira); } .wstepr.ph-test { border-left-color: var(--hd); }
+  .wstepr.run { background: var(--raised); }
+  .warr { display: flex; flex-direction: column; justify-content: center; align-items: center; color: var(--quiet); font-size: 13px; max-width: 120px; text-align: center; }
+  .warr small { font-size: 10.5px; line-height: 1.2; }
+  .wabnext { font-size: 13px; padding: 6px 0; } .wabnext.you b { color: var(--you); }
+  .wablog { font-size: 12.5px; margin-top: 6px; } .wablog ol { margin: 6px 0 0; padding-left: 18px; } .wablog li small { color: var(--quiet); margin-right: 6px; }
+  #viewWeiche.wfx .wchain { flex-direction: column; } #viewWeiche.wfx .warr { flex-direction: row; gap: 6px; max-width: none; }
