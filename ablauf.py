@@ -61,6 +61,13 @@ def set_on(store, body, audit):
     for k in ("key", "title", "url"):
         if b.get(k) not in (None, ""):
             st[k] = str(b[k])[:300]
+    if "api" in b:                                   # 2026.51.4: Review nur über die API (None: tinyops entscheidet)
+        st["api"] = None if b["api"] in (None, "") else bool(b["api"])
+    if b.get("kind") == "review":                    # 2026.51.4: Review eines fremden MR
+        try:
+            st.update(kind="review", project_id=int(b["project_id"]), iid=int(b["iid"]))
+        except (KeyError, TypeError, ValueError):
+            raise UserError("Für ein Review braucht der Ablauf Projekt und MR-Nummer.")
     if b.get("rounds") not in (None, ""):
         try:
             st["rounds"] = max(0, min(5, int(b["rounds"])))
@@ -84,7 +91,7 @@ def norm(v):
     return {"id": v["id"], "agent": v.get("agent"), "phase": v.get("phase") or "develop", "status": v.get("status"), "active": bool(v.get("active")),
             "gate": v.get("gate") or "", "parent": str(v.get("parent") or ""),
             "findings": sum(1 for f in (v.get("findings") or []) if f.get("severity") in ("hoch", "mittel")),
-            "open": [c for c in crit if c.get("state") in ("open", "unclear")]}
+            "open": [c for c in crit if c.get("state") in ("open", "unclear")], "sha": ((v.get("mr") or {}).get("sha") or "")}
 
 
 def _step(do, why, **kw):
@@ -144,8 +151,34 @@ def decide(roles, runs, st):
     return _step("stop", "Unbekannte Phase.", who="du", run=last["id"])
 
 
+def _same_sha(a, b):
+    return bool(a and b) and (a.startswith(b) or b.startswith(a))
+
+
+def decide_review(roles, runs, st, now):
+    """Review-Aufgabe (fremder MR, 2026.51.4): die Vorprüfung startet von selbst auf dem aktuellen Stand des MR; schiebt der Autor
+    nach, gibt es eine neue. Danach bist du dran: Befunde sichten, entscheiden. Liegt der MR beim Autor, wartet der Ablauf.
+    now: {"sha": aktueller Stand, "waiting": liegt beim Autor}. runs: norm() der Review-Läufe zu diesem MR (mit "sha")."""
+    if not (roles or {}).get("review"):
+        return _step("wait", "Reviewer besetzen, dann prüft er von selbst vor.", who="du")
+    runs = sorted(runs, key=lambda r: r["id"])
+    if any(r["active"] for r in runs):
+        return _step("wait", "Der Reviewer prüft vor.", who="agent")
+    if (now or {}).get("waiting"):
+        return _step("wait", "Der MR liegt beim Autor. Schiebt er nach, prüft der Reviewer den neuen Stand.", who="other")
+    sha = (now or {}).get("sha") or ""
+    mine = [r for r in runs if _same_sha(r.get("sha") or "", sha)]
+    if not mine:
+        return _step("start", ("Neuer Stand %s: der Reviewer prüft erneut vor." if runs else "Der Reviewer prüft den Stand %s vor.") % sha[:8],
+                     role="review", after=runs[-1]["id"] if runs else 0)
+    last = mine[-1]
+    if last["status"] != "fertig":
+        return _step("stop", "Vorprüfung (Lauf %d) endete mit «%s». Sieh sie dir an, dann «Weiter»." % (last["id"], last["status"]), who="du", run=last["id"])
+    return _step("wait", "Vorprüfung fertig (Lauf %d): Befunde sichten, als Entwürfe anlegen, in GitLab entscheiden." % last["id"], who="du", run=last["id"])
+
+
 # -- Ablauf
-def tick(store, crew, runs_of, ops, audit, only=None):
+def tick(store, crew, runs_of, ops, audit, only=None, now_of=None):
     """Für jede Aufgabe mit eingeschaltetem Ablauf den nächsten Schritt ausführen. runs_of(task) -> [norm], ops: start(task, st, role,
     parent) -> neuer Lauf, back(run, note) -> neuer Lauf, again(run) -> neuer Lauf oder None (dann neues Review). Gibt die
     ausgeführten Schritte zurück. Ein Fehler hält nur diese Aufgabe an (Grund im Stand), nie die anderen."""
@@ -154,14 +187,16 @@ def tick(store, crew, runs_of, ops, audit, only=None):
     try:
         all_, did = load(store), []
         for task, st in list(all_.items()):
-            if not st.get("on") or (only and task != only):
+            if not st.get("on") or (only and task != only) or st.get("stop"):     # angehalten: erst «Weiter»
                 continue
-            s = decide(crew.get(task) or {}, runs_of(task), st)
+            s = _decide(task, st, crew, runs_of, now_of)
             if s["do"] not in ("start", "back", "again", "done", "stop") or (s["do"] == "stop" and st.get("stop") == s["why"]):
                 continue
             st["acted"] = s.get("after") or s.get("run")
             try:
-                if s["do"] == "start":
+                if s["do"] == "start" and st.get("kind") == "review":
+                    new = ops["review"](task, st)
+                elif s["do"] == "start":
                     new = ops["start"](task, st, s["role"], s["parent"])
                     st.pop("from", None)
                 elif s["do"] == "back":
@@ -191,11 +226,23 @@ def tick(store, crew, runs_of, ops, audit, only=None):
         _LOCK.release()
 
 
-def view(store, crew, runs_of):
+def _decide(task, st, crew, runs_of, now_of):
+    if st.get("kind") == "review":
+        return decide_review(crew.get(task) or {}, runs_of(task), st, now_of(task, st) if now_of else {})
+    return decide(crew.get(task) or {}, runs_of(task), st)
+
+
+def view(store, crew, runs_of, now_of=None):
     """Stand und nächster Schritt je Aufgabe mit eingeschaltetem Ablauf, für die Weiche."""
     out = {}
     for task, st in load(store).items():
-        out[task] = dict(st, rounds=st.get("rounds", ROUNDS), next=decide(crew.get(task) or {}, runs_of(task), st) if st.get("on") else None)
+        nxt = None
+        if st.get("on"):
+            try:
+                nxt = _decide(task, st, crew, runs_of, now_of)
+            except UserError as e:
+                nxt = _step("stop", str(e), who="du")
+        out[task] = dict(st, rounds=st.get("rounds", ROUNDS), next=nxt)
     return out
 
 
