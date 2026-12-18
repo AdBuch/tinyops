@@ -5,6 +5,29 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.51.5]
+
+**Korrektur** (Stück `fix-review-range`), gebaut von der Pipeline im Feature-Lauf vom 18.12.: Deine Antwort vom 11.12. zu den Zeilen der Review-Befunde. Zeilenangaben waren teils falsch oder kamen nicht an die Zeile. Ursachen im Code: Ein Befund konnte nur eine Zeile der neuen Fassung nennen, also weder einen Bereich noch eine Zeile, die der MR entfernt. Der Auftrag sagte nicht, wie gezählt wird (in der Datei, nicht im Diff). Und ob ein Befund an der Zeile gelandet war, stand nur als Zahl in der Meldung.
+
+### Behoben
+- **Bereiche.** Ein Befund kann von–bis nennen (`tinyops-finding Datei 42-48 …`, im Bericht `pfad:42-48` oder «Zeilen 42–48»). In GitLab wird daraus ein Entwurf über mehrere Zeilen, wie wenn du im Diff einen Bereich markierst. Lehnt GitLab den Bereich ab, sitzt der Entwurf an der ersten Zeile, und der Bereich steht im Text.
+- **Seite des Diffs.** Meint ein Befund eine Zeile, die der MR entfernt, nennt der Reviewer die alte Fassung (`alt:17`, im Bericht `pfad:alt:17`). Der Entwurf sitzt dann links im Diff an der entfernten Zeile, statt allgemein oder an einer falschen Zeile zu landen. Auch Befunde an einer gelöschten Datei landen so an der Zeile.
+- **tinyops sagt, wenn die Zeile nicht passt.** Nach dem Anlegen steht bei jedem Befund, wo er gelandet ist: an der Zeile, als Bereich, alte Fassung oder allgemein mit Grund. Gründe sind etwa «nicht im Diff», «Zeile nach dem Dateiende», «neue Datei hat keine alte Fassung» oder «von GitLab abgelehnt». Die Angabe bleibt beim Lauf gespeichert.
+- **Zählen in der Datei.** Beide Review-Vorlagen sagen jetzt, dass die Zeile in der Datei selbst gezählt wird (wie im Editor), nicht in `git diff`, nicht in `MR.diff` und nicht ab dem Anfang eines Hunks. Das ist eine wahrscheinliche Quelle falscher Zeilen bei Agenten, die nur den Diff lesen.
+
+### Geändert
+- «Bearbeiten» in der Befundliste hat neben «Zeile» ein Feld «bis» und die Wahl neu/alt. «Kopieren» gibt den Ort in derselben Form zurück (`pfad:42-48`, `pfad:alt:17`). tinyops liest diese Form wieder ein.
+
+### Intern
+- `review_findings.spec`/`loc`/`where`: ein Ort mit `line`, optional `end` und `side: old`. Befunde ohne diese Angaben sehen aus wie bisher, ohne Migration. `gitlab_review.old_map`, `anchor` und `line_code` sind die Gegenrichtung zu `line_map`, mit der Kennung der Diff-Zeile, die GitLab für `line_range` verlangt. Der Diff-Leser zählt jetzt auch Hunks mit `+0,0` (gelöschte Datei).
+- `ReviewArea._rv_create` versucht nacheinander Bereich, erste Zeile und allgemein. Nur 400/422 führen zum nächsten Versuch, andere Fehler brechen weiter ab. Wo jeder Befund gelandet ist, steht unter `mr.placed` am Lauf.
+- Nach dem Codex-Review vom 18.12.: In einem Bereich tragen nur hinzugefügte (`new`) und entfernte Zeilen (`old`) einen Typ; unveränderte Zeilen am Anfang oder Ende eines Bereichs gehen ohne Typ an GitLab, wie es der Vertrag für mehrzeilige Kommentare verlangt. Sonst zeigte GitLab das Ende eines Bereichs mit der alten Zeilennummer.
+
+### Grenzen
+- Ob die Zeile inhaltlich die richtige ist, prüft tinyops nicht. Es prüft nur, ob sie im Diff liegt. Eine Zeile ausserhalb der Hunks einer geänderten Datei gilt als unverändert und landet an der Zeile.
+- Ein Bereich liegt ganz auf einer Seite, neu oder alt. Liegt sein Ende nicht im Diff, sitzt der Entwurf an der ersten Zeile, und der Bereich steht im Text.
+- Agenten, die vor diesem Update gestartet wurden, kennen `42-48` und `alt:17` im Hilfsprogramm noch nicht.
+
 ## [2026.51.4]
 
 Direkt beauftragt, dein Wunsch vom 16.12. abends: Review-Aufgaben in der Weiche mit eigenen Schritten statt der Ticket-Schritte, an den Ablauf gekoppelt, auch ohne geklontes Repository nur über die API und mit einem Klick zum Testen von Hand vorbereitet.

@@ -120,7 +120,7 @@ function rvInner(d) {
   const n = f.filter((x, i) => !RV.off[run.id + ':' + i]).length;
   const src = run.edited ? `<div class="rvsrc small"><span>Von dir bearbeitet.</span><button class="linkish" data-rvreset="${run.id}">Liste von ${esc(run.agent)} wiederherstellen</button></div>`
     : f.some(x => x.from === 'bericht') ? `<div class="rvsrc small"><span>${esc(run.agent)} hat die Befunde nicht über <code>tinyops-finding</code> gemeldet; tinyops hat sie aus dem Bericht gelesen. Prüf Ort und Text vor dem Anlegen.</span></div>` : '';
-  const list = f.length ? `<ul class="rvf">${f.map((x, i) => `<li><div class="rvh"><label><input type="checkbox" data-rvsel="${i}" ${RV.off[run.id + ':' + i] ? '' : 'checked'} aria-label="In GitLab übernehmen"><span class="chip ${SEV_CHIP[x.severity] || ''}">${esc(x.severity)}</span></label><code data-copy="${esc(x.path + (x.line ? ':' + x.line : ''))}" title="Klick kopiert">${esc(short(x.path, 52))}${x.line ? ':' + x.line : ''}</code></div><p>${esc(x.text)}</p></li>`).join('')}</ul>`
+  const list = f.length ? `<ul class="rvf">${f.map((x, i) => `<li><div class="rvh"><label><input type="checkbox" data-rvsel="${i}" ${RV.off[run.id + ':' + i] ? '' : 'checked'} aria-label="In GitLab übernehmen"><span class="chip ${SEV_CHIP[x.severity] || ''}">${esc(x.severity)}</span></label><code data-copy="${esc(x.path + rvAt(x, '-'))}" title="Klick kopiert">${esc(short(x.path, 52))}${esc(rvAt(x))}</code>${rvPlaced(x)}</div><p>${esc(x.text)}</p></li>`).join('')}</ul>`
     : `<div class="tcfoot"><span class="small quiet">${run.status === 'fertig' ? 'Keine Befunde mit Ort erkannt. Der Bericht steht unten und im Lauf.' : esc(run.agent) + ': ' + esc(run.status)}</span><button data-rvedit="${run.id}">${ic('chat')} Befund hinzufügen</button>${src}</div>`;
   const act = f.length ? `<div class="tcfoot">${d.token ? `<button class="primary" data-rvdraft="${run.id}" ${n ? '' : 'disabled'} title="Ersetzt die Entwürfe, die tinyops an diesem MR angelegt hat; deine eigenen bleiben">${ic('chat')} ${n} als Entwürfe in GitLab</button>` : '<span class="small quiet">Für Entwürfe in GitLab: Review-Token unter Einstellungen → GitLab.</span>'}<button data-rvcopy="${run.id}">${ic('copy')} Kopieren</button><button data-rvedit="${run.id}" title="Ort, Schwere und Text ändern, Befunde löschen oder hinzufügen">Bearbeiten</button></div>` : '';
   const sum = run.summary ? `<details class="small"><summary>Bericht von ${esc(run.agent)}</summary><div class="hdtxt">${esc(run.summary)}</div></details>` : '';
@@ -129,9 +129,18 @@ function rvInner(d) {
 function rvEditHtml() {
   const L = RV.edit.list;
   const sev = (x, i) => `<select data-rvei="${i}" data-rvef="severity" aria-label="Schwere">${['hoch', 'mittel', 'klein'].map(s => `<option ${s === x.severity ? 'selected' : ''}>${s}</option>`).join('')}</select>`;
-  const rows = L.map((x, i) => `<li><div class="rvh">${sev(x, i)}<input class="rvpath" data-rvei="${i}" data-rvef="path" value="${esc(x.path || '')}" placeholder="pfad/zur/Datei.java" aria-label="Datei" autocomplete="off" spellcheck="false"><input class="rvline" type="number" min="0" data-rvei="${i}" data-rvef="line" value="${x.line || ''}" placeholder="Zeile" aria-label="Zeile"><button class="ibtn" data-rvdel="${i}" title="Befund entfernen" aria-label="Befund entfernen">${ic('x')}</button></div><textarea rows="2" data-rvei="${i}" data-rvef="text" placeholder="Was, warum, ein Vorschlag" aria-label="Befund">${esc(x.text || '')}</textarea></li>`).join('');
+  const rows = L.map((x, i) => `<li><div class="rvh">${sev(x, i)}<input class="rvpath" data-rvei="${i}" data-rvef="path" value="${esc(x.path || '')}" placeholder="pfad/zur/Datei.java" aria-label="Datei" autocomplete="off" spellcheck="false"><input class="rvline" type="number" min="0" data-rvei="${i}" data-rvef="line" value="${x.line || ''}" placeholder="Zeile" aria-label="Zeile"><input class="rvline" type="number" min="0" data-rvei="${i}" data-rvef="end" value="${x.end || ''}" placeholder="bis" aria-label="bis Zeile (Bereich)" title="Leer für eine Zeile"><select data-rvei="${i}" data-rvef="side" aria-label="Fassung" title="Neue Fassung, oder alte für eine entfernte Zeile"><option value="new">neu</option><option value="old" ${x.side === 'old' ? 'selected' : ''}>alt</option></select><button class="ibtn" data-rvdel="${i}" title="Befund entfernen" aria-label="Befund entfernen">${ic('x')}</button></div><textarea rows="2" data-rvei="${i}" data-rvef="text" placeholder="Was, warum, ein Vorschlag" aria-label="Befund">${esc(x.text || '')}</textarea></li>`).join('');
   return `<ul class="rvf rvedit">${rows || '<li class="small quiet">Keine Befunde. «Befund hinzufügen» legt einen an.</li>'}</ul>
-    <div class="tcfoot"><button data-rvadd="1">Befund hinzufügen</button><span class="sp"></span><span class="small quiet">Zeile in der neuen Fassung, leer für «ohne Zeile».</span><button class="primary" data-rvsave="1">Speichern</button><button data-rvundo="1">Abbrechen</button></div>`;
+    <div class="tcfoot"><button data-rvadd="1">Befund hinzufügen</button><span class="sp"></span><span class="small quiet">Zeile (und «bis» für einen Bereich) in der neuen Fassung; «alt» für eine entfernte Zeile; leer für «ohne Zeile».</span><button class="primary" data-rvsave="1">Speichern</button><button data-rvundo="1">Abbrechen</button></div>`;
+}
+// 2026.51.5: Ort eines Befunds mit Bereich und Fassung (`:42–48`, `:alt:17`); sep '-' für die kopierbare Form, die ```findings liest
+function rvAt(x, sep) { return x.line ? ':' + (x.side === 'old' ? 'alt:' : '') + x.line + (x.end ? (sep || '–') + x.end : '') : ''; }
+const RV_HOW = { zeile: ['an der Zeile', ''], bereich: ['als Bereich', ''], alt: ['alte Fassung', ''], allgemein: ['allgemein', 'warn'] };
+// Wo der Befund beim letzten Anlegen in GitLab gelandet ist; passt die Zeile nicht zum Diff, steht der Grund dabei
+function rvPlaced(x) {
+  const p = x.placed; if (!p || !RV_HOW[p.how]) return '';
+  const [label, cls] = RV_HOW[p.how];
+  return ` <span class="chip ${cls}" title="${esc(p.why ? 'Beim letzten Anlegen: ' + p.why : 'Beim letzten Anlegen in GitLab')}">${esc(label)}${p.why && p.how === 'allgemein' ? ': ' + esc(p.why) : ''}</span>`;
 }
 function rvOnly(run) { return (run.findings || []).map((x, i) => i).filter(i => !RV.off[run.id + ':' + i]); }
 document.addEventListener('click', async ev => {
@@ -188,7 +197,7 @@ document.addEventListener('click', async ev => {
     if (bad >= 0) { toast(`Befund ${bad + 1}: Datei und Text (mindestens 3 Zeichen) gehören dazu.`); return; }
     sv.disabled = true;
     try {
-      const r = await post('/api/review/findings', { run: RV.edit.run, findings: L.map(x => ({ ...x, line: parseInt(x.line, 10) || 0 })) });
+      const r = await post('/api/review/findings', { run: RV.edit.run, findings: L.map(x => ({ ...x, line: parseInt(x.line, 10) || 0, end: parseInt(x.end, 10) || 0, side: x.side === 'old' ? 'old' : 'new' })) });
       if (r.count < L.length) toast(`${L.length - r.count} Befund(e) verworfen: Pfad ungültig (kein ../, keine Leerzeichen).`); else toast(`${r.count} Befunde gespeichert.`);
       RV.edit = null; RV.off = {}; await rvLoad(rvMr(e));
     } catch (err) { toast(err.message); sv.disabled = false; }

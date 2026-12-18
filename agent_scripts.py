@@ -75,11 +75,17 @@ printf '{"step": "%s", "expect": "%s", "ts": %s}\n' "$(j "$1" | cut -c1-300)" "$
 echo "[tinyops] manueller Testschritt notiert" >&2
 ''',
     "tinyops-finding": _HELPER_HEAD + r'''# tinyops-finding DATEI ZEILE "Befund" [hoch|mittel|klein]   hält einen Review-Befund mit Ort fest (0.42)
-# ZEILE ist die Zeilennummer in der neuen Fassung der Datei; - für einen Befund ohne Zeile. tinyops legt daraus Entwürfe in GitLab an, wenn der Mensch das will.
-[ $# -ge 3 ] || { echo 'Aufruf: tinyops-finding DATEI ZEILE "Befund" [hoch|mittel|klein]' >&2; exit 2; }
-l="$2"; case "$l" in -|"") l=0;; *[!0-9]*) echo "tinyops-finding: ZEILE ist eine Zahl oder -" >&2; exit 2;; esac
+# ZEILE: Zeile der neuen Fassung (42), ein Bereich (42-48), eine Zeile der alten Fassung, etwa eine entfernte (alt:17, alt:17-19),
+# oder - für einen Befund ohne Zeile (2026.51.5). tinyops legt daraus Entwürfe in GitLab an, wenn der Mensch das will.
+[ $# -ge 3 ] || { echo 'Aufruf: tinyops-finding DATEI ZEILE|VON-BIS|alt:ZEILE|- "Befund" [hoch|mittel|klein]' >&2; exit 2; }
+l="$2"; sd=new; e=0
+case "$l" in alt:?*|old:?*) sd=old; l="${l#*:}";; neu:?*|new:?*) l="${l#*:}";; esac
+case "$l" in -|"") l=0;; *-*) e="${l#*-}"; l="${l%%-*}";; esac
+case "$l$e" in ""|*[!0-9]*) echo "tinyops-finding: ZEILE ist eine Zahl, VON-BIS, alt:ZEILE oder -" >&2; exit 2;; esac
+[ "$e" -gt 0 ] && [ "$e" -lt "$l" ] && { t=$l; l=$e; e=$t; }
+[ "$e" -gt "$l" ] || e=0
 case "${4:-mittel}" in hoch|high|blocker) s=hoch;; klein|low|nit|hinweis) s=klein;; *) s=mittel;; esac
-printf '{"path": "%s", "line": %d, "text": "%s", "severity": "%s", "ts": %s}\n' "$(j "$1" | cut -c1-300)" "$l" "$(j "$3" | cut -c1-2000)" "$s" "$(date +%s)" >> "$R/$N.findings"
+printf '{"path": "%s", "line": %d, "end": %d, "side": "%s", "text": "%s", "severity": "%s", "ts": %s}\n' "$(j "$1" | cut -c1-300)" "$l" "$e" "$sd" "$(j "$3" | cut -c1-2000)" "$s" "$(date +%s)" >> "$R/$N.findings"
 echo "[tinyops] Befund notiert: $1:$2 ($s)" >&2
 ''',
     "tinyops-say": _HELPER_HEAD + r'''# tinyops-say ROLLE "Nachricht"   schreibt über tinyops an einen anderen Agenten dieser Aufgabe (2026.51.2)

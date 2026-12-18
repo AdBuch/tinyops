@@ -51,7 +51,7 @@ function runFindHtml(r) {
   return groups.map(g => `<div class="rfind"><div class="small quiet">${g.run.id === r.id ? 'Befunde dieses Reviews' : `Aus dem Review von ${esc(g.run.agent_name)} <button type="button" class="linkish" data-arun="${g.run.id}">Lauf ${g.run.id}</button>${g.run.gate === 'back' ? ' · ging zurück ans Entwickeln' : ''}`}</div>
     <ul class="rvf">${g.items.map((f, i) => `<li class="${canBack && g.run.id === r.id && off.has(i) ? 'off' : ''}">
       ${canBack && g.run.id === r.id ? `<input type="checkbox" data-rpick="${i}" ${off.has(i) ? '' : 'checked'} aria-label="Diesen Punkt jetzt umsetzen lassen">` : ''}
-      <div><div class="rvh"><span class="chip ${SEV_CHIP[f.severity] || ''}">${esc(f.severity)}</span><code>${esc(f.path)}${f.line ? ':' + f.line : ''}</code></div><div class="rvt">${esc(f.text)}</div></div></li>`).join('')}</ul></div>`).join('')
+      <div><div class="rvh"><span class="chip ${SEV_CHIP[f.severity] || ''}">${esc(f.severity)}</span><code>${esc(f.path)}${esc(rvAt(f))}</code></div><div class="rvt">${esc(f.text)}</div></div></li>`).join('')}</ul></div>`).join('')
     + (canBack ? `<div class="tcfoot"><button class="primary" id="agPickBack" ${r.next_run ? 'disabled' : ''}>↺ Angehakte zurück ans Entwickeln</button>
       <span class="small quiet">Nur die angehakten gehen jetzt an den Entwickler; die anderen stehen als «nicht in dieser Runde» dabei.</span></div>` : '');
 }
