@@ -617,3 +617,9 @@ document.addEventListener('click', async ev => {
   try { const r = await post('/api/worktrees/closed', key ? { keys: [key] } : {}); toast(r.message); WCL.d = null; wClosedLoad(true); uniLoad(); }
   catch (err) { toast(err.message); b.disabled = false; }
 });
+// 2026.51.6 (Feinschliff, Bericht 2026-51: 10 tote Klicks auf Code in der Weiche): Code (Branch, Pfad, Kennung) kopiert sich beim Klick
+document.addEventListener('click', ev => {
+  const t = ev.target; if (!t.closest || t.closest('a, button, input, textarea, select, label, summary')) return;
+  const cp = t.closest('#viewWeiche code'); if (!cp) return;
+  const v = cp.dataset.copy || cp.textContent.trim(); if (v) copyText(v, 'Kopiert');
+});
