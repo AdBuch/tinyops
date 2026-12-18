@@ -68,8 +68,8 @@ Installiert wird weiter nur auf deinen Klick in tinyops (mit Selbsttest und Rüc
 - Sicherheitsregeln aus `docs/DECISIONS.md` gelten unverändert. Insbesondere:
   - GitLab nur lesend, ausser deinen Entwürfen (E14).
   - Agenten sehen keine Tokens und erben keine `TINYOPS_*`-Zugangsdaten.
-  - tinyops pusht keinen Code. Agenten pushen nur ihren Lauf-Branch, wenn eingeschaltet. Der Wochenbericht (E19) ist die einzige Ausnahme.
-  - Images baut und pusht tinyops nicht.
+  - tinyops pusht keinen Code. Agenten pushen nur ihren Lauf-Branch, wenn eingeschaltet. Ausnahmen: der Wochenbericht (E19) und ein neu aus dem Ticket angelegter Branch, wenn du beim Anlegen den Haken setzt (E33, ohne --force, nie geschützte Branches).
+  - Images pusht tinyops in keine Registry. Bauen darf es sie selbst, für Compose und, wo möglich, als Artefakt für Kubernetes (E32).
   - Jira schreibt nur mit `allow_create` und Bestätigung. Der Helpdesk bleibt nur lesend.
   - Modelle und Sprache nur im eigenen Netz, ausser `allow_remote`; restricted nur an lokale Agenten.
   - Nie Browser-Cookies. Jeder Aufruf nach aussen über `apicalls.record`.

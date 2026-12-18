@@ -19,7 +19,7 @@ Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mi
 | E | Mi 23.12. | `e-sichten` | Mini-Diff mit Warum, Noise aus, vorberechnet |
 | H | So 27.12. (regulär) | `e-mobile` | tinyops auf dem Handy im VPN |
 | F | Mo 28.12. | `e-preview` | Vorschau eines Universums über tinyops |
-| G | Mi 30.12. | – | Puffer: Korrekturen, `f-k8s` sobald `q-k8s-image` beantwortet ist, Bilanz |
+| G | Mi 30.12. | – | Puffer: Korrekturen, `f-k8s` (am 18.12. beantwortet: Image selbst bauen, E32), Bilanz |
 
 Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24. bis 26.12. ohne Lauf.
 
@@ -65,7 +65,7 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 - Das Frontend eines laufenden Universums unter `/u/<name>/` über tinyops, auch vom Handy im VPN; kein Port am Rechner frei. Base-Pfad, `Location` und Cookie-Pfade umgeschrieben, WebSockets durchgereicht; sonst ein eigener Port nur im VPN mit Zugangsschlüssel.
 - **Fertig, wenn:** Ein Universum mit Web-Frontend und Backend lässt sich vom Handy im VPN öffnen und bedienen.
 
-**Regeln im Endspurt:** höchstens 3 Prüfpunkte von Hand je Release; Korrekturen gehen vor; ein Lauf, der länger braucht, schiebt den Rest; Grenzen unverändert (restricted nur lokal, GitLab nur Entwürfe, tinyops pusht keinen Code, Images nur aus der Pipeline).
+**Regeln im Endspurt:** höchstens 3 Prüfpunkte von Hand je Release; Korrekturen gehen vor; ein Lauf, der länger braucht, schiebt den Rest; Grenzen unverändert (restricted nur lokal, GitLab nur Entwürfe, tinyops pusht keinen Code ausser einem neu angelegten Branch mit Haken beim Anlegen (E33), Images baut tinyops selbst, pusht sie aber in keine Registry (E32)).
 
 ## Wochenplan ab KW 50/2026 (dein Vorschlag vom 03.12.)
 

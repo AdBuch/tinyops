@@ -31,10 +31,11 @@
    "title": "Endspurt B: voller Ablauf vom Ticket bis «Bereit zum Sichten»",
    "plan": "Endspurt 19.12.",
    "status": "open",
-   "summary": "Dein Wunsch vom 18.12. (E26): Der Ablauf je Aufgabe (2026.51.3) wird Standard und läuft durch: Planen, Entwickeln, Review, Test, Integrationstest-Konzept, Integrationstests, Deploy ins Universum, «Bereit zum Sichten». Plan-Freigabe automatisch, wenn keine Frage offen ist (je Aufgabe abschaltbar). Halt nur bei blockierender Frage, rotem Beleg (Build, Tests, Sonar), überschrittenen Leitplanken, leerem Kontingent, zwei Runden ohne Fortschritt. Tester-Rolle mit Integrationstests und, wo möglich, Browser-Test (aus f-tester). Sonar lokal über tinyops-check (Frage q-sonar). Vorlagen: nur was ein Kriterium verlangt, Refactoring nur als Vorschlag, sicher, Test zu jeder Verhaltensänderung. MR und Abnahme bleiben bei dir.",
+   "summary": "Dein Wunsch vom 18.12. (E26): Der Ablauf je Aufgabe (2026.51.3) wird Standard und läuft durch: Planen, Entwickeln, Review, Test, Integrationstest-Konzept, Integrationstests, Deploy ins Universum, «Bereit zum Sichten». Plan-Freigabe automatisch, wenn keine Frage offen ist (je Aufgabe abschaltbar). Halt nur bei blockierender Frage, rotem Beleg (Build, Tests, Sonar), überschrittenen Leitplanken, leerem Kontingent, zwei Runden ohne Fortschritt. Tester-Rolle mit Integrationstests und, wo möglich, Browser-Test (aus f-tester). Sonar lokal über tinyops-check (Frage q-sonar). Vorlagen: nur was ein Kriterium verlangt, Refactoring nur als Vorschlag, sicher, Test zu jeder Verhaltensänderung. MR und Abnahme bleiben bei dir. Dein Wunsch vom 14.12.: Entwickeln und Review spielen sich im Ablauf selbst hin und her, wie eine Pipeline für die Agenten.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
    "wishes": [
-    "wunsch-202612072317"
+    "wunsch-202612072317",
+    "wunsch-202612141554"
    ]
   },
   {
@@ -134,9 +135,8 @@
    "lane": "feature",
    "title": "Universen II: Kubernetes",
    "plan": "KW 50",
-   "status": "blocked",
-   "blocked": "Deine Antworten vom 11.12.: Helm, mehrere Universen gehen, der ServiceAccount ist auf dem Agenten-Rechner aktiv. Offen: Die Pipeline baut das Image noch nicht automatisch, und es gibt nur einen Branch-Tag statt eines Commit-Tags (Frage q-k8s-image).",
-   "summary": "Feste Namespaces (deiner, der des Agenten), Deploy mit Helm, mehrere Universen nebeneinander, Image aus der Pipeline (Tag je Branch), Port-Forward, Remote Debug, tinyops-env für Agenten mit dem ServiceAccount auf dem Agenten-Rechner; lokal mit deiner angemeldeten Sitzung. Dieselbe Auswahl je Repo wie bei Compose. Im Endspurt: der Koordinator deployt mit Helm im Agent-Namespace, die Vorschau (e-preview) leitet über Port-Forward weiter.",
+   "status": "open",
+   "summary": "Feste Namespaces (deiner, der des Agenten), Deploy mit Helm, mehrere Universen nebeneinander, Port-Forward, Remote Debug, tinyops-env für Agenten mit dem ServiceAccount auf dem Agenten-Rechner; lokal mit deiner angemeldeten Sitzung. Dieselbe Auswahl je Repo wie bei Compose. Deine Antwort vom 18.12. (E32): tinyops baut das Image selbst aus dem Stand des Branches (zuerst für Compose); für Kubernetes geht es, wo möglich, als Artefakt mit, ohne Push in eine Registry. Im Endspurt: der Koordinator deployt mit Helm im Agent-Namespace, die Vorschau (e-preview) leitet über Port-Forward weiter.",
    "ref": "docs/ROADMAP.md#050"
   },
   {
@@ -182,9 +182,8 @@
    "lane": "feature",
    "title": "Angelegte Branches aus tinyops pushen",
    "plan": "",
-   "status": "blocked",
-   "blocked": "Braucht deinen Entscheid (Frage q-branch-push): Bisher gilt «tinyops pusht nie Code».",
-   "summary": "Deine Wünsche vom 07.12. und 11.12.: Branches, die tinyops aus dem Ticket anlegt, auch über die Oberfläche pushen, am liebsten gleich beim Anlegen; danach bei Rebases durch Agenten aufpassen.",
+   "status": "open",
+   "summary": "Deine Wünsche vom 07.12. und 11.12., entschieden am 18.12. (E33): Einen Branch, den tinyops aus dem Ticket neu anlegt, pusht es auf Wunsch gleich beim Anlegen (Haken im Dialog), mit deinem Git-Zugang am Rechner, ohne --force, nie main, master, develop, release/*, hotfix/*. Danach bei Rebases durch Agenten aufpassen.",
    "ref": "",
    "wishes": [
     "wunsch-202612071415",
@@ -510,7 +509,7 @@
   {
    "id": "q-k8s-image",
    "item": "f-k8s",
-   "status": "open",
+   "status": "closed",
    "asked": "2026-12-13",
    "text": "Die Pipeline baut das Image noch nicht automatisch. Wie soll Universen II damit umgehen?",
    "options": [
@@ -518,12 +517,13 @@
     "Jetzt bauen, nur mit Images, die es schon gibt (Versionen, main)",
     "Jetzt bauen und den Build in der Pipeline von Hand anstossen lassen"
    ],
-   "hint": "tinyops baut und pusht keine Images (Entscheid vom 02.12.). Mit Branch-Tag zeigt ein Universum den letzten gebauten Stand des Branches, nicht zwingend den neuesten Commit."
+   "hint": "tinyops baut und pusht keine Images (Entscheid vom 02.12.). Mit Branch-Tag zeigt ein Universum den letzten gebauten Stand des Branches, nicht zwingend den neuesten Commit.",
+   "answer": "tinyops baut das Image selbst, vor allem für Compose; für Kubernetes, wenn möglich, als Artefakt mitgeben (18.12., E32)."
   },
   {
    "id": "q-branch-push",
    "item": "f-branch-push",
-   "status": "open",
+   "status": "closed",
    "asked": "2026-12-13",
    "text": "Darf tinyops einen Branch, den es aus dem Ticket angelegt hat, selbst pushen?",
    "options": [
@@ -531,7 +531,8 @@
     "Ja, gleich beim Anlegen (Haken im Dialog)",
     "Nein, Push-Befehl zum Kopieren reicht"
    ],
-   "hint": "Heute gilt: tinyops pusht nie Code (nur der Wochenbericht, E19). Ein Push bräuchte deinen Git-Zugang am Rechner; nie main, master, develop, release/*, hotfix/*."
+   "hint": "Heute gilt: tinyops pusht nie Code (nur der Wochenbericht, E19). Ein Push bräuchte deinen Git-Zugang am Rechner; nie main, master, develop, release/*, hotfix/*.",
+   "answer": "Ja, gleich beim Anlegen (Haken im Dialog) (18.12., E33)."
   },
   {
    "id": "q-sonar",
