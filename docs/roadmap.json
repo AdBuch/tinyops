@@ -7,7 +7,7 @@
    "lane": "feature",
    "title": "Korrektur: Review-Befunde an der richtigen Zeile, mit Bereich und Seite des Diffs",
    "plan": "",
-   "status": "open",
+   "status": "running",
    "fix": true,
    "summary": "Deine Antwort vom 11.12. zu q-review-lines: Zeilenangaben waren teils falsch oder kamen nicht an die Zeile (vermutlich bei einem bestimmten Agenten). Befunde mit Bereich von–bis, und die Seite des Diffs (neue oder alte Zeile) richtig wählen; passt die Zeile nicht zum Diff, sagt tinyops das.",
    "ref": "",

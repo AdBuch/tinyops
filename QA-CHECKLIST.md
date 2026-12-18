@@ -102,6 +102,16 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.51.5
+
+Korrektur: Review-Befunde an der richtigen Zeile, mit Bereich und Seite des Diffs. `r4908-01` geht in `r5105-01` auf.
+
+- [ ] `r5105-01` Review mit Agent an einem MR, der Zeilen entfernt und hinzufügt. Unter «Bearbeiten» einen Befund auf einen Bereich setzen (Zeile und «bis»), einen auf «alt» an einer entfernten Zeile und einen auf eine Zeile hinter dem Dateiende einer neuen Datei; dann «als Entwürfe in GitLab» → in GitLab überspannt der erste Entwurf den Bereich, der zweite sitzt links an der entfernten Zeile. In tinyops steht bei jedem Befund «als Bereich», «alte Fassung», «an der Zeile» oder «allgemein» mit Grund (hier: Zeile nach dem Dateiende); Text auf Englisch
+- [ ] `r5105-02` Bereich und alte Fassung aus Hilfsprogramm, Block, JSON, Tabelle und Aufzählung; rückwärts genannt; alte Läufe unverändert [auto: test_v5105.Parse]
+- [ ] `r5105-03` Position je Seite, Bereich mit `line_range` und Kennung der Diff-Zeile, gelöschte und neue Dateien, Grund bei «allgemein» [auto: test_v5105.Plan]
+- [ ] `r5105-04` Abgelehnter Bereich an der ersten Zeile, Ort je Befund gespeichert, Kopieren wieder lesbar, Bearbeiten behält Bereich und Seite [auto: test_v5105.Drafts]
+- [ ] `r5105-05` Vorlagen: in der Datei zählen, Bereich, alte Fassung; Oberfläche zeigt Ort und Ergebnis [auto: test_v5105.Texts]
+
 ## 2026.51.4
 
 Review-Aufgaben in der Weiche (Wunsch vom 16.12. abends): eigene Schritte und je Schritt, was zu tun ist, Vorprüfung im Ablauf, Review ohne geklontes Repository, Testen von Hand mit einem Klick. `r42-03` geht in `r5104-01` auf, `r36-03` in `r5104-02`.
@@ -190,9 +200,8 @@ Branch aus dem Ticket (`r4909-01` geht in `r5002-01` auf).
 
 ## 2026.49.8
 
-Korrektur: Review-Entwürfe an der Zeile und auf Englisch, weniger Environments-Warnungen.
+Korrektur: Review-Entwürfe an der Zeile und auf Englisch, weniger Environments-Warnungen. `r4908-01` ist seit 2026.51.5 in `r5105-01`.
 
-- [ ] `r4908-01` Review mit Agent an einem MR, dann «als Entwürfe in GitLab» → in GitLab sitzen die Entwürfe an der Zeile, Text auf Englisch; die Meldung nennt den Grund für jeden allgemeinen Entwurf
 - [ ] `r4908-02` Pfade mit Worktree davor, Zeilen ausserhalb der Hunks, abgelehnte Position → an der Zeile bzw. allgemein statt Abbruch [auto: test_v4908.DraftFallback]
 - [ ] `r4908-03` Sprache der Entwürfe: Standard Englisch, speichern, Hinweis im Auftrag des Reviewers [auto: test_v4908.Language]
 - [ ] `r4908-04` Environments mit 403: eine Warnung je Projekt und Stunde, auch nach Neuladen [auto: test_v4908.EnvNoise]
