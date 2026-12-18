@@ -199,6 +199,37 @@ class Flow(unittest.TestCase):
         with self.assertRaisesRegex(UserError, "Projekt und MR"):
             ablauf.set_on(kv, {"task": "rv:2", "kind": "review"}, audit)
 
+    def test_review_now_rule(self):
+        """Review vom 18.12.: die Warteregel steht im Fachbereich und braucht nur den Ausschnitt des MR."""
+        self.assertEqual(ablauf.review_now({"sha": "abc", "draft": False, "my_review": ""}), {"sha": "abc", "waiting": False})
+        for mr in ({"sha": "abc", "draft": True}, {"sha": "abc", "my_review": "approved"}, {"sha": "abc", "my_review": "requested_changes"},
+                   {"sha": "abc", "my_review": "reviewed"}):
+            self.assertTrue(ablauf.review_now(mr)["waiting"], mr)
+        self.assertFalse(ablauf.review_now({"sha": "abc", "my_review": "unreviewed"})["waiting"])
+        gone = ablauf.review_now(None)
+        self.assertEqual((gone["waiting"], gone["gone"]), (True, True))
+        s = ablauf.decide_review({"review": ["r"]}, [], {}, gone)
+        self.assertEqual((s["do"], s["who"]), ("wait", "other"))
+        self.assertIn("nicht mehr in deinen Listen", s["why"])
+
+    def test_tick_survives_error_in_one_task(self):
+        """Review vom 18.12.: wirft das Entscheiden für eine Aufgabe, laufen die anderen weiter; die eine wird angehalten."""
+        kv, log, calls = type("K", (), {"d": {}, "kv_get": lambda s, k: s.d.get(k), "kv_set": lambda s, k, v: s.d.__setitem__(k, v)})(), [], []
+        audit = lambda *a, **k: log.append(a[0])
+        for t, iid in (("rv:1", 1), ("rv:2", 2)):
+            ablauf.set_on(kv, {"task": t, "on": True, "kind": "review", "project_id": 1, "iid": iid}, audit)
+
+        def runs_of(task):
+            if task == "rv:1":
+                raise UserError("Diesen MR kenne ich nicht (mehr).")
+            return []
+        ops = {"review": lambda task, st: calls.append(task) or 7}
+        did = ablauf.tick(kv, {"rv:1": {"review": ["r"]}, "rv:2": {"review": ["r"]}}, runs_of, ops, audit,
+                          now_of=lambda task, st: {"sha": "abc", "waiting": False})
+        self.assertEqual(calls, ["rv:2"])
+        self.assertEqual([d["task"] for d in did], ["rv:1", "rv:2"])
+        self.assertIn("kenne ich nicht", ablauf.load(kv)["rv:1"]["stop"])
+
 
 class InApp(unittest.TestCase):
     def test_now_from_cache_and_review_op(self):
@@ -213,6 +244,15 @@ class InApp(unittest.TestCase):
         it["my_review"] = "approved"
         self.assertTrue(app._ablauf_now("rv:1", {"project_id": 1, "iid": 9})["waiting"])
         self.assertTrue(app._ablauf_now("rv:1", {"project_id": 1, "iid": 8})["waiting"])          # nicht in der Liste: nichts starten
+        # Review vom 18.12.: MR verschwindet aus dem Cache – der Tick läuft durch, die Aufgabe wartet, nichts startet
+        app.crew_set({"task": "rv:9", "roles": {"review": ["r"]}})
+        app.ablauf_set({"task": "rv:9", "on": True, "kind": "review", "project_id": 1, "iid": 8})
+        started = []
+        app.review_start = lambda b: started.append(b) or {"id": 4}
+        self.assertEqual(app.ablauf_tick(), [])
+        self.assertEqual(started, [])
+        self.assertIn("nicht mehr in deinen Listen", app.ablauf_view()["ablauf"]["rv:9"]["next"]["why"])
+        app.ablauf_set({"task": "rv:9", "on": False})
         app.crew_set({"task": "rv:1", "roles": {"review": ["r"]}})
         got = {}
         app.review_start = lambda b: got.update(b) or {"id": 3}

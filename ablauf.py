@@ -155,6 +155,17 @@ def _same_sha(a, b):
     return bool(a and b) and (a.startswith(b) or b.startswith(a))
 
 
+WITH_AUTHOR = ("requested_changes", "reviewed", "approved")    # dein Review ist abgegeben: der MR liegt beim Autor
+
+
+def review_now(mr):
+    """Stand eines MR für die Review-Aufgabe, aus dem Ausschnitt des letzten Abgleichs (sha, draft, my_review). None heisst: der MR
+    ist nicht mehr in deinen Listen (gemergt, geschlossen, nicht mehr zugewiesen); dann startet nichts (Review vom 18.12.)."""
+    if not mr:
+        return {"sha": "", "waiting": True, "gone": True}
+    return {"sha": mr.get("sha") or "", "waiting": bool(mr.get("draft")) or (mr.get("my_review") or "") in WITH_AUTHOR}
+
+
 def decide_review(roles, runs, st, now):
     """Review-Aufgabe (fremder MR, 2026.51.4): die Vorprüfung startet von selbst auf dem aktuellen Stand des MR; schiebt der Autor
     nach, gibt es eine neue. Danach bist du dran: Befunde sichten, entscheiden. Liegt der MR beim Autor, wartet der Ablauf.
@@ -164,6 +175,8 @@ def decide_review(roles, runs, st, now):
     runs = sorted(runs, key=lambda r: r["id"])
     if any(r["active"] for r in runs):
         return _step("wait", "Der Reviewer prüft vor.", who="agent")
+    if (now or {}).get("gone"):
+        return _step("wait", "Der MR ist nicht mehr in deinen Listen (gemergt, geschlossen oder nicht mehr zugewiesen).", who="other")
     if (now or {}).get("waiting"):
         return _step("wait", "Der MR liegt beim Autor. Schiebt er nach, prüft der Reviewer den neuen Stand.", who="other")
     sha = (now or {}).get("sha") or ""
@@ -189,7 +202,10 @@ def tick(store, crew, runs_of, ops, audit, only=None, now_of=None):
         for task, st in list(all_.items()):
             if not st.get("on") or (only and task != only) or st.get("stop"):     # angehalten: erst «Weiter»
                 continue
-            s = _decide(task, st, crew, runs_of, now_of)
+            try:
+                s = _decide(task, st, crew, runs_of, now_of)
+            except UserError as e:                   # Review vom 18.12.: ein Fehler beim Entscheiden hält nur diese Aufgabe an
+                s = _step("stop", "Angehalten: %s" % str(e)[:300], who="du")
             if s["do"] not in ("start", "back", "again", "done", "stop") or (s["do"] == "stop" and st.get("stop") == s["why"]):
                 continue
             st["acted"] = s.get("after") or s.get("run")

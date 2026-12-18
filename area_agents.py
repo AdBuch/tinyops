@@ -28,7 +28,7 @@ log = tlog.get("app")
 class AgentArea:
     # Aufrufe in andere Bereiche (tests/test_areas.py prüft, dass genau diese benutzt werden)
     USES = {"area_ide": ("run_checkout", "run_env", "run_try"), "area_tickets": ("ticket_brief",), "area_workspaces": ("_ws_hosts", "_ws_projects"),
-            "area_review": ("_rv_key", "_rv_mr", "review_start")}
+            "area_review": ("_rv_key", "review_start")}
 
     # -- 2026.50.2: Rollen je Aufgabe für die Weiche. Die Regeln stehen in crew.py; hier nur der alte Einstieg, der Speicher,
     # die bekannten Agenten und das Protokoll ausdrücklich hineinreicht (AGENTS.md: keine neue Fachlogik in App-Mixins).
@@ -310,24 +310,21 @@ class AgentArea:
         svc = self.agents
         st = ablauf.load(self.store).get(task) or {}
         if st.get("kind") == "review":           # 2026.51.4: Review-Läufe zu diesem MR (sie hängen am Schlüssel des MR, nicht an der Aufgabe)
-            key = self._rv_key(st["project_id"], self._ablauf_mr(st))
+            it = self._ablauf_mr(st)
+            if not it:                           # MR nicht mehr in deinen Listen: keine Läufe, review_now sagt «nicht mehr da»
+                return []
+            key = self._rv_key(st["project_id"], it)
             return [ablauf.norm(v) for v in (svc.run_view(r) for r in svc.store.agent_runs(ticket=key))
                     if v.get("phase") == "review" and (v.get("mr") or {}).get("iid") == st["iid"]]
         return [ablauf.norm(svc.run_view(r)) for r in svc.store.agent_runs(ticket=task)]
 
     def _ablauf_mr(self, st):
-        return self._rv_mr({"project_id": st["project_id"], "iid": st["iid"]})[2]
+        """Der MR aus dem letzten Abgleich oder None (gemergt, geschlossen, nicht mehr zugewiesen)."""
+        return self._find_mr("gitlab", st.get("project_id"), st.get("iid"))
 
     def _ablauf_now(self, task, st):
-        """Stand des MR aus dem letzten Abgleich: Commit und ob er beim Autor liegt (dein Review abgegeben, Entwurf)."""
-        with self.cache_lock:
-            data = self.cache or {}
-        it = next((x for x in (data.get("review") or []) + (data.get("assigned") or []) + (data.get("mine") or [])
-                   if x.get("iid") == st.get("iid") and x.get("project_id") == st.get("project_id")), None)
-        if not it:
-            return {"sha": "", "waiting": True}             # nicht (mehr) in der Liste: nichts starten
-        waiting = bool(it.get("draft")) or (it.get("my_review") or "") in ("requested_changes", "reviewed", "approved")
-        return {"sha": it.get("sha") or "", "waiting": waiting}
+        """Nur Daten holen; ob der MR beim Autor liegt, entscheidet ablauf.review_now (AGENTS.md, Review vom 18.12.)."""
+        return ablauf.review_now(self._ablauf_mr(st))
 
     def _ablauf_review(self, task, st):
         busy = {r["agent"] for r in self.agents.store.agent_runs(limit=400) if r["status"] in ("zugewiesen", "läuft")}
