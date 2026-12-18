@@ -102,7 +102,7 @@ function heroRunHtml(e) {
   const tab = r.question ? 'talk' : r.active ? 'log' : fs.length ? 'find' : crit.length ? 'crit' : 'chg';
   return `<div class="hrun"><div class="hrunh"><span class="chip ${r.active ? 'run' : ''}">${esc(r.phase_label || '')}</span><b>${esc(r.agent_name)}</b><span class="small quiet">Lauf ${r.id} · ${esc(r.status)}${r.secs ? ' · ' + fmtSecs(r.secs) : ''}</span></div>
     ${brief ? `<p class="hrunb">${esc(brief.slice(0, 300))}</p>` : ''}
-    ${fs.length ? `<ul class="rvf hrunf">${fs.slice(0, 4).map(f => `<li><div class="rvh"><span class="chip ${SEV_CHIP[f.severity] || ''}">${esc(f.severity)}</span><code>${esc(short(f.path, 40))}${f.line ? ':' + f.line : ''}</code></div><div class="rvt">${esc(f.text)}</div></li>`).join('')}</ul>${fs.length > 4 ? `<div class="small quiet">und ${fs.length - 4} weitere</div>` : ''}` : ''}
+    ${fs.length ? `<ul class="rvf hrunf">${fs.slice(0, 4).map(f => `<li><div class="rvh"><span class="chip ${SEV_CHIP[f.severity] || ''}">${esc(f.severity)}</span><code>${esc(short(f.path, 40))}${esc(rvAt(f))}</code></div><div class="rvt">${esc(f.text)}</div></li>`).join('')}</ul>${fs.length > 4 ? `<div class="small quiet">und ${fs.length - 4} weitere</div>` : ''}` : ''}
     ${crit.length ? `<div class="small">Kriterien: ${ok} von ${crit.length} erfüllt gemeldet</div>` : ''}
     <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" data-hrun="${r.id}" data-htab="${tab}">${r.question ? 'Frage beantworten' : fs.length ? 'Review-Punkte wählen' : crit.length ? 'Kriterien und Freigabe' : 'Lauf öffnen'}</button>
       ${tab !== 'log' ? `<button type="button" class="quiet-btn" data-hrun="${r.id}" data-htab="log">Log</button>` : ''}</div></div>`;

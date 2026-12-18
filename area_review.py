@@ -294,7 +294,11 @@ class ReviewArea:
             f = []
         else:
             f = rfind.from_report(v.get("summary") or "", v.get("reply") or "")
-        return sorted(f, key=lambda x: (SEV_ORDER.get(x["severity"], 1), x["path"], x["line"]))
+        f = sorted(f, key=lambda x: (SEV_ORDER.get(x["severity"], 1), x["path"], x["line"]))
+        placed = {(x.get("at"), x.get("text")): x for x in mr.get("placed") or [] if isinstance(x, dict)}
+        if placed:                                          # 2026.51.5: wo der Befund beim letzten Anlegen gelandet ist
+            f = [dict(x, placed={k: hit[k] for k in ("how", "why")}) if (hit := placed.get((rfind.where(x), x["text"][:80]))) else x for x in f]
+        return f
 
     def review_findings(self, b):
         """0.44.1: Befunde vor dem Anlegen ändern (Ort, Schwere, Text, löschen, hinzufügen) oder zurück zur Liste des Agenten. Nur in tinyops."""
@@ -313,7 +317,7 @@ class ReviewArea:
 
     def review_copy(self, b):
         v, f = self._rv_run(b)
-        lines = ["- **%s** `%s%s`: %s" % (x["severity"], x["path"], ":%d" % x["line"] if x["line"] else "", x["text"]) for x in f]
+        lines = ["- **%s** `%s`: %s" % (x["severity"], rfind.where(x), x["text"]) for x in f]
         return {"text": "\n".join(lines) + "\n" if lines else "Keine Befunde.\n", "count": len(f)}
 
     def review_drafts(self, b):
@@ -343,30 +347,43 @@ class ReviewArea:
                 removed += 1
         for did in mine:
             self.store.draft_forget(pid, iid, did)
-        made, general, why = 0, 0, {}
+        made, general, why, placed = 0, 0, {}, []
         sha = mr.get("sha") or ""
+        fix = (lambda n: gitlab_review.checked_note(n, sha, lang)) if old_stand else (lambda n: n)
         for p in planned:
-            fix = (lambda n: gitlab_review.checked_note(n, sha, lang)) if old_stand else (lambda n: n)
-            pos = p["position"]
-            try:
-                d = gl.create(pid, iid, fix(p["note"]), pos)
-            except HttpStatus as e:
-                if not pos or e.code not in (400, 422):
-                    raise
-                # 2026.49.8: GitLab lehnt die Position ab (Zeile gibt es so nicht): lieber allgemein als gar nicht
-                rlog.info("Review-Entwurf an %s:%s abgelehnt (HTTP %s), allgemein angelegt", p["finding"]["path"], p["finding"]["line"], e.code)
-                pos, p = None, dict(p, why="von GitLab abgelehnt")
-                d = gl.create(pid, iid, fix(p["general"]), None)
+            d, p = self._rv_create(gl, pid, iid, p, fix)
             if d.get("id"):
                 self.store.draft_add(pid, iid, int(d["id"]), v["id"], sha)
                 made += 1
-                if not pos:
+                placed.append({"at": rfind.where(p["finding"]), "text": p["finding"]["text"][:80], "how": p["how"], "why": p.get("why") or p.get("why_end") or ""})
+                if not p["position"]:
                     general += 1
                     why[p.get("why") or "?"] = why.get(p.get("why") or "?", 0) + 1
+        # 2026.51.5: wo jeder Befund gelandet ist (an der Zeile, als Bereich, alte Fassung, allgemein mit Grund), für die Liste in tinyops
+        self.agents.store.agent_run_update(v["id"], mr=json.dumps(dict(mr, placed=placed), ensure_ascii=False))
         if general:
             rlog.info("Review-Entwürfe an !%s: %d an der Zeile, %d allgemein (%s)", iid, made - general, general,
                       ", ".join("%s: %d" % kv for kv in sorted(why.items())))
         self.audit("review.drafts", self._rv_key(pid, {"branch": v.get("branch")}), run=v["id"], mr=iid, created=made, positioned=made - general,
                    general=general, replaced=removed, why=why, lang=lang)
         return {"created": made, "positioned": made - general, "general": general, "why": why, "replaced": removed, "old": old_stand,
-                "url": mr.get("url") or ""}
+                "url": mr.get("url") or "", "placed": placed}
+
+    @staticmethod
+    def _rv_create(gl, pid, iid, p, fix):
+        """Einen Entwurf anlegen. Lehnt GitLab die Position ab (400/422): Bereich → erste Zeile (2026.51.5) → allgemein (2026.49.8),
+        lieber allgemein als gar nicht. Andere Fehler brechen ab. Ergibt (Antwort, Plan so, wie er angelegt wurde)."""
+        tries = [(p["note"], p["position"], {})]
+        if p.get("single"):
+            tries.append((p["single_note"], p["single"], {"how": "alt" if p["finding"].get("side") == "old" else "zeile",
+                                                          "why": "Bereich von GitLab abgelehnt"}))
+        if p["position"]:
+            tries.append((p.get("general") or p["note"], None, {"how": "allgemein", "why": "von GitLab abgelehnt"}))
+        for n, (note, pos, change) in enumerate(tries):
+            try:
+                return gl.create(pid, iid, fix(note), pos), dict(p, position=pos, **change)
+            except HttpStatus as e:
+                if not pos or e.code not in (400, 422) or n == len(tries) - 1:
+                    raise
+                rlog.info("Review-Entwurf an %s abgelehnt (HTTP %s%s), nächster Versuch", rfind.where(p["finding"]),
+                          e.code, ", Bereich" if pos.get("line_range") else "")
