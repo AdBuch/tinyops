@@ -14,6 +14,14 @@ Die Morgenläufe (Montag, Mittwoch) gibt es seit dem 07.12. nicht mehr. **Seit 0
 
 Installiert wird weiter nur auf deinen Klick in tinyops (mit Selbsttest und Rückfall). Dringendes geht jederzeit als nächste Laufnummer dazwischen.
 
+### Endspurt bis 31.12.2026 (E25)
+
+- **Zusätzliche Feature-Läufe:** Neben Sonntag laufen weitere Abendläufe der Lane `feature` (je eine eigene Laufnummer). Sie folgen diesem Dokument wie der Sonntagslauf; einen Wochenbericht lesen nur der Sonntagslauf und ein Lauf, der ihn neu vorfindet.
+- **Stück wählen im Endspurt:** Bis 31.12. baut jeder Feature-Lauf nach offenen Korrekturen (`fix`) das oberste offene, nicht blockierte Stück mit Kennung `e-…` aus `docs/roadmap.json`, vor `next.feature` aus dem Bericht. Kleine Stücke (`small`) dürfen mitlaufen. Sind alle `e-…` erledigt oder blockiert, gilt wieder `next.feature`.
+- **Prüfliste:** je Endspurt-Release höchstens **3** Punkte von Hand statt 6; alles andere mit automatischen Tests.
+- **Abhängigkeiten:** Die `e-…`-Stücke bauen in ihrer Reihenfolge aufeinander auf. Ist ein PR eines früheren Endspurt-Laufs noch offen, wird er zuerst abgeschlossen (wie «Offenes zuerst»); bleibt er blockiert, baut der Lauf nur ein Stück, das nicht darauf aufbaut, oder meldet die Blockade.
+- Die Lane `refactoring` läuft dienstags weiter wie bisher. Ab 01.01.2027 gilt wieder nur der Wochentakt.
+
 ## Eingaben
 
 1. **Wochenbericht:** im privaten Repo (Einstellung `feedback.repo`, z. B. `AdBuch/tinyops-feedback`), der neueste Branch `bericht/<jahr>-<kw>`, Dateien `bericht.json` (für Maschinen) und `bericht.md`.

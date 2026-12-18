@@ -1,8 +1,71 @@
 # tinyops Roadmap
 
-**Stand:** 2026-12-03 (0.49.1 geliefert). Ab KW 50 gilt der **Wochenplan** gleich unten (ein Feature und ein Refactoring je Woche, Version Jahr.KW.Laufnummer); die Inhalte kommen aus dem Plan 0.33–0.60. Der frühere Plan 0.15–0.20 und alle Releases bis 0.32 stehen weiter unten.
+**Stand:** 2026-12-18. Bis 31.12. gilt zusätzlich der **Endspurt** gleich unten (E25). Ab KW 50 gilt der **Wochenplan** gleich unten (ein Feature und ein Refactoring je Woche, Version Jahr.KW.Laufnummer); die Inhalte kommen aus dem Plan 0.33–0.60. Der frühere Plan 0.15–0.20 und alle Releases bis 0.32 stehen weiter unten.
 
 Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mit höchstens einem Refactoring pro Woche. Der [Codebase-Audit 0.49.0](reviews/codebase-audit-0.49.0.md) hält die Befunde fest. [AGENTS.md](../AGENTS.md) legt die Architekturregeln für geplante und direkt beauftragte Features fest.
+
+## Endspurt bis 31.12.2026
+
+**18.12.:** Dein neuer Schwerpunkt: automatisiert entwickeln und testen, mit tinyops als Koordinator. Der ganze Ablauf soll bis Ende Jahr stehen, im neuen Jahr ready sein; dafür gibt es zusätzliche Feature-Läufe (E25, Regeln in `docs/PIPELINE.md` unter «Endspurt»). Gebaut wird auf dem, was es schon gibt: Weiche, Ablauf je Aufgabe (2026.51.3), `tinyops-say` (2026.51.2), Review ohne Repo über die API und Testen mit einem Klick (2026.51.4).
+
+**Zwei Abläufe, klar getrennt:** eigene Tickets vom Jira-Ticket bis zum deployten Stand, den du sichtest (A, B, C); Reviews von Kollegen, vorberechnet und auch ohne Repo (E). Beide landen im Leitstand (D), auch auf dem Handy (H, F).
+
+| Lauf | Wann (Abendlauf) | Stück | Inhalt |
+|---|---|---|---|
+| A | Fr 18.12. (sofort) | `e-coordinator` | Koordinator-Agent und Branch-Karte |
+| B | Sa 19.12. | `e-flow` | Voller Ablauf bis «Bereit zum Sichten», Integrationstests, Sonar lokal |
+| C | So 20.12. (regulär) | `e-questions` | Fragen je Aufgabe, Agenten verhandeln |
+| D | Mo 21.12. | `e-leitstand` | Leitstand in der Weiche |
+| E | Mi 23.12. | `e-sichten` | Mini-Diff mit Warum, Noise aus, vorberechnet |
+| H | So 27.12. (regulär) | `e-mobile` | tinyops auf dem Handy im VPN |
+| F | Mo 28.12. | `e-preview` | Vorschau eines Universums über tinyops |
+| G | Mi 30.12. | – | Puffer: Korrekturen, `f-k8s` sobald `q-k8s-image` beantwortet ist, Bilanz |
+
+Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24. bis 26.12. ohne Lauf.
+
+**Lauf A – Koordinator-Agent und Branch-Karte** (E27)
+- Neue Rolle **Koordinator** (`/coordinator`), ein eigener Agent (bei restricted ein lokaler). Er ändert keinen Code: er startet den ersten Lauf einer Aufgabe, legt Branch, Worktrees und Universum an, deployt (Compose; Kubernetes mit `f-k8s`), hält Branches und Worktrees in Ordnung und räumt auf.
+- Werkzeuge im Lauf: `tinyops-env` (Universum anlegen, starten, Logs, wegräumen) und `tinyops-branch` (Branch-Karte lesen, Agent-Branch anlegen, Übernehmen vorschlagen).
+- **Branch-Karte je Aufgabe:** Repos, Feature-Branch, Agent-Branches, Worktrees mit Ort, Universen, MR; tinyops prüft sie gegen git. Falscher Branch, veralteter Worktree, «nicht gepusht» stehen als Warnung daran.
+- Das Universum der aktiven Aufgabe steht vor dem Entwickeln und zieht nach jedem Entwickeln-Lauf nach (Wunsch vom 11.12.); IntelliJ öffnet beim ersten «Sichten».
+- **Aufräumen beim Abschluss automatisch** (E27, ersetzt «auf deinen Klick» vom 09.12.): nur saubere Worktrees, deren Commits auf einem Branch liegen; geänderte bleiben mit Grund.
+- **Fertig, wenn:** Eine Aufgabe mit zwei Repos wird ohne Handarbeit eingerichtet und gestartet, die Branch-Karte stimmt, nach dem Abschluss bleibt kein sauberer Worktree.
+
+**Lauf B – Voller Ablauf** (E26)
+- Der Ablauf je Aufgabe wird Standard und läuft durch: **Planen → Entwickeln → Review → Test → Integrationstest-Konzept → Integrationstests → Deploy → «Bereit zum Sichten».**
+- **Plan-Freigabe automatisch**, wenn keine Frage offen ist (je Aufgabe abschaltbar). Halt nur bei blockierender Frage, rotem Beleg (Build, Tests, Sonar), überschrittenen Leitplanken, leerem Kontingent oder zwei Runden ohne Fortschritt; der Grund steht da.
+- **Tester:** schreibt ein Integrationstest-Konzept (Szenarien, Umsysteme, Testdaten), setzt die gewählten Tests um und lässt sie im Universum laufen; wo möglich testet er im Browser.
+- **Sonar lokal** über `tinyops-check sonar` (E28, Frage `q-sonar`): neue Issues im geänderten Code sind rot.
+- **Qualität in den Vorlagen:** nur was ein Kriterium verlangt; Refactoring ausserhalb nur als Vorschlag im Bericht; sicher (Eingaben prüfen, keine Secrets, keine neue Abhängigkeit ohne Frage); Test zu jeder Verhaltensänderung.
+- MR anlegen, Abschicken in GitLab und Abnahme bleiben bei dir.
+- **Fertig, wenn:** Ein kleines Ticket geht ohne deinen Klick bis «Bereit zum Sichten», mit grünen Belegen für Unit-Tests, Integrationstests und Sonar.
+
+**Lauf C – Fragen je Aufgabe, Agenten verhandeln** (E31)
+- Fragen wie bei der Pipeline, je Aufgabe gebündelt: **«Was genau»** (Ansätze mit Vor- und Nachteilen und Empfehlung) und **«Welche Tests»** (Unit- und Integrationstests mit Zweck, an- und abwählbar). Antworten per Klick oder in eigenen Worten.
+- Blockierend: der Agent wartet. Nicht blockierend: er geht mit der Empfehlung weiter, sichtbar als «angenommen», später kippbar (dann zurück ans Entwickeln).
+- Im Ablauf stellt der Koordinator `tinyops-say` selbst zu, mit Grenzen (E31). Mehrere Planer gleichen ihre Pläne ab; Streitpunkte werden eine Frage mit den Ansätzen.
+- **Fertig, wenn:** Zwei Planer sind uneins, du bekommst eine Frage mit zwei Ansätzen und Empfehlung, ein Klick, und der Ablauf läuft weiter.
+
+**Lauf D – Leitstand in der Weiche**
+- Nur drei Dinge: **Aufgaben** mit Phasenleiste, **Agenten** (wer macht was, wo, auf welchem Branch, Token-Stand), **offene Fragen** oben. «Bereit zum Sichten» mit einem Klick. Ersetzt Ansichten, kommt nicht obendrauf.
+- **Fertig, wenn:** Du siehst ohne Klick, wo jede Aufgabe steht, was jeder Agent macht und welche Fragen offen sind.
+
+**Lauf E – Sichten**
+- **Mini-Diff** je Aufgabe und je MR: nach Kriterium gruppiert, je Datei und Abschnitt «was und warum» (eigene Aufgaben aus dem Bericht des Agenten, fremde MRs vom Review-Agenten erklärt).
+- **Noise zugeklappt** (einstellbar, Frage `q-noise`), «Noise zeigen» klappt auf.
+- **Vorberechnet:** Wird dir ein MR zugewiesen oder ist ein Lauf «Bereit zum Sichten», startet ein freier Agent Erklärung und Vorprüfung selbst, auch ohne Repo über die API.
+- **Fertig, wenn:** Ein fremder MR ohne Checkout ist beim Öffnen schon erklärt, Noise ist zu, Befunde gehen als Entwürfe nach GitLab (E14).
+
+**Lauf H – tinyops auf dem Handy im VPN** (E30)
+- Ein aktives Ticket füllt den Bildschirm, wischen zum nächsten; zuerst, was auf dich wartet. Je Ticket Reiter: Fragen, Agenten, Review (Mini-Diff), Test (Prüfliste, Vorschau).
+- Selbsttest «vom Handy erreichbar?» (Adresse, Zugangsschlüssel, Zertifikat). Kein Offline-Speicher von Tickettext, Code oder Diffs. Was ein Gerät auslösen darf: Frage `q-mobile-actions`.
+- **Fertig, wenn:** Du im VPN vom Handy ein Ticket öffnest, eine Frage beantwortest und den Mini-Diff liest, ohne seitlich zu scrollen.
+
+**Lauf F – Vorschau über tinyops** (E29)
+- Das Frontend eines laufenden Universums unter `/u/<name>/` über tinyops, auch vom Handy im VPN; kein Port am Rechner frei. Base-Pfad, `Location` und Cookie-Pfade umgeschrieben, WebSockets durchgereicht; sonst ein eigener Port nur im VPN mit Zugangsschlüssel.
+- **Fertig, wenn:** Ein Universum mit Web-Frontend und Backend lässt sich vom Handy im VPN öffnen und bedienen.
+
+**Regeln im Endspurt:** höchstens 3 Prüfpunkte von Hand je Release; Korrekturen gehen vor; ein Lauf, der länger braucht, schiebt den Rest; Grenzen unverändert (restricted nur lokal, GitLab nur Entwürfe, tinyops pusht keinen Code, Images nur aus der Pipeline).
 
 ## Wochenplan ab KW 50/2026 (dein Vorschlag vom 03.12.)
 
@@ -23,19 +86,20 @@ Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mi
 | KW 51 (direkt) | Dein Wunsch vom 16.12. zur Weiche (2026.51.2): Details in der Mitte, links höchstens drei Aufgaben, je Agent ein Gesprächsreiter, Agenten sprechen über tinyops miteinander (`tinyops-say`, zugestellt auf deinen Klick) | – |
 | KW 51 (direkt) | Dein Wunsch vom 16.12. nachmittags (2026.51.3): **Ablauf je Aufgabe**, fertige Läufe gehen mit ihrem Ergebnis an die nächste Rolle, Plan geht mit, Befunde zurück, erneut prüfen; du gibst frei und nimmst ab | – |
 | KW 51 (direkt) | Dein Wunsch vom 16.12. abends (2026.51.4): Review-Aufgaben mit eigenen Schritten und How-to, Vorprüfung im Ablauf, Review ohne geklontes Repository über die API, Testen von Hand mit einem Klick | – |
-| KW 52 | Reviews ohne Projekt, Lern-Review (bisher 0.52) | Slot 3: Universumserstellung aufteilen. AUD-03 als eigener Fix |
-| KW 53 | Prompts: Verlauf und Verbesserung (bisher 0.53) | Slot 4: GitLab-Entwürfe als eigener Ablauf. AUD-05 als eigener Fix. Danach Bilanz |
-| 2027 KW 1 | Planen im Gespräch (bisher 0.54) | Slot 5: Live-Ereignisse je Store |
-| 2027 KW 2 | Commits einzeln (bisher 0.55; was 0.51 schon bringt, fällt weg) | Slot 6: Agentenstart lokal und SSH bündeln. AUD-04 als eigener Fix |
-| 2027 KW 3 | Echte Anbindungen härten, mit dir (bisher 0.57) | Slot 7: Zustandsübergänge der Agentenläufe |
-| 2027 KW 4 | Weitere Projekte tracken (bisher 0.58) | Slot 8: Universen als eigener Dienst; danach Bilanz |
-| 2027 KW 5 | KI-Projekte aus Claude, ChatGPT, Mistral (bisher 0.59, E8) | Slot 9: Importzyklus `agent_cmd`/`agent_rules` |
-| 2027 KW 6 | Zweiter Bereich (bisher 0.60, E7) | Slot 10: Modell für Universen-Einstellungen |
-| 2027 KW 7 | Platz für Wünsche aus deinen Berichten | Slot 11: Tests nach Fachthema (bisher Teil von 0.56) |
-| 2027 KW 8 | Platz für Wünsche | Slot 12: Agentenlogs begrenzt lesen |
+| KW 52 | **Endspurt** (E25): Läufe A–D und E, siehe oben | Slot 3: Universumserstellung aufteilen. AUD-03 als eigener Fix |
+| KW 53 | **Endspurt:** Läufe H, F, G, siehe oben | Slot 4: GitLab-Entwürfe als eigener Ablauf. AUD-05 als eigener Fix. Danach Bilanz |
+| 2027 KW 1 | Rest von «Änderungen je Aufgabe» (Git-Bild, Jira-Abschluss); Lern-Review und Review per Link ohne Projekt | Slot 5: Live-Ereignisse je Store |
+| 2027 KW 2 | Prompts: Verlauf und Verbesserung; «Heute» Schritt für Schritt | Slot 6: Agentenstart lokal und SSH bündeln. AUD-04 als eigener Fix |
+| 2027 KW 3 | Commits einzeln (was 0.51 und Endspurt E bringen, fällt weg) | Slot 7: Zustandsübergänge der Agentenläufe |
+| 2027 KW 4 | Echte Anbindungen härten, mit dir | Slot 8: Universen als eigener Dienst; danach Bilanz |
+| 2027 KW 5 | Weitere Projekte tracken | Slot 9: Importzyklus `agent_cmd`/`agent_rules` |
+| 2027 KW 6 | KI-Projekte aus Claude, ChatGPT, Mistral (E8) | Slot 10: Modell für Universen-Einstellungen |
+| 2027 KW 7 | Zweiter Bereich (E7) | Slot 11: Tests nach Fachthema |
+| 2027 KW 8 | Platz für Wünsche aus deinen Berichten | Slot 12: Agentenlogs begrenzt lesen |
 | 2027 KW 9 | Platz für Wünsche | README als Handbuch |
 | 2027 KW 10 | Platz für Wünsche | `app.css` nach Bereichen aufteilen |
-| 2027 KW 9 | Platz für Wünsche | README als Handbuch (Rest von 0.56) |
+
+«Planen im Gespräch» geht in Endspurt C auf, «Tester-Rolle schärfen» in B, «Zugewiesenes Review automatisch» in E, «Testen mit einem Klick, Universum je Aufgabe» in A (Compose) und `f-k8s` (Kubernetes).
 
 Die Abschnitte unten behalten ihre alten Nummern (0.50 bis 0.60) als Namen; massgebend für die Reihenfolge ist diese Tabelle.
 

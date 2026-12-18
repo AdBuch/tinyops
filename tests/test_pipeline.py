@@ -54,7 +54,8 @@ class Roadmap(unittest.TestCase):
         self.assertEqual(st["order"]["feature"], ["f-reviews", "w-1"])
         lanes = pipeline.roadmap_view(self.items, st)
         f = lanes["feature"]
-        self.assertEqual([r["id"] for r in f[:3]], ["f-reviews", "w-1", "f-k8s"])
+        first_new = next(i["id"] for i in self.items if i["id"] not in ("f-reviews", "f-changes") and i["status"] != "done")
+        self.assertEqual([r["id"] for r in f[:3]], ["f-reviews", "w-1", first_new])   # danach Neues in der Reihenfolge der Datei
         self.assertEqual(f[0]["note"], "zuerst!")
         self.assertTrue(next(r for r in f if r["id"] == "f-changes")["later"])
         self.assertEqual(pipeline.next_up(lanes, "feature")["id"], "f-reviews")

@@ -3,6 +3,93 @@
  "note": "Reihenfolge = Vorschlag; deine Reihenfolge, Notizen, Antworten und Wünsche kommen mit dem Wochenbericht. Die Pipeline (docs/PIPELINE.md) baut jeden Wunsch hier ein (Feld wishes = Kennungen aus dem Bericht), stellt offene Fragen unter questions, baut das oberste offene Stück jeder Lane, kleine Stücke (small) gleich mit, Fehler (fix) zuerst. tinyops liest diese Datei von GitHub, ohne Update.",
  "items": [
   {
+   "id": "fix-review-range",
+   "lane": "feature",
+   "title": "Korrektur: Review-Befunde an der richtigen Zeile, mit Bereich und Seite des Diffs",
+   "plan": "",
+   "status": "open",
+   "fix": true,
+   "summary": "Deine Antwort vom 11.12. zu q-review-lines: Zeilenangaben waren teils falsch oder kamen nicht an die Zeile (vermutlich bei einem bestimmten Agenten). Befunde mit Bereich von–bis, und die Seite des Diffs (neue oder alte Zeile) richtig wählen; passt die Zeile nicht zum Diff, sagt tinyops das.",
+   "ref": "",
+   "wishes": []
+  },
+  {
+   "id": "e-coordinator",
+   "lane": "feature",
+   "title": "Endspurt A: Koordinator-Agent und Branch-Karte",
+   "plan": "Endspurt 18.12.",
+   "status": "open",
+   "summary": "Dein Wunsch vom 18.12. (E27): eigene Rolle Koordinator (/coordinator), ändert keinen Code. Startet den ersten Lauf einer Aufgabe, legt Branch, Worktrees und Universum an (Compose; Kubernetes folgt mit f-k8s), hält je Aufgabe eine Branch-Karte (Repos, Feature- und Agent-Branches, Worktrees mit Ort, Universen, MR), die tinyops gegen git prüft, und räumt beim Abschluss saubere Worktrees lokal und auf den Agenten auf. Werkzeuge im Lauf: tinyops-env und tinyops-branch. Das Universum der aktiven Aufgabe zieht nach jedem Entwickeln-Lauf nach (aus f-universe-live). Abnahme: eine Aufgabe mit zwei Repos wird ohne Handarbeit eingerichtet und gestartet, die Branch-Karte stimmt, nach dem Abschluss bleibt kein sauberer Worktree.",
+   "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
+   "wishes": [
+    "wunsch-202612111604"
+   ]
+  },
+  {
+   "id": "e-flow",
+   "lane": "feature",
+   "title": "Endspurt B: voller Ablauf vom Ticket bis «Bereit zum Sichten»",
+   "plan": "Endspurt 19.12.",
+   "status": "open",
+   "summary": "Dein Wunsch vom 18.12. (E26): Der Ablauf je Aufgabe (2026.51.3) wird Standard und läuft durch: Planen, Entwickeln, Review, Test, Integrationstest-Konzept, Integrationstests, Deploy ins Universum, «Bereit zum Sichten». Plan-Freigabe automatisch, wenn keine Frage offen ist (je Aufgabe abschaltbar). Halt nur bei blockierender Frage, rotem Beleg (Build, Tests, Sonar), überschrittenen Leitplanken, leerem Kontingent, zwei Runden ohne Fortschritt. Tester-Rolle mit Integrationstests und, wo möglich, Browser-Test (aus f-tester). Sonar lokal über tinyops-check (Frage q-sonar). Vorlagen: nur was ein Kriterium verlangt, Refactoring nur als Vorschlag, sicher, Test zu jeder Verhaltensänderung. MR und Abnahme bleiben bei dir.",
+   "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
+   "wishes": [
+    "wunsch-202612072317"
+   ]
+  },
+  {
+   "id": "e-questions",
+   "lane": "feature",
+   "title": "Endspurt C: Fragen je Aufgabe, Agenten verhandeln",
+   "plan": "Endspurt 20.12.",
+   "status": "open",
+   "summary": "Dein Wunsch vom 18.12.: Fragen wie bei der Pipeline, jetzt je Aufgabe und gebündelt: «Was genau» (Ansätze, Vor- und Nachteile, Empfehlung) und «Welche Tests» (Unit- und Integrationstests mit Zweck zum An- und Abwählen). Nicht blockierende Fragen: der Agent geht mit der Empfehlung weiter, sichtbar als «angenommen», später kippbar. tinyops-say wird im Ablauf vom Koordinator zugestellt (E31, mit Grenzen); mehrere Planer gleichen ihre Pläne ab, Streitpunkte werden eine Frage mit den Ansätzen (aus f-planning).",
+   "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
+   "wishes": []
+  },
+  {
+   "id": "e-leitstand",
+   "lane": "feature",
+   "title": "Endspurt D: Leitstand in der Weiche",
+   "plan": "Endspurt 21.12.",
+   "status": "open",
+   "summary": "Dein Wunsch vom 18.12.: eine reduzierte Ansicht mit nur drei Dingen: Aufgaben mit Phasenleiste (wo steht es), Agenten (wer macht was, an welcher Aufgabe, auf welchem Branch, wo, Token-Stand), offene Fragen gebündelt oben. «Bereit zum Sichten» mit einem Klick. Ersetzt Ansichten, kommt nicht obendrauf.",
+   "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
+   "wishes": []
+  },
+  {
+   "id": "e-sichten",
+   "lane": "feature",
+   "title": "Endspurt E: Sichten mit Mini-Diff, Noise aus, vorberechnet",
+   "plan": "Endspurt 23.12.",
+   "status": "open",
+   "summary": "Dein Wunsch vom 18.12.: je Aufgabe und je MR ein Mini-Diff, nach Kriterium gruppiert, je Datei und Abschnitt «was und warum». Noise zugeklappt (Imports, Formatierung, generierter Code, Lockfiles, reine DTOs, Mapper, Getter/Setter, reine Umbenennungen; Frage q-noise). Vorberechnet: wird dir ein MR zugewiesen oder ist ein Lauf «Bereit zum Sichten», startet ein freier Agent Erklärung und Vorprüfung selbst (aus f-autoreview), auch ohne Repo über die API (2026.51.4).",
+   "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
+   "wishes": [
+    "wunsch-202612011120"
+   ]
+  },
+  {
+   "id": "e-mobile",
+   "lane": "feature",
+   "title": "Endspurt H: tinyops auf dem Handy im VPN",
+   "plan": "Endspurt 27.12.",
+   "status": "open",
+   "summary": "Dein Wunsch vom 18.12. (E30): die Seite fürs Handy, erreichbar im VPN. Ein aktives Ticket füllt den Bildschirm, wischen zum nächsten, zuerst was auf dich wartet. Je Ticket Reiter: Fragen, Agenten (Gespräch je Agent), Review (Mini-Diff), Test (Prüfliste, Vorschau). Selbsttest «vom Handy erreichbar?» (Adresse, Zugangsschlüssel, Zertifikat). Kein Offline-Speicher von Tickettext, Code oder Diffs. Was ein Gerät auslösen darf: Frage q-mobile-actions.",
+   "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
+   "wishes": []
+  },
+  {
+   "id": "e-preview",
+   "lane": "feature",
+   "title": "Endspurt F: Vorschau eines Universums über tinyops",
+   "plan": "Endspurt 28.12.",
+   "status": "open",
+   "summary": "Dein Wunsch vom 18.12. (E29): das Frontend eines laufenden Universums unter /u/<name>/ über tinyops erreichbar, auch vom Handy im VPN, ohne Port am Rechner freizugeben. Gleiche Zugangsregeln, nur laufende Universen, im Verlauf mit Gerät. Base-Pfad, Location und Cookie-Pfade werden umgeschrieben; WebSockets durchgereicht. Geht ein Frontend hinter einem Pfad nicht, bekommt es einen eigenen Port nur im VPN, mit Zugangsschlüssel. Kubernetes (Port-Forward) kommt mit f-k8s dazu.",
+   "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
+   "wishes": []
+  },
+  {
    "id": "fix-sessions",
    "lane": "feature",
    "title": "Korrektur: Agenten-Sitzungen vermischen sich nicht mehr",
@@ -15,17 +102,6 @@
    "wishes": [
     "wunsch-202612081551"
    ]
-  },
-  {
-   "id": "fix-review-range",
-   "lane": "feature",
-   "title": "Korrektur: Review-Befunde an der richtigen Zeile, mit Bereich und Seite des Diffs",
-   "plan": "",
-   "status": "open",
-   "fix": true,
-   "summary": "Deine Antwort vom 11.12. zu q-review-lines: Zeilenangaben waren teils falsch oder kamen nicht an die Zeile (vermutlich bei einem bestimmten Agenten). Befunde mit Bereich von–bis, und die Seite des Diffs (neue oder alte Zeile) richtig wählen; passt die Zeile nicht zum Diff, sagt tinyops das.",
-   "ref": "",
-   "wishes": []
   },
   {
    "id": "f-weiche-done",
@@ -60,20 +136,8 @@
    "plan": "KW 50",
    "status": "blocked",
    "blocked": "Deine Antworten vom 11.12.: Helm, mehrere Universen gehen, der ServiceAccount ist auf dem Agenten-Rechner aktiv. Offen: Die Pipeline baut das Image noch nicht automatisch, und es gibt nur einen Branch-Tag statt eines Commit-Tags (Frage q-k8s-image).",
-   "summary": "Feste Namespaces (deiner, der des Agenten), Deploy mit Helm, mehrere Universen nebeneinander, Image aus der Pipeline (Tag je Branch), Port-Forward, Remote Debug, tinyops-env für Agenten mit dem ServiceAccount auf dem Agenten-Rechner; lokal mit deiner angemeldeten Sitzung. Dieselbe Auswahl je Repo wie bei Compose.",
+   "summary": "Feste Namespaces (deiner, der des Agenten), Deploy mit Helm, mehrere Universen nebeneinander, Image aus der Pipeline (Tag je Branch), Port-Forward, Remote Debug, tinyops-env für Agenten mit dem ServiceAccount auf dem Agenten-Rechner; lokal mit deiner angemeldeten Sitzung. Dieselbe Auswahl je Repo wie bei Compose. Im Endspurt: der Koordinator deployt mit Helm im Agent-Namespace, die Vorschau (e-preview) leitet über Port-Forward weiter.",
    "ref": "docs/ROADMAP.md#050"
-  },
-  {
-   "id": "f-universe-live",
-   "lane": "feature",
-   "title": "Testen mit einem Klick: Universum je aktiver Aufgabe, nach jedem Lauf aktuell",
-   "plan": "",
-   "status": "open",
-   "summary": "Dein Wunsch vom 11.12.: Testen im Universum oder in Kubernetes mit einem Klick; aktive Aufgaben haben ihr Universum offen, und nach einem neuen Entwickeln-Lauf zieht es den Stand nach. Wie weit IntelliJ mitgeht, klären wir beim Bau. Baut auf Universen II auf.",
-   "ref": "",
-   "wishes": [
-    "wunsch-202612111604"
-   ]
   },
   {
    "id": "fix-review-lines",
@@ -131,7 +195,7 @@
    "id": "f-changes",
    "lane": "feature",
    "title": "Änderungen je Aufgabe: Kriterien mit Commits, Git-Bild, Jira-Abschluss",
-   "plan": "KW 51",
+   "plan": "2027 KW 1",
    "status": "open",
    "summary": "Je Kriterium die Commits, die es umsetzen; je Datei Integration oder welche Funktion; Branches aller Repos als Bild; Jira-Kommentar zum Abschluss auf Klick (E16). Jira-Abschluss entschieden (E16, 11.12.): ein Kommentar, nur auf deinen Klick nach Ansicht des Entwurfs, mit eigenem Schalter. Erster Teil geliefert in 2026.50.4 (Kriterien mit ihren Commits, Hinweise, Regel in den Vorlagen). Offen: Git-Bild über alle Repos und Jira-Kommentar zum Abschluss.",
    "ref": "docs/ROADMAP.md#051",
@@ -143,7 +207,7 @@
    "id": "f-today",
    "lane": "feature",
    "title": "Heute: Schritt für Schritt, was jetzt dran ist",
-   "plan": "KW 51",
+   "plan": "2027 KW 2",
    "status": "open",
    "summary": "Dein Wunsch vom 04.12.: eine klare Abfolge für den Tag statt vieler Optionen. Ein Schritt nach dem anderen, gross und mit einem Knopf; erledigt gibt sichtbaren Fortschritt; alles andere eingeklappt. Baut auf dem Dashboard (Mitte) auf. Reihenfolge (deine Antwort vom 11.12.): zuerst, was andere blockiert; dann nach Tageszeit und dem, was du erfahrungsgemäss wann erledigst (dafür misst tinyops mit); dazu Bonuszeit für Aufräumen (Worktrees, Universen). Dazu eine Übersicht, mit welchem Agenten du gerade worüber im Gespräch bist.",
    "ref": "",
@@ -155,29 +219,17 @@
   {
    "id": "f-reviews",
    "lane": "feature",
-   "title": "Reviews ohne Projekt, Lern-Review",
-   "plan": "KW 52",
-   "status": "open",
-   "summary": "Review per Link oder Ordner ohne eingerichtetes Projekt; Lern-Review mit Lob, Fragen zur Funktion und Gesprächsleitfaden.",
-   "ref": "docs/ROADMAP.md#052"
-  },
-  {
-   "id": "f-autoreview",
-   "lane": "feature",
-   "title": "Zugewiesenes Review automatisch mit einem freien Agenten starten",
+   "title": "Lern-Review und Review per Link ohne Projekt",
    "plan": "2027 KW 1",
    "status": "open",
-   "summary": "Dein Wunsch vom 01.12.: Wirst du in GitLab Reviewer, prüft tinyops, ob ein Review-Agent (z. B. Goose) frei ist, und startet «Review mit Agent» selbst (Einstellung, aus per Standard); ein Pair-Review mit weiteren Agenten bleibt ein Klick.",
-   "ref": "",
-   "wishes": [
-    "wunsch-202612011120"
-   ]
+   "summary": "Review per Link (MR, PR, Repo) oder Ordner ohne eingerichtetes Projekt; Lern-Review mit Lob, Fragen zur Funktion und Gesprächsleitfaden. Review ohne geklontes Repo über die API kam mit 2026.51.4.",
+   "ref": "docs/ROADMAP.md#052"
   },
   {
    "id": "f-prompts",
    "lane": "feature",
    "title": "Prompts: Verlauf und Verbesserung",
-   "plan": "KW 53",
+   "plan": "2027 KW 2",
    "status": "open",
    "summary": "Je Vorlage, was du von Hand änderst und was es bringt; Verbesserungen als Diff zum Übernehmen. Dazu: nach einem Review mit dem Agenten weiter diskutieren, damit er nachdenkt oder neue Aspekte aufnimmt; wichtige Hinweise ordnet der Agent ein und sie fliessen in künftige Vorlagen.",
    "ref": "docs/ROADMAP.md#053",
@@ -186,40 +238,19 @@
    ]
   },
   {
-   "id": "f-tester",
-   "lane": "feature",
-   "title": "Tester-Rolle schärfen: Integrationstests und Browser-Tests durch den Agenten",
-   "plan": "",
-   "status": "open",
-   "summary": "Dein Wunsch vom 07.12.: Die Rolle Tester klar definieren: Integrationstests schreiben und, wo möglich, im Browser von Hand testen. Im Auftrag immer alle Rollen-Vorlagen zur Wahl, damit du eine andere übersteuern kannst.",
-   "ref": "",
-   "wishes": [
-    "wunsch-202612072317"
-   ]
-  },
-  {
-   "id": "f-planning",
-   "lane": "feature",
-   "title": "Planen im Gespräch",
-   "plan": "2027 KW 1",
-   "status": "open",
-   "summary": "2 bis 3 Agenten (auch derselbe mit anderen Rollen) planen, lesen einander, Streitpunkte werden deine Entscheidungen.",
-   "ref": "docs/ROADMAP.md#054"
-  },
-  {
    "id": "f-commits",
    "lane": "feature",
    "title": "Commits einzeln",
-   "plan": "2027 KW 2",
+   "plan": "2027 KW 3",
    "status": "open",
-   "summary": "Review je Commit, Befunde direkt zurück ans Entwickeln, Kriterien im Auftrag wählen.",
+   "summary": "Review je Commit, Befunde direkt zurück ans Entwickeln, Kriterien im Auftrag wählen. Was Endspurt E (Mini-Diff) bringt, fällt weg.",
    "ref": "docs/ROADMAP.md#055"
   },
   {
    "id": "f-harden",
    "lane": "feature",
    "title": "Echte Anbindungen härten (mit dir)",
-   "plan": "2027 KW 3",
+   "plan": "2027 KW 4",
    "status": "open",
    "summary": "BCS, Helpdesk, Agenten per SSH, M365 nur bei Bedarf; Fehlerbilder werden Tests.",
    "ref": "docs/ROADMAP.md#057"
@@ -228,7 +259,7 @@
    "id": "f-projects",
    "lane": "feature",
    "title": "Weitere Projekte tracken",
-   "plan": "2027 KW 4",
+   "plan": "2027 KW 5",
    "status": "open",
    "summary": "Vorhaben ohne Jira und GitLab; tinyops ohne Code-Plattform nutzbar.",
    "ref": "docs/ROADMAP.md#058"
@@ -237,7 +268,7 @@
    "id": "f-aiprojects",
    "lane": "feature",
    "title": "KI-Projekte aus Claude, ChatGPT, Mistral",
-   "plan": "2027 KW 5",
+   "plan": "2027 KW 6",
    "status": "open",
    "summary": "Lesezeichen, Daten-Export, Prompt zum Kopieren, Sitzungen der Coding-Agenten (E8).",
    "ref": "docs/ROADMAP.md#059"
@@ -246,7 +277,7 @@
    "id": "f-second",
    "lane": "feature",
    "title": "Zweiter Bereich (Privat und Geschäft)",
-   "plan": "2027 KW 6",
+   "plan": "2027 KW 7",
    "status": "open",
    "summary": "Zwei Instanzen mit eigenem Datenordner, Umschalter oben (E7).",
    "ref": "docs/ROADMAP.md#060"
@@ -501,6 +532,45 @@
     "Nein, Push-Befehl zum Kopieren reicht"
    ],
    "hint": "Heute gilt: tinyops pusht nie Code (nur der Wochenbericht, E19). Ein Push bräuchte deinen Git-Zugang am Rechner; nie main, master, develop, release/*, hotfix/*."
+  },
+  {
+   "id": "q-sonar",
+   "item": "e-flow",
+   "status": "open",
+   "asked": "2026-12-18",
+   "text": "Wo soll Sonar im Lauf eines Agenten prüfen?",
+   "options": [
+    "Lokale SonarQube mit unseren Regeln (Quality Profile exportiert)",
+    "Gegen unseren Sonar-Server mit Token",
+    "Nur in IntelliJ, nicht im Lauf"
+   ],
+   "hint": "Empfehlung: lokal. Ein Scan gegen den Server schreibt dort Analysen; ohne Branch-Analyse überschreibt ein Branch-Scan den Stand von main. Ohne Antwort baut Endspurt B die lokale Variante (E28)."
+  },
+  {
+   "id": "q-noise",
+   "item": "e-sichten",
+   "status": "open",
+   "asked": "2026-12-18",
+   "text": "Was soll beim Sichten als Noise zugeklappt sein?",
+   "options": [
+    "Vorschlag so (Imports, Formatierung, generierter Code, Lockfiles, DTOs, Mapper, Getter/Setter, Umbenennungen)",
+    "Vorschlag und dazu Testdateien",
+    "Weniger: nur Imports, Formatierung und Lockfiles"
+   ],
+   "hint": "Die Liste bleibt einstellbar; «Noise zeigen» klappt alles auf."
+  },
+  {
+   "id": "q-mobile-actions",
+   "item": "e-mobile",
+   "status": "open",
+   "asked": "2026-12-18",
+   "text": "Was darf ein gekoppeltes Handy auslösen?",
+   "options": [
+    "Antworten, Nachrichten an Agenten, Ablauf weiter, Getestet; Schalter je Gerät, Standard aus",
+    "Nur lesen und Fragen beantworten wie heute",
+    "Alles ausser Einstellungen"
+   ],
+   "hint": "Heute lösen gekoppelte Geräte keine Aktionen am Rechner aus. Nie vom Handy: Einstellungen, Vorlagen, Update, Branch übernehmen, Aufräumen, Datenklassen lockern."
   }
  ]
 }
