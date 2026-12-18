@@ -1,0 +1,18 @@
+/* 2026.51.6 (f-sidebar, Wunsch vom 07.12.): Seitenleisten im Fokus brechen um statt Scrollbalken zu zeigen.
+   Ursache: Grid-Elemente sind ohne min-width so breit wie ihr längstes Wort; lange Branch-Namen und die Hinweise der Werkzeuge
+   machten die rechte Leiste breiter als ihre Spalte, lange Titel links die Aufgabenliste. */
+#fRail, #fRail > div, #fRail .rcard, #fStack, #fStack .frow { min-width: 0; }
+#fRail { grid-template-columns: minmax(0, 1fr); }
+#fRail .rcard > h3 { flex-wrap: wrap; gap: 2px 8px; }
+#fRail .rcard, #fStack .ftitle, #fStack .fmeta, #fStack .fnext { overflow-wrap: anywhere; }
+#fStack { overflow-x: hidden; }
+#fStack .ftitle { white-space: normal; }   /* sonst hebelt «nowrap» aus .ftitle die zwei Zeilen aus und der Titel wird abgeschnitten */
+#fStack .fstate { white-space: normal; }
+/* Agenten oben: eigener Platz vor den Werkzeugen, die Agenten zum Ziehen brechen in Zeilen um */
+#fRailAgents:empty { display: none; }
+#fRail .ragents .agdrag { max-width: 100%; } #fRail .ragents .agdrag small { white-space: nowrap; }
+#fRail .ragent { min-width: 0; } #fRail .ragent b { flex: none; }
+/* Helpdesk-Liste in der schmalen Spalte: fünf Spalten liessen dem Titel ein paar Pixel («Druc…»); jetzt Kennung, Stand und Zeit
+   oben, der Titel darunter über die ganze Breite mit Umbruch */
+#fStack .hdq .q { grid-template-columns: 14px auto auto auto; justify-content: start; row-gap: 1px; }
+#fStack .hdq .q .tt { grid-column: 2 / -1; grid-row: 2; white-space: normal; overflow-wrap: anywhere; }

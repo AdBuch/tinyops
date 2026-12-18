@@ -302,11 +302,14 @@ function renderRail() {
     h += `<section class="rcard wip"><h3>In Arbeit <small>${j.count} von ${j.limit} Stories</small></h3><div class="wipbar">${Array.from({ length: n }, (_, i) => `<i class="${i < j.count ? (i >= j.limit ? 'over' : 'on') : ''}"></i>`).join('')}</div>
       ${j.over ? '<div class="small" style="color:var(--bad)">Über dem Limit. Erst etwas abschliessen, dann Neues beginnen.</div>' : j.count < j.limit ? '<div class="small quiet">Platz für eine weitere Story.</div>' : '<div class="small quiet">Voll. Fertig machen geht vor Anfangen.</div>'}</section>`;
   }
+  // 2026.51.6 (f-sidebar, Wunsch vom 07.12.): Agenten-Stand und Agenten zum Ziehen stehen ganz oben in der Leiste, in einem eigenen Platz
+  let ag = '';
   const runs = ((state.agents && state.agents.runs) || []).filter(r => r.active || r.status === 'zugewiesen').slice(0, 6);
   if (state.agents && state.agents.enabled) {
     const drag = state.agents.agents.map(a => { const q = agQuota(a); return `<span class="agdrag ${q ? q.cls : ''}" draggable="true" data-agdrag="${esc(a.id)}" title="Klick: der Aufgabe oben (oder der offenen) zuweisen. Oder auf eine Aufgabe im Fokus oder im Board ziehen${a.roles.length < 4 ? '. Rollen: ' + a.roles.map(x => ROLE_L[x]).join(', ') : ''}">${ic('play')}${esc(a.name)}${q ? ` <small>${esc(q.text)}</small>` : ''}</span>`; }).join('');
-    h += `<section class="rcard"><h3>Agenten <small>${runs.filter(r => r.active).length} aktiv</small></h3>${drag ? `<div class="agdrags">${drag}</div>` : ''}${runs.length ? runs.map(r => `<div class="ragent" data-arun="${r.id}">${r.active ? '<span class="agspin"></span>' : ic('clock')}<b>${esc(r.agent_name)}</b><span>${esc(r.ticket)} · ${esc(r.status)}</span></div>`).join('') : '<div class="small quiet">Kein Agent beschäftigt. Zuweisen geht im Detail jeder Aufgabe.</div>'}</section>`;
+    ag = `<section class="rcard ragents"><h3>Agenten <small>${runs.filter(r => r.active).length} aktiv</small></h3>${drag ? `<div class="agdrags">${drag}</div>` : ''}${runs.length ? runs.map(r => `<div class="ragent" data-arun="${r.id}">${r.active ? '<span class="agspin"></span>' : ic('clock')}<b>${esc(r.agent_name)}</b><span>${esc(r.ticket)} · ${esc(r.status)}</span></div>`).join('') : '<div class="small quiet">Kein Agent beschäftigt. Zuweisen geht im Detail jeder Aufgabe.</div>'}</section>`;
   }
   if (F().ideas) h += `<section class="rcard"><h3>Ideen <small>${(state.ideas || []).filter(i => ['neu', 'geparkt'].includes(i.status) && !i.expired).length}/${state.idea_cap || ''} im Pool</small></h3><button data-fidea="1">Idee festhalten <kbd class="small quiet">i</kbd></button></section>`;
   $('fRailCards').innerHTML = h;
+  if ($('fRailAgents')) $('fRailAgents').innerHTML = ag;
 }
