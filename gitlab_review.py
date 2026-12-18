@@ -182,7 +182,7 @@ def line_code(path, old, new):
 
 def anchor(d, line, side="new"):
     """2026.51.5: Stelle einer Zeile im Diff, auf der Seite, die der Befund meint. Ergibt ({old_line, new_line, type, line_code}, "")
-    oder (None, Grund). Fehlende Seite (hinzugefügt oder entfernt) steht als None da und geht nicht an GitLab."""
+    oder (None, Grund). Fehlende Seite (hinzugefügt oder entfernt) und der Typ unveränderter Zeilen stehen als None da und gehen nicht an GitLab."""
     if side == "old":
         new, why = old_map(d, line)
         if new is False:
@@ -198,8 +198,10 @@ def anchor(d, line, side="new"):
         _, _, rows = _walk(d.get("diff"))
         hit = next(((o, n) for o, n, k in rows if (k == "+" and n == new) or (k == "-" and o == old)), (old or 0, new or 0))
         co, cn = hit
-    return {"old_line": old, "new_line": new, "type": "new" if old is None else "old",
-            "line_code": line_code(d.get("new_path") or d.get("old_path"), co, cn)}, ""
+    # Typ nur bei geänderten Zeilen: new = hinzugefügt, old = entfernt; unveränderte Zeilen ohne Typ (Review vom 18.12.,
+    # GitLab-Vertrag für mehrzeilige Kommentare; mit «old» zeigte GitLab das Ende eines Bereichs mit der alten Nummer)
+    kind = "new" if old is None else "old" if new is None else None
+    return {"old_line": old, "new_line": new, "type": kind, "line_code": line_code(d.get("new_path") or d.get("old_path"), co, cn)}, ""
 
 
 def _pos(version, d, a):

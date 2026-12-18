@@ -21,6 +21,7 @@ Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** un
 ### Intern
 - `review_findings.spec`/`loc`/`where`: ein Ort mit `line`, optional `end` und `side: old`. Befunde ohne diese Angaben sehen aus wie bisher, ohne Migration. `gitlab_review.old_map`, `anchor` und `line_code` sind die Gegenrichtung zu `line_map`, mit der Kennung der Diff-Zeile, die GitLab für `line_range` verlangt. Der Diff-Leser zählt jetzt auch Hunks mit `+0,0` (gelöschte Datei).
 - `ReviewArea._rv_create` versucht nacheinander Bereich, erste Zeile und allgemein. Nur 400/422 führen zum nächsten Versuch, andere Fehler brechen weiter ab. Wo jeder Befund gelandet ist, steht unter `mr.placed` am Lauf.
+- Nach dem Codex-Review vom 18.12.: In einem Bereich tragen nur hinzugefügte (`new`) und entfernte Zeilen (`old`) einen Typ; unveränderte Zeilen am Anfang oder Ende eines Bereichs gehen ohne Typ an GitLab, wie es der Vertrag für mehrzeilige Kommentare verlangt. Sonst zeigte GitLab das Ende eines Bereichs mit der alten Zeilennummer.
 
 ### Grenzen
 - Ob die Zeile inhaltlich die richtige ist, prüft tinyops nicht. Es prüft nur, ob sie im Diff liegt. Eine Zeile ausserhalb der Hunks einer geänderten Datei gilt als unverändert und landet an der Zeile.

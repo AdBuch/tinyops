@@ -103,7 +103,8 @@ class Plan(unittest.TestCase):
         r = p[0]["position"]
         self.assertEqual((r["new_line"], r["old_line"]), (13, 12), "verankert am Ende des Bereichs wie in GitLab")
         self.assertEqual(r["line_range"], {"start": {"line_code": code("src/Foo.java", 12, 11), "type": "new", "new_line": 11},
-                                           "end": {"line_code": code("src/Foo.java", 12, 13), "type": "old", "old_line": 12, "new_line": 13}})
+                                           "end": {"line_code": code("src/Foo.java", 12, 13), "old_line": 12, "new_line": 13}},
+                         "unveränderte Zeile ohne Typ (Review vom 18.12.), sonst zeigt GitLab das Ende mit der alten Nummer")
         self.assertEqual(p[0]["single"]["new_line"], 11, "Rückfall: erste Zeile")
         self.assertTrue(p[0]["single_note"].startswith("*(lines 11–13)* "))
         self.assertNotIn("lines", p[0]["note"], "GitLab zeigt den Bereich selbst")
@@ -117,6 +118,7 @@ class Plan(unittest.TestCase):
         p = gr.plan([F("src/Foo.java", 40, end=41, side="old")], V)[0]
         self.assertEqual(p["how"], "bereich")
         self.assertEqual(p["position"]["line_range"]["end"], {"line_code": code("src/Foo.java", 41, 42), "type": "old", "old_line": 41})
+        self.assertEqual(p["position"]["line_range"]["start"], {"line_code": code("src/Foo.java", 40, 41), "old_line": 40, "new_line": 41})
         self.assertEqual(p["position"]["old_line"], 41)
         self.assertNotIn("new_line", p["position"])
 
