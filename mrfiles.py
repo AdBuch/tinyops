@@ -37,17 +37,41 @@ def status(c):
     return "geändert"
 
 
+def side(c, paths):
+    """Was von einer Änderung mitgeht. Beide Seiten frei: alles. Keine: nichts (None). Bei einer Umbenennung über die Grenze der
+    freigegebenen Pfade nur die freigegebene Seite, ohne Diff (Review vom 18.12.): hinein gilt als neue Datei, hinaus als gelöscht,
+    der nicht freigegebene Pfad wird nicht genannt."""
+    new = c.get("new_path") or c.get("old_path") or ""
+    old = c.get("old_path") or new
+    n_ok, o_ok = allowed(new, paths), allowed(old, paths)
+    if n_ok and o_ok:
+        return c
+    if not (n_ok or o_ok) or c.get("new_file") and not n_ok or c.get("deleted_file") and not o_ok:
+        return None
+    if n_ok:                                           # aus einem nicht freigegebenen Pfad hierher verschoben
+        return {"old_path": new, "new_path": new, "diff": "", "new_file": True, "crossed": "aus einem nicht freigegebenen Pfad verschoben"}
+    return {"old_path": old, "new_path": old, "diff": "", "deleted_file": True, "crossed": "an einen nicht freigegebenen Pfad verschoben"}
+
+
 def build(changes, fetch, paths=()):
     """changes: Liste aus GitLab (old_path, new_path, diff, new_file, deleted_file, renamed_file). fetch(path) -> bytes oder None.
     Gibt (tar.gz als bytes, Übersicht) zurück. Übersicht: files, skipped (Pfad, Grund), diff_bytes, hidden (nicht freigegeben)."""
-    keep = [c for c in changes if allowed(c.get("new_path") or c.get("old_path") or "", paths)]
+    keep = []
+    for c in changes:
+        c = side(c, paths)
+        if c is not None:
+            keep.append(c)
     hidden = len(changes) - len(keep)
     diff, lines, total, files, skipped = [], [], 0, {}, []
     for c in keep:
         new, old = c.get("new_path") or c.get("old_path") or "", c.get("old_path") or c.get("new_path") or ""
-        diff.append("diff --git a/%s b/%s\n--- %s\n+++ %s\n%s" % (old, new, "/dev/null" if c.get("new_file") else "a/" + old,
-                                                               "/dev/null" if c.get("deleted_file") else "b/" + new, (c.get("diff") or "").rstrip("\n") + "\n"))
-        lines.append("%-10s %s" % (status(c).split(" ")[0], new + ("  (" + status(c) + ")" if c.get("renamed_file") else "")))
+        if not c.get("crossed"):         # Grenzübertritt: kein Diff, er enthielte die nicht freigegebene Seite
+            diff.append("diff --git a/%s b/%s\n--- %s\n+++ %s\n%s" % (old, new, "/dev/null" if c.get("new_file") else "a/" + old,
+                                                                   "/dev/null" if c.get("deleted_file") else "b/" + new, (c.get("diff") or "").rstrip("\n") + "\n"))
+        if c.get("crossed"):
+            lines.append("%-10s %s  (%s)" % (status(c), new, c["crossed"]))
+        else:
+            lines.append("%-10s %s" % (status(c).split(" ")[0], new + ("  (" + status(c) + ")" if c.get("renamed_file") else "")))
         if c.get("deleted_file"):
             continue
         if ".." in new.split("/") or new.startswith("/"):

@@ -58,6 +58,26 @@ class Pack(unittest.TestCase):
         self.assertEqual(info["hidden"], 3)
         self.assertIn("ausserhalb der freigegebenen Pfade", got["CHANGES.txt"].decode())
 
+    def test_rename_across_released_paths(self):
+        """Review vom 18.12.: Umbenennung über die Grenze der Freigabe – nur die freigegebene Seite, kein Diff, kein fremder Pfad."""
+        ch = [{"old_path": "private/key.txt", "new_path": "src/key.txt", "diff": "@@ -1 +1 @@\n-SECRET=1\n+x\n", "renamed_file": True},
+              {"old_path": "src/a.txt", "new_path": "private/b.txt", "diff": "@@ -1 +1 @@\n-a\n+GEHEIM\n", "renamed_file": True},
+              {"old_path": "private/c", "new_path": "private/d", "diff": "-z\n", "renamed_file": True}]
+        fetched = []
+        blob, info = mrfiles.build(ch, lambda p: fetched.append(p) or b"x\n", paths=["src"])
+        got = names(blob)
+        everything = b"".join(got.values())
+        for leak in (b"SECRET", b"GEHEIM", b"private/"):
+            self.assertNotIn(leak, everything)
+        self.assertEqual(sorted(k for k in got if k.startswith("files/")), ["files/src/key.txt"])
+        self.assertEqual(fetched, ["src/key.txt"])
+        ch_txt = got["CHANGES.txt"].decode()
+        self.assertIn("src/key.txt  (aus einem nicht freigegebenen Pfad verschoben)", ch_txt)
+        self.assertIn("src/a.txt  (an einen nicht freigegebenen Pfad verschoben)", ch_txt)
+        self.assertEqual((info["changed"], info["hidden"]), (2, 1))
+        blob, _ = mrfiles.build(ch, lambda p: b"x\n")                                          # ohne Freigabeliste: wie bisher
+        self.assertIn(b"SECRET", names(blob)["MR.diff"])
+
     @unittest.skipUnless(shutil.which("sh") and shutil.which("base64") and shutil.which("tar"), "sh, base64 oder tar fehlt")
     def test_prepare_script_unpacks_on_the_agent(self):
         blob, _ = mrfiles.build(CHANGES[:2], FILES.get)
