@@ -3,6 +3,7 @@
 0.40 aus agents.py gelöst; agents.py gibt alle Namen weiter."""
 import json
 import re
+import review_findings
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,30}$")
 
@@ -339,7 +340,8 @@ SEVERITIES = ("hoch", "mittel", "klein")
 
 
 def parse_findings(text):
-    """0.42: Befunde aus <nr>.findings (eine JSON-Zeile je tinyops-finding). Pfad ohne ../ und ohne führenden Schrägstrich."""
+    """0.42: Befunde aus <nr>.findings (eine JSON-Zeile je tinyops-finding). Pfad ohne ../ und ohne führenden Schrägstrich.
+    2026.51.5: dazu Bereich (`end`) und Seite (`side: old` für die alte Fassung)."""
     out = []
     for line in (text or "").splitlines()[-100:]:
         try:
@@ -354,7 +356,9 @@ def parse_findings(text):
         if not path or not text_ or ".." in path.split("/") or n < 0:
             continue
         sev = d.get("severity") if d.get("severity") in SEVERITIES else "mittel"
-        out.append({"path": path[:300], "line": n, "text": text_, "severity": sev})
+        f = review_findings.loc({"path": path[:300]}, n, d.get("end"), "old" if d.get("side") == "old" else "new")   # 2026.51.5
+        f.update(text=text_, severity=sev)
+        out.append(f)
     return out
 
 
