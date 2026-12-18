@@ -157,6 +157,10 @@ class Api(unittest.TestCase):
         self.assertEqual((rows["shared"]["ok"], rows["shared"]["api"]), (True, True))             # früher: «arbeitet nicht in einem eigenen Worktree»
         self.app.review_start({"host": "gitlab", "project_id": 1, "iid": 9, "agent": "shared"})
         self.assertIsNotNone(self.started[-1][2])
+        n, runs = len(self.started), len(self.app.agents.store.agent_runs(limit=400))             # Review vom 18.12.: kein Review im gemeinsamen Ordner
+        with self.assertRaisesRegex(UserError, "nicht in einem eigenen Worktree"):
+            self.app.review_start({"host": "gitlab", "project_id": 1, "iid": 9, "agent": "shared", "api": False})
+        self.assertEqual((len(self.started), len(self.app.agents.store.agent_runs(limit=400))), (n, runs))
 
     def test_no_changes_is_said(self):
         self.app.client.mr_changes = lambda pid, iid: []

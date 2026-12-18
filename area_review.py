@@ -183,6 +183,8 @@ class ReviewArea:
         key = self._rv_key(pid, it)
         title = "!%d %s" % (iid, it.get("title") or "")
         api, files, pack = self._rv_api(svc, a, pid, iid, it, b), None, None
+        if not api and svc.mode(a, pid) != "worktree":     # Review vom 18.12.: mit Repo nur im eigenen Worktree, nie im gemeinsamen Ordner
+            raise UserError("%s arbeitet nicht in einem eigenen Worktree. Mit Repo geht ein Review nur dort; wähle «nur über die API»." % a["name"])
         if api:                                     # 2026.51.4: ohne Repository beim Agenten, Stand über die GitLab-API
             files, pack = self._rv_pack(svc, a, pid, iid, it)
             it = dict(it, sha=pack["sha"])          # Prompt, Lauf und Audit nennen den Stand, aus dem Diff und Dateien stammen
