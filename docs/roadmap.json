@@ -122,7 +122,7 @@
    "lane": "feature",
    "title": "Seitenleiste: Umbruch statt Scrollbalken, Agenten-Stand oben",
    "plan": "",
-   "status": "open",
+   "status": "running",
    "small": true,
    "summary": "Dein Wunsch vom 07.12.: Text in der Seitenleiste bricht nicht um, es entstehen Scrollbalken, obwohl links und rechts Platz ist. Dazu den Stand der Agenten und die Agenten zum Ziehen weiter oben oder fest, ohne mitzuscrollen.",
    "ref": "",
