@@ -239,19 +239,23 @@ class Service(ConversationMixin):
             return wd, os.path.expanduser(agent["workspace_root"])
         return wd, agent["workspace_root"].rstrip("/") or "/"
 
-    def _sh(self, agent, conn, script, rid, timeout=60):
-        """Ein Shell-Skript mit R und ID im Run-Ordner ausführen: remote per SSH, lokal mit sh (unter Windows aus Git for Windows)."""
+    def _sh(self, agent, conn, script, rid, timeout=60, stdin=None):
+        """Ein Shell-Skript mit R und ID im Run-Ordner ausführen: remote per SSH, lokal mit sh (unter Windows aus Git for Windows).
+        stdin: Bytes für das Skript (2026.51.4: der Stand des MR), sonst leer."""
         if conn is not None:
-            return run_remote(conn, 'R="$HOME/.tinyops/runs"; ID=%d; mkdir -p "$R"; ' % int(rid) + script, timeout=timeout)
+            return run_remote(conn, 'R="$HOME/.tinyops/runs"; ID=%d; mkdir -p "$R"; ' % int(rid) + script, timeout=timeout, stdin=stdin)
         shx = shutil.which("sh")
         if not shx:
             raise AgentError("Für die Isolation braucht tinyops «sh» (Windows: den Ordner Git\\bin von Git for Windows in den PATH) oder beim Agenten «gemeinsamer Ordner».")
         self.run_dir.mkdir(parents=True, exist_ok=True)
         try:
-            r = subprocess.run([shx, "-c", script], capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL,
-                               env=dict(os.environ, R=str(self.run_dir), ID=str(int(rid))))
+            io_ = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
+            r = subprocess.run([shx, "-c", script], capture_output=True, timeout=timeout,
+                               env=dict(os.environ, R=str(self.run_dir), ID=str(int(rid))), **io_)
         except subprocess.TimeoutExpired:
             raise AgentError("Zeitüberschreitung bei der Vorbereitung.")
+        except OSError as e:                                  # Review vom 18.12.: als Fehler des Starts melden, nicht als Absturz
+            raise AgentError("Vorbereitung liess sich nicht starten: %s" % e)
         return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
 
     def _q(self, agent, path):
@@ -471,8 +475,9 @@ class Service(ConversationMixin):
             prompt_log.apply(self, r, prompt)
             wd = self.workdir(a, pid)
             mode = self.mode(a, pid) if not resume else (resume.get("mode") or "shared")
+            data = None
             if files is not None and not resume:              # 2026.51.4: Review nur über die API, ohne Repository beim Agenten
-                mode = "api"
+                mode, data = "api", files.encode("ascii") if isinstance(files, str) else bytes(files)
             if mode == "shared" and not resume:
                 for o in self.store.agent_runs(status="läuft"):
                     if o["agent"] == a["id"] and o["workdir"] == wd and (o.get("mode") or "shared") == "shared":
@@ -486,7 +491,7 @@ class Service(ConversationMixin):
                 sid = resume.get("session") or ""
                 sess = {"id": sid, "resume": True}
             elif mode == "api":
-                prep = api_prepare_script(self._q(a, root), run_id, files)
+                prep = api_prepare_script(self._q(a, root), run_id)
                 sid = new_session(a, run_id) if can_resume(a) else ""
                 sess = {"id": sid, "resume": False} if sid else None
             else:
@@ -505,10 +510,10 @@ class Service(ConversationMixin):
                                         session=sid, resume_of=str(resume["id"]) if resume else "", ask=str(ask or "")[:4000], reply="", next_run="")
             try:
                 if conn is None:
-                    run_wd = self._local_prepare(a, run_id, prep) if (mode != "shared" or resume) else wd
+                    run_wd = self._local_prepare(a, run_id, prep, stdin=data) if (mode != "shared" or resume) else wd
                     self._local_start(a, run_id, run_wd, prompt, sess)
                 else:
-                    rc, out, err = run_remote(conn, remote_start_script(a, run_id, wd, prompt, prep, sess), timeout=60)
+                    rc, out, err = run_remote(conn, remote_start_script(a, run_id, wd, prompt, prep, sess), timeout=60, stdin=data)
                     if rc in ISO_ERR:
                         raise AgentError(ISO_ERR[rc] % wd)
                     if rc == 42:
@@ -530,8 +535,8 @@ class Service(ConversationMixin):
             log.info("Lauf %d gestartet: Agent %s, Ticket %s, %s", run_id, a["id"], r["ticket"], wd)
             return run_id
 
-    def _local_prepare(self, a, rid, prep):
-        rc, out, err = self._sh(a, None, prep + 'echo "WD=$WD"\n', rid)
+    def _local_prepare(self, a, rid, prep, stdin=None):
+        rc, out, err = self._sh(a, None, prep + 'echo "WD=$WD"\n', rid, stdin=stdin)
         if rc in ISO_ERR:
             raise AgentError(ISO_ERR[rc] % self.workdir(a, self.store.agent_run(rid)["project_id"]))
         if rc != 0:

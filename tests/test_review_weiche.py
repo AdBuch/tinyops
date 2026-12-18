@@ -82,14 +82,20 @@ class Pack(unittest.TestCase):
     def test_prepare_script_unpacks_on_the_agent(self):
         blob, _ = mrfiles.build(CHANGES[:2], FILES.get)
         root, rd = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
-        sc = agent_scripts.api_prepare_script("'%s'" % root, 7, mrfiles.b64(blob)) + 'echo "WD=$WD"\n'
-        r = subprocess.run(["sh", "-c", 'R="%s"; ID=7; ' % rd + sc], capture_output=True, text=True)
+        sc = agent_scripts.api_prepare_script("'%s'" % root, 7) + 'echo "WD=$WD"\n'
+        self.assertNotIn(mrfiles.b64(blob)[:40], sc)                                          # der Stand kommt über stdin, nicht im Skript
+        r = subprocess.run(["sh", "-c", 'R="%s"; ID=7; ' % rd + sc], capture_output=True, text=True, input=mrfiles.b64(blob))
         self.assertEqual(r.returncode, 0, r.stderr)
         wd = Path(r.stdout.strip().split("WD=")[-1])
         self.assertEqual((wd / "files" / "src" / "A.java").read_text(), "class A { b }\n")
         self.assertTrue((wd / "MR.diff").is_file())
         self.assertFalse((rd / "7.mr.b64").exists())
         self.assertIn("rm -rf", agent_scripts.cleanup_script("api", "'r'", str(wd), 7))
+        r = subprocess.run(["sh", "-c", 'R="%s"; ID=8; ' % rd + agent_scripts.api_prepare_script("'%s'" % root, 8)], capture_output=True, text=True,
+                           input="kein base64")
+        self.assertEqual(r.returncode, 49)
+        self.assertIn("nicht auspacken", agent_scripts.ISO_ERR[49])
+        self.assertIn("nicht mehr da", agent_scripts.ISO_ERR[47])                             # Weiterführen behält seine Meldung
 
 
 class Api(unittest.TestCase):
@@ -151,6 +157,28 @@ class Api(unittest.TestCase):
         r = svc.store.agent_run(rid)
         self.assertEqual((r["mode"], r["out_branch"]), ("api", ""))
         self.assertTrue((Path(r["wt"]) / "files" / "src" / "A.java").is_file())
+
+    def test_api_mode_large_pack_goes_over_stdin(self):
+        """Review vom 18.12.: ein Stand über 128 kB passte nicht als Argument von sh -c (Argument list too long)."""
+        if not (shutil.which("sh") and shutil.which("base64") and shutil.which("tar")):
+            self.skipTest("sh, base64 oder tar fehlt")
+        svc = self.app.agents
+        del self.app.agents.start
+        svc._local_start = lambda a, rid, wd, prompt, sess=None: None
+        big = os.urandom(150_000).hex().encode()[:mrfiles.MAX_FILE - 1]                         # wenig komprimierbar, unter MAX_FILE
+        blob, info = mrfiles.build([{"old_path": "src/Big.txt", "new_path": "src/Big.txt", "diff": "", "new_file": True}], {"src/Big.txt": big}.get)
+        self.assertEqual(info["files"], 1)
+        self.assertGreater(len(mrfiles.b64(blob)), 200_000)
+        rid = svc.assign("lokal", "rv-2", 1, "feature/DLP-7", "t")
+        svc.start(rid, "P", 1, "feature/DLP-7", phase="review", files=mrfiles.b64(blob))
+        self.assertEqual((Path(svc.store.agent_run(rid)["wt"]) / "files" / "src" / "Big.txt").read_bytes(), big)
+
+    def test_prepare_start_error_is_an_agent_error(self):
+        import agents
+        from unittest import mock
+        with mock.patch("subprocess.run", side_effect=OSError(7, "Argument list too long")):
+            with self.assertRaisesRegex(agents.AgentError, "Vorbereitung liess sich nicht starten"):
+                self.app.agents._sh(self.app.agents.agent("lokal"), None, "true", 1)
 
     def test_review_manual_steps_are_shown(self):
         svc = self.app.agents

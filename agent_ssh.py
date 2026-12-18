@@ -40,10 +40,12 @@ def _friendly(err, conn):
     return "SSH zu %s fehlgeschlagen: %s" % (where, (e.splitlines()[-1] if e else "unbekannter Fehler")[:200])
 
 
-def run_remote(conn, script, timeout=25):
+def run_remote(conn, script, timeout=25, stdin=None):
+    """stdin: Bytes für das Skript (2026.51.4: der Stand des MR), sonst leer."""
     args = ssh_args(conn) + ["sh -c " + shlex.quote(script)]
+    io_ = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
     try:
-        r = subprocess.run(args, capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        r = subprocess.run(args, capture_output=True, timeout=timeout, **io_)
     except FileNotFoundError:
         raise AgentError("Der SSH-Client «ssh» wurde nicht gefunden. Windows: «OpenSSH-Client» als optionales Feature installieren; Container: openssh-client im Image.")
     except subprocess.TimeoutExpired:

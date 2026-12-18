@@ -193,14 +193,16 @@ def prepare_script(mode, repo_sh, root_sh, rid, branch, base, paths=()):
     return s
 
 
-def api_prepare_script(root_sh, rid, b64_text):
-    """2026.51.4: Review ohne Repository. Der Stand des MR kommt als tar.gz (Base64) mit; WD ist ein eigener Ordner ohne Git.
-    Exit 47, wenn Entpacken fehlschlägt. Erwartet R und ID."""
+def api_prepare_script(root_sh, rid):
+    """2026.51.4: Review ohne Repository. Der Stand des MR (tar.gz als Base64) kommt über stdin, nicht im Skript: als Argument von
+    `sh -c` oder ssh scheitert er ab etwa 128 kB (Review vom 18.12.). WD ist ein eigener Ordner ohne Git.
+    Exit 49, wenn Entpacken fehlschlägt. Erwartet R und ID."""
     rid = int(rid)
-    return ('WD=%s/.tinyops-wt/%d-mr\nrm -rf "$WD"; mkdir -p "$WD" || exit 47\n'
-            "cat > \"$R/$ID.mr.b64\" <<'TINYOPS_MR_EOF'\n%s\nTINYOPS_MR_EOF\n"
-            '{ base64 -d "$R/$ID.mr.b64" 2>/dev/null || base64 -D -i "$R/$ID.mr.b64"; } | tar -xzf - -C "$WD" || {{ echo "Stand des MR liess sich nicht auspacken" >&2; exit 47; }}\n'
-            'rm -f "$R/$ID.mr.b64"\n').replace("{{", "{").replace("}}", "}") % (root_sh, rid, b64_text)
+    return ('WD=%s/.tinyops-wt/%d-mr\nrm -rf "$WD"; mkdir -p "$WD" || exit 49\n'
+            'cat > "$R/$ID.mr.b64" || exit 49\n'
+            '{ base64 -d "$R/$ID.mr.b64" 2>/dev/null || base64 -D -i "$R/$ID.mr.b64"; } | tar -xzf - -C "$WD" || '
+            '{ rm -f "$R/$ID.mr.b64"; echo "Stand des MR liess sich nicht auspacken" >&2; exit 49; }\n'
+            'rm -f "$R/$ID.mr.b64"\n') % (root_sh, rid)
 
 
 def cleanup_script(mode, repo_sh, wt, rid):
@@ -236,9 +238,9 @@ ISO_ERR = {41: "Das Arbeitsverzeichnis %s gibt es nicht. Repository dort klonen 
            44: "Der Worktree unter %s konnte nicht angelegt werden (Branch schon vorhanden? Repository gesperrt?).",
            45: "Der Export der freigegebenen Pfade aus %s ist fehlgeschlagen. Gibt es die Pfade im Ausgangs-Branch?",
            46: "Die Änderungen liessen sich nicht auf den Ausgangsstand von %s anwenden.",
-           47: "Der Stand des MR liess sich unter %s nicht auspacken (base64 oder tar fehlt?).",
            47: "Der Arbeitsordner des Laufs unter %s ist nicht mehr da. Weiterführen geht dann nur mit einer neuen Sitzung.",
-           48: "Der Arbeitsordner unter %s liess sich nicht auf den neuen Stand des Entwicklers bringen (eigene Änderungen?)."}
+           48: "Der Arbeitsordner unter %s liess sich nicht auf den neuen Stand des Entwicklers bringen (eigene Änderungen?).",
+           49: "Der Stand des MR liess sich unter %s nicht auspacken (base64 oder tar fehlt?)."}
 
 
 def resume_prep_script(wd_sh, old_rid, sync=""):
