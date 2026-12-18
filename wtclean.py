@@ -146,6 +146,28 @@ def closed_plan(locations, universes, open_cards):
     return {"universes": [{"name": u["name"], "key": u.get("key") or "", "path": u.get("path") or ""} for u in unis], "items": items, "kept": kept}
 
 
+def busy_of(runs):
+    """2026.51.6 (Review vom 18.12.): Worktrees, in denen gerade ein Lauf arbeitet. Eine Fortsetzung arbeitet im Ordner ihres
+    Vorgängers (`.tinyops-wt/<alte Nummer>`); der Ordnername allein sagt dann «fertig». Ergibt (Pfade, Laufnummern aus den Ordnernamen)."""
+    paths, ids = set(), set()
+    for r in runs or []:
+        if (r or {}).get("status") not in ("läuft", "zugewiesen") or not r.get("wt"):
+            continue
+        p = str(r["wt"]).rstrip("/")
+        paths.add(p)
+        kind, rid = kind_of(p)
+        if kind == "agent" and rid:
+            ids.add(rid)
+    return paths, ids
+
+
+def in_use(w, busy):
+    """Arbeitet ein laufender Lauf in diesem Worktree (gleicher Pfad oder gleiche Laufnummer im Ordnernamen)?"""
+    paths, ids = busy
+    kind, rid = kind_of(w["path"])
+    return w["path"].rstrip("/") in paths or (kind == "agent" and rid in ids)
+
+
 def verdict(w, run=None):
     """(kann weg, Grund). Laufende Agenten nie; geänderte nie; ein Commit ohne Branch nie."""
     if run and run.get("status") in ("läuft", "zugewiesen"):

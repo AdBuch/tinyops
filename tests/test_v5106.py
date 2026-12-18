@@ -56,13 +56,31 @@ class Warnings(unittest.TestCase):
         self.assertEqual(bm.warnings(wt("/a", "agent/X-1"), run), ["nicht gepusht"])
         self.assertEqual(bm.warnings(wt("/a", "main", pushed=True), run), ["falscher Branch: main statt agent/X-1"])
         self.assertEqual(bm.warnings(wt("/a", exists=False), run), ["Ordner fehlt, nur der Eintrag in git"])
-        self.assertEqual(bm.warnings(wt("/a", "", on_ref=False, pushed=True), run), ["Commit liegt auf keinem Branch"])
+        self.assertEqual(bm.warnings(wt("/a", "", on_ref=False, pushed=True), run),
+                         ["kein Branch ausgecheckt (detached HEAD) statt agent/X-1", "Commit liegt auf keinem Branch"])
         self.assertEqual(bm.warnings(wt("/a", "agent/X-1", dirty=2, pushed=True, age_s=5 * DAY), run),
                          ["2 geänderte Dateien, nicht committet", "seit 5 Tagen unberührt"])
         busy = dict(run, status="läuft")
         self.assertEqual(bm.warnings(wt("/a", "agent/X-1", dirty=9, age_s=9 * DAY), busy), [], "ein laufender Agent darf ändern")
         self.assertEqual(bm.warnings(wt("/a", "main", dirty=9), busy), ["falscher Branch: main statt agent/X-1"])
         self.assertEqual(bm.warnings(wt("/a", "x", kind="ide", pushed=None), None), [], "IntelliJ-Worktree: kein Soll-Branch, gepusht unbekannt")
+        self.assertEqual(bm.warnings(wt("/a", "", pushed=True), run), ["kein Branch ausgecheckt (detached HEAD) statt agent/X-1"],
+                         "abgelöster HEAD mit Commit auf einem Branch (Review vom 18.12.)")
+        self.assertEqual(bm.warnings(wt("/a", "", pushed=True), busy), ["kein Branch ausgecheckt (detached HEAD) statt agent/X-1"])
+
+    def test_continuation_in_old_folder(self):
+        """Eine Fortsetzung arbeitet im Ordner ihres Vorgängers; der Ordner gilt dann als belegt (Review vom 18.12.)."""
+        runs = [{"id": 7, "status": "fertig", "wt": ""}, {"id": 12, "status": "läuft", "wt": "/h/ws/.tinyops-wt/7/"},
+                {"id": 13, "status": "zugewiesen", "wt": "/h/ws/.tinyops-wt/integrate-x"}, {"id": 14, "status": "fertig", "wt": "/h/ws/.tinyops-wt/14"}]
+        busy = wtclean.busy_of(runs)
+        self.assertEqual(busy, ({"/h/ws/.tinyops-wt/7", "/h/ws/.tinyops-wt/integrate-x"}, {7}))
+        self.assertTrue(wtclean.in_use({"path": "/home/me/ws/.tinyops-wt/7"}, busy), "auch wenn der Ort den Pfad anders schreibt")
+        self.assertTrue(wtclean.in_use({"path": "/h/ws/.tinyops-wt/integrate-x"}, busy))
+        self.assertFalse(wtclean.in_use({"path": "/h/ws/.tinyops-wt/14"}, busy))
+        r7 = {"id": 7, "mode": "worktree", "out_branch": "agent/X-7", "status": "fertig", "project_id": 1, "branch": "f"}
+        m = bm.build("X", None, [r7, dict(runs[1], mode="worktree", out_branch="", project_id=1, branch="f")],
+                     [{"id": "l", "name": "hier", "items": [wt("/h/ws/.tinyops-wt/7", "agent/X-7", run=7, ticket="X", dirty=3)]}], [])
+        self.assertEqual(m["repos"][0]["worktrees"][0]["warnings"], [], "läuft: geändert ist normal, nicht «liegen gelassen»")
 
 
 class Build(unittest.TestCase):
@@ -191,6 +209,40 @@ class InApp(unittest.TestCase):
         self.app._cards["DLP-7"]["stage"] = "impl"
         self.app.cleanup_tick()
         self.assertNotIn("DLP-7", json.loads(self.app.store.kv_get("aufraeumen")), "wieder geöffnet: Stand vergessen")
+
+    def test_ssh_gone_while_removing(self):
+        """Der Ort war beim Einlesen da, beim Entfernen nicht mehr: der Versuch zählt, nicht erledigt (Review vom 18.12.)."""
+        from agent_rules import AgentError
+        self.locs[2]["error"] = ""
+
+        def gone(b):
+            raise AgentError("SSH: keine Verbindung (Exit 255)")
+        self.app.worktrees_clean = gone
+        self.assertEqual(self.app.cleanup_tick(), ["DLP-7"])
+        st = json.loads(self.app.store.kv_get("aufraeumen"))["DLP-7"]
+        self.assertEqual((st["done"], st["tries"], st["errors"][0]["error"]), (False, 1, "SSH: keine Verbindung (Exit 255)"))
+        self.assertEqual(self.app.cleanup_tick(), [], "nächster Versuch erst nach einer Stunde, nicht alle 10 Minuten")
+
+    def test_real_scan_protects_continuation(self):
+        """worktrees() selbst: der Ordner eines fertigen Laufs, in dem eine Fortsetzung läuft, kann nicht weg."""
+        app = InApp.real(self)
+        st = app.agents.store
+        old = st.agent_run_add("a1", "DLP-9", 1, "f", "alt")
+        st.agent_run_update(old, status="fertig", mode="worktree", wt="")
+        new = st.agent_run_add("a1", "DLP-9", 1, "f", "neu")
+        st.agent_run_update(new, status="läuft", mode="worktree", wt="/w/core/.tinyops-wt/%d" % old)
+        app._wt_locations = lambda: [{"id": "local", "name": "hier", "agents": [], "conn": None, "repos": {"/w/core": "/w/core"}}]
+        app._wt_run = lambda loc, script, timeout=90: (0, "W\t/w/core\t/w/core/.tinyops-wt/%d\tagent/DLP-9-%d\tabc\t1\t0\t60\t1\t0\n" % (old, old), "")
+        w = app.worktrees()["locations"][0]["items"][0]
+        self.assertEqual((w["can"], w["why"]), (False, "ein laufender Lauf arbeitet darin"))
+
+    @staticmethod
+    def real(tc):
+        d = Path(tempfile.mkdtemp())
+        c = server.load_config(None)
+        c.update(data_dir=str(d / "data"), projects=[{"id": 1, "name": "core"}], connections=[],
+                 agents=[{"id": "a1", "name": "Qwen", "kind": "goose", "model": "qwen3", "cloud": False, "connection": "local", "workspace_root": str(d / "ws")}])
+        return server.App(c, False, {}, d / "config.json", watchdog=False)
 
     def test_nothing_without_done(self):
         self.app._cards = {"DLP-8": {"stage": "impl"}}

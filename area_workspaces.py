@@ -183,6 +183,7 @@ class WorkspaceArea:
             for r in self.agents.store.agent_runs(limit=5000):
                 runs[r["id"]] = r
         names = self.store.names()
+        busy = wtclean.busy_of(runs.values())
         locs = self._wt_locations()
         unis = {u["name"]: u for u in self.store.uni_all()}
         open_cards = getattr(self, "_cards", None) or {}
@@ -204,6 +205,8 @@ class WorkspaceArea:
                 kind, rid = wtclean.kind_of(w["path"])
                 run = runs.get(rid) if rid else None
                 ok, why = wtclean.verdict(w, run)
+                if ok and wtclean.in_use(w, busy):      # Fortsetzung im Ordner des Vorgängers (Review vom 18.12.)
+                    ok, why = False, "ein laufender Lauf arbeitet darin"
                 w.update(kind=kind, run=rid, can=ok, why=why)
                 if run:
                     w["run_status"], w["ticket"] = run["status"], run["ticket"]
@@ -351,7 +354,7 @@ class WorkspaceArea:
                     r = self.worktrees_clean({"loc": loc, "paths": paths})
                     removed += r["removed"]
                     kept += r["kept"]
-                except (UserError, OSError, subprocess.SubprocessError) as e:
+                except Exception as e:                 # noqa: BLE001  auch SSH weg (AgentError): Versuch zählt, nicht erledigt (Review vom 18.12.)
                     errs.append({"where": loc, "error": scrub(str(e))[:200]})
             state = branchmap.record(state, key, removed, kept, errs, time.time())
             self.audit("worktree.auto", key, removed=removed, kept=len(kept), errors=len(errs))

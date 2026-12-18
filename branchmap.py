@@ -10,6 +10,7 @@ sauberen Worktrees einmal von selbst. Was weg darf, entscheidet weiter `wtclean.
 (nur sauber, Commit auf einem Branch oder Remote, ohne --force). Branches bleiben. Universen räumt dieser Weg nicht auf, weil
 dabei die Daten der Umsysteme verloren gehen; die stehen auf der Karte mit «über das Universum entfernen».
 Hier stehen nur Regeln; Einlesen, Entfernen und Speichern macht `area_workspaces` (Adapter: SSH, git, Datenbank)."""
+import wtclean
 
 STALE_DAYS = 3                 # ab so vielen Tagen ohne Änderung gilt ein Worktree eines fertigen Laufs als liegen gelassen
 RETRY_S = 3600                 # ein Ort war nicht erreichbar: frühestens nach einer Stunde noch einmal
@@ -39,6 +40,8 @@ def warnings(w, run):
     want = (run or {}).get("out_branch") if (run or {}).get("mode") == "worktree" and w.get("kind") == "agent" else ""
     if want and w.get("branch") and w["branch"] != want:
         out.append("falscher Branch: %s statt %s" % (w["branch"], want))
+    elif want and not w.get("branch"):                    # abgelöster HEAD statt des Agent-Branches (Review vom 18.12.)
+        out.append("kein Branch ausgecheckt (detached HEAD) statt %s" % want)
     if not w.get("branch") and not w.get("on_ref"):
         out.append("Commit liegt auf keinem Branch")
     if active:
@@ -58,6 +61,7 @@ def build(task, card, runs, locations, universes, names=None, cleanup=None):
     card: Karte der Aufgabe (`items` mit MRs und Branches) oder None; runs: Läufe der Aufgabe (wie im Store);
     locations: `App.worktrees()["locations"]`; universes: `store.uni_all()`; names: {project_id: Name}; cleanup: Stand des Aufräumens."""
     repos, by_id = {}, {r["id"]: r for r in runs or []}
+    busy = wtclean.busy_of(runs)
     for r in sorted(runs or [], key=lambda r: r["id"]):
         if r.get("phase") == "review" and r.get("mr"):
             continue                                       # Reviews fremder MRs hängen am MR, nicht an Branches dieser Aufgabe
@@ -84,6 +88,8 @@ def build(task, card, runs, locations, universes, names=None, cleanup=None):
                 continue
             if w.get("kind") == "universe":
                 continue                                   # steht beim Universum
+            if wtclean.in_use(w, busy):                     # Fortsetzung im Ordner des Vorgängers: zählt als laufend
+                run = dict(run or {}, status="läuft")
             ws = warnings(w, run)
             rp = _repo(repos, (run or {}).get("project_id"), names)
             rp["worktrees"].append({"where": loc.get("name") or "", "loc": loc.get("id") or "", "path": w["path"], "branch": w.get("branch") or "",
