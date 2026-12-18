@@ -3,7 +3,7 @@
 tinyops legt Worktrees nur unter `.tinyops-wt/` an: Agenten-Läufe (`<Arbeitsordner>/.tinyops-wt/<Lauf>`), IntelliJ und
 «Jetzt testen» (`<Checkout>/../.tinyops-wt/<repo>-mr<iid>-<sha>`, `…-run<Lauf>`), Übernehmen (`…/.tinyops-wt/integrate-…`).
 - `scan_script(repos)` listet je Repo genau diese Worktrees: Ordner da, Branch, Commit, geänderte Dateien, Alter,
-  ob der Commit auf einem Branch oder Remote liegt. Ein Skript je Ort, ein SSH-Aufruf je Agenten-Rechner.
+  ob der Commit auf einem Branch oder Remote liegt und (2026.51.6) ob er gepusht ist, also auf einem Remote liegt. Ein Skript je Ort, ein SSH-Aufruf je Agenten-Rechner.
 - `clean_script(items)` entfernt nur, was beim Entfernen noch sauber ist und dessen Commit nicht verloren geht
   (`git worktree remove` ohne --force); fehlt der Ordner, räumt `git worktree prune` den Eintrag weg. Branches bleiben.
 - Geänderte Worktrees bleiben stehen, mit Grund. Laufende Agenten fasst tinyops nicht an.
@@ -21,7 +21,9 @@ emit() {
   else E=0; D=0; M=$now; fi
   O=1
   if [ -z "$B" ] && [ -n "$H" ]; then [ -n "$(git -C "$REPO" for-each-ref --contains "$H" --count=1 --format=x refs/heads refs/remotes 2>/dev/null)" ] || O=0; fi
-  printf 'W\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$REPO" "$P" "$B" "$H" "$E" "$D" "$((now - M))" "$O"
+  U=0
+  if [ -n "$H" ] && [ -n "$(git -C "$REPO" for-each-ref --contains "$H" --count=1 --format=x refs/remotes 2>/dev/null)" ]; then U=1; fi
+  printf 'W\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$REPO" "$P" "$B" "$H" "$E" "$D" "$((now - M))" "$O" "$U"
 }
 for REPO in "$@"; do
   git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || { printf 'N\t%s\n' "$REPO"; continue; }
@@ -79,7 +81,8 @@ def parse_scan(out):
         elif f[0] == "W" and len(f) >= 9:
             try:
                 rows.append({"repo": f[1], "path": f[2], "branch": f[3], "sha": f[4][:12], "exists": f[5] == "1",
-                             "dirty": int(f[6] or 0), "age_s": max(0, int(f[7] or 0)), "on_ref": f[8] == "1"})
+                             "dirty": int(f[6] or 0), "age_s": max(0, int(f[7] or 0)), "on_ref": f[8] == "1",
+                             "pushed": (f[9] == "1") if len(f) >= 10 else None})       # 2026.51.6: Commit auf einem Remote (gepusht)
             except ValueError:
                 continue
     return rows, missing

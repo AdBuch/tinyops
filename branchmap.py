@@ -1,0 +1,130 @@
+"""Branch-Karte je Aufgabe und Aufräumen beim Abschluss (2026.51.6, Endspurt A, E27). Fachbereich Agentenläufe und Worktrees.
+
+Die Karte sagt je Aufgabe, was es in git gibt und wo: Repos, Feature-Branch, Agent-Branches, Worktrees mit Ort, Universen, MR.
+Sie entsteht aus dem, was tinyops weiss (Läufe, Karte der Aufgabe, Universen), geprüft gegen das, was git an jedem Ort meldet
+(Worktree-Scan aus `wtclean`, hier und auf den Agenten-Rechnern). Was nicht stimmt, steht als Warnung am Worktree:
+falscher Branch, Ordner fehlt, Commit auf keinem Branch, nicht gepusht, geändert und liegen gelassen, lange unberührt.
+
+Aufräumen beim Abschluss (E27, ersetzt «auf deinen Klick» vom 09.12.): Steht eine Aufgabe auf «Fertig», entfernt tinyops ihre
+sauberen Worktrees einmal von selbst. Was weg darf, entscheidet weiter `wtclean.verdict` und am Ort das Skript `wtclean.clean_script`
+(nur sauber, Commit auf einem Branch oder Remote, ohne --force). Branches bleiben. Universen räumt dieser Weg nicht auf, weil
+dabei die Daten der Umsysteme verloren gehen; die stehen auf der Karte mit «über das Universum entfernen».
+Hier stehen nur Regeln; Einlesen, Entfernen und Speichern macht `area_workspaces` (Adapter: SSH, git, Datenbank)."""
+
+STALE_DAYS = 3                 # ab so vielen Tagen ohne Änderung gilt ein Worktree eines fertigen Laufs als liegen gelassen
+RETRY_S = 3600                 # ein Ort war nicht erreichbar: frühestens nach einer Stunde noch einmal
+MAX_TRIES = 3                  # danach nicht mehr von selbst; die Karte sagt warum
+ACTIVE = ("läuft", "zugewiesen")
+
+
+def _repo(repos, pid, names):
+    key = str(pid) if pid is not None else "?"
+    if key not in repos:
+        repos[key] = {"project_id": pid, "name": (names or {}).get(pid) or ("Projekt %s" % pid if pid is not None else "ohne Projekt"),
+                      "feature": [], "agent_branches": [], "mrs": [], "worktrees": []}
+    return repos[key]
+
+
+def _add(lst, v):
+    if v and v not in lst:
+        lst.append(v)
+
+
+def warnings(w, run):
+    """Warnungen an einem Worktree. `w` aus dem Scan (exists, branch, sha, dirty, age_s, on_ref, pushed, kind), `run` der Lauf dazu."""
+    out = []
+    active = bool(run and run.get("status") in ACTIVE)
+    if not w.get("exists"):
+        return ["Ordner fehlt, nur der Eintrag in git"]
+    want = (run or {}).get("out_branch") if (run or {}).get("mode") == "worktree" and w.get("kind") == "agent" else ""
+    if want and w.get("branch") and w["branch"] != want:
+        out.append("falscher Branch: %s statt %s" % (w["branch"], want))
+    if not w.get("branch") and not w.get("on_ref"):
+        out.append("Commit liegt auf keinem Branch")
+    if active:
+        return out
+    if w.get("dirty"):
+        out.append("%d geänderte Dateien, nicht committet" % w["dirty"])
+    if w.get("pushed") is False and run and run.get("status") == "fertig":
+        out.append("nicht gepusht")
+    age = w.get("age_s") or 0
+    if age >= STALE_DAYS * 86400:
+        out.append("seit %d Tagen unberührt" % (age // 86400))
+    return out
+
+
+def build(task, card, runs, locations, universes, names=None, cleanup=None):
+    """Branch-Karte einer Aufgabe.
+    card: Karte der Aufgabe (`items` mit MRs und Branches) oder None; runs: Läufe der Aufgabe (wie im Store);
+    locations: `App.worktrees()["locations"]`; universes: `store.uni_all()`; names: {project_id: Name}; cleanup: Stand des Aufräumens."""
+    repos, by_id = {}, {r["id"]: r for r in runs or []}
+    for r in sorted(runs or [], key=lambda r: r["id"]):
+        if r.get("phase") == "review" and r.get("mr"):
+            continue                                       # Reviews fremder MRs hängen am MR, nicht an Branches dieser Aufgabe
+        rp = _repo(repos, r.get("project_id"), names)
+        _add(rp["feature"], r.get("branch"))
+        if r.get("out_branch"):
+            rp["agent_branches"].append({"branch": r["out_branch"], "run": r["id"], "status": r.get("status") or "",
+                                         "taken": bool(r.get("taken")), "agent": r.get("agent") or ""})
+    for it in (card or {}).get("items") or []:
+        if it.get("project_id") is None:
+            continue
+        rp = _repo(repos, it["project_id"], names)
+        _add(rp["feature"], it.get("branch"))
+        if it.get("iid"):
+            rp["mrs"].append({"iid": it["iid"], "url": it.get("url") or "", "branch": it.get("branch") or "", "title": it.get("title") or "",
+                              "draft": bool(it.get("draft"))})
+    errors, total, warned = [], 0, 0
+    for loc in locations or []:
+        if loc.get("error"):
+            errors.append({"where": loc.get("name") or loc.get("id"), "error": loc["error"]})
+        for w in loc.get("items") or []:
+            run = by_id.get(w.get("run"))
+            if w.get("ticket") != task and not run:
+                continue
+            if w.get("kind") == "universe":
+                continue                                   # steht beim Universum
+            ws = warnings(w, run)
+            rp = _repo(repos, (run or {}).get("project_id"), names)
+            rp["worktrees"].append({"where": loc.get("name") or "", "loc": loc.get("id") or "", "path": w["path"], "branch": w.get("branch") or "",
+                                    "sha": w.get("sha") or "", "kind": w.get("kind") or "", "run": w.get("run"), "dirty": w.get("dirty") or 0,
+                                    "pushed": w.get("pushed"), "warnings": ws, "can": bool(w.get("can")), "why": w.get("why") or ""})
+            total += 1
+            warned += bool(ws)
+    unis = [{"name": u["name"], "path": u.get("path") or "", "repos": u.get("repos") or {}, "up": bool(u.get("up"))}
+            for u in universes or [] if u.get("key") == task]
+    for rp in repos.values():
+        rp["worktrees"].sort(key=lambda w: (not w["warnings"], w["where"], w["path"]))
+    out = [rp for rp in repos.values() if rp["feature"] or rp["agent_branches"] or rp["mrs"] or rp["worktrees"]]
+    out.sort(key=lambda rp: (rp["project_id"] is None, rp["name"]))
+    return {"task": task, "repos": out, "universes": unis, "errors": errors, "worktrees": total, "warnings": warned,
+            "ok": not warned and not errors, "cleanup": cleanup or None}
+
+
+# ------------------------------------------------------------ Aufräumen beim Abschluss
+def cleanup_due(cards, state, now):
+    """Aufgaben, deren saubere Worktrees jetzt von selbst weg sollen: die Karte steht auf «Fertig» (nicht bloss: tinyops kennt sie
+    nicht mehr; nach einem fehlgeschlagenen Abgleich wäre sonst alles «abgeschlossen»), noch nicht erledigt, höchstens MAX_TRIES
+    Versuche, nach einem Fehler frühestens nach RETRY_S."""
+    due = []
+    for key, c in (cards or {}).items():
+        if (c or {}).get("stage") != "done":
+            continue
+        s = (state or {}).get(key) or {}
+        if s.get("done") or s.get("tries", 0) >= MAX_TRIES or (s.get("ts") and now - s["ts"] < RETRY_S):
+            continue
+        due.append(key)
+    return sorted(due)
+
+
+def reopened(cards, state):
+    """Stand für Aufgaben vergessen, die nicht mehr auf «Fertig» stehen (wieder geöffnet): beim nächsten Abschluss neu aufräumen.
+    Aufgaben, die tinyops gar nicht mehr kennt, bleiben im Stand, damit nichts zweimal läuft."""
+    return {k: v for k, v in (state or {}).items() if k not in (cards or {}) or (cards[k] or {}).get("stage") == "done"}
+
+
+def record(state, key, removed, kept, errors, now):
+    """Ergebnis eines Versuchs. Erledigt, wenn jeder Ort erreichbar war; Geändertes, das bleibt, gilt als erledigt (es bleibt mit Grund)."""
+    s = dict((state or {}).get(key) or {})
+    s.update(ts=now, tries=s.get("tries", 0) + 1, removed=s.get("removed", 0) + removed, kept=kept[:20], errors=errors[:5], done=not errors)
+    return dict(state or {}, **{key: s})

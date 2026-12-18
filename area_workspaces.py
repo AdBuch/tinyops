@@ -3,6 +3,7 @@
 Bereich von App (0.38 aus server.py gelöst). Gemeinsames (cfg, store, Audit, Cache) kommt von App;
 Aufrufe in andere Bereiche stehen in USES und werden von tests/test_areas.py geprüft."""
 
+import json
 import shutil
 import subprocess
 import threading
@@ -12,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import agent_ssh
+import branchmap
 import github
 import tlog
 import workspaces
@@ -291,6 +293,72 @@ class WorkspaceArea:
         self.audit("worktree.closed", ",".join(sorted(only)) or "alle", removed=removed, universes=gone_u, kept=len(kept))
         return {"removed": removed, "universes": gone_u, "kept": kept + [{"path": x["path"], "why": x["why"]} for x in plan["kept"] if pick(x["ticket"])],
                 "message": "%d Worktrees und %d Universen entfernt%s." % (removed, gone_u, ", %d bleiben" % len(kept) if kept else "")}
+
+    # -- 2026.51.6 (Endspurt A, E27): Branch-Karte je Aufgabe und Aufräumen beim Abschluss. Die Regeln stehen in branchmap;
+    # hier nur Einlesen (Worktree-Scan, ein Aufruf je Ort), Läufe und Universen aus der Datenbank, Entfernen über worktrees_clean.
+    BM_KV = "aufraeumen"
+
+    def _bm_scan(self, fresh=False):
+        """Worktree-Scan, eine Minute gemerkt: mehrere Karten hintereinander lesen git nicht jedes Mal an jedem Ort."""
+        hit = getattr(self, "_bm_cache", None)
+        if not fresh and hit and time.time() - hit[0] < 60:
+            return hit[1]
+        scan = self.worktrees()
+        self._bm_cache = (time.time(), scan)
+        return scan
+
+    def _bm_state(self):
+        try:
+            return json.loads(self.store.kv_get(self.BM_KV) or "{}") or {}
+        except ValueError:
+            return {}
+
+    def branch_map(self, task, fresh=False):
+        """Branch-Karte einer Aufgabe, gegen git geprüft (lesend)."""
+        task = str(task or "").strip()[:80]
+        if not task:
+            raise UserError("Welche Aufgabe? (task fehlt)")
+        if self.demo:
+            return branchmap.build(task, None, [], [], [])
+        runs = self.agents.store.agent_runs(ticket=task) if self.agents else []
+        names = {p["id"]: p.get("name") or "" for p in self.cfg.get("projects") or []}
+        card = (getattr(self, "_cards", None) or {}).get(task)
+        scan = self._bm_scan(fresh)
+        return branchmap.build(task, card, runs, scan["locations"], self.store.uni_all(), names, self._bm_state().get(task))
+
+    def cleanup_tick(self):
+        """Vom Wächter (alle 10 min): Worktrees von Aufgaben, die auf «Fertig» stehen, einmal von selbst aufräumen.
+        Nur saubere, deren Commit auf einem Branch liegt (am Ort noch einmal geprüft); Branches und Universen bleiben."""
+        if self.demo:
+            return []
+        cards = getattr(self, "_cards", None) or {}
+        state = branchmap.reopened(cards, self._bm_state())
+        due = branchmap.cleanup_due(cards, state, time.time())
+        if not due:
+            self.store.kv_set(self.BM_KV, json.dumps(state, ensure_ascii=False))
+            return []
+        scan = self._bm_scan(fresh=True)
+        errors = [{"where": x["name"], "error": x["error"]} for x in scan["locations"] if x.get("error")]
+        plan = wtclean.closed_plan(scan["locations"], [], cards)
+        for key in due:
+            by_loc, removed, kept = {}, 0, [{"path": x["path"], "why": x["why"]} for x in plan["kept"] if x["ticket"] == key]
+            for it in plan["items"]:
+                if it["ticket"] == key:
+                    by_loc.setdefault(it["loc"], []).append(it["path"])
+            errs = list(errors)
+            for loc, paths in by_loc.items():
+                try:
+                    r = self.worktrees_clean({"loc": loc, "paths": paths})
+                    removed += r["removed"]
+                    kept += r["kept"]
+                except (UserError, OSError, subprocess.SubprocessError) as e:
+                    errs.append({"where": loc, "error": scrub(str(e))[:200]})
+            state = branchmap.record(state, key, removed, kept, errs, time.time())
+            self.audit("worktree.auto", key, removed=removed, kept=len(kept), errors=len(errs))
+            log.info("Aufräumen beim Abschluss %s: %d entfernt, %d bleiben%s", key, removed, len(kept), ", %d Orte nicht erreichbar" % len(errs) if errs else "")
+        self.store.kv_set(self.BM_KV, json.dumps(state, ensure_ascii=False))
+        self._bm_cache = None
+        return due
 
     def _ws_repo_for(self, host, pid):
         """Ohne eingetragenen Pfad: den Checkout aus Workspaces nehmen, dessen Remote zum Projekt passt (0.34, «automatisch verbunden»).

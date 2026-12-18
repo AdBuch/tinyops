@@ -160,3 +160,12 @@
   .wman { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .wman li { display: flex; flex-direction: column; } .wman label { display: flex; gap: 6px; align-items: baseline; cursor: pointer; }
   .wman small { color: var(--quiet); margin-left: 22px; }
+
+/* 2026.51.6: Branch-Karte je Aufgabe */
+.wbm > summary { cursor: pointer; list-style: none; }
+.wbm > summary h3 { display: inline; }
+.bmlist { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 8px; }
+.bmlist .bmrepo > b { display: block; margin-bottom: 2px; }
+.bmwt { list-style: none; padding: 0 0 0 4px; margin: 4px 0 0; display: grid; gap: 3px; font-size: 13px; }
+.bmwt li { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.bmwt code { overflow-wrap: anywhere; }
