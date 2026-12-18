@@ -109,11 +109,12 @@ class Api(unittest.TestCase):
         self.app = app = server.App(c, False, {}, d / "config.json", watchdog=False)
         self.mr = {"host": "gitlab", "project_id": 1, "iid": 9, "branch": "feature/DLP-7", "title": "Export", "sha": "c0ffee1234567890", "keys": [], "url": "u"}
         app._find_mr = lambda host, pid, iid: self.mr if (pid, iid) == (1, 9) else None
-        self.fetched = []
+        self.fetched, self.calls, self.heads = [], [], ["c0ffee1234567890"]
 
         class C:
             def mr_detail(s, pid, iid): return {"description": "", "target_branch": "develop"}
-            def mr_changes(s, pid, iid): return CHANGES[:2]
+            def mr_changes(s, pid, iid): self.calls.append("diffs"); return CHANGES[:2]
+            def mr(s, pid, iid): self.calls.append("mr"); return {"sha": self.heads.pop(0) if len(self.heads) > 1 else self.heads[0]}
             def file_at(s, pid, path, ref): self.fetched.append((path, ref)); return FILES.get(path)
         app.client = C()
         app.ticket_brief = lambda key, title="": None
@@ -131,6 +132,23 @@ class Api(unittest.TestCase):
         self.assertEqual({r for _, r in self.fetched}, {"c0ffee1234567890"})                     # genau der Stand des MR
         mr = json.loads(self.app.store.agent_run(rid)["mr"])
         self.assertEqual((mr["api"], mr["files"]), (True, 2))
+
+    def test_diff_and_files_from_one_head(self):
+        """Review vom 18.12.: Diffs und Dateien aus demselben Commit, auch wenn der Abgleich einen älteren Stand kennt."""
+        self.heads[:] = ["beef000000000000"]                                                    # nachgeschoben seit dem Abgleich
+        rid = self.app.review_start({"host": "gitlab", "project_id": 1, "iid": 9, "agent": "lokal", "api": True})["id"]
+        self.assertEqual({r for _, r in self.fetched}, {"beef000000000000"})
+        self.assertEqual(json.loads(self.app.store.agent_run(rid)["mr"])["sha"], "beef000000000000")
+        self.assertIn("beef000000000000", self.started[-1][1])                                  # der Prompt nennt diesen Stand
+        self.assertEqual(self.calls[:3], ["mr", "diffs", "mr"])
+
+    def test_push_during_fetch_retries_then_gives_up(self):
+        self.heads[:] = ["aaaa", "bbbb", "bbbb", "bbbb"]                                         # Push zwischen Head und Diffs: einmal neu
+        self.app.review_start({"host": "gitlab", "project_id": 1, "iid": 9, "agent": "lokal", "api": True})
+        self.assertEqual({r for _, r in self.fetched}, {"bbbb"})
+        self.heads[:] = ["1", "2", "3", "4", "5"]                                                # bleibt in Bewegung: sagen, nicht raten
+        with self.assertRaisesRegex(UserError, "ändert sich gerade"):
+            self.app.review_start({"host": "gitlab", "project_id": 1, "iid": 9, "agent": "lokal", "api": True})
 
     def test_choice_and_shared_agent(self):
         self.app.review_start({"host": "gitlab", "project_id": 1, "iid": 9, "agent": "lokal", "api": False})

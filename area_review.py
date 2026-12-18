@@ -185,6 +185,8 @@ class ReviewArea:
         api, files, pack = self._rv_api(svc, a, pid, iid, it, b), None, None
         if api:                                     # 2026.51.4: ohne Repository beim Agenten, Stand über die GitLab-API
             files, pack = self._rv_pack(svc, a, pid, iid, it)
+            it = dict(it, sha=pack["sha"])          # Prompt, Lauf und Audit nennen den Stand, aus dem Diff und Dateien stammen
+            extra.update(sha=it["sha"])
             extra.update(workspace_line="Dein Ordner enthält nur den Stand des MR, ohne Git; tinyops löscht ihn nach dem Lauf.",
                          files_note="%d von %d geänderten Dateien liegen unter files/.%s" % (
                              pack["files"], pack["changed"], " Was fehlt, steht mit Grund in CHANGES.txt." if pack["skipped"] or pack["hidden"] else ""))
@@ -225,12 +227,23 @@ class ReviewArea:
     def _rv_pack(self, svc, a, pid, iid, it):
         if not hasattr(self.client, "mr_changes"):
             raise UserError("Für ein Review ohne Repository fehlt der GitLab-Zugang.")
-        changes = self.client.mr_changes(pid, iid)
+        sha, changes = self._rv_changes(pid, iid)
         if not changes:
             raise UserError("GitLab liefert zu !%d keine Änderungen." % iid)
         paths = ((svc.project(pid) or {}).get("cloud_paths") or []) if svc.mode(a, pid) == "export" else []
-        blob, pack = mrfiles.build(changes, lambda path: self.client.file_at(pid, path, it["sha"]), paths)
-        return mrfiles.b64(blob), pack
+        blob, pack = mrfiles.build(changes, lambda path: self.client.file_at(pid, path, sha), paths)
+        return mrfiles.b64(blob), dict(pack, sha=sha)
+
+    def _rv_changes(self, pid, iid):
+        """Diffs und Head-Commit desselben Stands (Review vom 18.12.): Head vor und nach dem Abruf der Diffs lesen; hat der Autor
+        dazwischen nachgeschoben, einmal neu holen. Die Dateien kommen dann aus genau diesem Commit, nicht aus dem letzten Abgleich."""
+        for _ in range(2):
+            before = (self.client.mr(pid, iid) or {}).get("sha") or ""
+            changes = self.client.mr_changes(pid, iid)
+            after = (self.client.mr(pid, iid) or {}).get("sha") or ""
+            if before and before == after:
+                return before, changes
+        raise UserError("!%d ändert sich gerade (neue Commits während des Abrufs). Gleich noch einmal starten." % iid)
 
     def review_state(self, b):
         """Was es zu diesem MR gibt: Review-Läufe mit Befunden, deine Entwürfe von tinyops, ob ein Token da ist."""
