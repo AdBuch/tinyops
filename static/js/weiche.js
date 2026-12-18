@@ -45,7 +45,9 @@ function wStrip(e) {
 }
 function wRow(e, on) {
   const you = wYou(e);
-  return `<button type="button" class="wrow${on ? ' on' : ''}${you ? ' you' : ''}" data-wsel="${esc(e.id)}" aria-current="${on}">
+  // 2026.51.6 (Feinschliff): die Zeile wurde oft lange angesehen, ohne Klick; der Hinweis sagt, was ein Klick tut und wo die Aufgabe steht
+  const tip = `${eKey(e)}: ${eTitle(e)}${on ? ' (offen)' : ' – Klick öffnet sie in der Mitte'}${you ? ' · du bist dran' : ''}`;
+  return `<button type="button" class="wrow${on ? ' on' : ''}${you ? ' you' : ''}" data-wsel="${esc(e.id)}" aria-current="${on}" title="${esc(tip)}">
     <span class="wr1"><span class="fkey">${esc(eKey(e))}</span>${you ? '<span class="wdu">du</span>' : ''}</span>
     <span class="wtitle">${esc(eTitle(e))}</span>${wStrip(e)}</button>`;
 }
