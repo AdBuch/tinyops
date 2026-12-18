@@ -485,6 +485,14 @@ document.addEventListener('keydown', ev => {
 // -- Review eines fremden MR (2026.51.4, Wunsch vom 16.12.): eigene Schritte statt der Ticket-Schritte, oben je Schritt was jetzt zu
 // tun ist, Vorprüfung im Ablauf von selbst, ohne Repository nur über die API, Testen mit einem Klick (Universum aus dem MR).
 const WRV = {};                                       // Stand je MR aus /api/review/state (Entwürfe), einmal je Lauf-Stand geholt
+// Review vom 18.12.: Aktionen im Review-Kasten (Entwürfe anlegen, Befunde ändern) ändern den Stand, ohne dass sich Lauf oder Status
+// ändern. Der Kasten reicht seinen frischen Stand hierher weiter; nach «Als Entwürfe anlegen» wird der Stand neu geholt.
+function wRvPut(k, d) {
+  if (!d || d.error) return;
+  const old = (WRV[k] || {}).d; WRV[k] = Object.assign(WRV[k] || {}, { d, busy: false });
+  if (view === 'weiche' && (!old || old.drafts !== d.drafts)) renderWeiche();
+}
+function wRvForget(k) { delete WRV[k]; if (view === 'weiche') renderWeiche(); }
 function wRvRuns(e) { const m = rvMr(e); return m ? AG().runs.filter(r => r.mr && r.mr.iid === m.iid && r.mr.project_id === m.project_id).sort((a, b) => b.id - a.id) : []; }
 function wRvUni(m) { return UNI && (UNI.items || []).find(x => x.source === 'mr' && Object.values(x.repos || {}).some(l => String(l).startsWith('MR !' + m.iid + ' '))); }
 function wRvState(e, cached) {

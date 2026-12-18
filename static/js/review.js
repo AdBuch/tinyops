@@ -37,7 +37,7 @@ function rvHtml(e) {
 async function rvLoad(r) {
   const k = `${r.project_id}:${r.iid}`;
   RV.t = Date.now();
-  try { const d = await post('/api/review/state', rvRef(r)); if (RV.k === k) RV.d = d; }
+  try { const d = await post('/api/review/state', rvRef(r)); if (RV.k === k) RV.d = d; if (typeof wRvPut === 'function') wRvPut(k, d); }
   catch (err) { if (RV.k === k) RV.d = { error: err.message }; }
   rvDraw();
 }
@@ -210,7 +210,8 @@ document.addEventListener('click', async ev => {
     try {
       const r = await post('/api/review/drafts', { run: run.id, only: rvOnly(run) });
       toast(`${r.created} Entwürfe in GitLab (${r.positioned} an der Zeile${r.general ? `, ${r.general} allgemein: ${Object.entries(r.why || {}).map(([k, n]) => `${n}× ${k}`).join(', ')}` : ''}${r.replaced ? `, ${r.replaced} alte ersetzt` : ''}). Abschicken in GitLab.`);
-      RV.t = 0; const e = FXID && fEntry(FXID); if (e && rvMr(e)) await rvLoad(rvMr(e));
+      RV.t = 0; if (typeof wRvForget === 'function' && RV.k) wRvForget(RV.k);   // die Weiche holt die Zahl der Entwürfe neu
+      const e = FXID && fEntry(FXID); if (e && rvMr(e)) await rvLoad(rvMr(e));
     } catch (err) { toast(err.message); dr.disabled = false; }
   }
 }, true);

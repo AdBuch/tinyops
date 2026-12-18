@@ -314,7 +314,7 @@ const fs = require('fs'), vm = require('vm');
 const ctx = { LS: { get: (k, d) => d, set() {} }, document: { addEventListener() {}, querySelector: () => null }, esc: s => String(s ?? ''), ic: n => '',
   state: { flow: { phases: [] } }, view: 'weiche', FXID: null, matchMedia: () => ({ matches: false }), UNI: { items: [] }, post: () => new Promise(() => {}) };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(process.argv[1], 'utf8') + ';this.wRvSteps=wRvSteps;this.wRvDecision=wRvDecision;this.setCREW=v=>{CREW=v};this.WRV=WRV;', ctx);
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8') + ';this.wRvSteps=wRvSteps;this.wRvDecision=wRvDecision;this.setCREW=v=>{CREW=v};this.WRV=WRV;this.wRvPut=wRvPut;this.wRvForget=wRvForget;', ctx);
 const m = { project_id: 1, iid: 9, sha: 'c0ffee1234', url: 'u', title: 't' }, runs = [];
 ctx.rvMr = () => m; ctx.AG = () => ({ runs, agents: [] }); ctx.uniIdeBtns = () => 'IDE';
 const e = { id: 'rv:1', t: 'review', r: { waiting: false, status: 'Wartet auf dein Review' }, d: { next: {} } };
@@ -331,6 +331,12 @@ ctx.WRV['1:9'].d.drafts = 2; o.e = now(); o.he = ctx.wRvDecision(e).includes('da
 runs[0].manual[0].done = true; o.f = now(); o.hf = ctx.wRvDecision(e).includes('In GitLab entscheiden');
 e.r.waiting = true; o.g = now();
 m.sha = 'beef'; e.r.waiting = false; o.h = now(); o.hh = ctx.wRvDecision(e).includes('Neuen Stand vorprüfen');
+// Review vom 18.12.: Entwürfe angelegt, Lauf und Status unverändert – der Review-Kasten reicht den Stand weiter, ohne Neuladen
+m.sha = 'c0ffee1234'; runs[0].manual[0].done = false; ctx.view = 'x'; ctx.WRV['1:9'] = { sig: '3fertig', d: { drafts: 0 } };
+o.i = now(); ctx.wRvPut('1:9', { drafts: 3 }); o.j = now();
+let posted = 0; ctx.post = () => { posted++; return new Promise(() => {}); };
+ctx.wRvForget('1:9'); now(); o.refetch = posted === 1 && ctx.WRV['1:9'].busy === true;
+ctx.wRvPut('1:9', { error: 'x' }); o.keepsOnError = ctx.WRV['1:9'].busy === true;
 console.log(JSON.stringify(o));
 """
         r = subprocess.run(["node", "-e", harness, str(ROOT / "static" / "js" / "weiche.js")], capture_output=True, text=True)
@@ -341,6 +347,11 @@ console.log(JSON.stringify(o));
                          ("pre|look,pre,sift,decide,author", "pre|look,pre,sift,decide,author", "sift|" + L, "test|" + L, "decide|" + L, "author|" + L))
         self.assertEqual(o["h"], "pre|look,pre,sift,decide,author")                              # nachgeschoben: Vorprüfung gilt nicht mehr
         self.assertTrue(all(o[k] for k in ("ha", "hb", "hc", "hd", "he", "hf", "hh")), o)
+        self.assertEqual((o["i"], o["j"]), ("sift|" + L, "test|" + L))                          # Entwürfe angelegt: weiter zum Testen
+        self.assertTrue(o["refetch"] and o["keepsOnError"], o)
+        src = (ROOT / "static" / "js" / "review.js").read_text(encoding="utf-8")
+        self.assertIn("wRvPut(k, d)", src)                                                       # der Kasten reicht seinen Stand weiter
+        self.assertIn("wRvForget(RV.k)", src)                                                    # und nach «Als Entwürfe anlegen» neu holen
 
 
 if __name__ == "__main__":
