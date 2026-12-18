@@ -197,6 +197,8 @@ class WorkspaceArea:
                 rows, missing = wtclean.parse_scan(so)
                 if rc and not rows:
                     out["error"] = (se or "Skript fehlgeschlagen").strip()[:300]
+                elif rc:                               # 2026.51.6 (Review vom 18.12.): mittendrin abgebrochen, nicht alles eingelesen
+                    out["error"] = ("Einlesen unvollständig (Exit %d): %s" % (rc, scrub((se or "").strip()) or "ohne Meldung"))[:300]
             except Exception as e:                     # noqa: BLE001  ein Ort ohne Verbindung hält die anderen nicht auf
                 out["error"] = scrub(str(e))[:300]
                 return out

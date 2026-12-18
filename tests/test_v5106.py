@@ -263,6 +263,22 @@ class InApp(unittest.TestCase):
         st = json.loads(app.store.kv_get("aufraeumen"))["DLP-9"]
         self.assertEqual((st["done"], st["kept"][0]["why"]), (True, "2 geänderte Dateien"), "bleibt mit Grund: erledigt")
 
+    def test_partial_scan_is_not_done(self):
+        """Der Scan bricht nach der ersten Zeile ab (Exit 1): Ort mit Fehler, Versuch nicht erledigt (Review vom 18.12., Runde 3)."""
+        app = InApp.real(self)
+        app._cards = {"DLP-9": {"stage": "done"}}
+        rid = app.agents.store.agent_run_add("a1", "DLP-9", 1, "f", "x")
+        app.agents.store.agent_run_update(rid, status="fertig", mode="worktree")
+        app._wt_locations = lambda: [{"id": "local", "name": "hier", "agents": [], "conn": None, "repos": {"/w/core": "/w/core", "/w/ui": "/w/ui"}}]
+        line = "W\t/w/core\t/w/core/.tinyops-wt/%d\tagent/DLP-9-%d\tabc\t1\t0\t60\t1\t0\n" % (rid, rid)
+        app._wt_run = lambda loc, script, timeout=90: ((1, line, "scan interrupted before second repository") if "worktree list" in script
+                                                        else (0, "R\t/w/core/.tinyops-wt/%d\tok\tentfernt\n" % rid, ""))
+        loc = app.worktrees()["locations"][0]
+        self.assertEqual((len(loc["items"]), loc["error"]), (1, "Einlesen unvollständig (Exit 1): scan interrupted before second repository"))
+        app.cleanup_tick()
+        st = json.loads(app.store.kv_get("aufraeumen"))["DLP-9"]
+        self.assertEqual((st["done"], st["removed"], st["errors"][0]["where"]), (False, 1, "hier"))
+
     def test_real_scan_protects_continuation(self):
         """worktrees() selbst: der Ordner eines fertigen Laufs, in dem eine Fortsetzung läuft, kann nicht weg."""
         app = InApp.real(self)
