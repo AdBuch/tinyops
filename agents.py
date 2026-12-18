@@ -249,9 +249,8 @@ class Service(ConversationMixin):
             raise AgentError("Für die Isolation braucht tinyops «sh» (Windows: den Ordner Git\\bin von Git for Windows in den PATH) oder beim Agenten «gemeinsamer Ordner».")
         self.run_dir.mkdir(parents=True, exist_ok=True)
         try:
-            io_ = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
-            r = subprocess.run([shx, "-c", script], capture_output=True, timeout=timeout,
-                               env=dict(os.environ, R=str(self.run_dir), ID=str(int(rid))), **io_)
+            r = subprocess.run([shx, "-c", script], capture_output=True, timeout=timeout, env=dict(os.environ, R=str(self.run_dir), ID=str(int(rid))),
+                               **({"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}))
         except subprocess.TimeoutExpired:
             raise AgentError("Zeitüberschreitung bei der Vorbereitung.")
         except OSError as e:                                  # Review vom 18.12.: als Fehler des Starts melden, nicht als Absturz
@@ -475,9 +474,8 @@ class Service(ConversationMixin):
             prompt_log.apply(self, r, prompt)
             wd = self.workdir(a, pid)
             mode = self.mode(a, pid) if not resume else (resume.get("mode") or "shared")
-            data = None
-            if files is not None and not resume:              # 2026.51.4: Review nur über die API, ohne Repository beim Agenten
-                mode, data = "api", files.encode("ascii") if isinstance(files, str) else bytes(files)
+            data = (files.encode("ascii") if isinstance(files, str) else bytes(files)) if files is not None and not resume else None
+            mode = "api" if data is not None else mode          # 2026.51.4: Review nur über die API, Stand kommt über stdin
             if mode == "shared" and not resume:
                 for o in self.store.agent_runs(status="läuft"):
                     if o["agent"] == a["id"] and o["workdir"] == wd and (o.get("mode") or "shared") == "shared":
