@@ -77,6 +77,10 @@ class Warnings(unittest.TestCase):
         self.assertTrue(wtclean.in_use({"path": "/home/me/ws/.tinyops-wt/7"}, busy), "auch wenn der Ort den Pfad anders schreibt")
         self.assertTrue(wtclean.in_use({"path": "/h/ws/.tinyops-wt/integrate-x"}, busy))
         self.assertFalse(wtclean.in_use({"path": "/h/ws/.tinyops-wt/14"}, busy))
+        waiting = [{"id": 20, "status": "fertig", "wt": "/h/ws/.tinyops-wt/7"}, {"id": 21, "status": "zugewiesen", "wt": "", "resume_of": "20"}]
+        self.assertTrue(wtclean.in_use({"path": "/h/ws/.tinyops-wt/7"}, wtclean.busy_of(waiting)),
+                        "zugewiesene Fortsetzung ohne eigenen Ordner: der Ordner des Vorgängers ist belegt")
+        self.assertTrue(wtclean.in_use({"path": "/h/ws/.tinyops-wt/20"}, wtclean.busy_of(waiting)))
         r7 = {"id": 7, "mode": "worktree", "out_branch": "agent/X-7", "status": "fertig", "project_id": 1, "branch": "f"}
         m = bm.build("X", None, [r7, dict(runs[1], mode="worktree", out_branch="", project_id=1, branch="f")],
                      [{"id": "l", "name": "hier", "items": [wt("/h/ws/.tinyops-wt/7", "agent/X-7", run=7, ticket="X", dirty=3)]}], [])
@@ -153,6 +157,12 @@ class Scan(unittest.TestCase):
         out = subprocess.run(["sh", "-c", wtclean.scan_script([str(d / "repo")])], capture_output=True, text=True).stdout
         rows, _ = wtclean.parse_scan(out)
         self.assertEqual({r["path"].rsplit("/", 1)[-1]: r["pushed"] for r in rows}, {"1": True, "2": False})
+        (d / ".tinyops-wt" / "1" / "neu.txt").write_text("geändert\n")
+        out = subprocess.run(["sh", "-c", wtclean.clean_script([(str(d / "repo"), r["path"]) for r in rows])], capture_output=True, text=True).stdout
+        res = wtclean.parse_clean(out)
+        self.assertEqual({k.rsplit("/", 1)[-1]: (v["ok"], v["fail"]) for k, v in res.items()}, {"1": (False, False), "2": (True, False)},
+                         "geändert bleibt (keep), sauber mit Commit auf seinem Branch geht")
+        self.assertEqual(wtclean.parse_clean("R\t/p\tfail\tfatal: locked\n"), {"/p": {"ok": False, "fail": True, "msg": "fatal: locked"}})
 
 
 class InApp(unittest.TestCase):
@@ -223,6 +233,36 @@ class InApp(unittest.TestCase):
         self.assertEqual((st["done"], st["tries"], st["errors"][0]["error"]), (False, 1, "SSH: keine Verbindung (Exit 255)"))
         self.assertEqual(self.app.cleanup_tick(), [], "nächster Versuch erst nach einer Stunde, nicht alle 10 Minuten")
 
+    def test_failed_or_unconfirmed_removal_is_not_done(self):
+        """Das Skript am Ort scheitert ohne Ausnahme (Exit 1, keine Zeilen) oder git entfernt nicht: Versuch nicht erledigt (Review vom 18.12.)."""
+        app = InApp.real(self)
+        app._cards = {"DLP-9": {"stage": "done"}}
+        rid = app.agents.store.agent_run_add("a1", "DLP-9", 1, "f", "x")
+        app.agents.store.agent_run_update(rid, status="fertig", mode="worktree")
+        app._wt_locations = lambda: [{"id": "local", "name": "hier", "agents": [], "conn": None, "repos": {"/w/core": "/w/core"}}]
+        scan = "W\t/w/core\t/w/core/.tinyops-wt/%d\tagent/DLP-9-%d\tabc\t1\t0\t60\t1\t0\nW\t/w/core\t/w/core/.tinyops-wt/%d-apply\t\tabc\t1\t0\t60\t1\t0\n" % (rid, rid, rid)
+        answer = {"clean": (1, "", "remote shell failed before producing results")}
+        app._wt_run = lambda loc, script, timeout=90: (0, scan, "") if "worktree list" in script else answer["clean"]
+        self.assertEqual(app.cleanup_tick(), ["DLP-9"])
+        st = json.loads(app.store.kv_get("aufraeumen"))["DLP-9"]
+        self.assertEqual((st["done"], st["removed"]), (False, 0))
+        self.assertIn("2 nicht entfernt", st["errors"][0]["error"])
+        s2 = json.loads(app.store.kv_get("aufraeumen"))
+        s2["DLP-9"]["ts"] -= 3700
+        app.store.kv_set("aufraeumen", json.dumps(s2))
+        answer["clean"] = (0, "R\t/w/core/.tinyops-wt/%d\tok\tentfernt\nR\t/w/core/.tinyops-wt/%d-apply\tfail\tfatal: locked\n" % (rid, rid), "")
+        app.cleanup_tick()
+        st = json.loads(app.store.kv_get("aufraeumen"))["DLP-9"]
+        self.assertEqual((st["done"], st["removed"], st["tries"]), (False, 1, 2))
+        self.assertIn("fatal: locked", st["errors"][0]["error"])
+        s2 = json.loads(app.store.kv_get("aufraeumen"))
+        s2["DLP-9"]["ts"] -= 3700
+        app.store.kv_set("aufraeumen", json.dumps(s2))
+        answer["clean"] = (0, "R\t/w/core/.tinyops-wt/%d\tok\tentfernt\nR\t/w/core/.tinyops-wt/%d-apply\tkeep\t2 geänderte Dateien\n" % (rid, rid), "")
+        app.cleanup_tick()
+        st = json.loads(app.store.kv_get("aufraeumen"))["DLP-9"]
+        self.assertEqual((st["done"], st["kept"][0]["why"]), (True, "2 geänderte Dateien"), "bleibt mit Grund: erledigt")
+
     def test_real_scan_protects_continuation(self):
         """worktrees() selbst: der Ordner eines fertigen Laufs, in dem eine Fortsetzung läuft, kann nicht weg."""
         app = InApp.real(self)
@@ -243,6 +283,15 @@ class InApp(unittest.TestCase):
         c.update(data_dir=str(d / "data"), projects=[{"id": 1, "name": "core"}], connections=[],
                  agents=[{"id": "a1", "name": "Qwen", "kind": "goose", "model": "qwen3", "cloud": False, "connection": "local", "workspace_root": str(d / "ws")}])
         return server.App(c, False, {}, d / "config.json", watchdog=False)
+
+    def test_scan_breaks(self):
+        def boom():
+            raise OSError("sh fehlt")
+        self.app.worktrees = boom
+        self.assertEqual(self.app.cleanup_tick(), ["DLP-7"])
+        st = json.loads(self.app.store.kv_get("aufraeumen"))["DLP-7"]
+        self.assertEqual((st["done"], st["tries"], st["errors"][0]["where"]), (False, 1, "Einlesen"))
+        self.assertEqual(self.cleaned, [])
 
     def test_nothing_without_done(self):
         self.app._cards = {"DLP-8": {"stage": "impl"}}

@@ -7,6 +7,8 @@ tinyops legt Worktrees nur unter `.tinyops-wt/` an: Agenten-Läufe (`<Arbeitsord
 - `clean_script(items)` entfernt nur, was beim Entfernen noch sauber ist und dessen Commit nicht verloren geht
   (`git worktree remove` ohne --force); fehlt der Ordner, räumt `git worktree prune` den Eintrag weg. Branches bleiben.
 - Geänderte Worktrees bleiben stehen, mit Grund. Laufende Agenten fasst tinyops nicht an.
+- 2026.51.6: `clean_script` meldet je Pfad ok, keep (bleibt mit Grund) oder fail (git hat nicht entfernt). Fehlt die Zeile zu einem
+  Pfad, ist das Ergebnis unbestätigt; `area_workspaces` zählt fail und unbestätigt beim Aufräumen von selbst als Fehler.
 """
 import re
 import shlex
@@ -46,7 +48,7 @@ _CLEAN = r'''clean() {
   REPO=$1; P=$2
   case "$P" in *"/.tinyops-wt/"*) ;; *) printf 'R\t%s\tkeep\tnicht von tinyops\n' "$P"; return ;; esac
   if [ ! -d "$P" ]; then
-    if git -C "$REPO" worktree prune 2>/dev/null; then printf 'R\t%s\tok\tEintrag entfernt (Ordner fehlte)\n' "$P"; else printf 'R\t%s\tkeep\tprune ging nicht\n' "$P"; fi
+    if git -C "$REPO" worktree prune 2>/dev/null; then printf 'R\t%s\tok\tEintrag entfernt (Ordner fehlte)\n' "$P"; else printf 'R\t%s\tfail\tprune ging nicht\n' "$P"; fi
     return
   fi
   D=$(git -C "$P" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
@@ -56,7 +58,7 @@ _CLEAN = r'''clean() {
     printf 'R\t%s\tkeep\tCommit liegt auf keinem Branch und keinem Remote\n' "$P"; return
   fi
   if E=$(cd / && git -C "$REPO" worktree remove "$P" 2>&1); then printf 'R\t%s\tok\tentfernt\n' "$P"
-  else printf 'R\t%s\tkeep\t%s\n' "$P" "$(printf '%s' "$E" | tr '\t\n' '  ' | cut -c1-200)"; fi
+  else printf 'R\t%s\tfail\t%s\n' "$P" "$(printf '%s' "$E" | tr '\t\n' '  ' | cut -c1-200)"; fi
 }
 '''
 
@@ -93,7 +95,7 @@ def parse_clean(out):
     for line in (out or "").splitlines():
         f = line.split("\t")
         if f[0] == "R" and len(f) >= 4:
-            res[f[1]] = {"ok": f[2] == "ok", "msg": f[3]}
+            res[f[1]] = {"ok": f[2] == "ok", "fail": f[2] == "fail", "msg": f[3]}     # 2026.51.6: fail = git hat es nicht entfernt
     return res
 
 
@@ -149,15 +151,26 @@ def closed_plan(locations, universes, open_cards):
 def busy_of(runs):
     """2026.51.6 (Review vom 18.12.): Worktrees, in denen gerade ein Lauf arbeitet. Eine Fortsetzung arbeitet im Ordner ihres
     Vorgängers (`.tinyops-wt/<alte Nummer>`); der Ordnername allein sagt dann «fertig». Ergibt (Pfade, Laufnummern aus den Ordnernamen)."""
+    runs = [r for r in runs or [] if r]
+    by_id = {r.get("id"): r for r in runs}
     paths, ids = set(), set()
-    for r in runs or []:
-        if (r or {}).get("status") not in ("läuft", "zugewiesen") or not r.get("wt"):
-            continue
-        p = str(r["wt"]).rstrip("/")
+
+    def add(wt):
+        p = str(wt or "").rstrip("/")
+        if not p:
+            return
         paths.add(p)
         kind, rid = kind_of(p)
         if kind == "agent" and rid:
             ids.add(rid)
+    for r in runs:
+        if r.get("status") not in ("läuft", "zugewiesen"):
+            continue
+        add(r.get("wt"))
+        prev = str(r.get("resume_of") or "")
+        if prev.isdigit():                     # zugewiesene Fortsetzung: bis zum Start steht der Ordner noch beim Vorgänger
+            ids.add(int(prev))
+            add((by_id.get(int(prev)) or {}).get("wt"))
     return paths, ids
 
 

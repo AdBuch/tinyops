@@ -247,11 +247,13 @@ class WorkspaceArea:
         res = wtclean.parse_clean(so)
         removed = [p for _, p in items if (res.get(p) or {}).get("ok")]
         kept = [{"path": p, "why": (res.get(p) or {}).get("msg") or (se or "keine Antwort").strip()[:200]} for _, p in items if p not in removed]
+        # 2026.51.6 (Review vom 18.12.): nicht entfernt, obwohl es sollte (fail), oder ohne Antwort vom Ort (unbestätigt)
+        failed = [p for _, p in items if p not in res or res[p].get("fail")]
         for w in self.store.ide_all().values():        # IntelliJ- und Test-Worktrees: den Eintrag in tinyops mit entfernen
             if w["path"] in removed:
                 self.store.ide_delete(w["ref"])
         self.audit("worktree.clean", loc_id, removed=len(removed), kept=len(kept))
-        return {"removed": len(removed), "kept": kept,
+        return {"removed": len(removed), "kept": kept, "failed": failed, "rc": rc,
                 "message": "%d entfernt%s." % (len(removed), ", %d bleiben" % len(kept) if kept else "")}
 
     # -- 2026.50.2: Ticket abgeschlossen → Worktrees lokal und auf den Agenten-Rechnern und seine Universen aufräumen.
@@ -340,7 +342,13 @@ class WorkspaceArea:
         if not due:
             self.store.kv_set(self.BM_KV, json.dumps(state, ensure_ascii=False))
             return []
-        scan = self._bm_scan(fresh=True)
+        try:
+            scan = self._bm_scan(fresh=True)
+        except Exception as e:                         # noqa: BLE001  Einlesen ging nicht: jeder fällige Versuch zählt, nicht erledigt
+            for key in due:
+                state = branchmap.record(state, key, 0, [], [{"where": "Einlesen", "error": scrub(str(e))[:200]}], time.time())
+            self.store.kv_set(self.BM_KV, json.dumps(state, ensure_ascii=False))
+            return due
         errors = [{"where": x["name"], "error": x["error"]} for x in scan["locations"] if x.get("error")]
         plan = wtclean.closed_plan(scan["locations"], [], cards)
         for key in due:
@@ -353,7 +361,11 @@ class WorkspaceArea:
                 try:
                     r = self.worktrees_clean({"loc": loc, "paths": paths})
                     removed += r["removed"]
-                    kept += r["kept"]
+                    bad = set(r.get("failed") or [])
+                    kept += [k for k in r["kept"] if k["path"] not in bad]
+                    if bad:                                # fehlgeschlagen oder unbestätigt: Versuch nicht erledigt (Review vom 18.12.)
+                        why = "; ".join(k["why"] for k in r["kept"] if k["path"] in bad)[:200] or "keine Antwort"
+                        errs.append({"where": loc, "error": "%d nicht entfernt: %s" % (len(bad), why)})
                 except Exception as e:                 # noqa: BLE001  auch SSH weg (AgentError): Versuch zählt, nicht erledigt (Review vom 18.12.)
                     errs.append({"where": loc, "error": scrub(str(e))[:200]})
             state = branchmap.record(state, key, removed, kept, errs, time.time())
