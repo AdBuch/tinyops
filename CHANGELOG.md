@@ -5,6 +5,29 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.51.6]
+
+**Endspurt A, erster Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im Feature-Lauf vom 18.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; davor lief die Korrektur 2026.51.5. Dein Wunsch vom 18.12. war: «Überblick über die Worktrees verloren». Dieser Teil liefert die **Branch-Karte** je Aufgabe und das **Aufräumen beim Abschluss von selbst**. Koordinator-Agent, `tinyops-env`/`tinyops-branch` und das Nachziehen des Universums folgen (siehe Grenzen).
+
+### Neu
+- **Branch-Karte je Aufgabe.** In der Weiche unter «Branch-Karte» steht je Repo der Feature-Branch, der MR, die Agent-Branches (mit Lauf, Stand, «übernommen») und jeder Worktree mit Ort (dieser Rechner oder Agenten-Rechner), Branch und ob er gepusht ist. Dazu die Universen der Aufgabe. tinyops prüft das gegen git, an jedem Ort. Was nicht stimmt, steht als Warnung am Worktree: falscher Branch, Ordner fehlt, Commit auf keinem Branch, nicht gepusht, geändert und liegen gelassen, seit Tagen unberührt. Gelesen wird erst beim Aufklappen (SSH zu den Agenten-Rechnern), danach eine Minute gemerkt; «Neu prüfen» liest frisch.
+- **Aufräumen beim Abschluss von selbst** (E27, ersetzt «auf deinen Klick» vom 09.12.). Steht eine Aufgabe auf «Fertig», entfernt tinyops ihre Worktrees hier und auf den Agenten-Rechnern einmal von selbst. Es entfernt nur saubere Worktrees, deren Commit auf einem Branch liegt; geprüft wird am Ort noch einmal, ohne `--force`. Geänderte bleiben mit Grund, Branches bleiben, laufende Agenten fasst es nicht an. Ist ein Ort nicht erreichbar, versucht es tinyops nach einer Stunde noch einmal (höchstens dreimal). Was passiert ist, steht auf der Branch-Karte und im Verlauf (`worktree.auto`). Öffnest du die Aufgabe wieder, gilt beim nächsten Abschluss alles neu.
+
+### Feinschliff (aus der Nutzung)
+- **Aufgabe links in der Weiche:** Die Zeilen wurden 11-mal lange angesehen und nicht geklickt (Median 1,9 s). Sie zeigen jetzt beim Darüberfahren Schlüssel und Titel und sagen, dass ein Klick die Aufgabe in der Mitte öffnet und ob du dran bist.
+- **«nicht laden» im Universum-Dialog:** 3 Wutklicks, die Zeile wechselt ohne Rückmeldung. Jetzt bestätigt eine kurze Meldung, dass das Modul nicht geladen wird und Maven das Release nimmt.
+
+### Intern
+- `branchmap.py` (Fachbereich Agentenläufe und Worktrees): Karte (`build`, `warnings`) und Regeln fürs Aufräumen (`cleanup_due`, `reopened`, `record`) ohne App, mit Ersatzdaten geprüft. `area_workspaces` liest nur ein (Worktree-Scan), entfernt über den bestehenden Weg `worktrees_clean` und speichert den Stand in `kv` (Schlüssel `aufraeumen`, keine Migration).
+- Der Worktree-Scan (`wtclean`) meldet zusätzlich, ob der Commit auf einem Remote liegt. Ältere Ausgaben ohne das Feld bleiben lesbar.
+- Neue Route `GET /api/branchmap?task=…` (lesend). Der Wächter ruft das Aufräumen alle 10 Minuten auf; ohne fertige Aufgabe liest er nichts ein.
+
+### Grenzen
+- **Erster Teil von `e-coordinator`.** Noch nicht dabei: die Rolle Koordinator (`/coordinator`), die ersten Lauf, Branch, Worktrees und Universum anlegt; die Werkzeuge `tinyops-env` und `tinyops-branch` im Lauf; das Universum, das nach jedem Entwickeln-Lauf nachzieht. Das Stück bleibt offen.
+- Universen räumt der automatische Weg nicht auf, weil dabei die Daten der Umsysteme verloren gehen. Sie stehen auf der Karte; «Aufräumen» bei einer fertigen Aufgabe nimmt sie wie bisher auf deinen Klick mit.
+- «Fertig» heisst: die Aufgabe steht in tinyops auf «Fertig». Kennt tinyops eine Aufgabe nicht mehr (z. B. nach einem fehlgeschlagenen Abgleich), räumt es nicht von selbst auf.
+- «nicht gepusht» heisst: der Commit liegt auf keinem Remote-Branch, den git am Ort kennt. Ohne `git fetch` am Ort kann das veraltet sein.
+
 ## [2026.51.5]
 
 **Korrektur** (Stück `fix-review-range`), gebaut von der Pipeline im Feature-Lauf vom 18.12.: Deine Antwort vom 11.12. zu den Zeilen der Review-Befunde. Zeilenangaben waren teils falsch oder kamen nicht an die Zeile. Ursachen im Code: Ein Befund konnte nur eine Zeile der neuen Fassung nennen, also weder einen Bereich noch eine Zeile, die der MR entfernt. Der Auftrag sagte nicht, wie gezählt wird (in der Datei, nicht im Diff). Und ob ein Befund an der Zeile gelandet war, stand nur als Zahl in der Meldung.
