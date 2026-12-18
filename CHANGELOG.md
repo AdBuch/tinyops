@@ -20,8 +20,9 @@ Direkt beauftragt, dein Wunsch vom 16.12. abends: Review-Aufgaben in der Weiche 
 - **Aufstellung eines Reviews:** der MR mit Autor, Wartezeit, Pipeline und Stand; Vorprüfung mit Reviewer, Ziel, «Stand holen» und Ablauf; Von Hand testen mit Universum und Schritten.
 
 ### Intern
-- `mrfiles.py` (Auswahl und Verpacken, ohne GitLab prüfbar), `gitlab_client.mr_changes`/`file_at` (nur GET, `/diffs` mit Rückfall auf `/changes`), `Http.get_raw`, Laufmodus `api` mit `api_prepare_script` (Exit 47) und Aufräumen wie beim Export. Eigene Vorlage `agent-mr-review-api` (unter Einstellungen bearbeitbar). Neue API-Aufrufe stehen in `apicalls`.
+- `mrfiles.py` (Auswahl und Verpacken, ohne GitLab prüfbar), `gitlab_client.mr_changes`/`file_at` (nur GET, `/diffs` mit Rückfall auf `/changes`), `Http.get_raw`, Laufmodus `api` mit `api_prepare_script` (Exit 49; der Stand kommt über stdin, nicht im Skript) und Aufräumen wie beim Export. Eigene Vorlage `agent-mr-review-api` (unter Einstellungen bearbeitbar). Neue API-Aufrufe stehen in `apicalls`.
 - `ablauf.decide_review`; ein angehaltener Ablauf wartet jetzt immer auf «Weiter», auch bei Reviews.
+- Nach dem Codex-Review vom 18.12.: Im Export-Modus geht bei einer Umbenennung über die Grenze der freigegebenen Pfade nur die freigegebene Seite mit, ohne Diff und ohne den anderen Pfad. Diffs und Dateien kommen aus demselben Commit (Head vor und nach dem Abruf gelesen; bei einem Push dazwischen einmal neu). Ob ein Review wartet, entscheidet `ablauf.review_now`; ein MR, der nicht mehr in deinen Listen ist, hält den Ablauf nicht mehr an. Die Weiche merkt angelegte Entwürfe ohne Neuladen.
 
 ### Grenzen
 - Ohne Repository kann der Reviewer nicht bauen und keine Tests laufen lassen. Er sieht nur die geänderten Dateien, keine anderen. Grosse MRs werden gekürzt (höchstens 80 Dateien, 400 kB je Datei, 3 MB zusammen); was fehlt, steht mit Grund in `CHANGES.txt`.
