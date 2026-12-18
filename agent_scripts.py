@@ -193,6 +193,18 @@ def prepare_script(mode, repo_sh, root_sh, rid, branch, base, paths=()):
     return s
 
 
+def api_prepare_script(root_sh, rid):
+    """2026.51.4: Review ohne Repository. Der Stand des MR (tar.gz als Base64) kommt über stdin, nicht im Skript: als Argument von
+    `sh -c` oder ssh scheitert er ab etwa 128 kB (Review vom 18.12.). WD ist ein eigener Ordner ohne Git.
+    Exit 49, wenn Entpacken fehlschlägt. Erwartet R und ID."""
+    rid = int(rid)
+    return ('WD=%s/.tinyops-wt/%d-mr\nrm -rf "$WD"; mkdir -p "$WD" || exit 49\n'
+            'cat > "$R/$ID.mr.b64" || exit 49\n'
+            '{ base64 -d "$R/$ID.mr.b64" 2>/dev/null || base64 -D -i "$R/$ID.mr.b64"; } | tar -xzf - -C "$WD" || '
+            '{ rm -f "$R/$ID.mr.b64"; echo "Stand des MR liess sich nicht auspacken" >&2; exit 49; }\n'
+            'rm -f "$R/$ID.mr.b64"\n') % (root_sh, rid)
+
+
 def cleanup_script(mode, repo_sh, wt, rid):
     """Worktree: offene Änderungen als Commit auf dem Agenten-Branch sichern, dann Worktree entfernen (Branch bleibt). Export: Ordner löschen."""
     w = shlex.quote(wt)
@@ -201,7 +213,7 @@ def cleanup_script(mode, repo_sh, wt, rid):
                 '(git diff --cached --quiet || git -c user.name=tinyops -c user.email=tinyops@localhost commit -qm "tinyops: offener Stand von Lauf %d gesichert" --no-verify); '
                 'cd / && git -C "$REPO" worktree remove --force "$WD"; fi; git -C "$REPO" worktree prune; '
                 '[ -d "$WD" ] && echo WT-LEFT; true') % (repo_sh, w, int(rid))
-    if mode == "export":
+    if mode in ("export", "api"):
         return 'rm -rf %s; true' % w
     return "true"
 
@@ -227,7 +239,8 @@ ISO_ERR = {41: "Das Arbeitsverzeichnis %s gibt es nicht. Repository dort klonen 
            45: "Der Export der freigegebenen Pfade aus %s ist fehlgeschlagen. Gibt es die Pfade im Ausgangs-Branch?",
            46: "Die Änderungen liessen sich nicht auf den Ausgangsstand von %s anwenden.",
            47: "Der Arbeitsordner des Laufs unter %s ist nicht mehr da. Weiterführen geht dann nur mit einer neuen Sitzung.",
-           48: "Der Arbeitsordner unter %s liess sich nicht auf den neuen Stand des Entwicklers bringen (eigene Änderungen?)."}
+           48: "Der Arbeitsordner unter %s liess sich nicht auf den neuen Stand des Entwicklers bringen (eigene Änderungen?).",
+           49: "Der Stand des MR liess sich unter %s nicht auspacken (base64 oder tar fehlt?)."}
 
 
 def resume_prep_script(wd_sh, old_rid, sync=""):

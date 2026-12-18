@@ -154,3 +154,9 @@
   .wabnext { font-size: 13px; padding: 6px 0; } .wabnext.you b { color: var(--you); }
   .wablog { font-size: 12.5px; margin-top: 6px; } .wablog ol { margin: 6px 0 0; padding-left: 18px; } .wablog li small { color: var(--quiet); margin-right: 6px; }
   #viewWeiche.wfx .wchain { flex-direction: column; } #viewWeiche.wfx .warr { flex-direction: row; gap: 6px; max-width: none; }
+  /* 2026.51.4: Review-Aufgaben */
+  .wrvopt { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 6px; }
+  .wrvopt label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+  .wman { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .wman li { display: flex; flex-direction: column; } .wman label { display: flex; gap: 6px; align-items: baseline; cursor: pointer; }
+  .wman small { color: var(--quiet); margin-left: 22px; }

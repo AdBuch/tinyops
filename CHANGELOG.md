@@ -5,6 +5,30 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.51.4]
+
+Direkt beauftragt, dein Wunsch vom 16.12. abends: Review-Aufgaben in der Weiche mit eigenen Schritten statt der Ticket-Schritte, an den Ablauf gekoppelt, auch ohne geklontes Repository nur über die API und mit einem Klick zum Testen von Hand vorbereitet.
+
+### Neu
+- **Review ohne geklontes Repository.** tinyops holt über die GitLab-API (nur lesend) die Diffs des MR und jede geänderte Datei im Stand des MR. Das kommt als kleiner Ordner zum Agenten: `MR.diff`, `CHANGES.txt` und `files/…`. Der Agent braucht dafür kein Repository und keinen eigenen Worktree. Unter «Stand holen» wählst du «automatisch» (über die API, wenn das Repo beim Agenten fehlt oder er keinen eigenen Worktree hat), «Repo beim Agenten» oder «nur über die API». Agenten ohne eigenen Worktree waren für Reviews bisher gesperrt; jetzt prüfen sie über die API. Im Export-Modus (Cloud-Agent, freigegebene Pfade) gehen nur Dateien unter den freigegebenen Pfaden mit.
+- **Testen mit einem Klick.** «Zum Testen vorbereiten» legt das Universum `mr-<nr>` aus dem MR an, mit der zuletzt benutzten Vorlage und nur dem Repo des MR geladen, und öffnet IntelliJ. Fehlt etwas, öffnet der Dialog mit allem vorbereitet. Der Reviewer beschreibt jetzt 1–5 Schritte zum Testen von Hand (`tinyops-manual`); du hakst sie in der Weiche ab.
+- **Ablauf bei Reviews.** «Ablauf: bei jedem neuen Stand von selbst vorprüfen» startet die Vorprüfung, sobald ein Reviewer besetzt ist. Schiebt der Autor nach, prüft er den neuen Stand. Liegt der MR beim Autor (dein Review ist abgegeben, Entwurf), wartet der Ablauf. Danach bist du dran.
+
+### Geändert
+- **Eigene Schritte für Reviews.** Statt Planen → Branch → … → Fertig zeigt eine Review-Aufgabe: Ansehen → Vorprüfung → Befunde sichten → Von Hand testen (wenn der Reviewer Schritte vorschlägt) → Entscheiden → Beim Autor. Abgeleitet aus MR, Läufen und deinen Entwürfen; auch der Streifen links folgt diesen Schritten.
+- **Oben steht, was jetzt zu tun ist,** je Schritt mit einem Knopf: Vorprüfung starten (oder Reviewer besetzen), Befunde sichten, Zum Testen vorbereiten, In GitLab entscheiden. Hat der Autor nachgeschoben, heisst es «Neuen Stand vorprüfen».
+- **Aufstellung eines Reviews:** der MR mit Autor, Wartezeit, Pipeline und Stand; Vorprüfung mit Reviewer, Ziel, «Stand holen» und Ablauf; Von Hand testen mit Universum und Schritten.
+
+### Intern
+- `mrfiles.py` (Auswahl und Verpacken, ohne GitLab prüfbar), `gitlab_client.mr_changes`/`file_at` (nur GET, `/diffs` mit Rückfall auf `/changes`), `Http.get_raw`, Laufmodus `api` mit `api_prepare_script` (Exit 49; der Stand kommt über stdin, nicht im Skript) und Aufräumen wie beim Export. Eigene Vorlage `agent-mr-review-api` (unter Einstellungen bearbeitbar). Neue API-Aufrufe stehen in `apicalls`.
+- `ablauf.decide_review`; ein angehaltener Ablauf wartet jetzt immer auf «Weiter», auch bei Reviews.
+- Nach dem Codex-Review vom 18.12.: Im Export-Modus geht bei einer Umbenennung über die Grenze der freigegebenen Pfade nur die freigegebene Seite mit, ohne Diff und ohne den anderen Pfad. Diffs und Dateien kommen aus demselben Commit (Head vor und nach dem Abruf gelesen; bei einem Push dazwischen einmal neu). Ob ein Review wartet, entscheidet `ablauf.review_now`; ein MR, der nicht mehr in deinen Listen ist, hält den Ablauf nicht mehr an. Die Weiche merkt angelegte Entwürfe ohne Neuladen.
+
+### Grenzen
+- Ohne Repository kann der Reviewer nicht bauen und keine Tests laufen lassen. Er sieht nur die geänderten Dateien, keine anderen. Grosse MRs werden gekürzt (höchstens 80 Dateien, 400 kB je Datei, 3 MB zusammen); was fehlt, steht mit Grund in `CHANGES.txt`.
+- Ob das Repo beim Agenten liegt, prüft tinyops beim Start über SSH (eine Minute gemerkt).
+- «Zum Testen vorbereiten» nutzt die zuletzt benutzte Vorlage. Hast du noch nie ein Universum angelegt, öffnet der Dialog.
+
 ## [2026.51.3]
 
 Direkt beauftragt, dein Wunsch vom 16.12.: «momentan sprechen sie nicht einfach miteinander, ein Workflow wäre nicht schlecht … die Resultate werden nicht wirklich übergeben». Nachgesehen: Review und Test bekamen den Bericht des Entwicklers, aber in der Weiche fehlten zwei Übergaben. Der Entwickler startete ohne den Plan, und die Befunde des Reviews gingen nicht zurück.

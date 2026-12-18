@@ -11,6 +11,7 @@ import agents
 import briefing
 import gitlab_review
 import links
+import mrfiles
 import review_findings as rfind
 import secretstore as store
 import tlog
@@ -52,9 +53,11 @@ class ReviewArea:
         rows = []
         for a in svc.agent_list():
             ok, why = svc.allowed(a, pid)
-            if ok and svc.mode(a, pid) != "worktree":
-                ok, why = False, "arbeitet nicht in einem eigenen Worktree"
-            rows.append({"id": a["id"], "ok": ok, "why": "" if ok else why, "reviewer": "review" in (a.get("roles") or {}), "built": a["id"] in built})
+            # 2026.51.4: ohne eigenen Worktree (oder ohne Repository) prüft der Agent den Stand, den tinyops über die API holt
+            api = ok and svc.mode(a, pid) != "worktree"
+            if api and not hasattr(self.client, "mr_changes"):
+                ok, why, api = False, "arbeitet nicht in einem eigenen Worktree", False
+            rows.append({"id": a["id"], "ok": ok, "why": "" if ok else why, "reviewer": "review" in (a.get("roles") or {}), "built": a["id"] in built, "api": api})
         rows.sort(key=lambda r: (not r["ok"], r["built"], not r["reviewer"]))
         return rows
 
@@ -179,20 +182,70 @@ class ReviewArea:
         extra = {"source": it.get("branch") or "", "target": target, "sha": it["sha"], "mr_ref": "refs/merge-requests/%d/head" % iid, "context": ctx}
         key = self._rv_key(pid, it)
         title = "!%d %s" % (iid, it.get("title") or "")
-        info = svc.prompt_info(a["id"], key, pid, it.get("branch") or "", title, key, it.get("url") or "", template="agent-mr-review", extra=extra)
+        api, files, pack = self._rv_api(svc, a, pid, iid, it, b), None, None
+        if not api and svc.mode(a, pid) != "worktree":     # Review vom 18.12.: mit Repo nur im eigenen Worktree, nie im gemeinsamen Ordner
+            raise UserError("%s arbeitet nicht in einem eigenen Worktree. Mit Repo geht ein Review nur dort; wähle «nur über die API»." % a["name"])
+        if api:                                     # 2026.51.4: ohne Repository beim Agenten, Stand über die GitLab-API
+            files, pack = self._rv_pack(svc, a, pid, iid, it)
+            it = dict(it, sha=pack["sha"])          # Prompt, Lauf und Audit nennen den Stand, aus dem Diff und Dateien stammen
+            extra.update(sha=it["sha"])
+            extra.update(workspace_line="Dein Ordner enthält nur den Stand des MR, ohne Git; tinyops löscht ihn nach dem Lauf.",
+                         files_note="%d von %d geänderten Dateien liegen unter files/.%s" % (
+                             pack["files"], pack["changed"], " Was fehlt, steht mit Grund in CHANGES.txt." if pack["skipped"] or pack["hidden"] else ""))
+        info = svc.prompt_info(a["id"], key, pid, it.get("branch") or "", title, key, it.get("url") or "",
+                               template="agent-mr-review-api" if api else "agent-mr-review", extra=extra)
         if not info["allowed"]:
             raise UserError(info["reason"])
         rid = svc.assign(a["id"], key, pid, it.get("branch") or "", title[:300])
         try:
-            svc.start(rid, info["prompt"], pid, it.get("branch") or "", phase="review")
+            svc.start(rid, info["prompt"], pid, it.get("branch") or "", phase="review", files=files)
         except agents.AgentError as e:
             svc.remove(rid, force=True)
             raise UserError(str(e))
         svc.store.agent_run_update(rid, mr=json.dumps({"host": "gitlab", "project_id": pid, "iid": iid, "sha": it["sha"], "target": target,
                                                        "url": it.get("url") or "", "ticket": brief["key"] if brief and not brief["error"] else "",
-                                                       "goal": goal[:300], "mine": mine}))
-        self.audit("review.start", key, run=rid, agent=a["id"], mr=iid, sha=it["sha"][:12], ticket=tkey, goal=bool(goal), mine=mine)
-        return {"id": rid, "agent": a["name"]}
+                                                       "goal": goal[:300], "mine": mine, "api": bool(api),
+                                                       "files": pack["files"] if pack else None}))
+        self.audit("review.start", key, run=rid, agent=a["id"], mr=iid, sha=it["sha"][:12], ticket=tkey, goal=bool(goal), mine=mine, api=bool(api))
+        return {"id": rid, "agent": a["name"], "api": bool(api)}
+
+    def _rv_api(self, svc, a, pid, iid, it, b):
+        """Nur über die API? Wenn du es willst (api: true), wenn der Agent nicht in einem eigenen Worktree arbeitet oder wenn das
+        Repository bei ihm fehlt. api: false erzwingt den Worktree (dann gelten die bisherigen Fehlermeldungen)."""
+        want = b.get("api")
+        if want is not None and want != "":
+            return bool(want) and want not in ("0", "false")
+        if not hasattr(self.client, "mr_changes"):   # ohne API-Zugang bleibt es beim Worktree
+            return False
+        if svc.mode(a, pid) != "worktree":
+            return True
+        try:
+            acc = svc.access(a["id"]) or {}
+        except agents.AgentError:
+            return False                            # nicht erreichbar: der Start sagt das genauer
+        st = (acc.get(pid) or acc.get(str(pid)) or {}).get("state")
+        return st not in (None, "git")
+
+    def _rv_pack(self, svc, a, pid, iid, it):
+        if not hasattr(self.client, "mr_changes"):
+            raise UserError("Für ein Review ohne Repository fehlt der GitLab-Zugang.")
+        sha, changes = self._rv_changes(pid, iid)
+        if not changes:
+            raise UserError("GitLab liefert zu !%d keine Änderungen." % iid)
+        paths = ((svc.project(pid) or {}).get("cloud_paths") or []) if svc.mode(a, pid) == "export" else []
+        blob, pack = mrfiles.build(changes, lambda path: self.client.file_at(pid, path, sha), paths)
+        return mrfiles.b64(blob), dict(pack, sha=sha)
+
+    def _rv_changes(self, pid, iid):
+        """Diffs und Head-Commit desselben Stands (Review vom 18.12.): Head vor und nach dem Abruf der Diffs lesen; hat der Autor
+        dazwischen nachgeschoben, einmal neu holen. Die Dateien kommen dann aus genau diesem Commit, nicht aus dem letzten Abgleich."""
+        for _ in range(2):
+            before = (self.client.mr(pid, iid) or {}).get("sha") or ""
+            changes = self.client.mr_changes(pid, iid)
+            after = (self.client.mr(pid, iid) or {}).get("sha") or ""
+            if before and before == after:
+                return before, changes
+        raise UserError("!%d ändert sich gerade (neue Commits während des Abrufs). Gleich noch einmal starten." % iid)
 
     def review_state(self, b):
         """Was es zu diesem MR gibt: Review-Läufe mit Befunden, deine Entwürfe von tinyops, ob ein Token da ist."""

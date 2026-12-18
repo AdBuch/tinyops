@@ -102,6 +102,18 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.51.4
+
+Review-Aufgaben in der Weiche (Wunsch vom 16.12. abends): eigene Schritte und je Schritt, was zu tun ist, Vorprüfung im Ablauf, Review ohne geklontes Repository, Testen von Hand mit einem Klick. `r42-03` geht in `r5104-01` auf, `r36-03` in `r5104-02`.
+
+- [ ] `r5104-01` MR eines Kollegen in der Weiche → oben die Schritte Ansehen → Vorprüfung → Befunde sichten → (Von Hand testen) → Entscheiden → Beim Autor, keine Ticket-Schritte; oben steht je Schritt, was zu tun ist, mit einem Knopf. Einen Agenten auf «Reviewer» ziehen, bei dem das Repository **nicht** geklont ist, «Vorprüfung starten» (ein Satz als Ziel) → der Lauf sagt «über die API», im Auftrag steht «ohne Repository», nach dem Lauf: Befunde mit Datei und Zeile, der Bericht sagt, ob das Ziel erreicht ist; «Stand holen: Repo beim Agenten» erzwingt den Worktree. «Befunde sichten» → als Entwürfe anlegen → der Schritt springt auf «Entscheiden»
+- [ ] `r5104-02` Beim selben MR «Ablauf: bei jedem neuen Stand von selbst vorprüfen» an → «Zum Testen vorbereiten» → ein Klick legt das Universum `mr-<nr>` an (nur das Repo des MR geladen) und öffnet IntelliJ; die Schritte des Reviewers zum Testen von Hand abhaken. In GitLab «Änderungen anfordern» → nach dem Abgleich «Beim Autor»; der Autor schiebt nach und fordert das Review neu an → die Aufgabe ist wieder bei dir, der Reviewer prüft den neuen Stand von selbst vor
+- [ ] `r5104-03` Diffs, geänderte Dateien, binär, zu gross, umbenannt, gelöscht, nur freigegebene Pfade, kein Pfad hinaus; Auspacken beim Agenten [auto: test_review_weiche.Pack]
+- [ ] `r5104-04` Review ohne Repository: automatisch, erzwungen, alter Agent ohne Worktree, Modus api mit Aufräumen, Schritte von Hand des Reviewers [auto: test_review_weiche.Api]
+- [ ] `r5104-05` Ablauf bei Reviews: Vorprüfung auf dem aktuellen Stand, neu nach einem Push, wartet beim Autor, hält bei Fehler [auto: test_review_weiche.Flow]
+- [ ] `r5104-07` Stand des MR aus dem Abgleich, Reviewer aus der Besetzung [auto: test_review_weiche.InApp]
+- [ ] `r5104-06` Schritte und How-to eines Reviews in der Weiche [auto: test_review_weiche.Page]
+
 ## 2026.51.3
 
 Ablauf je Aufgabe in der Weiche (Wunsch vom 16.12.: Agenten reichen Ergebnisse weiter). `r5002-04` geht in `r5103-01` auf.
@@ -265,7 +277,7 @@ Eigene Namen, Worktrees aufräumen, Zugriff aus dem Netz. Damit es unter 60 Punk
 
 ## 0.45.0
 
-Refactoring (Einstellungen und Datenbank); 0.45.1: Co-Review deines eigenen MR, von Hand in `r42-03`. Abgelöst: `r39-01` (Arbeitstag nach dem Umbau 0.39) durch `r45-01`, damit die Liste unter 60 Punkten von Hand bleibt.
+Refactoring (Einstellungen und Datenbank); 0.45.1: Co-Review deines eigenen MR, von Hand in `r42-03` (seit 2026.51.4 in `r5104-01`). Abgelöst: `r39-01` (Arbeitstag nach dem Umbau 0.39) durch `r45-01`, damit die Liste unter 60 Punkten von Hand bleibt.
 
 - [ ] `r45-01` Update auf 0.45 mit deiner echten Datenbank: Prüfen → Selbsttest zeigt bei «Datenbank» «Schema 1 von 1»; einen Arbeitstag normal arbeiten (Fokus, Detail-Panel, Agent zuweisen, Review, Zeit, Einstellungen speichern) → alles wie mit 0.44, deine Läufe, Ideen und Zeiten sind noch da; Einstellungen → Sonar: bei «Höchstens so viele Prüfungen» steht «1 bis 200, Standard 40.»
 - [ ] `r45-02` Datenbank: frisch wie 0.44, Upgrade aus 0.25 ohne Datenverlust, neuere Datei läuft weiter, fehlgeschlagene Migration nimmt alles zurück, paralleler erster Start [auto: test_dbschema.Migrations]
@@ -277,7 +289,7 @@ Refactoring (Einstellungen und Datenbank); 0.45.1: Co-Review deines eigenen MR, 
 
 ## 0.44.0
 
-0.44.1: `r42-03` prüft jetzt auch einen Agenten, der `tinyops-finding` nicht nutzt, und das Bearbeiten der Befunde.
+0.44.1: `r42-03` (seit 2026.51.4 `r5104-01`) prüft jetzt auch einen Agenten, der `tinyops-finding` nicht nutzt, und das Bearbeiten der Befunde.
 
 - [ ] `r44-01` Dein Rechner ohne Grafikkarte: Einstellungen → Sprache → «Eingebaut», Modell «small», «Einrichten» → Bauen und Laden laufen sichtbar durch (oder es sagt, was zum Bauen fehlt); Haken an, Speichern, «Erkennung testen» → grün; dann im Auftrag diktieren → der Text kommt nach wenigen Sekunden, `ps` zeigt `whisper-server` nur auf 127.0.0.1
 - [ ] `r44-02` Bauen (Nachbau über cmake), Modell mit Prüfsumme, falsche Prüfsumme verworfen, eigenes Programm ohne Bauen, fehlendes cmake erklärt, Start und Stopp, alter Server nach Neustart beendet [auto: test_v44.Kit]
@@ -301,7 +313,6 @@ Voice Prompting: diktieren und Sprachbefehle an Agenten, erkannt auf deinem Serv
 Seit 0.42 prüft ein Test `b-13`, `b-14` und `b-15` (Schritt ohne Ticket, tiny-Ticket, Teilschritte); dafür ist Platz für die drei Punkte unten.
 
 - [ ] `r42-01` Aufgabe in «Testen» mit MR (oder fertigem Agenten-Lauf): Fokus zeigt sie unter «Wartet auf deinen Test»; Details → «Jetzt testen» → IntelliJ geht auf dem Commit des MR auf, die Review-Umgebung startet (wenn eingetragen); die Prüfliste zeigt die Akzeptanzkriterien und die Testschritte
-- [ ] `r42-03` MR eines Kollegen → «▶ Review mit Agent» → Agent wählen (ein nicht erlaubter ist ausgegraut mit Grund), Ticket ist erkannt, ein Satz als Ziel → «Review starten» → nach dem Lauf sagt der Bericht, ob das Ziel erreicht ist; Befunde mit Datei:Zeile im Detail-Panel; dasselbe mit einem anderen Agenten (Codex, Vibe …) → stehen seine Befunde nur im Bericht, liest tinyops sie dort und sagt es dazu; «Bearbeiten» → Zeile ändern, einen löschen, einen hinzufügen, «Speichern»; mit Review-Token «als Entwürfe in GitLab» → im MR stehen sie als ausstehendes Review an den richtigen Zeilen, nichts ist abgeschickt; noch einmal → nur die von tinyops werden ersetzt; seit 0.45.1 dasselbe an deinem eigenen Draft-MR: Detail-Panel deiner Aufgabe → «Co-Review mit Agent» → ein Agent, der nicht mitgebaut hat, ist vorgewählt, der Bericht nennt es ein Co-Review
 - [ ] `r42-04` Prüfliste: Quellen, Fehler nur mit Satz, eigene Punkte, Fehler zurück, Abnahme nur ohne Fehler [auto: test_v42.Checklist]
 - [ ] `r42-07` Review-Start: Agenten mit Grund, Ticket aus dem MR, Ziel, Kriterien und geschwärzte MR-Beschreibung im Auftrag [auto: test_v42.ReviewStart]
 - [ ] `r42-05` Entwürfe: nur erlaubte Pfade, Position im Diff, nur eigene ersetzt, nie abschicken, ohne Token Kopieren, Agent ohne Token [auto: test_v42.Drafts]
@@ -353,7 +364,6 @@ Reines Refactoring. Von Hand nur ein Rundgang, ob sich wirklich nichts geändert
 
 Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32-04` und `r34-02` (IntelliJ), `r24-01` und `r24-02` durch `r34-01` (Helpdesk anheften), `r21-01` durch `r211-03` (Launcher).
 
-- [ ] `r36-03` Bei einem MR, in dem du Reviewer bist, in GitLab «Änderungen anfordern» → nach dem Abgleich steht er unter «Wartet» statt bei deinen Reviews; fordert der Autor das Review neu an, ist er wieder da
 - [ ] `r36-04` Helpdesk-Ticket im Fokus oder Panel → «Jira-Ticket daraus anlegen» → Entwurf mit Link und Problem prüfen, anlegen → Ticket in Jira, im Helpdesk-Panel steht der neue Key; das Helpdesk-Ticket ist unverändert
 - [ ] `r36-06` Fokus: die oberste Aufgabe zeigt «Worum es geht», «Fertig, wenn» und Teilschritte direkt im Hero [auto: test_ui.Views]
 - [ ] `r36-07` Jeder Dialog hat oben rechts ein ×, Klick daneben schliesst ihn (ausser mit Eingetipptem) [auto: test_ui.MrTry]

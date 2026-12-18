@@ -39,6 +39,7 @@ function wEntries() {
 }
 function wStrip(e) {
   if (e.d.hd) return '';
+  if (e.t === 'review') { const st = wRvSteps(e, true); return `<span class="wstrip" aria-hidden="true">${st.map(x => `<i class="${x.state === 'past' ? 'past' : x.state === 'now' ? (x.who === 'du' ? 'you' : 'ag') : ''}" title="${esc(x.label)}"></i>`).join('')}</span>`; }
   const ph = state.flow.phases, cls = wYou(e) ? 'you' : wAgentBusy(e) ? 'ag' : 'now';
   return `<span class="wstrip" aria-hidden="true">${ph.map((p, i) => `<i class="${i < e.d.phase ? 'past' : i === e.d.phase ? cls : ''}" title="${esc(p.label)}"></i>`).join('')}</span>`;
 }
@@ -53,6 +54,7 @@ function wRuns(e) { return AG().runs.filter(r => r.ticket === e.id); }
 // -- Mitte oben: die eine Entscheidung (oder ausdrücklich: nichts für dich). IntelliJ, Universum und Ausprobieren stehen hier
 // bewusst nicht: sie gehören zur Testumgebung in der Aufstellung (Funktionskarte: ein Platz je Funktion).
 function wDecision(e) {
+  if (e.t === 'review' && rvMr(e)) return wRvDecision(e);
   const n = e.d.next;
   if (n.kind === 'done') return `<section class="wdec calm"><h2>Fertig.</h2><p>Hier ist nichts mehr zu tun.</p></section>`;
   if (!wYou(e)) {
@@ -136,7 +138,7 @@ function renderWeiche() {
     ${done.length ? `<details class="wideas" id="wArch" ${done.some(e => cur && e.id === cur.id) ? 'open' : ''}><summary>Archiv <small>${done.length} fertig</small></summary>${done.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}
     <details class="wideas" id="wClosed" ${WCL.open ? 'open' : ''}><summary>Abgeschlossenes aufräumen${WCL.d ? ` <small>${WCL.d.items.length + WCL.d.universes.length}</small>` : ''}</summary>${wClosedHtml(null)}</details>`;
   const keep = ['wMsg', 'wAnsIn', 'wAll', 'wGoal'].filter(id => $(id)).map(id => ({ id, v: $(id).value, f: document.activeElement === $(id) }));     // Eingaben überstehen das Neuzeichnen
-  $('wMain').innerHTML = cur ? `<div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${trackHtml(cur.d, true)}${wDecision(cur)}${wDone(cur)}${cur.t === 'review' ? wReview(cur) : wSetup(cur) + wAblauf(cur)}${wCriteria(cur)}${wChat(cur)}`
+  $('wMain').innerHTML = cur ? `<div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${cur.t === 'review' ? wRvTrack(cur) : trackHtml(cur.d, true)}${wDecision(cur)}${wDone(cur)}${cur.t === 'review' ? wReview(cur) : wSetup(cur) + wAblauf(cur)}${wCriteria(cur)}${wChat(cur)}`
     : '<div class="wdec calm"><h2>Noch keine Aufgabe.</h2><p>Links oben einen Ticket-Key eintragen.</p></div>';
   $('wDock').innerHTML = wDock();
   keep.forEach(k => { const x = $(k.id); if (x) { x.value = k.v; if (k.f) x.focus(); } });
@@ -335,7 +337,8 @@ function wAblauf(e) {
 }
 async function wAbSet(body) {
   const e = fEntry(WSEL); if (!e) return;
-  try { WAB = (await post('/api/ablauf', Object.assign({ task: e.id, key: e.c.key || '', title: e.c.title || '', url: e.c.url || '' }, body))).ablauf || {}; await load(); }
+  const c = e.c || {};
+  try { WAB = (await post('/api/ablauf', Object.assign({ task: e.id, key: c.key || '', title: c.title || '', url: c.url || '' }, body))).ablauf || {}; await load(); }
   catch (err) { toast(err.message); }
   renderWeiche();
 }
@@ -351,7 +354,34 @@ document.addEventListener('click', ev => {
   const ag = t.closest('[data-wagain]');
   if (ag) { post('/api/agents/again', { run: +ag.dataset.wagain }).then(async x => { if (x.fallback) { toast(x.why + ' Neues Review über den Dialog.'); wGo('review'); } else { toast('Reviewer prüft erneut: Lauf ' + x.id); await load(); } }).catch(err => toast(err.message)); }
 });
-document.addEventListener('change', ev => { if (ev.target.id === 'wAbRounds' && (WAB[WSEL] || {}).on) wAbSet({ rounds: +ev.target.value }); });
+document.addEventListener('change', ev => {
+  const t = ev.target; if (!t.closest || !t.closest('#viewWeiche')) return;
+  if (t.id === 'wAbRounds' && (WAB[WSEL] || {}).on) wAbSet({ rounds: +t.value });
+  const e = fEntry(WSEL), m = e && e.t === 'review' && rvMr(e);
+  const rv = m ? { kind: 'review', project_id: m.project_id, iid: m.iid, key: '', title: m.title || '' } : null;
+  if (t.name === 'wRvApi' && rv) wAbSet(Object.assign(rv, { api: t.value === 'on' ? true : t.value === 'off' ? false : null }));       // 2026.51.4
+  if (t.id === 'wRvAb' && rv) wAbSet(Object.assign(rv, { on: t.checked }));
+  if (t.dataset && t.dataset.wman) { const [run, i] = t.dataset.wman.split(':').map(Number); post('/api/agents/manual', { run, i, done: t.checked }).then(() => load()).catch(err => toast(err.message)); }
+});
+// 2026.51.4: Testen mit einem Klick. Universum aus dem MR mit der zuletzt benutzten Vorlage und Auswahl (nur das Repo des MR geladen),
+// IntelliJ öffnet. Fehlt etwas (keine Vorlage, Name belegt), öffnet der Dialog mit allem vorbereitet.
+async function wRvTest(e, btn) {
+  const m = rvMr(e); if (!m) return;
+  const src = { kind: 'mr', host: m.host || 'gitlab', project_id: m.project_id, iid: m.iid, key: '' }, u = wRvUni(m);
+  if (u) { try { const r = await post('/api/universes/open', { name: u.name }); toast(r.launched ? 'IntelliJ öffnet ' + u.name : (r.hint || 'Pfad kopiert')); } catch (err) { toast(err.message); } return; }
+  if (btn) btn.disabled = true;
+  try {
+    const P = await api('GET', '/api/universes/prepare?' + new URLSearchParams({ key: '', src: JSON.stringify(src), variant: LS.get('uniVar', ''), template: LS.get('uniTpl', '') }));
+    if (!P.template) throw new Error('Noch keine Vorlage für Universen eingerichtet.');
+    const v = P.variant, repos = {};
+    P.repos.forEach(r => { repos[r.name] = r.pick; });
+    const r = await post('/api/universes/create', { name: uniSlug('mr-' + m.iid), key: '', template: P.template.path, variant: v ? v.id : '',
+      configs: (v && v.configs) || LS.get('uniCfg:' + P.template.name, []), profiles: (v && v.profiles) || [], compose: (v && v.compose) || [], repos, source: src, open: true });
+    toast(`Universum ${r.name} steht${r.launched ? ', IntelliJ öffnet' : ''}.`); await uniLoad(); renderWeiche();
+  } catch (err) { toast(err.message + ' Der Dialog öffnet mit allem vorbereitet.'); openUniDlg(src); }
+  finally { if (btn) btn.disabled = false; }
+}
+document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('#viewWeiche [data-wrvtest]'); if (b) wRvTest(fEntry(b.dataset.wrvtest), b); });
 // -- Gespräch (2026.51.2, Wunsch vom 16.12.): je Agent ein eigener Reiter, nichts vermischt. Dazu die «Runde»: was Agenten einander
 // über tinyops schreiben (tinyops-say) und deine Nachrichten an alle. Zugestellt wird auf deinen Klick, in die Sitzung des Empfängers.
 const WCHAT = {};
@@ -452,23 +482,95 @@ document.addEventListener('keydown', ev => {
 // -- 2026.50.2: reine Review-Jobs (MR eines Kollegen, Co-Review deines MR ohne Agenten-Lauf). Aufstellung: der MR, optional eine
 // Testumgebung aus genau diesem Stand, der Reviewer (mit Ersatz). Gestartet wird über /api/review/start wie im Detail-Panel;
 // die Befunde bearbeitest du dort und legst sie als deine Entwürfe in GitLab an (E14).
+// -- Review eines fremden MR (2026.51.4, Wunsch vom 16.12.): eigene Schritte statt der Ticket-Schritte, oben je Schritt was jetzt zu
+// tun ist, Vorprüfung im Ablauf von selbst, ohne Repository nur über die API, Testen mit einem Klick (Universum aus dem MR).
+const WRV = {};                                       // Stand je MR aus /api/review/state (Entwürfe), einmal je Lauf-Stand geholt
+// Review vom 18.12.: Aktionen im Review-Kasten (Entwürfe anlegen, Befunde ändern) ändern den Stand, ohne dass sich Lauf oder Status
+// ändern. Der Kasten reicht seinen frischen Stand hierher weiter; nach «Als Entwürfe anlegen» wird der Stand neu geholt.
+function wRvPut(k, d) {
+  if (!d || d.error) return;
+  const old = (WRV[k] || {}).d; WRV[k] = Object.assign(WRV[k] || {}, { d, busy: false });
+  if (view === 'weiche' && (!old || old.drafts !== d.drafts)) renderWeiche();
+}
+function wRvForget(k) { delete WRV[k]; if (view === 'weiche') renderWeiche(); }
+function wRvRuns(e) { const m = rvMr(e); return m ? AG().runs.filter(r => r.mr && r.mr.iid === m.iid && r.mr.project_id === m.project_id).sort((a, b) => b.id - a.id) : []; }
+function wRvUni(m) { return UNI && (UNI.items || []).find(x => x.source === 'mr' && Object.values(x.repos || {}).some(l => String(l).startsWith('MR !' + m.iid + ' '))); }
+function wRvState(e, cached) {
+  const m = rvMr(e); if (!m) return null;
+  const k = m.project_id + ':' + m.iid, rs = wRvRuns(e), sig = rs.map(r => r.id + r.status).join(',');
+  const c = WRV[k];
+  if (!cached && (!c || (c.sig !== sig && !c.busy))) {
+    WRV[k] = Object.assign(c || {}, { sig, busy: true });
+    post('/api/review/state', { host: 'gitlab', project_id: m.project_id, iid: m.iid }).then(d => { WRV[k] = { sig, d }; if (view === 'weiche') renderWeiche(); })
+      .catch(() => { WRV[k] = { sig, d: null }; });
+  }
+  return (WRV[k] || {}).d || null;
+}
+function wRvSteps(e, cached) {
+  const m = rvMr(e) || {}, r = e.r || {}, rs = wRvRuns(e), cur = rs.find(x => x.mr.sha && m.sha && x.mr.sha.startsWith(m.sha.slice(0, 8))) || null;
+  const st = wRvState(e, cached), drafts = st ? st.drafts : 0, man = cur ? (cur.manual || []).filter(x => x.kind === 'test') : [];
+  const done = {
+    pre: !!cur && cur.status === 'fertig',
+    sift: !!cur && cur.status === 'fertig' && (drafts > 0 || !(cur.findings || []).length || (cur.mr && Array.isArray(cur.mr.edited))),
+    test: !man.length || man.every(x => x.done),
+    decide: !!r.waiting,
+  };
+  const L = [['look', 'Ansehen'], ['pre', 'Vorprüfung'], ['sift', 'Befunde sichten'], ['test', 'Von Hand testen'], ['decide', 'Entscheiden'], ['author', 'Beim Autor']];
+  done.look = true;
+  done.author = false;
+  const rows = L.filter(([id]) => id !== 'test' || man.length);
+  // jetzt: beim Autor, wenn er dran ist; sonst der erste Schritt, der nicht erledigt ist
+  const now = r.waiting ? 'author' : (rows.find(([id]) => !done[id]) || ['author'])[0];
+  const at = rows.findIndex(([id]) => id === now);
+  return rows.map(([id, label], i) => ({ id, label, cur, drafts, man,
+    state: id === now ? 'now' : i < at && done[id] ? 'past' : i < at && !r.waiting ? 'past' : done[id] && id !== 'author' ? 'past' : 'next',
+    who: id === 'pre' && cur && cur.active ? 'agent' : id === 'author' ? 'other' : 'du' }));
+}
+function wRvTrack(e) {
+  const st = wRvSteps(e), now = st.find(x => x.state === 'now') || st[st.length - 1];
+  return `<ol class="trk big wrvtrack k-${now.who === 'du' ? 'do' : 'wait'}" aria-label="Review: ${esc(now.label)}">${st.map(x => `<li class="${x.state === 'past' ? 'past' : x.state === 'now' ? 'now' : 'todo'}" title="${esc(x.label)}"><i></i><span>${esc(x.label)}</span></li>`).join('')}</ol>`;
+}
+function wRvDecision(e) {
+  const m = rvMr(e), steps = wRvSteps(e), now = steps.find(x => x.state === 'now') || steps[steps.length - 1], cur = now.cur;
+  const crew = wCrew(e), who = crew.review || [], ab = WAB[e.id] || {}, uni = wRvUni(m), det = `<button type="button" data-fopen="${esc(e.id)}">${ic('list')} Details</button>`;
+  const box = (lab, h, p, btns, calm) => `<section class="wdec${calm ? ' calm' : ''}"><div class="wlab">${esc(lab)}</div><h2>${esc(h)}</h2><p>${p}</p><div class="wbtns">${btns}${det}</div></section>`;
+  const gl = m.url ? `<a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">${ic('ext')} MR in GitLab</a>` : '';
+  if (now.id === 'author') return box('Wartet', 'Liegt beim Autor', esc((e.r || {}).status || 'Dein Review ist abgegeben.') + '. Schiebt er nach, kommt es zurück' + (ab.on ? ' und der Reviewer prüft den neuen Stand vor.' : '.'), gl, true);
+  if (now.id === 'pre' && cur && cur.active) return box('Ein Agent arbeitet', 'Der Reviewer prüft vor', `${esc(cur.agent_name)} liest den MR (Lauf ${cur.id}${cur.mr && cur.mr.api ? ', ohne Repository über die API' : ''}). Inzwischen kannst du den Diff selbst ansehen.`, gl, true);
+  if (now.id === 'look' || now.id === 'pre') {
+    const stale = wRvRuns(e).length && !cur;
+    const p = (stale ? 'Der Autor hat nachgeschoben: die letzte Vorprüfung gilt einem älteren Stand. ' : '') + (who.length
+      ? `Ein Agent liest den Diff gegen Ticket und Kriterien und hält Befunde mit Datei und Zeile fest. ${ab.on ? 'Der Ablauf startet sie von selbst.' : 'Ein Klick startet sie; mit «Ablauf» unten passiert das bei jedem neuen Stand von selbst.'}`
+      : 'Zuerst unten einen Agenten auf «Reviewer» ziehen. Er liest nur, ändert nichts; wer am MR mitgebaut hat, ist keine zweite Meinung.');
+    return box('Du bist dran', stale ? 'Neuen Stand vorprüfen' : 'Vorprüfung starten', esc(p), who.length ? `<button type="button" class="primary big" data-wgo="review">${ic('play')} Vorprüfung starten</button>${gl}` : gl);
+  }
+  if (now.id === 'sift') return box('Du bist dran', `${(cur.findings || []).length} Befunde sichten`, 'Streich, was nicht stimmt, schärf den Rest und leg ihn als deine Entwürfe am MR an. Abschicken machst du in GitLab.',
+    `<button type="button" class="primary big" data-rvfx="${esc(e.id)}">${ic('list')} Befunde sichten</button>${gl}`);
+  if (now.id === 'test') return box('Du bist dran', 'Von Hand testen', `Der Reviewer schlägt ${now.man.length} Schritte vor. ${uni ? 'Das Universum steht.' : 'Ein Klick legt das Universum aus dem MR an (nur dieses Repo geladen) und öffnet IntelliJ.'}`,
+    uni ? uniIdeBtns(uni, 'primary big') : `<button type="button" class="primary big" data-wrvtest="${esc(e.id)}">${ic('planet')} Zum Testen vorbereiten</button>`);
+  return box('Du bist dran', 'In GitLab entscheiden', `Freigeben oder Änderungen anfordern${now.drafts ? `, deine ${now.drafts} Entwürfe gehen dabei mit` : ''}. Danach liegt der MR beim Autor.`, m.url ? `<a class="btn primary big" href="${esc(m.url)}" target="_blank" rel="noopener">${ic('ext')} In GitLab entscheiden</a>` : '');
+}
 function wReview(e) {
   const m = typeof rvMr === 'function' ? rvMr(e) : null;
   if (!m) return `<section class="wsetup"><h3>Review</h3><div class="small quiet">Für diese Quelle gibt es noch kein Review mit Agent (nur GitLab-MRs).</div></section>`;
   const crew = wCrew(e), who = crew.review || [], names = Object.fromEntries(AG().agents.map(a => [a.id, a.name]));
-  const runs = AG().runs.filter(r => r.mr && r.mr.iid === m.iid && r.mr.project_id === m.project_id).sort((a, b) => b.id - a.id);
-  const u = UNI && (UNI.items || []).find(x => x.source === 'mr' && Object.values(x.repos || {}).some(l => String(l).startsWith('MR !' + m.iid + ' ')));
-  const src = { kind: 'mr', host: m.host || 'gitlab', project_id: m.project_id, iid: m.iid, key: '' };
+  const runs = wRvRuns(e), r = e.r || {}, u = wRvUni(m), ab = WAB[e.id] || {};
   const chips = who.map((aid, i) => `<span class="wwho${i ? ' alt' : ''}">${i ? '<i>Ersatz</i>' : ''}${esc(names[aid] || aid)}<button type="button" class="quiet-btn" data-wrm="${esc('review:' + aid)}" aria-label="entfernen">${ic('x')}</button></span>`).join('');
+  const meta = [r.author ? 'von ' + esc(r.author) : '', r.age_days != null ? `wartet seit ${r.age_days} ${r.age_days === 1 ? 'Tag' : 'Tagen'}` : '', r.pipeline && r.pipeline !== 'none' ? 'Pipeline ' + esc(r.pipeline) : '', m.sha ? `Stand <code>${esc(m.sha.slice(0, 8))}</code>` : ''].filter(Boolean).join(' · ');
+  const api = ab.api === true ? 'on' : ab.api === false ? 'off' : 'auto';
+  const last = runs[0], man = last ? (last.manual || []).filter(x => x.kind === 'test') : [];
+  const testBody = (u ? uniCard(u, true) : `<button type="button" class="primary" data-wrvtest="${esc(e.id)}">${ic('planet')} Zum Testen vorbereiten</button><span class="quiet">Ein Klick: Universum aus dem MR (nur dieses Repo, sonst Release), IntelliJ öffnet. Mehr einstellen: <button type="button" class="linkish" data-uni="${esc(JSON.stringify({ kind: 'mr', host: m.host || 'gitlab', project_id: m.project_id, iid: m.iid, key: '' }))}">Dialog</button></span>`)
+    + (man.length ? `<ul class="wman">${man.map(x => `<li><label><input type="checkbox" data-wman="${last.id}:${x.i}" ${x.done ? 'checked' : ''}> ${esc(x.step)}</label>${x.expect ? `<small>erwartet: ${esc(x.expect)}</small>` : ''}</li>`).join('')}</ul>` : '');
   return `<section class="wsetup" aria-label="Review"><h3>Review <small>nur lesen, Befunde werden deine Entwürfe in GitLab</small></h3>
-    ${wStep(1, true, 'Der MR', `<code>!${esc(m.iid)}</code> ${esc(m.title || '')}${m.sha ? ` · Stand <code>${esc(m.sha.slice(0, 8))}</code>` : ''}${m.url ? ` · <a href="${esc(m.url)}" target="_blank" rel="noopener">in GitLab</a>` : ''}`)}
-    ${wStep(2, !!u, 'Testumgebung (wenn du es laufen sehen willst)', u ? uniCard(u, true) : `<button type="button" data-uni="${esc(JSON.stringify(src))}">${ic('planet')} Universum aus dem MR</button><span class="quiet">Nur der Stand des MR wird geladen, sonst nichts.</span>`)}
-    ${wStep(3, who.length > 0, 'Reviewer', 'Agent unten auf «Reviewer» ziehen; wer am MR mitgebaut hat, ist keine zweite Meinung.')}
+    ${wStep(1, true, 'Der MR', `<code>!${esc(m.iid)}</code> ${esc(m.title || '')}${meta ? ' · ' + meta : ''}${m.url ? ` · <a href="${esc(m.url)}" target="_blank" rel="noopener">in GitLab</a>` : ''}`)}
+    ${wStep(2, who.length > 0, 'Vorprüfung durch einen Agenten', 'Agent unten auf «Reviewer» ziehen; wer am MR mitgebaut hat, ist keine zweite Meinung.')}
     <div class="wslots one"><div class="wslot${WPICK ? ' pick' : ''}" data-wrole="review" ${WPICK ? 'role="button" tabindex="0"' : ''}><div class="wsh"><b>Reviewer</b><small>${who.length > 1 ? '+ ' + (who.length - 1) + ' Ersatz' : ''}</small></div>
       ${chips}${who.length < 3 ? `<div class="small quiet wdrop">${WPICK ? 'Klick: hier besetzen' : who.length ? 'Ersatz hierher ziehen' : 'Agent hierher ziehen'}</div>` : ''}
       <label class="small quiet">Ziel (optional, geht wörtlich an den Reviewer)<input id="wGoal" maxlength="2000" placeholder="Worauf soll er achten?"></label>
-      ${who.length ? `<button type="button" class="wgo primary" data-wgo="review">${ic('play')} Review starten</button>` : ''}</div></div>
-    ${runs.length ? `<div class="small">Letzter Lauf ${runs[0].id}: ${esc(runs[0].status)}${(runs[0].findings || []).length ? ` · ${runs[0].findings.length} Befunde` : ''} · <button type="button" class="linkish" data-rvfx="${esc(e.id)}">Befunde ansehen und als Entwürfe anlegen</button></div>` : ''}
+      <div class="wrvopt small"><span class="quiet">Stand holen</span>${[['auto', 'automatisch'], ['off', 'Repo beim Agenten'], ['on', 'nur über die API']].map(([k, l]) => `<label><input type="radio" name="wRvApi" value="${k}" ${api === k ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+      <div class="wrvopt small"><label><input type="checkbox" id="wRvAb" ${ab.on ? 'checked' : ''} ${who.length ? '' : 'disabled'}> Ablauf: bei jedem neuen Stand von selbst vorprüfen</label>${ab.on && ab.next ? `<span class="quiet">${esc(ab.stop || ab.next.why)}</span>${ab.stop ? '<button type="button" class="quiet-btn" data-wab="retry">Weiter</button>' : ''}` : ''}</div>
+      ${last ? `<div class="small">Letzte Vorprüfung: Lauf ${last.id}, ${esc(last.status)}${last.mr && last.mr.api ? ' (über die API)' : ''}${(last.findings || []).length ? ` · ${last.findings.length} Befunde` : ''} · <button type="button" class="linkish" data-rvfx="${esc(e.id)}">Befunde ansehen</button></div>` : ''}</div></div>
+    ${wStep(3, !!u, 'Von Hand testen (wenn du es laufen sehen willst)', testBody)}
   </section>`;
 }
 async function wReviewStart(e) {
@@ -477,8 +579,9 @@ async function wReviewStart(e) {
   if (!aid) { toast((wCrew(e).review || []).length ? 'Alle Reviewer sind beschäftigt oder ohne Tokens. Ersatz hinzufügen oder warten.' : 'Erst einen Reviewer besetzen.'); return; }
   const goal = $('wGoal') ? $('wGoal').value.trim() : '';
   try {
-    const r = await post('/api/review/start', { host: 'gitlab', project_id: m.project_id, iid: m.iid, agent: aid, ticket: e.t === 'card' ? (e.c.key || '') : '', goal });
-    toast(`${r.agent} prüft !${m.iid} (Lauf ${r.id}). Die Befunde erscheinen hier und im Detail-Panel.`); await load();
+    const ab = WAB[e.id] || {}, api = ab.api === true ? true : ab.api === false ? false : null;
+    const r = await post('/api/review/start', { host: 'gitlab', project_id: m.project_id, iid: m.iid, agent: aid, ticket: e.t === 'card' ? (e.c.key || '') : '', goal, api });
+    toast(`${r.agent} prüft !${m.iid} (Lauf ${r.id}${r.api ? ', ohne Repository über die API' : ''}). Die Befunde erscheinen hier und im Detail-Panel.`); await load();
   } catch (err) { toast(err.message); }
 }
 

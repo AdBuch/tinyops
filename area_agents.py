@@ -27,7 +27,8 @@ log = tlog.get("app")
 
 class AgentArea:
     # Aufrufe in andere Bereiche (tests/test_areas.py prüft, dass genau diese benutzt werden)
-    USES = {"area_ide": ("run_checkout", "run_env", "run_try"), "area_tickets": ("ticket_brief",), "area_workspaces": ("_ws_hosts", "_ws_projects")}
+    USES = {"area_ide": ("run_checkout", "run_env", "run_try"), "area_tickets": ("ticket_brief",), "area_workspaces": ("_ws_hosts", "_ws_projects"),
+            "area_review": ("_rv_key", "review_start")}
 
     # -- 2026.50.2: Rollen je Aufgabe für die Weiche. Die Regeln stehen in crew.py; hier nur der alte Einstieg, der Speicher,
     # die bekannten Agenten und das Protokoll ausdrücklich hineinreicht (AGENTS.md: keine neue Fachlogik in App-Mixins).
@@ -291,7 +292,7 @@ class AgentArea:
     def ablauf_view(self):
         if not self.agents:
             return {"ablauf": {}}
-        return {"ablauf": ablauf.view(self.store, crew.load(self.store), self._ablauf_runs)}
+        return {"ablauf": ablauf.view(self.store, crew.load(self.store), self._ablauf_runs, self._ablauf_now)}
 
     def ablauf_set(self, b):
         ablauf.set_on(self.store, b, self.audit)
@@ -302,12 +303,36 @@ class AgentArea:
         if not self.agents:
             return []
         ops = {"start": self._ablauf_start, "back": lambda run, note: self._agent_back(self.agents, {"run": run, "note": note})["id"],
-               "again": self._ablauf_again}
-        return ablauf.tick(self.store, crew.load(self.store), self._ablauf_runs, ops, self.audit, only=only)
+               "again": self._ablauf_again, "review": self._ablauf_review}
+        return ablauf.tick(self.store, crew.load(self.store), self._ablauf_runs, ops, self.audit, only=only, now_of=self._ablauf_now)
 
     def _ablauf_runs(self, task):
         svc = self.agents
+        st = ablauf.load(self.store).get(task) or {}
+        if st.get("kind") == "review":           # 2026.51.4: Review-Läufe zu diesem MR (sie hängen am Schlüssel des MR, nicht an der Aufgabe)
+            it = self._ablauf_mr(st)
+            if not it:                           # MR nicht mehr in deinen Listen: keine Läufe, review_now sagt «nicht mehr da»
+                return []
+            key = self._rv_key(st["project_id"], it)
+            return [ablauf.norm(v) for v in (svc.run_view(r) for r in svc.store.agent_runs(ticket=key))
+                    if v.get("phase") == "review" and (v.get("mr") or {}).get("iid") == st["iid"]]
         return [ablauf.norm(svc.run_view(r)) for r in svc.store.agent_runs(ticket=task)]
+
+    def _ablauf_mr(self, st):
+        """Der MR aus dem letzten Abgleich oder None (gemergt, geschlossen, nicht mehr zugewiesen)."""
+        return self._find_mr("gitlab", st.get("project_id"), st.get("iid"))
+
+    def _ablauf_now(self, task, st):
+        """Nur Daten holen; ob der MR beim Autor liegt, entscheidet ablauf.review_now (AGENTS.md, Review vom 18.12.)."""
+        return ablauf.review_now(self._ablauf_mr(st))
+
+    def _ablauf_review(self, task, st):
+        busy = {r["agent"] for r in self.agents.store.agent_runs(limit=400) if r["status"] in ("zugewiesen", "läuft")}
+        aid = ablauf.pick((crew.load(self.store).get(task) or {}).get("review"), busy)
+        if not aid:
+            raise UserError("Kein freier Reviewer (alle arbeiten oder keiner besetzt).")
+        return self.review_start({"host": "gitlab", "project_id": st["project_id"], "iid": st["iid"], "agent": aid,
+                                  "ticket": st.get("key") or "", "api": st.get("api") if st.get("api") is not None else None})["id"]
 
     def _ablauf_again(self, dev_id):
         x = self._agent_again(self.agents, {"run": dev_id})
