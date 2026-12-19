@@ -88,6 +88,7 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 | KW 51 (direkt) | Dein Wunsch vom 16.12. abends (2026.51.4): Review-Aufgaben mit eigenen Schritten und How-to, Vorprüfung im Ablauf, Review ohne geklontes Repository über die API, Testen von Hand mit einem Klick | – |
 | KW 51 (Korrektur) | Deine Antwort vom 11.12. (2026.51.5, `fix-review-range`): Review-Befunde mit Bereich und Seite des Diffs an der richtigen Zeile; passt die Zeile nicht, sagt tinyops das | – |
 | KW 51 (klein) | Dein Wunsch vom 07.12. (2026.51.6, `f-sidebar`): Seitenleisten brechen um statt Scrollbalken, Agenten oben. `e-coordinator` folgt als 2026.51.7 | – |
+| KW 51 (direkt) | Dein Wunsch vom 19.12. (2026.51.8): Oberfläche für Full HD, 2300×1440, 4K und das Handy optimiert (E34) | – |
 | KW 51 (Endspurt A) | Erster Teil von `e-coordinator` (2026.51.7): Branch-Karte je Aufgabe gegen git geprüft, Aufräumen beim Abschluss von selbst. Koordinator-Rolle, `tinyops-env`, `tinyops-branch` und das Nachziehen des Universums folgen | – |
 | KW 52 | **Endspurt** (E25): Läufe A–D und E, siehe oben | Slot 3: Universumserstellung aufteilen. AUD-03 als eigener Fix |
 | KW 53 | **Endspurt:** Läufe H, F, G, siehe oben | Slot 4: GitLab-Entwürfe als eigener Ablauf. AUD-05 als eigener Fix. Danach Bilanz |
