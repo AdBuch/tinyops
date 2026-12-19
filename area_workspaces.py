@@ -197,7 +197,7 @@ class WorkspaceArea:
                 rows, missing = wtclean.parse_scan(so)
                 if rc and not rows:
                     out["error"] = (se or "Skript fehlgeschlagen").strip()[:300]
-                elif rc:                               # 2026.51.6 (Review vom 18.12.): mittendrin abgebrochen, nicht alles eingelesen
+                elif rc:                               # 2026.51.7 (Review vom 18.12.): mittendrin abgebrochen, nicht alles eingelesen
                     out["error"] = ("Einlesen unvollständig (Exit %d): %s" % (rc, scrub((se or "").strip()) or "ohne Meldung"))[:300]
             except Exception as e:                     # noqa: BLE001  ein Ort ohne Verbindung hält die anderen nicht auf
                 out["error"] = scrub(str(e))[:300]
@@ -249,7 +249,7 @@ class WorkspaceArea:
         res = wtclean.parse_clean(so)
         removed = [p for _, p in items if (res.get(p) or {}).get("ok")]
         kept = [{"path": p, "why": (res.get(p) or {}).get("msg") or (se or "keine Antwort").strip()[:200]} for _, p in items if p not in removed]
-        # 2026.51.6 (Review vom 18.12.): nicht entfernt, obwohl es sollte (fail), oder ohne Antwort vom Ort (unbestätigt)
+        # 2026.51.7 (Review vom 18.12.): nicht entfernt, obwohl es sollte (fail), oder ohne Antwort vom Ort (unbestätigt)
         failed = [p for _, p in items if p not in res or res[p].get("fail")]
         for w in self.store.ide_all().values():        # IntelliJ- und Test-Worktrees: den Eintrag in tinyops mit entfernen
             if w["path"] in removed:
@@ -301,7 +301,7 @@ class WorkspaceArea:
         return {"removed": removed, "universes": gone_u, "kept": kept + [{"path": x["path"], "why": x["why"]} for x in plan["kept"] if pick(x["ticket"])],
                 "message": "%d Worktrees und %d Universen entfernt%s." % (removed, gone_u, ", %d bleiben" % len(kept) if kept else "")}
 
-    # -- 2026.51.6 (Endspurt A, E27): Branch-Karte je Aufgabe und Aufräumen beim Abschluss. Die Regeln stehen in branchmap;
+    # -- 2026.51.7 (Endspurt A, E27): Branch-Karte je Aufgabe und Aufräumen beim Abschluss. Die Regeln stehen in branchmap;
     # hier nur Einlesen (Worktree-Scan, ein Aufruf je Ort), Läufe und Universen aus der Datenbank, Entfernen über worktrees_clean.
     BM_KV = "aufraeumen"
 

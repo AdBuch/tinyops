@@ -3,11 +3,11 @@
 tinyops legt Worktrees nur unter `.tinyops-wt/` an: Agenten-Läufe (`<Arbeitsordner>/.tinyops-wt/<Lauf>`), IntelliJ und
 «Jetzt testen» (`<Checkout>/../.tinyops-wt/<repo>-mr<iid>-<sha>`, `…-run<Lauf>`), Übernehmen (`…/.tinyops-wt/integrate-…`).
 - `scan_script(repos)` listet je Repo genau diese Worktrees: Ordner da, Branch, Commit, geänderte Dateien, Alter,
-  ob der Commit auf einem Branch oder Remote liegt und (2026.51.6) ob er gepusht ist, also auf einem Remote liegt. Ein Skript je Ort, ein SSH-Aufruf je Agenten-Rechner.
+  ob der Commit auf einem Branch oder Remote liegt und (2026.51.7) ob er gepusht ist, also auf einem Remote liegt. Ein Skript je Ort, ein SSH-Aufruf je Agenten-Rechner.
 - `clean_script(items)` entfernt nur, was beim Entfernen noch sauber ist und dessen Commit nicht verloren geht
   (`git worktree remove` ohne --force); fehlt der Ordner, räumt `git worktree prune` den Eintrag weg. Branches bleiben.
 - Geänderte Worktrees bleiben stehen, mit Grund. Laufende Agenten fasst tinyops nicht an.
-- 2026.51.6: `clean_script` meldet je Pfad ok, keep (bleibt mit Grund) oder fail (git hat nicht entfernt). Fehlt die Zeile zu einem
+- 2026.51.7: `clean_script` meldet je Pfad ok, keep (bleibt mit Grund) oder fail (git hat nicht entfernt). Fehlt die Zeile zu einem
   Pfad, ist das Ergebnis unbestätigt; `area_workspaces` zählt fail und unbestätigt beim Aufräumen von selbst als Fehler.
 """
 import re
@@ -84,7 +84,7 @@ def parse_scan(out):
             try:
                 rows.append({"repo": f[1], "path": f[2], "branch": f[3], "sha": f[4][:12], "exists": f[5] == "1",
                              "dirty": int(f[6] or 0), "age_s": max(0, int(f[7] or 0)), "on_ref": f[8] == "1",
-                             "pushed": (f[9] == "1") if len(f) >= 10 else None})       # 2026.51.6: Commit auf einem Remote (gepusht)
+                             "pushed": (f[9] == "1") if len(f) >= 10 else None})       # 2026.51.7: Commit auf einem Remote (gepusht)
             except ValueError:
                 continue
     return rows, missing
@@ -95,7 +95,7 @@ def parse_clean(out):
     for line in (out or "").splitlines():
         f = line.split("\t")
         if f[0] == "R" and len(f) >= 4:
-            res[f[1]] = {"ok": f[2] == "ok", "fail": f[2] == "fail", "msg": f[3]}     # 2026.51.6: fail = git hat es nicht entfernt
+            res[f[1]] = {"ok": f[2] == "ok", "fail": f[2] == "fail", "msg": f[3]}     # 2026.51.7: fail = git hat es nicht entfernt
     return res
 
 
@@ -149,7 +149,7 @@ def closed_plan(locations, universes, open_cards):
 
 
 def busy_of(runs):
-    """2026.51.6 (Review vom 18.12.): Worktrees, in denen gerade ein Lauf arbeitet. Eine Fortsetzung arbeitet im Ordner ihres
+    """2026.51.7 (Review vom 18.12.): Worktrees, in denen gerade ein Lauf arbeitet. Eine Fortsetzung arbeitet im Ordner ihres
     Vorgängers (`.tinyops-wt/<alte Nummer>`); der Ordnername allein sagt dann «fertig». Ergibt (Pfade, Laufnummern aus den Ordnernamen)."""
     runs = [r for r in runs or [] if r]
     by_id = {r.get("id"): r for r in runs}

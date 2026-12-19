@@ -102,16 +102,23 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.51.7
+
+Endspurt A, erster Teil: Branch-Karte je Aufgabe, Aufräumen beim Abschluss von selbst (E27). `r5002-06` und `r46-02` gehen in `r5107-02` auf.
+
+- [ ] `r5107-01` Weiche, Aufgabe mit Läufen in zwei Repos (einer auf einem Agenten-Rechner) → «Branch-Karte» aufklappen: je Repo Feature-Branch, MR, Agent-Branches und jeder Worktree mit Ort; in einem Agenten-Worktree von Hand `git switch -c anders` → «Neu prüfen» zeigt «falscher Branch»; ein fertiger, nicht gepushter Worktree zeigt «nicht gepusht»
+- [ ] `r5107-02` Dieselbe Aufgabe (mit Universum) auf «Fertig» setzen, in einem Worktree vorher eine Datei ändern → spätestens nach 10 Minuten sind die sauberen Worktrees hier und auf dem Agenten-Rechner weg (`git worktree list` dort), der geänderte bleibt; die Branch-Karte sagt «Von selbst aufgeräumt … bleiben: … geänderte Dateien», die Branches `agent/…` sind noch da. Das Universum steht noch; «Aufräumen» bei der Aufgabe nimmt es mit, unten links «Abgeschlossenes aufräumen» zeigt danach nichts mehr. Workspaces → «Worktrees aufräumen» zeigt beide Orte mit Lauf und Ticket
+- [ ] `r5107-03` Warnungen je Worktree, Karte aus Läufen, Karte der Aufgabe und Universen, nicht erreichbare Orte [auto: test_v5107.Build]
+- [ ] `r5107-04` Aufräumen nur bei «Fertig», einmal, nach Fehler später, wieder geöffnet neu; nur was weg darf [auto: test_v5107.InApp]
+- [ ] `r5107-05` Scan meldet «gepusht» (echtes git), alte Ausgaben lesbar; Regeln fürs Aufräumen [auto: test_v5107.Scan]
+- [ ] `r5107-06` Oberfläche, Route, Wächter, Feinschliff verdrahtet [auto: test_v5107.Wiring]
+
 ## 2026.51.6
 
-Endspurt A, erster Teil: Branch-Karte je Aufgabe, Aufräumen beim Abschluss von selbst (E27). `r5002-06` und `r46-02` gehen in `r5106-02` auf.
+Seitenleiste (Wunsch vom 07.12.), Feinschliff aus dem Bericht 2026-51. `r48-03` geht in `r5106-01` auf.
 
-- [ ] `r5106-01` Weiche, Aufgabe mit Läufen in zwei Repos (einer auf einem Agenten-Rechner) → «Branch-Karte» aufklappen: je Repo Feature-Branch, MR, Agent-Branches und jeder Worktree mit Ort; in einem Agenten-Worktree von Hand `git switch -c anders` → «Neu prüfen» zeigt «falscher Branch»; ein fertiger, nicht gepushter Worktree zeigt «nicht gepusht»
-- [ ] `r5106-02` Dieselbe Aufgabe (mit Universum) auf «Fertig» setzen, in einem Worktree vorher eine Datei ändern → spätestens nach 10 Minuten sind die sauberen Worktrees hier und auf dem Agenten-Rechner weg (`git worktree list` dort), der geänderte bleibt; die Branch-Karte sagt «Von selbst aufgeräumt … bleiben: … geänderte Dateien», die Branches `agent/…` sind noch da. Das Universum steht noch; «Aufräumen» bei der Aufgabe nimmt es mit, unten links «Abgeschlossenes aufräumen» zeigt danach nichts mehr. Workspaces → «Worktrees aufräumen» zeigt beide Orte mit Lauf und Ticket
-- [ ] `r5106-03` Warnungen je Worktree, Karte aus Läufen, Karte der Aufgabe und Universen, nicht erreichbare Orte [auto: test_v5106.Build]
-- [ ] `r5106-04` Aufräumen nur bei «Fertig», einmal, nach Fehler später, wieder geöffnet neu; nur was weg darf [auto: test_v5106.InApp]
-- [ ] `r5106-05` Scan meldet «gepusht» (echtes git), alte Ausgaben lesbar; Regeln fürs Aufräumen [auto: test_v5106.Scan]
-- [ ] `r5106-06` Oberfläche, Route, Wächter, Feinschliff verdrahtet [auto: test_v5106.Wiring]
+- [ ] `r5106-01` Fokus bei breitem Fenster und bei etwa 1300 Pixeln: keine Leiste mit seitlichem Scrollbalken, rechts ist nichts abgeschnitten (Werkzeuge mit Branch-Namen), lange Aufgabentitel links brechen auf zwei Zeilen um, im Helpdesk-Block steht der Titel lesbar unter der Kennung; «Agenten» ist die oberste Karte rechts, ein Agent lässt sich von dort auf eine Aufgabe ziehen; danach die Seite offen lassen, ohne zu klicken → «Agenten» zeigt ihn aktiv, und die Aufgabe springt bei Ende oder Frage innert Sekunden um (ohne Neuladen; im Netzwerk-Tab läuft `/api/events` offen, `/api/overview` nur bei einer Änderung). Oben rechts auf die Version klicken → was in dieser Version neu ist; in der Weiche auf einen Branch-Namen klicken → «Kopiert»
+- [ ] `r5106-02` Leisten ohne Überlauf bei 1600 und 1300 Pixeln, Agenten oben, Version zeigt Neues [auto: test_ui.Sidebar]
 
 ## 2026.51.5
 
@@ -264,11 +271,10 @@ Universen I, «Was sich für dich ändert», Darstellung. Damit es unter 60 Punk
 
 ## 0.48.0
 
-Fokus als Dashboard, Befehlsleiste, Aktualisieren ohne Neuladen. Damit es unter 60 Punkten von Hand bleibt: `r35-03` (Spielstand abschalten) geht in `r48-01` auf, `r24-08` in `r23-07`, `r20-04` in `r20-01`.
+Fokus als Dashboard, Befehlsleiste, Aktualisieren ohne Neuladen (`r48-03` seit 2026.51.6 in `r5106-01`). Damit es unter 60 Punkten von Hand bleibt: `r35-03` (Spielstand abschalten) geht in `r48-01` auf, `r24-08` in `r23-07`, `r20-04` in `r20-01`.
 
 - [ ] `r48-01` Einen Vormittag mit dem neuen Fokus arbeiten: links die Aufgaben, die Mitte zeigt die gewählte mit nächstem Schritt; links eine andere anklicken → sie steht in der Mitte, «Zurück zu …» holt die automatische; ein zweiter Klick öffnet die Details; ein fertiger Review-Lauf zeigt seine Punkte in der Mitte, «Review-Punkte wählen» öffnet den Reiter; rechts «Branch kopieren» und «In IntelliJ öffnen» tun es; unter «Heute» stehen deine Agenten mit Uhrzeit, was läuft, ist geschätzt bis …, was auf dich wartet, ist orange; «Dein Tag» zeigt Fokuszeit und «Agenten warteten auf dich»; Einstellungen → Fokus → Spielstand aus → keine Punkte-Karte, «Dein Tag» bleibt; eine Aufgabe im Detail-Panel umbenennen (Stift, Enter) → überall dein Name, der Titel aus Jira klein daneben, in Jira hat sich nichts geändert (seit 2026.49.4 mit `r46-01`)
 - [ ] `r48-02` Ctrl+K (Mac: Cmd+K) in jeder Ansicht → Befehlsleiste; «101» tippen → die Aufgabe, Enter holt sie in die Mitte; «review» → «Review mit Agent» der Aufgabe in der Mitte; «zeit» → Ansicht Zeit; Esc schliesst
-- [ ] `r48-03` Agent starten und die Seite offen lassen, ohne zu klicken → die Aufgabe springt bei Ende oder Frage innert Sekunden um (ohne Neu laden); im Netzwerk-Tab des Browsers läuft `/api/events` offen und `/api/overview` nur noch bei einer Änderung
 - [ ] `r48-04` Timeline: Zeilen je Agent, Schätzung aus den letzten Läufen, zu lang ohne Schätzung, was auf dich wartet, als Nächstes, Wartezeit heute und gestern [auto: test_v48.Timeline]
 - [ ] `r48-05` Live: Meldung nur bei echter Änderung, höchstens 8 Verbindungen, `/api/events` meldet eine neue Zuweisung [auto: test_v48.Live]
 - [ ] `r48-06` Je Lauf Vorlage, ihre Fassung und der vorgeschlagene Prompt; «=» wenn unverändert; alte oder fremde Vorschläge zählen nicht [auto: test_v48.PromptLog]

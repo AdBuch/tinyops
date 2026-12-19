@@ -5,9 +5,9 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
-## [2026.51.6]
+## [2026.51.7]
 
-**Endspurt A, erster Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im Feature-Lauf vom 18.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; davor lief die Korrektur 2026.51.5. Dein Wunsch vom 18.12. war: «Überblick über die Worktrees verloren». Dieser Teil liefert die **Branch-Karte** je Aufgabe und das **Aufräumen beim Abschluss von selbst**. Koordinator-Agent, `tinyops-env`/`tinyops-branch` und das Nachziehen des Universums folgen (siehe Grenzen).
+**Endspurt A, erster Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im Feature-Lauf vom 18.12., gemergt am 19.12. als 2026.51.7 (nach drei Codex-Runden ohne sauberes Ergebnis hat er weitere Runden freigegeben) Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; davor lief die Korrektur 2026.51.5. Dein Wunsch vom 18.12. war: «Überblick über die Worktrees verloren». Dieser Teil liefert die **Branch-Karte** je Aufgabe und das **Aufräumen beim Abschluss von selbst**. Koordinator-Agent, `tinyops-env`/`tinyops-branch` und das Nachziehen des Universums folgen (siehe Grenzen).
 
 ### Neu
 - **Branch-Karte je Aufgabe.** In der Weiche unter «Branch-Karte» steht je Repo der Feature-Branch, der MR, die Agent-Branches (mit Lauf, Stand, «übernommen») und jeder Worktree mit Ort (dieser Rechner oder Agenten-Rechner), Branch und ob er gepusht ist. Dazu die Universen der Aufgabe. tinyops prüft das gegen git, an jedem Ort. Was nicht stimmt, steht als Warnung am Worktree: falscher oder kein Branch, Ordner fehlt, Commit auf keinem Branch, nicht gepusht, geändert und liegen gelassen, seit Tagen unberührt. Gelesen wird erst beim Aufklappen (SSH zu den Agenten-Rechnern), danach eine Minute gemerkt; «Neu prüfen» liest frisch.
@@ -29,6 +29,30 @@ Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** un
 - Universen räumt der automatische Weg nicht auf, weil dabei die Daten der Umsysteme verloren gehen. Sie stehen auf der Karte; «Aufräumen» bei einer fertigen Aufgabe nimmt sie wie bisher auf deinen Klick mit.
 - «Fertig» heisst: die Aufgabe steht in tinyops auf «Fertig». Kennt tinyops eine Aufgabe nicht mehr (z. B. nach einem fehlgeschlagenen Abgleich), räumt es nicht von selbst auf.
 - «nicht gepusht» heisst: der Commit liegt auf keinem Remote-Branch, den git am Ort kennt. Ohne `git fetch` am Ort kann das veraltet sein.
+
+## [2026.51.6]
+
+Klein (Stück `f-sidebar`), gebaut von der Pipeline im zusätzlichen Endspurt-Lauf vom 18.12. abends. Eigentlich war `e-coordinator` dran. Dessen erster Teil liegt aber blockiert in PR #13 (drei Review-Runden ohne sauberes Ergebnis, wartet auf dich), und alle weiteren `e-…`-Stücke bauen darauf auf. Darum kommt das oberste Stück, das nicht davon abhängt: dein Wunsch vom 07.12. zur Seitenleiste. Dazu ist der Wochenbericht 2026-51 eingearbeitet.
+
+### Behoben
+- **Seitenleisten im Fokus brechen um statt Scrollbalken zu zeigen.** Rechts war die Leiste breiter als ihre Spalte: Lange Branch-Namen und die Hinweise bei den Werkzeugen schoben sie um bis zu 48 Pixel hinaus, rechts wurde abgeschnitten. Links wurden Aufgabentitel trotz Platz auf einer Zeile abgeschnitten, und im Helpdesk-Block blieben vom Titel nur ein paar Buchstaben («Druc…»). Jetzt bleibt alles in seiner Spalte. Titel brechen auf bis zu zwei Zeilen um, im Helpdesk-Block steht der Titel unter Kennung und Stand.
+
+### Geändert
+- **Agenten oben.** Die Karte «Agenten» mit dem Stand und den Agenten zum Ziehen steht jetzt ganz oben in der rechten Leiste, vor den Werkzeugen. Vorher war sie die achte Karte und erst nach langem Scrollen zu sehen.
+
+### Feinschliff (aus der Nutzung)
+- **Version oben rechts:** 10 tote Klicks im Bericht 2026-51. Ein Klick zeigt jetzt, was in dieser Version neu ist (der Abschnitt aus dem Changelog).
+- **Code in der Weiche:** 10 tote Klicks auf Code (Branch, Pfad, Kennung), dazu markierter Text. Ein Klick kopiert ihn jetzt, wie schon im Detail-Panel; der Mauszeiger zeigt das an.
+
+### Intern
+- Neue Stile in `static/css/rail.css` (Grid-Elemente mit `min-width: 0`, Umbruch langer Wörter). Die Agenten-Karte rendert in `#fRailAgents`.
+- Browser-Test `test_ui.Sidebar` misst bei 1600 und 1300 Pixeln, dass keine Leiste und kein Titel überläuft und die Agenten oben stehen; ohne die neuen Stile schlägt er fehl.
+- Nach dem Codex-Review vom 19.12.: Zwischen 961 und 1360 Pixeln bleibt die rechte Leiste ein mehrspaltiges Raster unter der Mitte, wie bisher. Gekürzt angezeigte Branch-Namen und der Stand (SHA) eines Reviews in der Weiche kopieren den vollen Wert.
+- **Bericht 2026-51 eingearbeitet** (eigener Commit auf `main`): Deine Antworten vom 18.12. sind als E32 (tinyops baut Images selbst, für Kubernetes als Artefakt, kein Push in eine Registry) und E33 (ein neu angelegter Branch darf beim Anlegen gepusht werden, mit Haken im Dialog) festgehalten. `f-k8s` und `f-branch-push` sind damit entsperrt. Dein Wunsch vom 14.12. (Entwickeln und Review spielen sich selbst hin und her) steht bei `e-flow`.
+
+### Grenzen
+- Die Leiste rechts scrollt weiter mit der Seite. Ein fester Platz, der beim Scrollen stehen bleibt, hätte bei vielen Karten den Rest verdeckt. Darum steht «Agenten» jetzt oben.
+- PR #13 (Branch-Karte und Aufräumen beim Abschluss) nutzte bisher ebenfalls die Nummer 2026.51.6. Er kommt als 2026.51.7.
 
 ## [2026.51.5]
 

@@ -19,7 +19,7 @@ Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mi
 | E | Mi 23.12. | `e-sichten` | Mini-Diff mit Warum, Noise aus, vorberechnet |
 | H | So 27.12. (regulär) | `e-mobile` | tinyops auf dem Handy im VPN |
 | F | Mo 28.12. | `e-preview` | Vorschau eines Universums über tinyops |
-| G | Mi 30.12. | – | Puffer: Korrekturen, `f-k8s` sobald `q-k8s-image` beantwortet ist, Bilanz |
+| G | Mi 30.12. | – | Puffer: Korrekturen, `f-k8s` (am 18.12. beantwortet: Image selbst bauen, E32), Bilanz |
 
 Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24. bis 26.12. ohne Lauf.
 
@@ -65,7 +65,7 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 - Das Frontend eines laufenden Universums unter `/u/<name>/` über tinyops, auch vom Handy im VPN; kein Port am Rechner frei. Base-Pfad, `Location` und Cookie-Pfade umgeschrieben, WebSockets durchgereicht; sonst ein eigener Port nur im VPN mit Zugangsschlüssel.
 - **Fertig, wenn:** Ein Universum mit Web-Frontend und Backend lässt sich vom Handy im VPN öffnen und bedienen.
 
-**Regeln im Endspurt:** höchstens 3 Prüfpunkte von Hand je Release; Korrekturen gehen vor; ein Lauf, der länger braucht, schiebt den Rest; Grenzen unverändert (restricted nur lokal, GitLab nur Entwürfe, tinyops pusht keinen Code, Images nur aus der Pipeline).
+**Regeln im Endspurt:** höchstens 3 Prüfpunkte von Hand je Release; Korrekturen gehen vor; ein Lauf, der länger braucht, schiebt den Rest; Grenzen unverändert (restricted nur lokal, GitLab nur Entwürfe, tinyops pusht keinen Code ausser einem neu angelegten Branch mit Haken beim Anlegen (E33), Images baut tinyops selbst, pusht sie aber in keine Registry (E32)).
 
 ## Wochenplan ab KW 50/2026 (dein Vorschlag vom 03.12.)
 
@@ -87,7 +87,8 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 | KW 51 (direkt) | Dein Wunsch vom 16.12. nachmittags (2026.51.3): **Ablauf je Aufgabe**, fertige Läufe gehen mit ihrem Ergebnis an die nächste Rolle, Plan geht mit, Befunde zurück, erneut prüfen; du gibst frei und nimmst ab | – |
 | KW 51 (direkt) | Dein Wunsch vom 16.12. abends (2026.51.4): Review-Aufgaben mit eigenen Schritten und How-to, Vorprüfung im Ablauf, Review ohne geklontes Repository über die API, Testen von Hand mit einem Klick | – |
 | KW 51 (Korrektur) | Deine Antwort vom 11.12. (2026.51.5, `fix-review-range`): Review-Befunde mit Bereich und Seite des Diffs an der richtigen Zeile; passt die Zeile nicht, sagt tinyops das | – |
-| KW 51 (Endspurt A) | Erster Teil von `e-coordinator` (2026.51.6): Branch-Karte je Aufgabe gegen git geprüft, Aufräumen beim Abschluss von selbst. Koordinator-Rolle, `tinyops-env`, `tinyops-branch` und das Nachziehen des Universums folgen | – |
+| KW 51 (klein) | Dein Wunsch vom 07.12. (2026.51.6, `f-sidebar`): Seitenleisten brechen um statt Scrollbalken, Agenten oben. `e-coordinator` folgt als 2026.51.7 | – |
+| KW 51 (Endspurt A) | Erster Teil von `e-coordinator` (2026.51.7): Branch-Karte je Aufgabe gegen git geprüft, Aufräumen beim Abschluss von selbst. Koordinator-Rolle, `tinyops-env`, `tinyops-branch` und das Nachziehen des Universums folgen | – |
 | KW 52 | **Endspurt** (E25): Läufe A–D und E, siehe oben | Slot 3: Universumserstellung aufteilen. AUD-03 als eigener Fix |
 | KW 53 | **Endspurt:** Läufe H, F, G, siehe oben | Slot 4: GitLab-Entwürfe als eigener Ablauf. AUD-05 als eigener Fix. Danach Bilanz |
 | 2027 KW 1 | Rest von «Änderungen je Aufgabe» (Git-Bild, Jira-Abschluss); Lern-Review und Review per Link ohne Projekt | Slot 5: Live-Ereignisse je Store |

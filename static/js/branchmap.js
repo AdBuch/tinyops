@@ -1,4 +1,4 @@
-// -- Branch-Karte je Aufgabe (2026.51.6, Endspurt A, E27): Repos, Feature- und Agent-Branches, Worktrees mit Ort, Universen, MR,
+// -- Branch-Karte je Aufgabe (2026.51.7, Endspurt A, E27): Repos, Feature- und Agent-Branches, Worktrees mit Ort, Universen, MR,
 // gegen git geprüft. Liest erst beim Aufklappen (Scan hier und auf den Agenten-Rechnern), danach eine Minute gemerkt.
 const BM = { d: {}, t: {}, busy: {}, err: {}, open: {} };
 function bmLoad(key, fresh) {

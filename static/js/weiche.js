@@ -45,7 +45,7 @@ function wStrip(e) {
 }
 function wRow(e, on) {
   const you = wYou(e);
-  // 2026.51.6 (Feinschliff): die Zeile wurde oft lange angesehen, ohne Klick; der Hinweis sagt, was ein Klick tut und wo die Aufgabe steht
+  // 2026.51.7 (Feinschliff): die Zeile wurde oft lange angesehen, ohne Klick; der Hinweis sagt, was ein Klick tut und wo die Aufgabe steht
   const tip = `${eKey(e)}: ${eTitle(e)}${on ? ' (offen)' : ' – Klick öffnet sie in der Mitte'}${you ? ' · du bist dran' : ''}`;
   return `<button type="button" class="wrow${on ? ' on' : ''}${you ? ' you' : ''}" data-wsel="${esc(e.id)}" aria-current="${on}" title="${esc(tip)}">
     <span class="wr1"><span class="fkey">${esc(eKey(e))}</span>${you ? '<span class="wdu">du</span>' : ''}</span>
@@ -78,7 +78,7 @@ function wSetup(e) {
   if (e.t !== 'card' || e.c.idea_id) return '';
   const c = e.c, key = c.key || '', brs = c.items.filter(x => x.branch);
   const nbBtn = key ? `<button type="button" class="quiet-btn" data-nbr="${esc(JSON.stringify({ key, src: nbSrc(e) }))}">${ic('plus')} Branch in weiterem Repo</button>` : '';
-  const s1 = key && brs.length ? `<code>${esc(key)}</code> · ${brs.map(x => `<code title="${esc(x.project || '')}">${esc(short(x.branch, 34))}</code>`).join(' ')}${nbBtn}${wTrees(e)}`
+  const s1 = key && brs.length ? `<code>${esc(key)}</code> · ${brs.map(x => `<code title="${esc(x.project || '')}" data-copy="${esc(x.branch)}">${esc(short(x.branch, 34))}</code>`).join(' ')}${nbBtn}${wTrees(e)}`
     : key ? (e.d.next.id === 'branch' ? 'Branch fehlt: oben anlegen.' : `Branch fehlt. <button type="button" data-nbr="${esc(JSON.stringify({ key, src: nbSrc(e) }))}">${ic('branch')} Branch anlegen</button>`)
       : `Ticket fehlt. ${e.d.next.id === 'ticket' ? goBtn(e, 'primary') : '<span class="quiet">Im Board oder in den Details zuordnen.</span>'}`;
   const u = key && UNI && (UNI.items || []).find(x => x.key === key);
@@ -558,7 +558,7 @@ function wReview(e) {
   const crew = wCrew(e), who = crew.review || [], names = Object.fromEntries(AG().agents.map(a => [a.id, a.name]));
   const runs = wRvRuns(e), r = e.r || {}, u = wRvUni(m), ab = WAB[e.id] || {};
   const chips = who.map((aid, i) => `<span class="wwho${i ? ' alt' : ''}">${i ? '<i>Ersatz</i>' : ''}${esc(names[aid] || aid)}<button type="button" class="quiet-btn" data-wrm="${esc('review:' + aid)}" aria-label="entfernen">${ic('x')}</button></span>`).join('');
-  const meta = [r.author ? 'von ' + esc(r.author) : '', r.age_days != null ? `wartet seit ${r.age_days} ${r.age_days === 1 ? 'Tag' : 'Tagen'}` : '', r.pipeline && r.pipeline !== 'none' ? 'Pipeline ' + esc(r.pipeline) : '', m.sha ? `Stand <code>${esc(m.sha.slice(0, 8))}</code>` : ''].filter(Boolean).join(' · ');
+  const meta = [r.author ? 'von ' + esc(r.author) : '', r.age_days != null ? `wartet seit ${r.age_days} ${r.age_days === 1 ? 'Tag' : 'Tagen'}` : '', r.pipeline && r.pipeline !== 'none' ? 'Pipeline ' + esc(r.pipeline) : '', m.sha ? `Stand <code data-copy="${esc(m.sha)}">${esc(m.sha.slice(0, 8))}</code>` : ''].filter(Boolean).join(' · ');
   const api = ab.api === true ? 'on' : ab.api === false ? 'off' : 'auto';
   const last = runs[0], man = last ? (last.manual || []).filter(x => x.kind === 'test') : [];
   const testBody = (u ? uniCard(u, true) : `<button type="button" class="primary" data-wrvtest="${esc(e.id)}">${ic('planet')} Zum Testen vorbereiten</button><span class="quiet">Ein Klick: Universum aus dem MR (nur dieses Repo, sonst Release), IntelliJ öffnet. Mehr einstellen: <button type="button" class="linkish" data-uni="${esc(JSON.stringify({ kind: 'mr', host: m.host || 'gitlab', project_id: m.project_id, iid: m.iid, key: '' }))}">Dialog</button></span>`)
@@ -618,4 +618,11 @@ document.addEventListener('click', async ev => {
   b.disabled = true;
   try { const r = await post('/api/worktrees/closed', key ? { keys: [key] } : {}); toast(r.message); WCL.d = null; wClosedLoad(true); uniLoad(); }
   catch (err) { toast(err.message); b.disabled = false; }
+});
+// 2026.51.6 (Feinschliff, Bericht 2026-51: 10 tote Klicks auf Code in der Weiche): Code (Branch, Pfad, Kennung) kopiert sich beim Klick;
+// gekürzt angezeigter Code trägt den vollen Wert in data-copy (Review vom 19.12.)
+document.addEventListener('click', ev => {
+  const t = ev.target; if (!t.closest || t.closest('a, button, input, textarea, select, label, summary')) return;
+  const cp = t.closest('#viewWeiche code'); if (!cp) return;
+  const v = cp.dataset.copy || cp.textContent.trim(); if (v) copyText(v, 'Kopiert');
 });

@@ -21,7 +21,7 @@
   <a id="pJi" class="conn" href="#settings" style="display:none"></a>
   <span id="demo" class="chip warn" style="display:none">Demo-Daten</span>
   <span id="fetched"></span>
-  <span id="ver" class="quiet small" title="tinyops-Version"></span>
+  <button type="button" id="ver" class="quiet-btn small" data-upd="log" title="tinyops-Version · Klick: was in dieser Version neu ist"></button>
   <button id="voiceBtn" class="quiet-btn" title="Sprachbefehl an einen Agenten (Taste v), z. B. «DLP-123 an Qwen zum Entwickeln»" hidden></button>
   <button id="ideaBtn" class="idea-btn" title="Idee festhalten (Taste i)" hidden>+ Idee</button>
   <button id="cmdBtn" class="quiet-btn" data-cmd="1" title="Befehl suchen: Aufgaben, Läufe, Ansichten, Aktionen (Ctrl+K)">Befehl <kbd>Ctrl K</kbd></button>
@@ -44,7 +44,7 @@
     <div id="fHero"></div>
     <div id="fTl"></div>
   </section>
-  <aside id="fRail"><div id="fTools"></div><div id="fRailCards"></div><div id="fRailUsage"></div></aside>
+  <aside id="fRail"><div id="fRailAgents"></div><div id="fTools"></div><div id="fRailCards"></div><div id="fRailUsage"></div></aside>
 </div>
 <div id="viewWeiche" hidden><div id="wHead" role="status"></div><aside id="wList" aria-label="Aufgaben"></aside><section id="wFx" aria-label="Details in der Mitte"></section><section id="wMain" aria-live="polite"></section><div id="wDock" aria-label="Agenten"></div></div>
 <aside id="fx" hidden aria-label="Details"></aside>

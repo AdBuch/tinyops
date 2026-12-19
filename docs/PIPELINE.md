@@ -20,6 +20,8 @@ Installiert wird weiter nur auf deinen Klick in tinyops (mit Selbsttest und Rüc
 - **Stück wählen im Endspurt:** Bis 31.12. baut jeder Feature-Lauf nach offenen Korrekturen (`fix`) das oberste offene, nicht blockierte Stück mit Kennung `e-…` aus `docs/roadmap.json`, vor `next.feature` aus dem Bericht. Kleine Stücke (`small`) dürfen mitlaufen. Sind alle `e-…` erledigt oder blockiert, gilt wieder `next.feature`.
 - **Prüfliste:** je Endspurt-Release höchstens **3** Punkte von Hand statt 6; alles andere mit automatischen Tests.
 - **Abhängigkeiten:** Die `e-…`-Stücke bauen in ihrer Reihenfolge aufeinander auf. Ist ein PR eines früheren Endspurt-Laufs noch offen, wird er zuerst abgeschlossen (wie «Offenes zuerst»); bleibt er blockiert, baut der Lauf nur ein Stück, das nicht darauf aufbaut, oder meldet die Blockade.
+- **Architektur zuerst, damit kein Refactoring nachkommt** (dein Wunsch vom 18.12.): Jedes `e-…`-Stück folgt [AGENTS.md](../AGENTS.md). Neue Fachlogik in ihren Fachbereich (z. B. `ablauf.py`, `relay.py`, eigene Module wie Koordinator oder Branch-Karte) mit Regeln ohne App, Git, SSH, Prozesse, Dateien und HTTP als übergebene Adapter, Tests mit Ersatzadaptern. Keine neuen App-Mixins, keine Querzugriffe auf mutable App-Attribute; `area_*` und Routen reichen nur durch. Grenzen (Bereich über 1'000 Zeilen, Oberflächendatei über 1'200) nicht überschreiten, sondern vorher teilen. Der PR nennt Fachbereich, Grenzen und Abnahme; die Review-Anfrage an Codex bittet ausdrücklich, auf Fachlogik in Adaptern und neue App-Attribute zu achten.
+- **Reviews nicht abkürzen:** Auch im Endspurt gilt die volle Review-Schleife (bis drei Codex-Runden, sauberes Review für den exakten HEAD vor dem Merge).
 - Die Lane `refactoring` läuft dienstags weiter wie bisher. Ab 01.01.2027 gilt wieder nur der Wochentakt.
 
 ## Eingaben
@@ -66,8 +68,8 @@ Installiert wird weiter nur auf deinen Klick in tinyops (mit Selbsttest und Rüc
 - Sicherheitsregeln aus `docs/DECISIONS.md` gelten unverändert. Insbesondere:
   - GitLab nur lesend, ausser deinen Entwürfen (E14).
   - Agenten sehen keine Tokens und erben keine `TINYOPS_*`-Zugangsdaten.
-  - tinyops pusht keinen Code. Agenten pushen nur ihren Lauf-Branch, wenn eingeschaltet. Der Wochenbericht (E19) ist die einzige Ausnahme.
-  - Images baut und pusht tinyops nicht.
+  - tinyops pusht keinen Code. Agenten pushen nur ihren Lauf-Branch, wenn eingeschaltet. Ausnahmen: der Wochenbericht (E19) und ein neu aus dem Ticket angelegter Branch, wenn du beim Anlegen den Haken setzt (E33, ohne --force, nie geschützte Branches).
+  - Images pusht tinyops in keine Registry. Bauen darf es sie selbst, für Compose und, wo möglich, als Artefakt für Kubernetes (E32).
   - Jira schreibt nur mit `allow_create` und Bestätigung. Der Helpdesk bleibt nur lesend.
   - Modelle und Sprache nur im eigenen Netz, ausser `allow_remote`; restricted nur an lokale Agenten.
   - Nie Browser-Cookies. Jeder Aufruf nach aussen über `apicalls.record`.

@@ -1,4 +1,4 @@
-"""Branch-Karte je Aufgabe und Aufräumen beim Abschluss (2026.51.6, Endspurt A, E27). Fachbereich Agentenläufe und Worktrees.
+"""Branch-Karte je Aufgabe und Aufräumen beim Abschluss (2026.51.7, Endspurt A, E27). Fachbereich Agentenläufe und Worktrees.
 
 Die Karte sagt je Aufgabe, was es in git gibt und wo: Repos, Feature-Branch, Agent-Branches, Worktrees mit Ort, Universen, MR.
 Sie entsteht aus dem, was tinyops weiss (Läufe, Karte der Aufgabe, Universen), geprüft gegen das, was git an jedem Ort meldet

@@ -252,7 +252,7 @@ document.addEventListener('click', async ev => {
   if (t.dataset.udadd || t.dataset.udrm) {              // 2026.50.2: Repos laden und wieder herausnehmen
     udRead();
     (UD.prep.repos || []).forEach(r => {
-      if (t.dataset.udrm === r.name) { r.pick = { kind: 'release' }; toast(`${r.name}: wird nicht geladen, Maven nimmt das Release.`); }   // 2026.51.6 (Feinschliff): sichtbare Rückmeldung statt Mehrfachklick
+      if (t.dataset.udrm === r.name) { r.pick = { kind: 'release' }; toast(`${r.name}: wird nicht geladen, Maven nimmt das Release.`); }   // 2026.51.7 (Feinschliff): sichtbare Rückmeldung statt Mehrfachklick
       else if (t.dataset.udadd === r.name || (t.dataset.udadd === '*' && r.suggest && r.pick.kind === 'release'))
         r.pick = r.source ? { kind: r.source } : r.suggest ? { kind: 'branch', ref: r.suggest } : { kind: 'checkout' };
     });

@@ -658,5 +658,42 @@ class Terms(UiCase):
         self.assertEqual(pg.locator("#viewFocus .lvl").count(), 0)
 
 
+class Sidebar(UiCase):
+    """2026.51.6 (f-sidebar, Wunsch vom 07.12.): Seitenleisten im Fokus brechen um statt Scrollbalken zu zeigen; Agenten stehen oben."""
+    width = 1600
+    OVER = """(() => { const out = []; for (const id of ['fStack', 'fRail']) { const el = document.getElementById(id);
+        if (el.scrollWidth > el.clientWidth + 1) out.push(id + ' ' + el.scrollWidth + '>' + el.clientWidth);
+        el.querySelectorAll('.ftitle, .rcard, .hdq .tt').forEach(x => { if (x.scrollWidth > x.clientWidth + 1) out.push(id + ' ' + x.className + ': ' + x.textContent.slice(0, 40)); }); }
+        return out; })()"""
+
+    def test_no_horizontal_overflow_and_agents_first(self):
+        pg = self.pg
+        self.wait_js("document.querySelectorAll('#fStack .ftitle').length > 3 && document.querySelectorAll('#fRail .rcard').length > 3", 15000)
+        self.wait_js("document.querySelectorAll('[data-agdrag]').length > 0", 15000)
+        for w in (1600, 1300):
+            pg.set_viewport_size({"width": w, "height": 900})
+            pg.wait_for_timeout(300)
+            self.assertEqual(pg.evaluate(self.OVER), [], "Breite %d" % w)
+        cols = pg.evaluate("getComputedStyle(document.getElementById('fRail')).gridTemplateColumns.split(' ').length")
+        self.assertGreater(cols, 1, "bei 1300 px bleibt das mehrspaltige Raster unter der Mitte (Review vom 19.12.)")
+        first = pg.evaluate("document.querySelector('#fRail .rcard h3').textContent")
+        self.assertTrue(first.startswith("Agenten"), first)
+        self.assertTrue(pg.evaluate("document.querySelector('#fRail .rcard').closest('#fRailAgents') !== null"))
+
+    def test_version_shows_whats_new(self):
+        """Feinschliff (Bericht 2026-51: 10 tote Klicks auf die Version): Klick zeigt, was in dieser Version neu ist."""
+        pg = self.pg
+        self.wait_js("document.getElementById('ver').textContent.length > 0", 15000)
+        pg.click("#ver")
+        self.wait_js("document.getElementById('logDlg').open && document.getElementById('logText').textContent.includes('## [')")
+        js = (ROOT / "static" / "js" / "weiche.js").read_text(encoding="utf-8")
+        self.assertIn("closest('#viewWeiche code')", js, "Code in der Weiche kopiert sich")
+        self.assertIn('data-copy="${esc(x.branch)}">${esc(short(x.branch, 34))}', js, "gekürzter Branch kopiert den vollen Namen (Review vom 19.12.)")
+        self.assertIn('data-copy="${esc(m.sha)}">${esc(m.sha.slice(0, 8))}', js, "gekürzter SHA kopiert den vollen Wert (Review vom 19.12.)")
+        import re
+        cut = [m for m in re.findall(r"<code(?![^>]*data-copy)[^>]*>\$\{esc\((?:short\(|[^)]*\.slice\()", js)]
+        self.assertEqual(cut, [], "jeder gekürzt angezeigte Code in der Weiche trägt den vollen Wert in data-copy")
+
+
 if __name__ == "__main__":
     unittest.main()

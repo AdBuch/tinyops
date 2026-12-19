@@ -1,4 +1,4 @@
-"""2026.51.6, Endspurt A (erster Teil): Branch-Karte je Aufgabe gegen git geprüft, Aufräumen beim Abschluss von selbst (E27)."""
+"""2026.51.7, Endspurt A (erster Teil): Branch-Karte je Aufgabe gegen git geprüft, Aufräumen beim Abschluss von selbst (E27)."""
 import json
 import os
 import shutil
