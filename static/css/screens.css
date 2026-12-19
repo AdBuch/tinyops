@@ -31,11 +31,16 @@
   #viewSettings { max-width: 1240px; }
 }
 
-/* 4K mit 100 % Skalierung (3840 Pixel breit): breiter, damit nichts als schmale Spalte in der Mitte steht. Die Schrift
-   vergrössert tinyops dort nicht selbst: CSS-zoom würde alle 100vh-Höhen mitvergrössern (Review vom 19.12.). Lesbar wird es mit
-   der Windows-Skalierung 150 % (bei 4K voreingestellt) oder Browser-Zoom 150 %; beides ergibt das Layout für 2560 Pixel. */
+/* 4K mit 100 % Skalierung (3840 Pixel, z. B. 43 Zoll, Wunsch vom 19.12.: «mit 100 % perfekt»): wie zwei Full-HD-Bildschirme
+   nebeneinander. Breitere Grenzen; die Weiche legt ihre Abschnitte in zwei Spalten (links die Aufstellung, rechts Ablauf,
+   Branch-Karte und Kriterien), statt bei 1100 Pixeln zu enden. Kein CSS-zoom: er vergrösserte alle 100vh-Höhen mit. */
 @media (min-width: 3200px) {
   #viewFocus { max-width: 3200px; grid-template-columns: 380px minmax(0, 1fr) 420px; }
   .pview, #viewWs { max-width: 2400px; }
   #viewSettings { max-width: 1400px; }
+  #viewWeiche:not(.wfx) #wMain, #viewWeiche:not(.wfx) #wMain:has(> .wchat) { max-width: 3400px; }   /* auch mit Gespräch (Regel ab 2000 px) */
+  #viewWeiche:not(.wfx) .wcol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 32px; align-items: start; grid-auto-flow: row dense; }
+  #viewWeiche:not(.wfx) .wcol > * { grid-column: 1 / -1; }
+  #viewWeiche:not(.wfx) .wcol > section.wsetup { grid-column: 1; grid-row: span 3; }
+  #viewWeiche:not(.wfx) .wcol > :is(.wablauf, .wbm, .wcrit, .wchat) { grid-column: 2; }
 }
