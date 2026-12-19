@@ -76,7 +76,7 @@ function wSetup(e) {
   if (e.t !== 'card' || e.c.idea_id) return '';
   const c = e.c, key = c.key || '', brs = c.items.filter(x => x.branch);
   const nbBtn = key ? `<button type="button" class="quiet-btn" data-nbr="${esc(JSON.stringify({ key, src: nbSrc(e) }))}">${ic('plus')} Branch in weiterem Repo</button>` : '';
-  const s1 = key && brs.length ? `<code>${esc(key)}</code> · ${brs.map(x => `<code title="${esc(x.project || '')}">${esc(short(x.branch, 34))}</code>`).join(' ')}${nbBtn}${wTrees(e)}`
+  const s1 = key && brs.length ? `<code>${esc(key)}</code> · ${brs.map(x => `<code title="${esc(x.project || '')}" data-copy="${esc(x.branch)}">${esc(short(x.branch, 34))}</code>`).join(' ')}${nbBtn}${wTrees(e)}`
     : key ? (e.d.next.id === 'branch' ? 'Branch fehlt: oben anlegen.' : `Branch fehlt. <button type="button" data-nbr="${esc(JSON.stringify({ key, src: nbSrc(e) }))}">${ic('branch')} Branch anlegen</button>`)
       : `Ticket fehlt. ${e.d.next.id === 'ticket' ? goBtn(e, 'primary') : '<span class="quiet">Im Board oder in den Details zuordnen.</span>'}`;
   const u = key && UNI && (UNI.items || []).find(x => x.key === key);
@@ -617,7 +617,8 @@ document.addEventListener('click', async ev => {
   try { const r = await post('/api/worktrees/closed', key ? { keys: [key] } : {}); toast(r.message); WCL.d = null; wClosedLoad(true); uniLoad(); }
   catch (err) { toast(err.message); b.disabled = false; }
 });
-// 2026.51.6 (Feinschliff, Bericht 2026-51: 10 tote Klicks auf Code in der Weiche): Code (Branch, Pfad, Kennung) kopiert sich beim Klick
+// 2026.51.6 (Feinschliff, Bericht 2026-51: 10 tote Klicks auf Code in der Weiche): Code (Branch, Pfad, Kennung) kopiert sich beim Klick;
+// gekürzt angezeigter Code trägt den vollen Wert in data-copy (Review vom 19.12.)
 document.addEventListener('click', ev => {
   const t = ev.target; if (!t.closest || t.closest('a, button, input, textarea, select, label, summary')) return;
   const cp = t.closest('#viewWeiche code'); if (!cp) return;

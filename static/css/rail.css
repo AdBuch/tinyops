@@ -2,7 +2,8 @@
    Ursache: Grid-Elemente sind ohne min-width so breit wie ihr längstes Wort; lange Branch-Namen und die Hinweise der Werkzeuge
    machten die rechte Leiste breiter als ihre Spalte, lange Titel links die Aufgabenliste. */
 #fRail, #fRail > div, #fRail .rcard, #fStack, #fStack .frow { min-width: 0; }
-#fRail { grid-template-columns: minmax(0, 1fr); }
+/* nur als Seitenleiste; darunter (≤ 1360 px) bleibt das mehrspaltige Raster aus app.css (Review vom 19.12.) */
+@media (min-width: 1361px) { #fRail { grid-template-columns: minmax(0, 1fr); } }
 #fRail .rcard > h3 { flex-wrap: wrap; gap: 2px 8px; }
 #fRail .rcard, #fStack .ftitle, #fStack .fmeta, #fStack .fnext { overflow-wrap: anywhere; }
 #fStack { overflow-x: hidden; }
