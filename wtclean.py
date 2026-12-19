@@ -65,7 +65,12 @@ clean() {
   REPO=$1; P=$2
   case "$P" in *"/.tinyops-wt/"*) ;; *) printf 'R\t%s\tkeep\tnicht von tinyops\n' "$P"; return ;; esac
   if [ ! -d "$P" ]; then
-    if git -C "$REPO" worktree prune 2>/dev/null; then printf 'R\t%s\tok\tEintrag entfernt (Ordner fehlte)\n' "$P"; else printf 'R\t%s\tfail\tprune ging nicht\n' "$P"; fi
+    git -C "$REPO" worktree prune 2>/dev/null || { fail "prune ging nicht"; return; }
+    # 2026.51.7 (Review vom 19.12.): prune lässt gesperrte Einträge stehen und endet trotzdem mit 0; den Eintrag selbst nachsehen
+    L=$(git -C "$REPO" worktree list --porcelain 2>/dev/null); RC=$?
+    [ "$RC" -eq 0 ] || { fail "git worktree list: Exit $RC"; return; }
+    if printf '%s\n' "$L" | grep -Fxq "worktree $P"; then fail "Eintrag bleibt (gesperrt oder nicht entfernt)"; return; fi
+    printf 'R\t%s\tok\tEintrag entfernt (Ordner fehlte)\n' "$P"
     return
   fi
   # 2026.51.7 (Review vom 19.12.): jede Prüfung, die selbst scheitert, ist fail (unbestätigt), nie ein fachliches keep

@@ -164,6 +164,15 @@ class Scan(unittest.TestCase):
         out = subprocess.run(["sh", "-c", wtclean.scan_script([str(d / "repo")])], capture_output=True, text=True).stdout
         rows, _ = wtclean.parse_scan(out)
         self.assertEqual({r["path"].rsplit("/", 1)[-1]: r["pushed"] for r in rows}, {"1": True, "2": False})
+        g("worktree", "add", "-q", "-b", "agent/X-3", str(d / ".tinyops-wt" / "3"), "main", cwd=d / "repo")
+        g("worktree", "add", "-q", "-b", "agent/X-4", str(d / ".tinyops-wt" / "4"), "main", cwd=d / "repo")
+        g("worktree", "lock", str(d / ".tinyops-wt" / "3"), cwd=d / "repo")
+        shutil.rmtree(d / ".tinyops-wt" / "3")
+        shutil.rmtree(d / ".tinyops-wt" / "4")
+        gone = [(str(d / "repo"), str(d / ".tinyops-wt" / n)) for n in ("3", "4")]
+        res = wtclean.parse_clean(subprocess.run(["sh", "-c", wtclean.clean_script(gone)], capture_output=True, text=True).stdout)
+        self.assertEqual({k.rsplit("/", 1)[-1]: (v["ok"], v["fail"]) for k, v in res.items()}, {"3": (False, True), "4": (True, False)},
+                         "gesperrter Eintrag bleibt trotz prune: fail; ungesperrter fehlender Ordner: Eintrag weg (Review vom 19.12.)")
         (d / ".tinyops-wt" / "1" / "neu.txt").write_text("geändert\n")
         out = subprocess.run(["sh", "-c", wtclean.clean_script([(str(d / "repo"), r["path"]) for r in rows])], capture_output=True, text=True).stdout
         res = wtclean.parse_clean(out)
