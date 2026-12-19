@@ -5,6 +5,32 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.51.7]
+
+**Endspurt A, erster Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im Feature-Lauf vom 18.12., gemergt am 19.12. als 2026.51.7 (nach drei Codex-Runden ohne sauberes Ergebnis hat er weitere Runden freigegeben) Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; davor lief die Korrektur 2026.51.5. Dein Wunsch vom 18.12. war: «Überblick über die Worktrees verloren». Dieser Teil liefert die **Branch-Karte** je Aufgabe und das **Aufräumen beim Abschluss von selbst**. Koordinator-Agent, `tinyops-env`/`tinyops-branch` und das Nachziehen des Universums folgen (siehe Grenzen).
+
+### Neu
+- **Branch-Karte je Aufgabe.** In der Weiche unter «Branch-Karte» steht je Repo der Feature-Branch, der MR, die Agent-Branches (mit Lauf, Stand, «übernommen») und jeder Worktree mit Ort (dieser Rechner oder Agenten-Rechner), Branch und ob er gepusht ist. Dazu die Universen der Aufgabe. tinyops prüft das gegen git, an jedem Ort. Was nicht stimmt, steht als Warnung am Worktree: falscher oder kein Branch, Ordner fehlt, Commit auf keinem Branch, nicht gepusht, geändert und liegen gelassen, seit Tagen unberührt. Gelesen wird erst beim Aufklappen (SSH zu den Agenten-Rechnern), danach eine Minute gemerkt; «Neu prüfen» liest frisch.
+- **Aufräumen beim Abschluss von selbst** (E27, ersetzt «auf deinen Klick» vom 09.12.). Steht eine Aufgabe auf «Fertig», entfernt tinyops ihre Worktrees hier und auf den Agenten-Rechnern einmal von selbst. Es entfernt nur saubere Worktrees, deren Commit auf einem Branch liegt; geprüft wird am Ort noch einmal, ohne `--force`. Geänderte bleiben mit Grund, Branches bleiben, laufende Agenten fasst es nicht an. Ist ein Ort nicht erreichbar, versucht es tinyops nach einer Stunde noch einmal (höchstens dreimal). Was passiert ist, steht auf der Branch-Karte und im Verlauf (`worktree.auto`). Öffnest du die Aufgabe wieder, gilt beim nächsten Abschluss alles neu.
+
+### Feinschliff (aus der Nutzung)
+- **Aufgabe links in der Weiche:** Die Zeilen wurden 11-mal lange angesehen und nicht geklickt (Median 1,9 s). Sie zeigen jetzt beim Darüberfahren Schlüssel und Titel und sagen, dass ein Klick die Aufgabe in der Mitte öffnet und ob du dran bist.
+- **«nicht laden» im Universum-Dialog:** 3 Wutklicks, die Zeile wechselt ohne Rückmeldung. Jetzt bestätigt eine kurze Meldung, dass das Modul nicht geladen wird und Maven das Release nimmt.
+
+### Intern
+- `branchmap.py` (Fachbereich Agentenläufe und Worktrees): Karte (`build`, `warnings`) und Regeln fürs Aufräumen (`cleanup_due`, `reopened`, `record`) ohne App, mit Ersatzdaten geprüft. `area_workspaces` liest nur ein (Worktree-Scan), entfernt über den bestehenden Weg `worktrees_clean` und speichert den Stand in `kv` (Schlüssel `aufraeumen`, keine Migration).
+- Der Worktree-Scan (`wtclean`) meldet zusätzlich, ob der Commit auf einem Remote liegt. Ältere Ausgaben ohne das Feld bleiben lesbar.
+- Neue Route `GET /api/branchmap?task=…` (lesend). Der Wächter ruft das Aufräumen alle 10 Minuten auf; ohne fertige Aufgabe liest er nichts ein.
+- Nach dem Codex-Review vom 18.12.: Ein Worktree, in dem eine Fortsetzung arbeitet oder gleich startet (sie nutzt den Ordner ihres Vorgängers), gilt als belegt und wird nicht entfernt, auch nicht beim Aufräumen von Hand. Bricht SSH beim Entfernen ab, zählt das als fehlgeschlagener Versuch (nächster in einer Stunde) statt den Wächter alle 10 Minuten neu starten zu lassen. Ein Agenten-Worktree ohne ausgecheckten Branch (detached HEAD) zeigt jetzt eine Warnung.
+- Ebenfalls nach dem Review: Das Skript am Ort meldet je Pfad «entfernt», «bleibt» (mit Grund, z. B. geändert) oder «fehlgeschlagen». Fehlgeschlagen, ohne Antwort vom Ort oder beim Einlesen abgebrochen heisst beim Aufräumen von selbst: nicht erledigt, nächster Versuch in einer Stunde. Nur «bleibt mit Grund» gilt als erledigt. Bricht das Einlesen an einem Ort mittendrin ab oder lässt sich die Worktree-Liste eines Repos nicht lesen, steht das als Fehler am Ort («Einlesen unvollständig»), und der Versuch gilt nicht als erledigt.
+- Nach den Review-Runden vom 19.12.: Entfernen (von selbst und von Hand) läuft unter derselben Sperre wie der Start eines Laufs und liest die laufenden Läufe direkt davor neu. Eine Fortsetzung, die seit dem Einlesen gestartet ist, verliert ihren Ordner also nicht. Ein vorhandenes, aber nicht lesbares Repo und jede Prüfung, die am Ort selbst scheitert (Status, Commit, Branches, beim Einlesen wie beim Entfernen), zählen als Fehler, ebenso ein Eintrag, den `git worktree prune` stehen lässt (gesperrt). Viele Worktrees an einem Ort werden in Paketen zu 500 entfernt, und der Scan endet mit einer Abschlusszeile: Kommt seine Ausgabe gekürzt an (SSH begrenzt sie), gilt das Einlesen als unvollständig; nur echte Gründe wie «geändert» lassen einen Worktree mit «bleibt» stehen. Ist ein Worktree beim Aufräumen von einem laufenden Lauf belegt, bleibt der Versuch offen, und tinyops versucht es nach einer Stunde noch einmal.
+
+### Grenzen
+- **Erster Teil von `e-coordinator`.** Noch nicht dabei: die Rolle Koordinator (`/coordinator`), die ersten Lauf, Branch, Worktrees und Universum anlegt; die Werkzeuge `tinyops-env` und `tinyops-branch` im Lauf; das Universum, das nach jedem Entwickeln-Lauf nachzieht. Das Stück bleibt offen.
+- Universen räumt der automatische Weg nicht auf, weil dabei die Daten der Umsysteme verloren gehen. Sie stehen auf der Karte; «Aufräumen» bei einer fertigen Aufgabe nimmt sie wie bisher auf deinen Klick mit.
+- «Fertig» heisst: die Aufgabe steht in tinyops auf «Fertig». Kennt tinyops eine Aufgabe nicht mehr (z. B. nach einem fehlgeschlagenen Abgleich), räumt es nicht von selbst auf.
+- «nicht gepusht» heisst: der Commit liegt auf keinem Remote-Branch, den git am Ort kennt. Ohne `git fetch` am Ort kann das veraltet sein.
+
 ## [2026.51.6]
 
 Klein (Stück `f-sidebar`), gebaut von der Pipeline im zusätzlichen Endspurt-Lauf vom 18.12. abends. Eigentlich war `e-coordinator` dran. Dessen erster Teil liegt aber blockiert in PR #13 (drei Review-Runden ohne sauberes Ergebnis, wartet auf dich), und alle weiteren `e-…`-Stücke bauen darauf auf. Darum kommt das oberste Stück, das nicht davon abhängt: dein Wunsch vom 07.12. zur Seitenleiste. Dazu ist der Wochenbericht 2026-51 eingearbeitet.
@@ -27,7 +53,7 @@ Klein (Stück `f-sidebar`), gebaut von der Pipeline im zusätzlichen Endspurt-La
 
 ### Grenzen
 - Die Leiste rechts scrollt weiter mit der Seite. Ein fester Platz, der beim Scrollen stehen bleibt, hätte bei vielen Karten den Rest verdeckt. Darum steht «Agenten» jetzt oben.
-- PR #13 (Branch-Karte und Aufräumen beim Abschluss) nutzte bisher ebenfalls die Nummer 2026.51.6. Wenn du ihn mergst, bekommt er die nächste freie Nummer.
+- PR #13 (Branch-Karte und Aufräumen beim Abschluss) nutzte bisher ebenfalls die Nummer 2026.51.6. Er kommt als 2026.51.7.
 
 ## [2026.51.5]
 

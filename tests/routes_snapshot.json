@@ -48,6 +48,25 @@
   "status": 200,
   "type": "application/json"
  },
+ "GET /api/branchmap": {
+  "error": "Welche Aufgabe? (task fehlt)",
+  "status": 400,
+  "type": "application/json"
+ },
+ "GET /api/branchmap?task=DLP-7": {
+  "keys": [
+   "cleanup",
+   "errors",
+   "ok",
+   "repos",
+   "task",
+   "universes",
+   "warnings",
+   "worktrees"
+  ],
+  "status": 200,
+  "type": "application/json"
+ },
  "GET /api/crew": {
   "keys": [
    "crew"

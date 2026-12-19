@@ -45,7 +45,9 @@ function wStrip(e) {
 }
 function wRow(e, on) {
   const you = wYou(e);
-  return `<button type="button" class="wrow${on ? ' on' : ''}${you ? ' you' : ''}" data-wsel="${esc(e.id)}" aria-current="${on}">
+  // 2026.51.7 (Feinschliff): die Zeile wurde oft lange angesehen, ohne Klick; der Hinweis sagt, was ein Klick tut und wo die Aufgabe steht
+  const tip = `${eKey(e)}: ${eTitle(e)}${on ? ' (offen)' : ' – Klick öffnet sie in der Mitte'}${you ? ' · du bist dran' : ''}`;
+  return `<button type="button" class="wrow${on ? ' on' : ''}${you ? ' you' : ''}" data-wsel="${esc(e.id)}" aria-current="${on}" title="${esc(tip)}">
     <span class="wr1"><span class="fkey">${esc(eKey(e))}</span>${you ? '<span class="wdu">du</span>' : ''}</span>
     <span class="wtitle">${esc(eTitle(e))}</span>${wStrip(e)}</button>`;
 }
@@ -138,7 +140,7 @@ function renderWeiche() {
     ${done.length ? `<details class="wideas" id="wArch" ${done.some(e => cur && e.id === cur.id) ? 'open' : ''}><summary>Archiv <small>${done.length} fertig</small></summary>${done.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}
     <details class="wideas" id="wClosed" ${WCL.open ? 'open' : ''}><summary>Abgeschlossenes aufräumen${WCL.d ? ` <small>${WCL.d.items.length + WCL.d.universes.length}</small>` : ''}</summary>${wClosedHtml(null)}</details>`;
   const keep = ['wMsg', 'wAnsIn', 'wAll', 'wGoal'].filter(id => $(id)).map(id => ({ id, v: $(id).value, f: document.activeElement === $(id) }));     // Eingaben überstehen das Neuzeichnen
-  $('wMain').innerHTML = cur ? `<div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${cur.t === 'review' ? wRvTrack(cur) : trackHtml(cur.d, true)}${wDecision(cur)}${wDone(cur)}${cur.t === 'review' ? wReview(cur) : wSetup(cur) + wAblauf(cur)}${wCriteria(cur)}${wChat(cur)}`
+  $('wMain').innerHTML = cur ? `<div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${cur.t === 'review' ? wRvTrack(cur) : trackHtml(cur.d, true)}${wDecision(cur)}${wDone(cur)}${cur.t === 'review' ? wReview(cur) : wSetup(cur) + wAblauf(cur) + wBranchMap(cur)}${wCriteria(cur)}${wChat(cur)}`
     : '<div class="wdec calm"><h2>Noch keine Aufgabe.</h2><p>Links oben einen Ticket-Key eintragen.</p></div>';
   $('wDock').innerHTML = wDock();
   keep.forEach(k => { const x = $(k.id); if (x) { x.value = k.v; if (k.f) x.focus(); } });

@@ -10,7 +10,7 @@ Reihenfolge: Bausteine zuerst, «boot» als letztes. Eine neue Datei in static/j
 from pathlib import Path
 
 PARTS = ("core", "help", "lists", "board", "agents", "runpanel", "time", "qa", "roadmap", "shell", "settings", "update", "pair",
-         "focus", "dashboard", "cmdbar", "live", "detail", "test", "review", "voice", "branch", "session", "workspaces", "worktrees", "universes", "newbranch", "theme", "weiche", "ux", "boot")
+         "focus", "dashboard", "cmdbar", "live", "detail", "test", "review", "voice", "branch", "session", "workspaces", "worktrees", "universes", "newbranch", "theme", "weiche", "branchmap", "ux", "boot")
 CSS_PARTS = ("universes", "roadmap", "theme", "weiche", "rail")          # 0.49: static/css/<name>.css nach app.css, in dieser Reihenfolge
 CSS_MARK, JS_MARK = "<!-- tinyops:css -->", "<!-- tinyops:js -->"
 

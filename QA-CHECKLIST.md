@@ -102,6 +102,17 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.51.7
+
+Endspurt A, erster Teil: Branch-Karte je Aufgabe, Aufräumen beim Abschluss von selbst (E27). `r5002-06` und `r46-02` gehen in `r5107-02` auf.
+
+- [ ] `r5107-01` Weiche, Aufgabe mit Läufen in zwei Repos (einer auf einem Agenten-Rechner) → «Branch-Karte» aufklappen: je Repo Feature-Branch, MR, Agent-Branches und jeder Worktree mit Ort; in einem Agenten-Worktree von Hand `git switch -c anders` → «Neu prüfen» zeigt «falscher Branch»; ein fertiger, nicht gepushter Worktree zeigt «nicht gepusht»
+- [ ] `r5107-02` Dieselbe Aufgabe (mit Universum) auf «Fertig» setzen, in einem Worktree vorher eine Datei ändern → spätestens nach 10 Minuten sind die sauberen Worktrees hier und auf dem Agenten-Rechner weg (`git worktree list` dort), der geänderte bleibt; die Branch-Karte sagt «Von selbst aufgeräumt … bleiben: … geänderte Dateien», die Branches `agent/…` sind noch da. Das Universum steht noch; «Aufräumen» bei der Aufgabe nimmt es mit, unten links «Abgeschlossenes aufräumen» zeigt danach nichts mehr. Workspaces → «Worktrees aufräumen» zeigt beide Orte mit Lauf und Ticket
+- [ ] `r5107-03` Warnungen je Worktree, Karte aus Läufen, Karte der Aufgabe und Universen, nicht erreichbare Orte [auto: test_v5107.Build]
+- [ ] `r5107-04` Aufräumen nur bei «Fertig», einmal, nach Fehler später, wieder geöffnet neu; nur was weg darf [auto: test_v5107.InApp]
+- [ ] `r5107-05` Scan meldet «gepusht» (echtes git), alte Ausgaben lesbar; Regeln fürs Aufräumen [auto: test_v5107.Scan]
+- [ ] `r5107-06` Oberfläche, Route, Wächter, Feinschliff verdrahtet [auto: test_v5107.Wiring]
+
 ## 2026.51.6
 
 Seitenleiste (Wunsch vom 07.12.), Feinschliff aus dem Bericht 2026-51. `r48-03` geht in `r5106-01` auf.
@@ -180,7 +191,6 @@ Dringend, Wunsch vom 08. und 09.12.: Tab «Weiche» (Aufstellung mit Testumgebun
 
 - [ ] `r5002-01` Tab «Weiche», eine Aufgabe mit Ticket-Key ohne Branch wählen → in der Aufstellung «Branch anlegen» (zwei Repos anhaken: Branch in beiden, dein Checkout steht noch wo vorher, kein Push), dann «Universum anlegen» (Schritt 2 zeigt danach sein Universum), dann einen Agenten aus der Leiste unten auf «Entwickler» ziehen und «Starten» → Auftragsdialog mit Phase Entwickeln; der Token-Stand unten passt zum KI-Kontingent; die Rollen stehen nach dem Neuladen und auf dem Handy noch da
 - [ ] `r5002-05` Dein Aggregator (das Universe-Projekt) ist ein Git-Repo: bei einem Ticket «Universum» → im Dialog ist kein Repo geladen, Repos mit passendem Branch sind hervorgehoben; zwei laden (eines «alle mit passendem Branch»), eine Vorlage mit Profil wählen, «Als Vorlage merken», anlegen → IntelliJ öffnet den Worktree des Aggregators mit nur diesen Modulen und Run-Configs, «App starten» läuft auf eigenen Ports; `git status` im Aggregator und im Universum ist sauber. Danach «Bearbeiten», ein drittes Repo dazu, «Universum aktualisieren» → gleicher Ordner, Modul ist da; im Fokus heisst der Knopf jetzt «In IntelliJ öffnen» (Universum). Ein Name, den es schon gibt, ergibt eine Meldung und hinterlässt nichts
-- [ ] `r5002-06` Ein Ticket mit Agenten-Läufen (auch auf dem SSH-Rechner) und Universum auf «Fertig» setzen → in der Weiche zeigt die Aufgabe «Aufräumen» mit Universum und Worktrees je Ort; «… aufräumen» entfernt sie, ein geänderter Worktree bleibt mit Grund, Branches bleiben; unten links «Abgeschlossenes aufräumen» zeigt danach nichts mehr
 - [ ] `r5002-02` Rollen je Aufgabe: höchstens 3 Planer, je 1 Entwickler, Reviewer, Tester, nur bekannte Agenten, leere Besetzung löscht, Eintrag im Verlauf [auto: test_weiche.Crew]
 - [ ] `r5002-03` Tab, Ansicht und Skriptteil verdrahtet; die Testumgebung steht nur in der Aufstellung [auto: test_weiche.Page]
 - [ ] `r5002-07` Haken je Kriterium von Entwickler und Tester, Widerspruch, Auftrag an den Tester mit den Meldungen, mutigere Vorlagen [auto: test_weiche.ThreeTicks]
@@ -284,7 +294,6 @@ Agentenpanel neu, Vorlagen, mehr Daten im Nutzungsbericht. Damit es unter 60 Pun
 
 Eigene Namen, Worktrees aufräumen, Zugriff aus dem Netz. Damit es unter 60 Punkten von Hand bleibt: `r35-01` (einzelne Worktrees in Workspaces) geht in `r46-02` auf, `r29-11` in `r29-10`, `r28-09` in `r28-08`.
 
-- [ ] `r46-02` Workspaces → «Worktrees aufräumen» → «Dieser Rechner» und dein Agenten-Rechner (devops) mit ihren Worktrees, Lauf und Ticket; «Angehakte entfernen» → saubere sind weg (`git worktree list` dort), geänderte und laufende stehen mit Grund da, die Branches `agent/…` gibt es noch
 - [ ] `r46-03` Einstellungen → App und Handy → «Schlüssel erzeugen», «Aus dem Netz erreichbar», Speichern, «Jetzt neu starten» → Handy im selben WLAN: QR-Code scannen → tinyops geht auf; ohne `?token=` aus einem anderen Browser → «Zugriffstoken fehlt»; am Rechner selbst geht es ohne Schlüssel; seit 2026.49.3 auf dem Handy Einstellungen speichern → «geht nur am Rechner selbst», Fokus und Zeit gehen
 - [ ] `r46-04` Namen: setzen, leeren, zu lang, im Verlauf, in der Übersicht und in der Oberfläche [auto: test_v46.Names]
 - [ ] `r46-05` Worktrees: nur unter .tinyops-wt, sauber und auf einem Branch weg, geändert, losgelöst und laufend bleiben, am Ort neu geprüft, nur Pfade aus dem letzten Einlesen, IntelliJ-Eintrag mit weg [auto: test_v46.Worktrees]

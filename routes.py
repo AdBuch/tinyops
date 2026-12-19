@@ -193,6 +193,7 @@ EXACT = {
     ("POST", "/api/prompts/template"): lambda app, cfg, r: app.prompt_templates(r.body()),     # 0.47: eigene Fassung speichern/zurücksetzen
     ("GET", "/api/worktrees"): lambda app, cfg, r: app.worktrees(),                          # 0.46: Worktrees je Ort (lesend)
     ("POST", "/api/worktrees/clean"): lambda app, cfg, r: app.worktrees_clean(r.body()),     # 0.46: saubere entfernen, nur am Rechner
+    ("GET", "/api/branchmap"): lambda app, cfg, r: app.branch_map(r.q("task"), r.q("fresh") == "1"),        # 2026.51.7: Branch-Karte je Aufgabe (lesend)
     ("GET", "/api/worktrees/closed"): lambda app, cfg, r: app.closed_worktrees(),             # 2026.50.2: was von abgeschlossenen Tickets übrig ist
     ("POST", "/api/worktrees/closed"): lambda app, cfg, r: app.closed_clean(r.body()),        # aufräumen, nur am Rechner
     ("GET", "/api/universes"): lambda app, cfg, r: app.universes(r.q("full") == "1"),                          # 0.49: Universen zum Testen

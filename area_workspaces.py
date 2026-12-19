@@ -3,6 +3,7 @@
 Bereich von App (0.38 aus server.py gelöst). Gemeinsames (cfg, store, Audit, Cache) kommt von App;
 Aufrufe in andere Bereiche stehen in USES und werden von tests/test_areas.py geprüft."""
 
+import json
 import shutil
 import subprocess
 import threading
@@ -12,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import agent_ssh
+import branchmap
 import github
 import tlog
 import workspaces
@@ -181,6 +183,7 @@ class WorkspaceArea:
             for r in self.agents.store.agent_runs(limit=5000):
                 runs[r["id"]] = r
         names = self.store.names()
+        busy = wtclean.busy_of(runs.values())
         locs = self._wt_locations()
         unis = {u["name"]: u for u in self.store.uni_all()}
         open_cards = getattr(self, "_cards", None) or {}
@@ -194,6 +197,14 @@ class WorkspaceArea:
                 rows, missing = wtclean.parse_scan(so)
                 if rc and not rows:
                     out["error"] = (se or "Skript fehlgeschlagen").strip()[:300]
+                elif rc:                               # 2026.51.7 (Review vom 18.12.): mittendrin abgebrochen, nicht alles eingelesen
+                    out["error"] = ("Einlesen unvollständig (Exit %d): %s" % (rc, scrub((se or "").strip()) or "ohne Meldung"))[:300]
+                if not out["error"] and not wtclean.scan_complete(so):    # 2026.51.7 (Review vom 19.12.): z. B. von SSH gekürzt
+                    out["error"] = "Einlesen unvollständig: die Ausgabe kam nicht bis zum Ende an (%d Zeichen)" % len(so or "")
+                bad = wtclean.scan_errors(so)
+                if bad and not out["error"]:           # 2026.51.7 (Review vom 19.12.): ein Repo liess sich nicht einlesen, Exit trotzdem 0
+                    out["error"] = ("Einlesen unvollständig: %d Repos ohne Worktree-Liste (%s)"
+                                    % (len(bad), scrub("; ".join("%s: %s" % (r, m or "ohne Meldung") for r, m in bad[:3]))))[:300]
             except Exception as e:                     # noqa: BLE001  ein Ort ohne Verbindung hält die anderen nicht auf
                 out["error"] = scrub(str(e))[:300]
                 return out
@@ -202,6 +213,8 @@ class WorkspaceArea:
                 kind, rid = wtclean.kind_of(w["path"])
                 run = runs.get(rid) if rid else None
                 ok, why = wtclean.verdict(w, run)
+                if ok and wtclean.in_use(w, busy):      # Fortsetzung im Ordner des Vorgängers (Review vom 18.12.)
+                    ok, why = False, "ein laufender Lauf arbeitet darin"
                 w.update(kind=kind, run=rid, can=ok, why=why)
                 if run:
                     w["run_status"], w["ticket"] = run["status"], run["ticket"]
@@ -218,6 +231,8 @@ class WorkspaceArea:
         self._wt_seen = {(x["id"], w["path"]): (w["repo"], w["can"]) for x in res for w in x["items"]}
         return {"locations": res, "total": sum(len(x["items"]) for x in res), "can": sum(1 for x in res for w in x["items"] if w["can"])}
 
+    WT_BATCH = 500
+
     def worktrees_clean(self, b):
         """Entfernt die gewählten (oder alle, die weg können) eines Orts. Geprüft wird beim Entfernen noch einmal, am Ort selbst."""
         loc_id = str(b.get("loc") or "")
@@ -228,8 +243,8 @@ class WorkspaceArea:
         if not loc:
             raise UserError("Diesen Ort kennt tinyops nicht (mehr). Einmal neu einlesen.")
         paths = [str(p) for p in (b.get("paths") or [])] if not b.get("all") else [p for (lid, p), (_, can) in seen.items() if lid == loc_id and can]
-        items = []
-        for p in paths[:500]:
+        items, over = [], paths[self.WT_BATCH:]       # 2026.51.7 (Review vom 19.12.): was über das Paket hinausgeht, ist unbestätigt
+        for p in paths[:self.WT_BATCH]:
             hit = seen.get((loc_id, p))
             if not hit:
                 raise UserError("«%s» kennt tinyops aus dem letzten Einlesen nicht. Einmal neu einlesen." % p)
@@ -238,15 +253,25 @@ class WorkspaceArea:
             items.append((hit[0], p))
         if not items:
             return {"removed": 0, "kept": [], "message": "Nichts zum Aufräumen."}
-        rc, so, se = self._wt_run(loc, wtclean.clean_script(items), timeout=180)
-        res = wtclean.parse_clean(so)
+        # 2026.51.7 (Review vom 19.12.): Entfernen und Start eines Laufs schliessen sich aus. Unter der Sperre von agents.start
+        # die laufenden und zugewiesenen Läufe neu lesen; was eine Fortsetzung belegt, die seit dem Einlesen dazukam, bleibt.
+        lock = self.agents.lock if self.agents else threading.RLock()
+        with lock:
+            busy = wtclean.busy_of(self.agents.store.agent_runs(limit=5000)) if self.agents else (set(), set())
+            res = {p: {"ok": False, "fail": True, "msg": "ein laufender Lauf arbeitet darin"} for _, p in items if wtclean.in_use({"path": p}, busy)}
+            todo = [(r, p) for r, p in items if p not in res]
+            rc, so, se = self._wt_run(loc, wtclean.clean_script(todo), timeout=180) if todo else (0, "", "")
+        res.update(wtclean.parse_clean(so))
         removed = [p for _, p in items if (res.get(p) or {}).get("ok")]
         kept = [{"path": p, "why": (res.get(p) or {}).get("msg") or (se or "keine Antwort").strip()[:200]} for _, p in items if p not in removed]
+        # 2026.51.7 (Review vom 18.12.): nicht entfernt, obwohl es sollte (fail), oder ohne Antwort vom Ort (unbestätigt)
+        failed = [p for _, p in items if p not in res or res[p].get("fail")] + over
+        kept += [{"path": p, "why": "nicht bearbeitet (mehr als %d auf einmal)" % self.WT_BATCH} for p in over]
         for w in self.store.ide_all().values():        # IntelliJ- und Test-Worktrees: den Eintrag in tinyops mit entfernen
             if w["path"] in removed:
                 self.store.ide_delete(w["ref"])
         self.audit("worktree.clean", loc_id, removed=len(removed), kept=len(kept))
-        return {"removed": len(removed), "kept": kept,
+        return {"removed": len(removed), "kept": kept, "failed": failed, "rc": rc,
                 "message": "%d entfernt%s." % (len(removed), ", %d bleiben" % len(kept) if kept else "")}
 
     # -- 2026.50.2: Ticket abgeschlossen → Worktrees lokal und auf den Agenten-Rechnern und seine Universen aufräumen.
@@ -291,6 +316,85 @@ class WorkspaceArea:
         self.audit("worktree.closed", ",".join(sorted(only)) or "alle", removed=removed, universes=gone_u, kept=len(kept))
         return {"removed": removed, "universes": gone_u, "kept": kept + [{"path": x["path"], "why": x["why"]} for x in plan["kept"] if pick(x["ticket"])],
                 "message": "%d Worktrees und %d Universen entfernt%s." % (removed, gone_u, ", %d bleiben" % len(kept) if kept else "")}
+
+    # -- 2026.51.7 (Endspurt A, E27): Branch-Karte je Aufgabe und Aufräumen beim Abschluss. Die Regeln stehen in branchmap;
+    # hier nur Einlesen (Worktree-Scan, ein Aufruf je Ort), Läufe und Universen aus der Datenbank, Entfernen über worktrees_clean.
+    BM_KV = "aufraeumen"
+
+    def _bm_scan(self, fresh=False):
+        """Worktree-Scan, eine Minute gemerkt: mehrere Karten hintereinander lesen git nicht jedes Mal an jedem Ort."""
+        hit = getattr(self, "_bm_cache", None)
+        if not fresh and hit and time.time() - hit[0] < 60:
+            return hit[1]
+        scan = self.worktrees()
+        self._bm_cache = (time.time(), scan)
+        return scan
+
+    def _bm_state(self):
+        try:
+            return json.loads(self.store.kv_get(self.BM_KV) or "{}") or {}
+        except ValueError:
+            return {}
+
+    def branch_map(self, task, fresh=False):
+        """Branch-Karte einer Aufgabe, gegen git geprüft (lesend)."""
+        task = str(task or "").strip()[:80]
+        if not task:
+            raise UserError("Welche Aufgabe? (task fehlt)")
+        if self.demo:
+            return branchmap.build(task, None, [], [], [])
+        runs = self.agents.store.agent_runs(ticket=task) if self.agents else []
+        names = {p["id"]: p.get("name") or "" for p in self.cfg.get("projects") or []}
+        card = (getattr(self, "_cards", None) or {}).get(task)
+        scan = self._bm_scan(fresh)
+        return branchmap.build(task, card, runs, scan["locations"], self.store.uni_all(), names, self._bm_state().get(task))
+
+    def cleanup_tick(self):
+        """Vom Wächter (alle 10 min): Worktrees von Aufgaben, die auf «Fertig» stehen, einmal von selbst aufräumen.
+        Nur saubere, deren Commit auf einem Branch liegt (am Ort noch einmal geprüft); Branches und Universen bleiben."""
+        if self.demo:
+            return []
+        cards = getattr(self, "_cards", None) or {}
+        state = branchmap.reopened(cards, self._bm_state())
+        due = branchmap.cleanup_due(cards, state, time.time())
+        if not due:
+            self.store.kv_set(self.BM_KV, json.dumps(state, ensure_ascii=False))
+            return []
+        try:
+            scan = self._bm_scan(fresh=True)
+        except Exception as e:                         # noqa: BLE001  Einlesen ging nicht: jeder fällige Versuch zählt, nicht erledigt
+            for key in due:
+                state = branchmap.record(state, key, 0, [], [{"where": "Einlesen", "error": scrub(str(e))[:200]}], time.time())
+            self.store.kv_set(self.BM_KV, json.dumps(state, ensure_ascii=False))
+            return due
+        errors = [{"where": x["name"], "error": x["error"]} for x in scan["locations"] if x.get("error")]
+        plan = wtclean.closed_plan(scan["locations"], [], cards)
+        for key in due:
+            by_loc, removed, kept = {}, 0, [{"path": x["path"], "why": x["why"]} for x in plan["kept"] if x["ticket"] == key]
+            busy_now = [k for k in kept if wtclean.transient(k["why"])]      # belegt ist nur für den Moment: Versuch bleibt offen
+            kept = [k for k in kept if not wtclean.transient(k["why"])]
+            for it in plan["items"]:
+                if it["ticket"] == key:
+                    by_loc.setdefault(it["loc"], []).append(it["path"])
+            errs = list(errors) + ([{"where": "Läufe", "error": "%d Worktrees noch von laufenden Läufen belegt" % len(busy_now)}] if busy_now else [])
+            batches = [(loc, paths[i:i + self.WT_BATCH]) for loc, paths in by_loc.items() for i in range(0, len(paths), self.WT_BATCH)]
+            for loc, paths in batches:                 # in Paketen: worktrees_clean nimmt höchstens WT_BATCH Pfade (Review vom 19.12.)
+                try:
+                    r = self.worktrees_clean({"loc": loc, "paths": paths})
+                    removed += r["removed"]
+                    bad = set(r.get("failed") or [])
+                    kept += [k for k in r["kept"] if k["path"] not in bad]
+                    if bad:                                # fehlgeschlagen oder unbestätigt: Versuch nicht erledigt (Review vom 18.12.)
+                        why = "; ".join(k["why"] for k in r["kept"] if k["path"] in bad)[:200] or "keine Antwort"
+                        errs.append({"where": loc, "error": "%d nicht entfernt: %s" % (len(bad), why)})
+                except Exception as e:                 # noqa: BLE001  auch SSH weg (AgentError): Versuch zählt, nicht erledigt (Review vom 18.12.)
+                    errs.append({"where": loc, "error": scrub(str(e))[:200]})
+            state = branchmap.record(state, key, removed, kept, errs, time.time())
+            self.audit("worktree.auto", key, removed=removed, kept=len(kept), errors=len(errs))
+            log.info("Aufräumen beim Abschluss %s: %d entfernt, %d bleiben%s", key, removed, len(kept), ", %d Orte nicht erreichbar" % len(errs) if errs else "")
+        self.store.kv_set(self.BM_KV, json.dumps(state, ensure_ascii=False))
+        self._bm_cache = None
+        return due
 
     def _ws_repo_for(self, host, pid):
         """Ohne eingetragenen Pfad: den Checkout aus Workspaces nehmen, dessen Remote zum Projekt passt (0.34, «automatisch verbunden»).
