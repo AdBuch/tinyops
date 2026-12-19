@@ -15,6 +15,7 @@ Direkt beauftragt, deine Rückmeldung vom 19.12.: «Mein 4K-Screen ist 43 Zoll, 
 
 ### Intern
 - `static/css/screens.css`: Raster für `.wcol` ab 3200 Pixeln. Browser-Test `test_ui.Screens4K`.
+- Nach dem Codex-Review vom 19.12.: Nur die Aufstellung (eigene Klasse `wauf`) kommt nach links; «Aufräumen» bei fertigen Aufgaben und der Review-Abschnitt von Review-Aufgaben bleiben über die ganze Breite.
 
 ## [2026.51.9]
 

@@ -757,6 +757,15 @@ class Screens4K(UiCase):
         self.assertLess(abs(r["ablauf"]["top"] - r["setup"]["top"]), 2)
         self.assertGreater(r["dec"]["width"], r["setup"]["width"] * 1.8, "die Entscheidung über die ganze Breite")
         self.assertLessEqual(self.pg.evaluate("document.documentElement.scrollWidth"), 3840)
+        # «Aufräumen» (fertige Aufgabe) und ein Review-Abschnitt sind auch .wsetup, gehören aber über die ganze Breite (Review vom 19.12.)
+        sp = self.pg.evaluate("""(() => { const c = document.querySelector('#wMain .wcol'), s = document.createElement('section');
+            s.className = 'wsetup'; s.innerHTML = '<h3>Aufräumen</h3>'; c.insertBefore(s, c.querySelector('.wauf'));
+            const r = [s, c.querySelector('.wauf'), c.querySelector('.wablauf')].map(x => x.getBoundingClientRect().toJSON()); s.remove(); return r; })()""")
+        self.assertGreater(sp[0]["width"], sp[1]["width"] * 1.8, "Aufräumen über die ganze Breite")
+        self.assertLess(abs(sp[2]["top"] - sp[1]["top"]), 2, "Ablauf bleibt neben der Aufstellung")
+        rv = self.pg.evaluate("""(() => { const c = document.createElement('div'); c.className = 'wcol'; c.innerHTML = '<section class="wsetup" aria-label="Review">Review</section>';
+            document.getElementById('wMain').prepend(c); const w = c.firstChild.getBoundingClientRect().width, all = c.getBoundingClientRect().width; c.remove(); return [w, all]; })()""")
+        self.assertGreater(rv[0], rv[1] * 0.95, "Review-Abschnitt ohne Aufstellung über die ganze Breite")
         self.pg.evaluate("""(() => { if (document.querySelector('#wMain > .wchat')) return; const c = document.createElement('section'); c.className = 'wchat';
             c.innerHTML = '<h3>Gespräch</h3><ol class="wmsgs"><li>eins</li></ol>'; document.getElementById('wMain').appendChild(c); })()""")
         self.pg.wait_for_timeout(200)
