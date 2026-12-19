@@ -106,8 +106,8 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 
 Deine drei Bildschirme und das Handy (Wunsch vom 19.12.). `r5106-01` geht in `r5108-01` auf.
 
-- [ ] `r5108-01` Auf jedem deiner Bildschirme (Full HD, 2300×1440, 4K) Fokus, Weiche, Prüfen und Workspaces ansehen → nirgends ein seitlicher Scrollbalken, die Ansichten nutzen die Breite, bei 4K ist die Schrift gut lesbar; in der Weiche steht bei 2300×1440 und 4K das Gespräch rechts neben der Aufgabe (bei Full HD darunter). Fokus: «Agenten» ist die oberste Karte rechts, lange Titel links brechen um. Auf dem Handy die Weiche öffnen → einspaltig, nichts ragt rechts hinaus
-- [ ] `r5108-02` Vier Bildschirmgrössen, alle Hauptansichten ohne seitliches Scrollen, genutzte Breite, Vergrösserung bei 4K, Gespräch neben der Aufgabe [auto: test_ui.Screens]
+- [ ] `r5108-01` Auf jedem deiner Bildschirme (Full HD, 2300×1440, 4K) Fokus, Weiche, Prüfen und Workspaces ansehen → nirgends ein seitlicher Scrollbalken, die Ansichten nutzen die Breite, keine Liste ragt unter den Bildschirm (bei 4K mit Windows-Skalierung 150 % oder Browser-Zoom 150 % ist die Schrift gut lesbar); in der Weiche steht bei 2300×1440 und 4K das Gespräch rechts neben der Aufgabe (bei Full HD darunter). Fokus: «Agenten» ist die oberste Karte rechts, lange Titel links brechen um. Auf dem Handy die Weiche öffnen → einspaltig, nichts ragt rechts hinaus
+- [ ] `r5108-02` Vier Bildschirmgrössen, alle Hauptansichten ohne seitliches Scrollen, genutzte Breite, Höhen passen, Gespräch neben der Aufgabe [auto: test_ui.Screens]
 - [ ] `r5108-03` Handy: Weiche einspaltig, kein seitliches Scrollen [auto: test_ui.ScreensPhone]
 
 ## 2026.51.7

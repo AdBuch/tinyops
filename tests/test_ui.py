@@ -697,7 +697,7 @@ class Sidebar(UiCase):
 
 class Screens(UiCase):
     """2026.51.8 (direkt beauftragt am 19.12.): die drei Bildschirme Full HD, 2300×1440 und 4K (mit 100 % und 150 % Skalierung)
-    und das Handy. Keine Ansicht scrollt seitlich, breite Bildschirme nutzen die Breite, 4K bei 100 % ist vergrössert."""
+    und das Handy. Keine Ansicht scrollt seitlich, breite Bildschirme nutzen die Breite, Höhen passen auf den Bildschirm."""
     SIZES = (("Full HD", 1920, 1080), ("2300x1440", 2300, 1440), ("4K 150 %", 2560, 1440), ("4K 100 %", 3840, 2160))
     VIEWS = ("focus", "weiche", "board", "ws", "overview", "time", "qa", "settings")
     USED = """(() => { const v = [...document.querySelectorAll('[id^=view]')].find(e => !e.hidden && e.offsetParent !== null);
@@ -719,8 +719,13 @@ class Screens(UiCase):
                 self.assertLessEqual(m["doc"], m["vw"], "%s, %s: seitlicher Scrollbalken" % (name, v))
                 if v in ("focus", "qa", "time", "ws"):
                     self.assertGreater(m["used"], 0.6, "%s, %s nutzt nur %d %% der Breite" % (name, v, m["used"] * 100))
-            zoom = pg.evaluate("getComputedStyle(document.documentElement).zoom")
-            self.assertEqual(float(zoom), 1.5 if w >= 3200 else 1.0, "%s: Vergrösserung" % name)
+            self.assertEqual(float(pg.evaluate("getComputedStyle(document.documentElement).zoom")), 1.0,
+                             "%s: kein CSS-zoom, er vergrösserte die 100vh-Höhen mit (Review vom 19.12.)" % name)
+            for box in ("viewOverview", "fStack"):        # Höhen aus 100vh passen auf den Bildschirm
+                pg.evaluate("setView(%r)" % ("overview" if box == "viewOverview" else "focus"))
+                pg.wait_for_timeout(300)
+                bottom = pg.evaluate("document.getElementById(%r).getBoundingClientRect().bottom" % box)
+                self.assertLessEqual(bottom, h + 1, "%s: %s ragt unter den Bildschirm" % (name, box))
 
     def test_weiche_chat_beside_on_wide(self):
         pg = self.pg

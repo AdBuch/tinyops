@@ -13,17 +13,18 @@ Direkt beauftragt, dein Wunsch vom 19.12.: die Oberfläche für deine drei Bilds
 - **Handy: die Weiche scrollte seitlich.** Die Mitte stand seit 2026.51.2 fest in der zweiten Spalte, auch auf dem Handy; die Seite war 511 statt 390 Pixel breit. Jetzt ist die Weiche auf dem Handy einspaltig, auch mit offenen «Details».
 
 ### Geändert
-- **4K mit 100 % Skalierung** wird 1,5-fach vergrössert. Vorher stand bei 3840 Pixeln Breite dieselbe Schrift wie auf Full HD, also winzig, und Fokus nutzte 44 % der Breite. Jetzt wirkt der Bildschirm wie 2560×1440. Mit 150 % Windows-Skalierung meldet der Browser schon 2560 Pixel; dann ändert sich hier nichts.
+- **4K:** Mit der Windows-Skalierung 150 % (bei 4K voreingestellt) meldet der Browser 2560 Pixel; dafür gilt das breite Layout unten. Bei 100 % Skalierung (3840 Pixel) nutzen die Ansichten jetzt auch diese Breite: Fokus bis 3200, Prüfen, Zeit und Workspaces bis 2400 Pixel; vorher nutzte Fokus dort 44 % der Breite. Die Schrift vergrössert tinyops nicht selbst; dafür Windows-Skalierung oder Browser-Zoom 150 % (Chrome merkt sich den Zoom je Seite).
 - **Breite Bildschirme nutzen die Breite.** Ab 2200 Pixeln (2300×1440, 4K) ist Fokus bis 2480 Pixel breit statt 1760, mit breiteren Seitenspalten (340 und 380 Pixel); Einstellungen bis 1240 statt 1060. Prüfen, Zeit und Workspaces sind ab 1800 Pixeln bis 1520 breit (bei Full HD vorher 59 % der Breite, jetzt 77 %), ab 2200 bis 1760.
 - **Weiche ab 2000 Pixeln:** Das Gespräch steht rechts neben der Aufgabe statt unter allem, über die ganze Höhe und beim Scrollen im Blick. Vorher endete die Mitte bei 1100 Pixeln, rechts blieb ein Drittel leer. Bei Full HD und kleiner bleibt es wie bisher unten.
 
 ### Intern
 - Neue Stile in `static/css/screens.css`, als letzte Stildatei geladen. Die Mitte der Weiche hat eine eigene linke Spalte (`.wcol`), damit das Gespräch daneben stehen kann.
-- Browser-Tests `test_ui.Screens` (vier Bildschirmgrössen, alle Hauptansichten: kein seitlicher Scrollbalken, genutzte Breite, Vergrösserung bei 4K, Gespräch daneben) und `test_ui.ScreensPhone`. Ohne die neuen Stile schlagen sie fehl.
+- Browser-Tests `test_ui.Screens` (vier Bildschirmgrössen, alle Hauptansichten: kein seitlicher Scrollbalken, genutzte Breite, Höhen aus `100vh` passen auf den Bildschirm, Gespräch daneben) und `test_ui.ScreensPhone`. Ohne die neuen Stile schlagen sie fehl.
+- Nach dem Codex-Review vom 19.12.: Eine automatische 1,5-fache Vergrösserung bei 4K mit 100 % (CSS `zoom`) ist wieder draussen. Sie vergrösserte auch alle Höhen aus `100vh`, sodass Listen und Panels unter den Bildschirm ragten.
 - Entscheid: Zielbildschirme sind Full HD, 2300×1440, 4K und das Handy (`docs/DECISIONS.md`).
 
 ### Grenzen
-- Die Vergrösserung bei 4K richtet sich nach der Pixeldichte, die der Browser meldet. Stellst du den Browser-Zoom selbst ein, gilt deine Einstellung zusätzlich.
+- Bei 4K mit 100 % Skalierung bleibt die Schrift klein; lesbar wird es mit Windows-Skalierung oder Browser-Zoom 150 %.
 - Board und Listen nutzten die Breite schon; sie sind unverändert.
 
 ## [2026.51.7]

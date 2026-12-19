@@ -31,8 +31,11 @@
   #viewSettings { max-width: 1240px; }
 }
 
-/* 4K mit 100 % Skalierung (3840 Pixel breit, Pixeldichte 1): alles 1,5-fach, die Seite verhält sich dann wie 2560×1440.
-   Mit der üblichen Windows-Skalierung von 150 % meldet der Browser schon 2560 px und kommt hier nicht hin. */
-@media (min-width: 3200px) and (max-resolution: 1.4dppx) {
-  html { zoom: 1.5; }
+/* 4K mit 100 % Skalierung (3840 Pixel breit): breiter, damit nichts als schmale Spalte in der Mitte steht. Die Schrift
+   vergrössert tinyops dort nicht selbst: CSS-zoom würde alle 100vh-Höhen mitvergrössern (Review vom 19.12.). Lesbar wird es mit
+   der Windows-Skalierung 150 % (bei 4K voreingestellt) oder Browser-Zoom 150 %; beides ergibt das Layout für 2560 Pixel. */
+@media (min-width: 3200px) {
+  #viewFocus { max-width: 3200px; grid-template-columns: 380px minmax(0, 1fr) 420px; }
+  .pview, #viewWs { max-width: 2400px; }
+  #viewSettings { max-width: 1400px; }
 }
