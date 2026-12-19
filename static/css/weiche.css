@@ -160,3 +160,4 @@
   .wman { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .wman li { display: flex; flex-direction: column; } .wman label { display: flex; gap: 6px; align-items: baseline; cursor: pointer; }
   .wman small { color: var(--quiet); margin-left: 22px; }
+#viewWeiche code { cursor: copy; }   /* 2026.51.6: Klick kopiert */

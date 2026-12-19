@@ -87,6 +87,7 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 | KW 51 (direkt) | Dein Wunsch vom 16.12. nachmittags (2026.51.3): **Ablauf je Aufgabe**, fertige Läufe gehen mit ihrem Ergebnis an die nächste Rolle, Plan geht mit, Befunde zurück, erneut prüfen; du gibst frei und nimmst ab | – |
 | KW 51 (direkt) | Dein Wunsch vom 16.12. abends (2026.51.4): Review-Aufgaben mit eigenen Schritten und How-to, Vorprüfung im Ablauf, Review ohne geklontes Repository über die API, Testen von Hand mit einem Klick | – |
 | KW 51 (Korrektur) | Deine Antwort vom 11.12. (2026.51.5, `fix-review-range`): Review-Befunde mit Bereich und Seite des Diffs an der richtigen Zeile; passt die Zeile nicht, sagt tinyops das | – |
+| KW 51 (klein) | Dein Wunsch vom 07.12. (2026.51.6, `f-sidebar`): Seitenleisten brechen um statt Scrollbalken, Agenten oben. `e-coordinator` (PR #13) wartet auf deinen Entscheid | – |
 | KW 52 | **Endspurt** (E25): Läufe A–D und E, siehe oben | Slot 3: Universumserstellung aufteilen. AUD-03 als eigener Fix |
 | KW 53 | **Endspurt:** Läufe H, F, G, siehe oben | Slot 4: GitLab-Entwürfe als eigener Ablauf. AUD-05 als eigener Fix. Danach Bilanz |
 | 2027 KW 1 | Rest von «Änderungen je Aufgabe» (Git-Bild, Jira-Abschluss); Lern-Review und Review per Link ohne Projekt | Slot 5: Live-Ereignisse je Store |
