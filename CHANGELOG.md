@@ -22,7 +22,7 @@ Klein (Stück `f-sidebar`), gebaut von der Pipeline im zusätzlichen Endspurt-La
 ### Intern
 - Neue Stile in `static/css/rail.css` (Grid-Elemente mit `min-width: 0`, Umbruch langer Wörter). Die Agenten-Karte rendert in `#fRailAgents`.
 - Browser-Test `test_ui.Sidebar` misst bei 1600 und 1300 Pixeln, dass keine Leiste und kein Titel überläuft und die Agenten oben stehen; ohne die neuen Stile schlägt er fehl.
-- Nach dem Codex-Review vom 19.12.: Zwischen 961 und 1360 Pixeln bleibt die rechte Leiste ein mehrspaltiges Raster unter der Mitte, wie bisher. Gekürzt angezeigte Branch-Namen in der Weiche kopieren den vollen Namen.
+- Nach dem Codex-Review vom 19.12.: Zwischen 961 und 1360 Pixeln bleibt die rechte Leiste ein mehrspaltiges Raster unter der Mitte, wie bisher. Gekürzt angezeigte Branch-Namen und der Stand (SHA) eines Reviews in der Weiche kopieren den vollen Wert.
 - **Bericht 2026-51 eingearbeitet** (eigener Commit auf `main`): Deine Antworten vom 18.12. sind als E32 (tinyops baut Images selbst, für Kubernetes als Artefakt, kein Push in eine Registry) und E33 (ein neu angelegter Branch darf beim Anlegen gepusht werden, mit Haken im Dialog) festgehalten. `f-k8s` und `f-branch-push` sind damit entsperrt. Dein Wunsch vom 14.12. (Entwickeln und Review spielen sich selbst hin und her) steht bei `e-flow`.
 
 ### Grenzen

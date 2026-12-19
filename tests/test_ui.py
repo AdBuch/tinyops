@@ -689,6 +689,10 @@ class Sidebar(UiCase):
         js = (ROOT / "static" / "js" / "weiche.js").read_text(encoding="utf-8")
         self.assertIn("closest('#viewWeiche code')", js, "Code in der Weiche kopiert sich")
         self.assertIn('data-copy="${esc(x.branch)}">${esc(short(x.branch, 34))}', js, "gekürzter Branch kopiert den vollen Namen (Review vom 19.12.)")
+        self.assertIn('data-copy="${esc(m.sha)}">${esc(m.sha.slice(0, 8))}', js, "gekürzter SHA kopiert den vollen Wert (Review vom 19.12.)")
+        import re
+        cut = [m for m in re.findall(r"<code(?![^>]*data-copy)[^>]*>\$\{esc\((?:short\(|[^)]*\.slice\()", js)]
+        self.assertEqual(cut, [], "jeder gekürzt angezeigte Code in der Weiche trägt den vollen Wert in data-copy")
 
 
 if __name__ == "__main__":

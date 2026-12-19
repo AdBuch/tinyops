@@ -556,7 +556,7 @@ function wReview(e) {
   const crew = wCrew(e), who = crew.review || [], names = Object.fromEntries(AG().agents.map(a => [a.id, a.name]));
   const runs = wRvRuns(e), r = e.r || {}, u = wRvUni(m), ab = WAB[e.id] || {};
   const chips = who.map((aid, i) => `<span class="wwho${i ? ' alt' : ''}">${i ? '<i>Ersatz</i>' : ''}${esc(names[aid] || aid)}<button type="button" class="quiet-btn" data-wrm="${esc('review:' + aid)}" aria-label="entfernen">${ic('x')}</button></span>`).join('');
-  const meta = [r.author ? 'von ' + esc(r.author) : '', r.age_days != null ? `wartet seit ${r.age_days} ${r.age_days === 1 ? 'Tag' : 'Tagen'}` : '', r.pipeline && r.pipeline !== 'none' ? 'Pipeline ' + esc(r.pipeline) : '', m.sha ? `Stand <code>${esc(m.sha.slice(0, 8))}</code>` : ''].filter(Boolean).join(' · ');
+  const meta = [r.author ? 'von ' + esc(r.author) : '', r.age_days != null ? `wartet seit ${r.age_days} ${r.age_days === 1 ? 'Tag' : 'Tagen'}` : '', r.pipeline && r.pipeline !== 'none' ? 'Pipeline ' + esc(r.pipeline) : '', m.sha ? `Stand <code data-copy="${esc(m.sha)}">${esc(m.sha.slice(0, 8))}</code>` : ''].filter(Boolean).join(' · ');
   const api = ab.api === true ? 'on' : ab.api === false ? 'off' : 'auto';
   const last = runs[0], man = last ? (last.manual || []).filter(x => x.kind === 'test') : [];
   const testBody = (u ? uniCard(u, true) : `<button type="button" class="primary" data-wrvtest="${esc(e.id)}">${ic('planet')} Zum Testen vorbereiten</button><span class="quiet">Ein Klick: Universum aus dem MR (nur dieses Repo, sonst Release), IntelliJ öffnet. Mehr einstellen: <button type="button" class="linkish" data-uni="${esc(JSON.stringify({ kind: 'mr', host: m.host || 'gitlab', project_id: m.project_id, iid: m.iid, key: '' }))}">Dialog</button></span>`)
