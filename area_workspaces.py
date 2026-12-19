@@ -199,6 +199,10 @@ class WorkspaceArea:
                     out["error"] = (se or "Skript fehlgeschlagen").strip()[:300]
                 elif rc:                               # 2026.51.7 (Review vom 18.12.): mittendrin abgebrochen, nicht alles eingelesen
                     out["error"] = ("Einlesen unvollständig (Exit %d): %s" % (rc, scrub((se or "").strip()) or "ohne Meldung"))[:300]
+                bad = wtclean.scan_errors(so)
+                if bad and not out["error"]:           # 2026.51.7 (Review vom 19.12.): ein Repo liess sich nicht einlesen, Exit trotzdem 0
+                    out["error"] = ("Einlesen unvollständig: %d Repos ohne Worktree-Liste (%s)"
+                                    % (len(bad), scrub("; ".join("%s: %s" % (r, m or "ohne Meldung") for r, m in bad[:3]))))[:300]
             except Exception as e:                     # noqa: BLE001  ein Ort ohne Verbindung hält die anderen nicht auf
                 out["error"] = scrub(str(e))[:300]
                 return out

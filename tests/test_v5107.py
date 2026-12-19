@@ -279,6 +279,33 @@ class InApp(unittest.TestCase):
         st = json.loads(app.store.kv_get("aufraeumen"))["DLP-9"]
         self.assertEqual((st["done"], st["removed"], st["errors"][0]["where"]), (False, 1, "hier"))
 
+    @unittest.skipUnless(shutil.which("git") and shutil.which("sh"), "braucht git und sh")
+    def test_repo_scan_fails_inside_script(self):
+        """`git worktree list` scheitert für ein Repo, das Skript endet mit Exit 0: Ort mit Fehler, nicht erledigt (Review vom 19.12.)."""
+        d = Path(tempfile.mkdtemp())
+        fake = d / "bin"
+        fake.mkdir()
+        (fake / "git").write_text('#!/bin/sh\ncase "$*" in *"worktree list"*) echo "fatal: kaputt" >&2; exit 128;; *rev-parse*) exit 0;; esac\nexit 0\n')
+        (fake / "git").chmod(0o755)
+        env = dict(os.environ, PATH="%s:%s" % (fake, os.environ.get("PATH", "")))
+        r = subprocess.run(["sh", "-c", wtclean.scan_script(["/w/core"])], capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, "der äussere Exit sagt nichts")
+        self.assertEqual(wtclean.scan_errors(r.stdout), [("/w/core", "fatal: kaputt")])
+        self.assertEqual(wtclean.parse_scan(r.stdout), ([], []))
+        app = InApp.real(self)
+        app._cards = {"DLP-9": {"stage": "done"}}
+        rid = app.agents.store.agent_run_add("a1", "DLP-9", 1, "f", "x")
+        app.agents.store.agent_run_update(rid, status="fertig", mode="worktree")
+        app._wt_locations = lambda: [{"id": "local", "name": "hier", "agents": [], "conn": None, "repos": {"/w/core": "/w/core", "/w/ui": "/w/ui"}}]
+        line = "W\t/w/ui\t/w/ui/.tinyops-wt/%d\tagent/DLP-9-%d\tabc\t1\t0\t60\t1\t0\n" % (rid, rid)
+        app._wt_run = lambda loc, script, timeout=90: ((0, r.stdout + line, "") if "worktree list" in script
+                                                        else (0, "R\t/w/ui/.tinyops-wt/%d\tok\tentfernt\n" % rid, ""))
+        loc = app.worktrees()["locations"][0]
+        self.assertIn("1 Repos ohne Worktree-Liste (/w/core: fatal: kaputt)", loc["error"])
+        app.cleanup_tick()
+        st = json.loads(app.store.kv_get("aufraeumen"))["DLP-9"]
+        self.assertEqual((st["done"], st["removed"]), (False, 1), "was eingelesen war, geht; der Versuch bleibt offen")
+
     def test_real_scan_protects_continuation(self):
         """worktrees() selbst: der Ordner eines fertigen Laufs, in dem eine Fortsetzung läuft, kann nicht weg."""
         app = InApp.real(self)

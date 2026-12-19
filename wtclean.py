@@ -30,7 +30,11 @@ emit() {
 for REPO in "$@"; do
   git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || { printf 'N\t%s\n' "$REPO"; continue; }
   P=""; B=""; H=""
-  git -C "$REPO" worktree list --porcelain 2>/dev/null > "${TMPDIR:-/tmp}/tinyops-wt.$$"
+  if ! git -C "$REPO" worktree list --porcelain > "${TMPDIR:-/tmp}/tinyops-wt.$$" 2> "${TMPDIR:-/tmp}/tinyops-wt.$$.err"; then
+    printf 'E\t%s\t%s\n' "$REPO" "$(tr '\t\n' '  ' < "${TMPDIR:-/tmp}/tinyops-wt.$$.err" | cut -c1-200)"     # 2026.51.7: nicht still
+    rm -f "${TMPDIR:-/tmp}/tinyops-wt.$$" "${TMPDIR:-/tmp}/tinyops-wt.$$.err"; continue
+  fi
+  rm -f "${TMPDIR:-/tmp}/tinyops-wt.$$.err"
   echo >> "${TMPDIR:-/tmp}/tinyops-wt.$$"
   while IFS= read -r L; do
     case "$L" in
@@ -88,6 +92,11 @@ def parse_scan(out):
             except ValueError:
                 continue
     return rows, missing
+
+
+def scan_errors(out):
+    """2026.51.7 (Review vom 19.12.): Repos, deren `git worktree list` scheiterte: [(Repo, Meldung)]. Ihre Worktrees fehlen im Scan."""
+    return [(f[1], f[2].strip() if len(f) > 2 else "") for f in (ln.split("\t") for ln in (out or "").splitlines()) if f[0] == "E" and len(f) >= 2]
 
 
 def parse_clean(out):
