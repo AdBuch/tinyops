@@ -18,13 +18,22 @@ MARK = "/.tinyops-wt/"
 _SCAN = r'''now=$(date +%s)
 emit() {
   case "$P" in *"/.tinyops-wt/"*) ;; *) return ;; esac
-  if [ -d "$P" ]; then E=1; D=$(git -C "$P" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+  # 2026.51.7 (Review vom 19.12.): scheitert eine Prüfung, steht eine E-Zeile da (Ort unvollständig), nie ein stiller Ersatzwert
+  if [ -d "$P" ]; then E=1
+    S=$(git -C "$P" status --porcelain 2>/dev/null); RC=$?
+    if [ "$RC" -ne 0 ]; then D=0; printf 'E\t%s\tgit status in %s: Exit %s\n' "$REPO" "$P" "$RC"; else D=$(printf '%s' "$S" | grep -c .); fi
     M=$(stat -c %Y "$P" 2>/dev/null || stat -f %m "$P" 2>/dev/null || echo "$now")
   else E=0; D=0; M=$now; fi
   O=1
-  if [ -z "$B" ] && [ -n "$H" ]; then [ -n "$(git -C "$REPO" for-each-ref --contains "$H" --count=1 --format=x refs/heads refs/remotes 2>/dev/null)" ] || O=0; fi
+  if [ -z "$B" ] && [ -n "$H" ]; then
+    R=$(git -C "$REPO" for-each-ref --contains "$H" --count=1 --format=x refs/heads refs/remotes 2>/dev/null); RC=$?
+    if [ "$RC" -ne 0 ]; then printf 'E\t%s\tgit for-each-ref für %s: Exit %s\n' "$REPO" "$P" "$RC"; else [ -n "$R" ] || O=0; fi
+  fi
   U=0
-  if [ -n "$H" ] && [ -n "$(git -C "$REPO" for-each-ref --contains "$H" --count=1 --format=x refs/remotes 2>/dev/null)" ]; then U=1; fi
+  if [ -n "$H" ]; then
+    R=$(git -C "$REPO" for-each-ref --contains "$H" --count=1 --format=x refs/remotes 2>/dev/null); RC=$?
+    if [ "$RC" -ne 0 ]; then printf 'E\t%s\tgit for-each-ref (Remote) für %s: Exit %s\n' "$REPO" "$P" "$RC"; elif [ -n "$R" ]; then U=1; fi
+  fi
   printf 'W\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$REPO" "$P" "$B" "$H" "$E" "$D" "$((now - M))" "$O" "$U"
 }
 for REPO in "$@"; do

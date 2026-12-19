@@ -335,6 +335,28 @@ class InApp(unittest.TestCase):
         out = subprocess.run(["sh", "-c", wtclean.clean_script([(str(d / "wt"), p)])], capture_output=True, text=True, env=env).stdout
         self.assertEqual(wtclean.parse_clean(out), {p: {"ok": False, "fail": True, "msg": "git status: Exit 128"}})
 
+    @unittest.skipUnless(shutil.which("git") and shutil.which("sh"), "braucht git und sh")
+    def test_scan_check_fails_for_detached(self):
+        """Review vom 19.12. (Runde 6): Scheitert im Scan for-each-ref bei einem detached Worktree, ist das ein Fehler des Orts,
+        kein «Commit liegt auf keinem Branch»; der Versuch bleibt offen."""
+        d = Path(tempfile.mkdtemp())
+        wt_ = d / "repo" / ".tinyops-wt" / "7"
+        wt_.mkdir(parents=True)
+        (d / "repo" / ".git").mkdir()
+        fake = d / "bin"
+        fake.mkdir()
+        (d / "wl.txt").write_text("worktree %s\nHEAD abc123\ndetached\n\n" % wt_)
+        (fake / "git").write_text('#!/bin/sh\ncase "$*" in\n *rev-parse*) echo .git; exit 0;;\n *"worktree list"*) cat "$WL"; exit 0;;\n'
+                                  ' *"status --porcelain"*) exit 0;;\n *for-each-ref*) echo "fatal: bad object" >&2; exit 128;;\nesac\nexit 0\n')
+        (fake / "git").chmod(0o755)
+        env = dict(os.environ, PATH="%s:%s" % (fake, os.environ.get("PATH", "")), WL=str(d / "wl.txt"))
+        out = subprocess.run(["sh", "-c", wtclean.scan_script([str(d / "repo")])], capture_output=True, text=True, env=env).stdout
+        rows, _ = wtclean.parse_scan(out)
+        self.assertEqual(len(rows), 1)
+        errs = wtclean.scan_errors(out)
+        self.assertEqual(len(errs), 2, out)
+        self.assertTrue(all("for-each-ref" in m and "Exit 128" in m for _, m in errs), errs)
+
     def test_removal_waits_for_start_and_rechecks(self):
         """Review vom 19.12. (Runde 5, P1): Entfernen läuft unter der Sperre von agents.start und liest laufende Läufe neu;
         eine Fortsetzung, die seit dem Einlesen im Ordner gestartet ist, bleibt stehen (nicht erledigt)."""
