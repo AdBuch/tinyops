@@ -90,6 +90,7 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 | KW 51 (klein) | Dein Wunsch vom 07.12. (2026.51.6, `f-sidebar`): Seitenleisten brechen um statt Scrollbalken, Agenten oben. `e-coordinator` folgt als 2026.51.7 | – |
 | KW 51 (direkt) | Dein Wunsch vom 19.12. (2026.51.8): Oberfläche für Full HD, 2300×1440, 4K und das Handy optimiert (E34) | – |
 | KW 51 (Endspurt A) | Erster Teil von `e-coordinator` (2026.51.7): Branch-Karte je Aufgabe gegen git geprüft, Aufräumen beim Abschluss von selbst. Koordinator-Rolle, `tinyops-env`, `tinyops-branch` und das Nachziehen des Universums folgen | – |
+| KW 51 (Endspurt A, zusätzlicher Lauf) | Zweiter Teil von `e-coordinator` (2026.51.9): `tinyops-branch` im Lauf (zeigen, Übernehmen vorschlagen, auf der Branch-Karte). Koordinator-Rolle, `tinyops-env`, Agent-Branch anlegen und das Nachziehen des Universums folgen | – |
 | KW 52 | **Endspurt** (E25): Läufe A–D und E, siehe oben | Slot 3: Universumserstellung aufteilen. AUD-03 als eigener Fix |
 | KW 53 | **Endspurt:** Läufe H, F, G, siehe oben | Slot 4: GitLab-Entwürfe als eigener Ablauf. AUD-05 als eigener Fix. Danach Bilanz |
 | 2027 KW 1 | Rest von «Änderungen je Aufgabe» (Git-Bild, Jira-Abschluss); Lern-Review und Review per Link ohne Projekt | Slot 5: Live-Ereignisse je Store |

@@ -5,6 +5,26 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.51.9]
+
+**Endspurt A, zweiter Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im zusätzlichen Feature-Lauf vom 19.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; das ist weiter `e-coordinator`. Dieser Teil bringt das Werkzeug **`tinyops-branch`** in jeden Lauf: Der Agent sieht selbst, auf welchem Branch er steht und was gepusht ist, und schlägt dir das Übernehmen seines Branches vor, statt es im Bericht zu verstecken. Das ist das Werkzeug, mit dem der Koordinator später Branches in Ordnung hält.
+
+### Neu
+- **`tinyops-branch` im Lauf.** Ohne Argument zeigt es den Ort, den Arbeitsordner, Branch und Commit, den Ausgangsstand mit der Zahl der Commits darüber, ob der Commit auf einem Remote liegt, offene Änderungen, die Worktrees dieses Repos und die Agent-Branches am Ort. Nur lesend.
+- **Übernehmen vorschlagen.** `tinyops-branch übernehmen "Grund"` hält fest, dass der Agent seinen Branch für fertig hält: Branch, Commit, Zahl der Commits und Grund. Das geht nur auf einem Agent-Branch (`agent/…`), ohne offene Änderungen, mit mindestens einem Commit über dem Ausgangsstand und mit Grund. tinyops sammelt den Vorschlag mit dem Bericht ein (hier und auf den Agenten-Rechnern) und zeigt ihn auf der **Branch-Karte** am Agent-Branch: «Übernehmen vorgeschlagen» mit Commit und Grund, bei einem anderen Branch als dem des Laufs mit dessen Namen. Der jüngste Vorschlag gilt; nach «Übernehmen» beim Lauf steht dort wieder nur «übernommen».
+- Die Werkzeug-Hinweise für Agenten (`prompts/agent-tools.md`) nennen `tinyops-branch`.
+
+### Intern
+- Regeln für den Vorschlag in `branchmap.py` (Fachbereich Agentenläufe und Worktrees): `parse_proposal` (jüngster gültiger Eintrag: Agent-Branch ohne `..`, Commit als Hex, Grund) und `proposal_of` (offen nur, solange nicht übernommen), ohne App geprüft. Das Skript ist reines POSIX-sh wie die anderen Hilfsbefehle und wird gegen ein echtes git-Repository getestet.
+- Migration 7: neue Spalte `adopt` in `agent_runs` (Text, leer bei bestehenden Läufen). Der Lauf-Ordner räumt `<nr>.branch` beim Start weg.
+- Der Bericht von einem Agenten-Rechner bekommt den Abschnitt `@@BRANCH`. Das Zerlegen der Ausgabe steht jetzt in `agent_scripts.parse_report` statt in `agents.collect` (dort war die Grenze von 1'000 Zeilen erreicht); das Verhalten bleibt gleich.
+
+### Grenzen
+- **Zweiter Teil von `e-coordinator`.** Noch nicht dabei: die Rolle Koordinator (`/coordinator`), die den ersten Lauf, Branch, Worktrees und Universum anlegt; `tinyops-env`; Agent-Branch anlegen über `tinyops-branch` (kommt mit der Rolle, damit Branch-Karte und Übernehmen den Branch des Laufs nicht verlieren); das Universum, das nach jedem Entwickeln-Lauf nachzieht. Das Stück bleibt offen.
+- `tinyops-branch` sieht nur den eigenen Ort. Die ganze Karte über alle Rechner steht weiter in der Weiche.
+- Es legt keinen Branch an, merged nichts und pusht nichts. Übernehmen machst du wie bisher beim Lauf, nur lokal.
+- Kein Feinschliff aus der Nutzung: Der Lauf konnte den Wochenbericht nicht lesen (siehe PR).
+
 ## [2026.51.8]
 
 Direkt beauftragt, dein Wunsch vom 19.12.: die Oberfläche für deine drei Bildschirme optimieren (Full HD, 2300×1440, 4K), dazu das Handy. Gemessen habe ich in der Demo jede Ansicht bei 1920×1080, 2300×1440 und 4K, einmal mit 100 % Skalierung (3840×2160) und einmal mit 150 % (2560×1440, die übliche Einstellung unter Windows), dazu ein iPhone.

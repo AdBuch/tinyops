@@ -102,6 +102,14 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.51.9
+
+Endspurt A, zweiter Teil: `tinyops-branch` im Lauf, Übernehmen vorschlagen auf der Branch-Karte (E27). `r5107-01` geht in `r5109-01` auf.
+
+- [ ] `r5109-01` Weiche, Aufgabe mit Läufen in zwei Repos (einer auf einem Agenten-Rechner) → «Branch-Karte» aufklappen: je Repo Feature-Branch, MR, Agent-Branches und jeder Worktree mit Ort; in einem Agenten-Worktree von Hand `git switch -c anders` → «Neu prüfen» zeigt «falscher Branch». Einen Entwickler-Lauf beauftragen, am Ende `tinyops-branch` aufzurufen und mit `tinyops-branch übernehmen "Grund"` vorzuschlagen → im Log stehen Branch, Ausgangsstand und «Gepusht»; nach dem Lauf zeigt die Branch-Karte am Agent-Branch «Übernehmen vorgeschlagen» mit Commit und Grund, nach «Übernehmen» beim Lauf nur noch «übernommen»
+- [ ] `r5109-02` Skript gegen echtes git: zeigen, Vorschlag nur auf sauberem Agent-Branch mit Commits und Grund, legt keinen Branch an [auto: test_v5109.Helper]
+- [ ] `r5109-03` Vorschlag eingesammelt (hier und über SSH), jüngster gilt, nach dem Übernehmen weg, auf der Branch-Karte [auto: test_v5109.InApp]
+
 ## 2026.51.8
 
 Deine drei Bildschirme und das Handy (Wunsch vom 19.12.). `r5106-01` geht in `r5108-01` auf.
@@ -112,9 +120,8 @@ Deine drei Bildschirme und das Handy (Wunsch vom 19.12.). `r5106-01` geht in `r5
 
 ## 2026.51.7
 
-Endspurt A, erster Teil: Branch-Karte je Aufgabe, Aufräumen beim Abschluss von selbst (E27). `r5002-06` und `r46-02` gehen in `r5107-02` auf.
+Endspurt A, erster Teil: Branch-Karte je Aufgabe, Aufräumen beim Abschluss von selbst (E27). `r5002-06` und `r46-02` gehen in `r5107-02` auf, `r5107-01` in `r5109-01`.
 
-- [ ] `r5107-01` Weiche, Aufgabe mit Läufen in zwei Repos (einer auf einem Agenten-Rechner) → «Branch-Karte» aufklappen: je Repo Feature-Branch, MR, Agent-Branches und jeder Worktree mit Ort; in einem Agenten-Worktree von Hand `git switch -c anders` → «Neu prüfen» zeigt «falscher Branch»; ein fertiger, nicht gepushter Worktree zeigt «nicht gepusht»
 - [ ] `r5107-02` Dieselbe Aufgabe (mit Universum) auf «Fertig» setzen, in einem Worktree vorher eine Datei ändern → spätestens nach 10 Minuten sind die sauberen Worktrees hier und auf dem Agenten-Rechner weg (`git worktree list` dort), der geänderte bleibt; die Branch-Karte sagt «Von selbst aufgeräumt … bleiben: … geänderte Dateien», die Branches `agent/…` sind noch da. Das Universum steht noch; «Aufräumen» bei der Aufgabe nimmt es mit, unten links «Abgeschlossenes aufräumen» zeigt danach nichts mehr. Workspaces → «Worktrees aufräumen» zeigt beide Orte mit Lauf und Ticket
 - [ ] `r5107-03` Warnungen je Worktree, Karte aus Läufen, Karte der Aufgabe und Universen, nicht erreichbare Orte [auto: test_v5107.Build]
 - [ ] `r5107-04` Aufräumen nur bei «Fertig», einmal, nach Fehler später, wieder geöffnet neu; nur was weg darf [auto: test_v5107.InApp]
