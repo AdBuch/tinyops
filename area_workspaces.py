@@ -229,6 +229,8 @@ class WorkspaceArea:
         self._wt_seen = {(x["id"], w["path"]): (w["repo"], w["can"]) for x in res for w in x["items"]}
         return {"locations": res, "total": sum(len(x["items"]) for x in res), "can": sum(1 for x in res for w in x["items"] if w["can"])}
 
+    WT_BATCH = 500
+
     def worktrees_clean(self, b):
         """Entfernt die gewählten (oder alle, die weg können) eines Orts. Geprüft wird beim Entfernen noch einmal, am Ort selbst."""
         loc_id = str(b.get("loc") or "")
@@ -239,8 +241,8 @@ class WorkspaceArea:
         if not loc:
             raise UserError("Diesen Ort kennt tinyops nicht (mehr). Einmal neu einlesen.")
         paths = [str(p) for p in (b.get("paths") or [])] if not b.get("all") else [p for (lid, p), (_, can) in seen.items() if lid == loc_id and can]
-        items = []
-        for p in paths[:500]:
+        items, over = [], paths[self.WT_BATCH:]       # 2026.51.7 (Review vom 19.12.): was über das Paket hinausgeht, ist unbestätigt
+        for p in paths[:self.WT_BATCH]:
             hit = seen.get((loc_id, p))
             if not hit:
                 raise UserError("«%s» kennt tinyops aus dem letzten Einlesen nicht. Einmal neu einlesen." % p)
@@ -261,7 +263,8 @@ class WorkspaceArea:
         removed = [p for _, p in items if (res.get(p) or {}).get("ok")]
         kept = [{"path": p, "why": (res.get(p) or {}).get("msg") or (se or "keine Antwort").strip()[:200]} for _, p in items if p not in removed]
         # 2026.51.7 (Review vom 18.12.): nicht entfernt, obwohl es sollte (fail), oder ohne Antwort vom Ort (unbestätigt)
-        failed = [p for _, p in items if p not in res or res[p].get("fail")]
+        failed = [p for _, p in items if p not in res or res[p].get("fail")] + over
+        kept += [{"path": p, "why": "nicht bearbeitet (mehr als %d auf einmal)" % self.WT_BATCH} for p in over]
         for w in self.store.ide_all().values():        # IntelliJ- und Test-Worktrees: den Eintrag in tinyops mit entfernen
             if w["path"] in removed:
                 self.store.ide_delete(w["ref"])
@@ -372,7 +375,8 @@ class WorkspaceArea:
                 if it["ticket"] == key:
                     by_loc.setdefault(it["loc"], []).append(it["path"])
             errs = list(errors) + ([{"where": "Läufe", "error": "%d Worktrees noch von laufenden Läufen belegt" % len(busy_now)}] if busy_now else [])
-            for loc, paths in by_loc.items():
+            batches = [(loc, paths[i:i + self.WT_BATCH]) for loc, paths in by_loc.items() for i in range(0, len(paths), self.WT_BATCH)]
+            for loc, paths in batches:                 # in Paketen: worktrees_clean nimmt höchstens WT_BATCH Pfade (Review vom 19.12.)
                 try:
                     r = self.worktrees_clean({"loc": loc, "paths": paths})
                     removed += r["removed"]

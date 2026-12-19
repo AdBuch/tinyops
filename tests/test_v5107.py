@@ -366,6 +366,33 @@ class InApp(unittest.TestCase):
         self.assertEqual(len(errs), 2, out)
         self.assertTrue(all("for-each-ref" in m and "Exit 128" in m for _, m in errs), errs)
 
+    def test_more_than_one_batch(self):
+        """Review vom 19.12. (Runde 9): Mehr Worktrees als in ein Paket passen: alle werden bearbeitet; worktrees_clean selbst
+        meldet einen Überhang als unbestätigt statt ihn still wegzulassen."""
+        app = InApp.real(self)
+        app._cards = {"DLP-9": {"stage": "done"}}
+        st = app.agents.store
+        n = app.WT_BATCH + 1
+        rids = []
+        for _ in range(n):
+            rid = st.agent_run_add("a1", "DLP-9", 1, "f", "x")
+            st.agent_run_update(rid, status="fertig", mode="worktree")
+            rids.append(rid)
+        app._wt_locations = lambda: [{"id": "local", "name": "hier", "agents": [], "conn": None, "repos": {"/w/core": "/w/core"}}]
+        scan = "".join("W\t/w/core\t/w/core/.tinyops-wt/%d\tagent/DLP-9-%d\tabc\t1\t0\t60\t1\t0\n" % (r, r) for r in rids)
+
+        def run(loc, script, timeout=90):
+            if "emit()" in script:
+                return 0, scan, ""
+            return 0, "".join("R\t%s\tok\tentfernt\n" % ln.split(" ")[2] for ln in script.splitlines() if ln.startswith("clean ")), ""
+        app._wt_run = run
+        app.cleanup_tick()
+        s2 = json.loads(app.store.kv_get("aufraeumen"))["DLP-9"]
+        self.assertEqual((s2["done"], s2["removed"]), (True, n))
+        app.worktrees()
+        r = app.worktrees_clean({"loc": "local", "paths": ["/w/core/.tinyops-wt/%d" % x for x in rids]})
+        self.assertEqual((r["removed"], r["failed"]), (app.WT_BATCH, ["/w/core/.tinyops-wt/%d" % rids[-1]]))
+
     def test_removal_waits_for_start_and_rechecks(self):
         """Review vom 19.12. (Runde 5, P1): Entfernen läuft unter der Sperre von agents.start und liest laufende Läufe neu;
         eine Fortsetzung, die seit dem Einlesen im Ordner gestartet ist, bleibt stehen (nicht erledigt)."""
