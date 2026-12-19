@@ -102,6 +102,14 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.51.8
+
+Deine drei Bildschirme und das Handy (Wunsch vom 19.12.). `r5106-01` geht in `r5108-01` auf.
+
+- [ ] `r5108-01` Auf jedem deiner Bildschirme (Full HD, 2300×1440, 4K) Fokus, Weiche, Prüfen und Workspaces ansehen → nirgends ein seitlicher Scrollbalken, die Ansichten nutzen die Breite, keine Liste ragt unter den Bildschirm (bei 4K mit Windows-Skalierung 150 % oder Browser-Zoom 150 % ist die Schrift gut lesbar); in der Weiche steht bei 2300×1440 und 4K das Gespräch rechts neben der Aufgabe (bei Full HD darunter). Fokus: «Agenten» ist die oberste Karte rechts, lange Titel links brechen um. Auf dem Handy die Weiche öffnen → einspaltig, nichts ragt rechts hinaus
+- [ ] `r5108-02` Vier Bildschirmgrössen, alle Hauptansichten ohne seitliches Scrollen, genutzte Breite, Höhen passen, Gespräch neben der Aufgabe [auto: test_ui.Screens]
+- [ ] `r5108-03` Handy: Weiche einspaltig, kein seitliches Scrollen [auto: test_ui.ScreensPhone]
+
 ## 2026.51.7
 
 Endspurt A, erster Teil: Branch-Karte je Aufgabe, Aufräumen beim Abschluss von selbst (E27). `r5002-06` und `r46-02` gehen in `r5107-02` auf.
@@ -115,9 +123,8 @@ Endspurt A, erster Teil: Branch-Karte je Aufgabe, Aufräumen beim Abschluss von 
 
 ## 2026.51.6
 
-Seitenleiste (Wunsch vom 07.12.), Feinschliff aus dem Bericht 2026-51. `r48-03` geht in `r5106-01` auf.
+Seitenleiste (Wunsch vom 07.12.), Feinschliff aus dem Bericht 2026-51. `r48-03` geht in `r5106-01` auf, `r5106-01` seit 2026.51.8 in `r5108-01`.
 
-- [ ] `r5106-01` Fokus bei breitem Fenster und bei etwa 1300 Pixeln: keine Leiste mit seitlichem Scrollbalken, rechts ist nichts abgeschnitten (Werkzeuge mit Branch-Namen), lange Aufgabentitel links brechen auf zwei Zeilen um, im Helpdesk-Block steht der Titel lesbar unter der Kennung; «Agenten» ist die oberste Karte rechts, ein Agent lässt sich von dort auf eine Aufgabe ziehen; danach die Seite offen lassen, ohne zu klicken → «Agenten» zeigt ihn aktiv, und die Aufgabe springt bei Ende oder Frage innert Sekunden um (ohne Neuladen; im Netzwerk-Tab läuft `/api/events` offen, `/api/overview` nur bei einer Änderung). Oben rechts auf die Version klicken → was in dieser Version neu ist; in der Weiche auf einen Branch-Namen klicken → «Kopiert»
 - [ ] `r5106-02` Leisten ohne Überlauf bei 1600 und 1300 Pixeln, Agenten oben, Version zeigt Neues [auto: test_ui.Sidebar]
 
 ## 2026.51.5

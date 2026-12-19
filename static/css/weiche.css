@@ -161,6 +161,8 @@
   .wman li { display: flex; flex-direction: column; } .wman label { display: flex; gap: 6px; align-items: baseline; cursor: pointer; }
   .wman small { color: var(--quiet); margin-left: 22px; }
 #viewWeiche code { cursor: copy; }   /* 2026.51.6: Klick kopiert */
+.wcol { display: flex; flex-direction: column; gap: 20px; min-width: 0; }   /* 2026.51.8: linke Spalte der Mitte (Gespräch rechts ab 2000 px) */
+#viewWeiche.wfx .wcol { gap: 16px; }
 
 /* 2026.51.7: Branch-Karte je Aufgabe */
 .wbm > summary { cursor: pointer; list-style: none; }

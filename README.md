@@ -409,6 +409,8 @@ Pushen und MR erstellen bleiben bei dir. Ob ein Pfad in die Cloud darf, entschei
 
 **Rückfragen:** Im Lauf eines Agenten stehen `tinyops-ask`, `tinyops-check`, `tinyops-ak` und `tinyops-report` im PATH. Fragt der Agent, steht «Agent fragt» unter «Du bist dran». Du antwortest im Lauf-Dialog, und der Agent arbeitet weiter.
 
+**Bildschirme (seit 2026.51.8):** tinyops ist für Full HD, 2300×1440 und 4K optimiert, dazu das Handy. Breite Bildschirme nutzen die Breite; in der Weiche steht ab 2000 Pixeln das Gespräch rechts neben der Aufgabe. Bei 4K: Windows-Skalierung oder Browser-Zoom 150 % ergibt das Layout für 2560 Pixel; mit 100 % nutzen die Ansichten die volle Breite, die Schrift bleibt klein.
+
 **Branch-Karte und Aufräumen (seit 2026.51.7):** In der Weiche zeigt «Branch-Karte» je Aufgabe und Repo den Feature-Branch, den MR, die Agent-Branches und jeden Worktree mit Ort, gegen git geprüft (Warnungen: falscher Branch, Ordner fehlt, Commit auf keinem Branch, nicht gepusht, geändert liegen gelassen, unberührt). Steht eine Aufgabe auf «Fertig», räumt tinyops ihre sauberen Worktrees hier und auf den Agenten-Rechnern einmal von selbst auf (E27); geänderte bleiben, Branches und Universen bleiben.
 
 **Review in der Weiche (seit 2026.51.4):** Ein fremder MR hat eigene Schritte: Ansehen, Vorprüfung, Befunde sichten, von Hand testen, entscheiden, beim Autor. Oben steht jeweils, was jetzt zu tun ist. Liegt das Repository nicht beim Agenten, prüft er über die GitLab-API: tinyops holt die Diffs und die geänderten Dateien im Stand des MR (`GET …/merge_requests/:iid/diffs`, `…/repository/files/:path/raw`). «Zum Testen vorbereiten» legt mit einem Klick das Universum aus dem MR an und öffnet IntelliJ.

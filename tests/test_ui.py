@@ -695,5 +695,70 @@ class Sidebar(UiCase):
         self.assertEqual(cut, [], "jeder gekürzt angezeigte Code in der Weiche trägt den vollen Wert in data-copy")
 
 
+class Screens(UiCase):
+    """2026.51.8 (direkt beauftragt am 19.12.): die drei Bildschirme Full HD, 2300×1440 und 4K (mit 100 % und 150 % Skalierung)
+    und das Handy. Keine Ansicht scrollt seitlich, breite Bildschirme nutzen die Breite, Höhen passen auf den Bildschirm."""
+    SIZES = (("Full HD", 1920, 1080), ("2300x1440", 2300, 1440), ("4K 150 %", 2560, 1440), ("4K 100 %", 3840, 2160))
+    VIEWS = ("focus", "weiche", "board", "ws", "overview", "time", "qa", "settings")
+    USED = """(() => { const v = [...document.querySelectorAll('[id^=view]')].find(e => !e.hidden && e.offsetParent !== null);
+        let l = 1e9, r = 0; v.querySelectorAll('*').forEach(x => { const q = x.getBoundingClientRect(); if (q.width && q.height) { l = Math.min(l, q.left); r = Math.max(r, q.right); } });
+        return { id: v.id, doc: document.documentElement.scrollWidth, vw: innerWidth, used: (r - l) / innerWidth }; })()"""
+
+    def show(self, v):
+        self.pg.evaluate("setView(%r)" % v)
+        self.pg.wait_for_timeout(500)
+        return self.pg.evaluate(self.USED)
+
+    def test_wide_screens(self):
+        pg = self.pg
+        self.wait_js("document.querySelectorAll('#fStack .ftitle').length > 3", 15000)
+        for name, w, h in self.SIZES:
+            pg.set_viewport_size({"width": w, "height": h})
+            for v in self.VIEWS:
+                m = self.show(v)
+                self.assertLessEqual(m["doc"], m["vw"], "%s, %s: seitlicher Scrollbalken" % (name, v))
+                if v in ("focus", "qa", "time", "ws"):
+                    self.assertGreater(m["used"], 0.6, "%s, %s nutzt nur %d %% der Breite" % (name, v, m["used"] * 100))
+            self.assertEqual(float(pg.evaluate("getComputedStyle(document.documentElement).zoom")), 1.0,
+                             "%s: kein CSS-zoom, er vergrösserte die 100vh-Höhen mit (Review vom 19.12.)" % name)
+            for box in ("viewOverview", "fStack"):        # Höhen aus 100vh passen auf den Bildschirm
+                pg.evaluate("setView(%r)" % ("overview" if box == "viewOverview" else "focus"))
+                pg.wait_for_timeout(300)
+                bottom = pg.evaluate("document.getElementById(%r).getBoundingClientRect().bottom" % box)
+                self.assertLessEqual(bottom, h + 1, "%s: %s ragt unter den Bildschirm" % (name, box))
+
+    def test_weiche_chat_beside_on_wide(self):
+        pg = self.pg
+        pg.set_viewport_size({"width": 2300, "height": 1440})
+        self.show("weiche")
+        self.wait_js("!!document.querySelector('#wMain .wcol')", 15000)
+        pg.evaluate("""(() => { const s = document.createElement('section'); s.className = 'wchat';
+            s.innerHTML = '<h3>Gespräch</h3><ol class="wmsgs"><li>eins</li><li>zwei</li></ol>'; document.getElementById('wMain').appendChild(s); })()""")
+        col, chat = pg.evaluate("[...['.wcol', '.wchat']].map(q => document.querySelector('#wMain ' + q).getBoundingClientRect().toJSON())")
+        self.assertGreaterEqual(chat["left"], col["right"], "Gespräch rechts neben der Aufgabe")
+        self.assertLess(abs(chat["top"] - col["top"]), 2)
+        pg.set_viewport_size({"width": 1920, "height": 1080})
+        pg.wait_for_timeout(200)
+        col, chat = pg.evaluate("[...['.wcol', '.wchat']].map(q => document.querySelector('#wMain ' + q).getBoundingClientRect().toJSON())")
+        self.assertGreaterEqual(chat["top"], col["bottom"] - 1, "bei Full HD unter der Aufgabe wie bisher")
+
+
+class ScreensPhone(UiCase):
+    """Handy: die Weiche ist einspaltig und scrollt nicht seitlich (vorher 511 statt 390 px)."""
+    width, height = 390, 844
+
+    def test_no_side_scroll(self):
+        for v in ("focus", "weiche", "qa", "settings"):
+            self.pg.evaluate("setView(%r)" % v)
+            self.pg.wait_for_timeout(500)
+            doc = self.pg.evaluate("document.documentElement.scrollWidth")
+            self.assertLessEqual(doc, 390, v)
+        self.pg.evaluate("setView('weiche')")
+        self.wait_js("!!document.querySelector('#wMain .wcol')", 15000)
+        lst, main = self.pg.evaluate("['wList', 'wMain'].map(i => document.getElementById(i).getBoundingClientRect().toJSON())")
+        self.assertGreaterEqual(main["top"], lst["bottom"] - 1, "Mitte unter der Liste, nicht daneben")
+        self.assertLess(main["left"], 5)
+
+
 if __name__ == "__main__":
     unittest.main()

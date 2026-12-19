@@ -1,0 +1,41 @@
+/* 2026.51.8 (direkt beauftragt am 19.12.): optimiert für die drei Bildschirme Full HD (1920×1080), 2300×1440 und 4K,
+   dazu das Handy. Lädt als letzte Stildatei, damit diese Regeln die Grundlayouts gezielt überschreiben. */
+
+/* Handy und schmale Fenster: Die Weiche ist einspaltig. Seit 2026.51.2 stand die Mitte fest in Spalte 2 (auch mit
+   «Details»); auf dem Handy entstand so eine zweite Spalte, und die Seite scrollte seitlich (511 statt 390 px). */
+@media (max-width: 960px) {
+  #viewWeiche, #viewWeiche.wfx { grid-template-columns: minmax(0, 1fr); }
+  #wList, #wMain, #viewWeiche.wfx #wFx, #viewWeiche.wfx #wMain { grid-column: 1; grid-row: auto; }
+  #wMain { max-width: none; }
+}
+
+/* Ab etwa 2000 px: In der Weiche steht das Gespräch rechts neben der Aufgabe statt unter allem, so bleibt es im Blick
+   und die Mitte nutzt die Breite (vorher endete sie bei 1100 px, rechts blieb ein Drittel leer). */
+@media (min-width: 2000px) {
+  #viewWeiche:not(.wfx) #wMain:has(> .wchat) { flex-direction: row; align-items: flex-start; gap: 32px; max-width: 2000px; }
+  #viewWeiche:not(.wfx) #wMain:has(> .wchat) > .wcol { flex: 1 1 0; }
+  #viewWeiche:not(.wfx) #wMain:has(> .wchat) > .wchat { flex: 0 0 36%; min-width: 440px; position: sticky; top: calc(64px + var(--bar, 0px));
+                                                         max-height: calc(100vh - 96px - var(--bar, 0px)); display: flex; flex-direction: column; }
+  #viewWeiche:not(.wfx) #wMain:has(> .wchat) > .wchat .wmsgs { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; }   /* die volle Höhe statt 520 px */
+}
+
+/* Ab 1800 px: Prüfen, Zeit und Workspaces nutzen mehr von der Breite (vorher 1180 bzw. 1280 px, bei Full HD 59 %). */
+@media (min-width: 1800px) {
+  .pview, #viewWs { max-width: 1520px; }
+}
+
+/* Ab 2200 px (2300×1440, 4K mit 150 %): Fokus breiter mit breiteren Seitenspalten, Einstellungen etwas breiter. */
+@media (min-width: 2200px) {
+  #viewFocus { max-width: 2480px; grid-template-columns: 340px minmax(0, 1fr) 380px; gap: 28px; }
+  .pview, #viewWs { max-width: 1760px; }
+  #viewSettings { max-width: 1240px; }
+}
+
+/* 4K mit 100 % Skalierung (3840 Pixel breit): breiter, damit nichts als schmale Spalte in der Mitte steht. Die Schrift
+   vergrössert tinyops dort nicht selbst: CSS-zoom würde alle 100vh-Höhen mitvergrössern (Review vom 19.12.). Lesbar wird es mit
+   der Windows-Skalierung 150 % (bei 4K voreingestellt) oder Browser-Zoom 150 %; beides ergibt das Layout für 2560 Pixel. */
+@media (min-width: 3200px) {
+  #viewFocus { max-width: 3200px; grid-template-columns: 380px minmax(0, 1fr) 420px; }
+  .pview, #viewWs { max-width: 2400px; }
+  #viewSettings { max-width: 1400px; }
+}
