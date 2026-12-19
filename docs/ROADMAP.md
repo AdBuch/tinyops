@@ -89,6 +89,7 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 | KW 51 (Korrektur) | Deine Antwort vom 11.12. (2026.51.5, `fix-review-range`): Review-Befunde mit Bereich und Seite des Diffs an der richtigen Zeile; passt die Zeile nicht, sagt tinyops das | – |
 | KW 51 (klein) | Dein Wunsch vom 07.12. (2026.51.6, `f-sidebar`): Seitenleisten brechen um statt Scrollbalken, Agenten oben. `e-coordinator` folgt als 2026.51.7 | – |
 | KW 51 (direkt) | Dein Wunsch vom 19.12. (2026.51.8): Oberfläche für Full HD, 2300×1440, 4K und das Handy optimiert (E34) | – |
+| KW 51 (direkt) | Deine Rückmeldung vom 19.12. (2026.51.10): 4K mit 100 % auf 43 Zoll, Weiche in zwei Spalten | – |
 | KW 51 (Endspurt A) | Erster Teil von `e-coordinator` (2026.51.7): Branch-Karte je Aufgabe gegen git geprüft, Aufräumen beim Abschluss von selbst. Koordinator-Rolle, `tinyops-env`, `tinyops-branch` und das Nachziehen des Universums folgen | – |
 | KW 51 (Endspurt A, zusätzlicher Lauf) | Zweiter Teil von `e-coordinator` (2026.51.9): `tinyops-branch` im Lauf (zeigen, Übernehmen vorschlagen, auf der Branch-Karte). Koordinator-Rolle, `tinyops-env`, Agent-Branch anlegen und das Nachziehen des Universums folgen | – |
 | KW 52 | **Endspurt** (E25): Läufe A–D und E, siehe oben | Slot 3: Universumserstellung aufteilen. AUD-03 als eigener Fix |

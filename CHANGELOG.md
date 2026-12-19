@@ -5,6 +5,18 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.51.10]
+
+Direkt beauftragt, deine Rückmeldung vom 19.12.: «Mein 4K-Screen ist 43 Zoll, mit 100 % perfekt», also wie vier Full-HD-Bildschirme, zwei neben- und zwei übereinander. 2026.51.8 ging bei 4K noch von einer kleinen Schrift aus; dein Fall ist 3840 Pixel bei normaler Schrift.
+
+### Geändert
+- **Weiche bei 4K (ab 3200 Pixeln) in zwei Spalten.** Kopf, Phasenleiste und die Entscheidung stehen über die ganze Breite. Darunter links die Aufstellung (Ticket und Branch, Testumgebung, Rollen), rechts Ablauf, Branch-Karte und Kriterien. Ein Gespräch steht wie bei 2300 Pixeln als dritte Spalte daneben, über die volle Höhe. Vorher endete die Mitte bei 1100 Pixeln, rund zwei Drittel des Bildschirms blieben leer.
+- Die Hinweise zu 4K in README und Entscheid E34 gehen jetzt von 100 % Skalierung aus (43 Zoll); Windows-Skalierung oder Browser-Zoom braucht es dafür nicht.
+
+### Intern
+- `static/css/screens.css`: Raster für `.wcol` ab 3200 Pixeln. Browser-Test `test_ui.Screens4K`.
+- Nach dem Codex-Review vom 19.12.: Nur die Aufstellung (eigene Klasse `wauf`) kommt nach links; «Aufräumen» bei fertigen Aufgaben und der Review-Abschnitt von Review-Aufgaben bleiben über die ganze Breite.
+
 ## [2026.51.9]
 
 **Endspurt A, zweiter Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im zusätzlichen Feature-Lauf vom 19.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; das ist weiter `e-coordinator`. Dieser Teil bringt das Werkzeug **`tinyops-branch`** in jeden Lauf: Der Agent sieht selbst, auf welchem Branch er steht und was gepusht ist, und schlägt dir das Übernehmen seines Branches vor, statt es im Bericht zu verstecken. Das ist das Werkzeug, mit dem der Koordinator später Branches in Ordnung hält.

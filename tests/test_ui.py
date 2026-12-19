@@ -743,6 +743,37 @@ class Screens(UiCase):
         self.assertGreaterEqual(chat["top"], col["bottom"] - 1, "bei Full HD unter der Aufgabe wie bisher")
 
 
+class Screens4K(UiCase):
+    """2026.51.10: 4K mit 100 % (43 Zoll, wie 2×2 Full HD): die Weiche legt ihre Abschnitte in zwei Spalten statt bei 1100 px zu enden."""
+    width, height = 3840, 2160
+
+    def test_weiche_two_columns(self):
+        self.pg.evaluate("setView('weiche')")
+        self.wait_js("!!document.querySelector('#wMain .wcol .wablauf')", 15000)
+        r = self.pg.evaluate("""(() => { const g = q => document.querySelector('#wMain .wcol > ' + q).getBoundingClientRect().toJSON();
+            return { main: document.getElementById('wMain').getBoundingClientRect().width, setup: g('section.wsetup'), ablauf: g('.wablauf'), dec: g('.wdec') }; })()""")
+        self.assertGreater(r["main"], 3000, "die Mitte nutzt die Breite")
+        self.assertGreaterEqual(r["ablauf"]["left"], r["setup"]["right"], "Ablauf rechts neben der Aufstellung")
+        self.assertLess(abs(r["ablauf"]["top"] - r["setup"]["top"]), 2)
+        self.assertGreater(r["dec"]["width"], r["setup"]["width"] * 1.8, "die Entscheidung über die ganze Breite")
+        self.assertLessEqual(self.pg.evaluate("document.documentElement.scrollWidth"), 3840)
+        # «Aufräumen» (fertige Aufgabe) und ein Review-Abschnitt sind auch .wsetup, gehören aber über die ganze Breite (Review vom 19.12.)
+        sp = self.pg.evaluate("""(() => { const c = document.querySelector('#wMain .wcol'), s = document.createElement('section');
+            s.className = 'wsetup'; s.innerHTML = '<h3>Aufräumen</h3>'; c.insertBefore(s, c.querySelector('.wauf'));
+            const r = [s, c.querySelector('.wauf'), c.querySelector('.wablauf')].map(x => x.getBoundingClientRect().toJSON()); s.remove(); return r; })()""")
+        self.assertGreater(sp[0]["width"], sp[1]["width"] * 1.8, "Aufräumen über die ganze Breite")
+        self.assertLess(abs(sp[2]["top"] - sp[1]["top"]), 2, "Ablauf bleibt neben der Aufstellung")
+        rv = self.pg.evaluate("""(() => { const c = document.createElement('div'); c.className = 'wcol'; c.innerHTML = '<section class="wsetup" aria-label="Review">Review</section>';
+            document.getElementById('wMain').prepend(c); const w = c.firstChild.getBoundingClientRect().width, all = c.getBoundingClientRect().width; c.remove(); return [w, all]; })()""")
+        self.assertGreater(rv[0], rv[1] * 0.95, "Review-Abschnitt ohne Aufstellung über die ganze Breite")
+        self.pg.evaluate("""(() => { if (document.querySelector('#wMain > .wchat')) return; const c = document.createElement('section'); c.className = 'wchat';
+            c.innerHTML = '<h3>Gespräch</h3><ol class="wmsgs"><li>eins</li></ol>'; document.getElementById('wMain').appendChild(c); })()""")
+        self.pg.wait_for_timeout(200)
+        w = self.pg.evaluate("[document.getElementById('wMain').getBoundingClientRect().width, document.querySelector('#wMain > .wcol').getBoundingClientRect().width]")
+        self.assertGreater(w[0], 3000, "auch mit Gespräch nutzt die Mitte die Breite")
+        self.assertGreater(w[1], 1800, "zwei Spalten links vom Gespräch")
+
+
 class ScreensPhone(UiCase):
     """Handy: die Weiche ist einspaltig und scrollt nicht seitlich (vorher 511 statt 390 px)."""
     width, height = 390, 844

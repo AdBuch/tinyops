@@ -102,6 +102,12 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.51.10
+
+4K mit 100 % auf 43 Zoll (Rückmeldung vom 19.12.). Von Hand in `r5108-01`.
+
+- [ ] `r5110-02` Weiche bei 3840 px in zwei Spalten, Entscheidung über die ganze Breite [auto: test_ui.Screens4K]
+
 ## 2026.51.9
 
 Endspurt A, zweiter Teil: `tinyops-branch` im Lauf, Übernehmen vorschlagen auf der Branch-Karte (E27). `r5107-01` geht in `r5109-01` auf.
@@ -114,7 +120,7 @@ Endspurt A, zweiter Teil: `tinyops-branch` im Lauf, Übernehmen vorschlagen auf 
 
 Deine drei Bildschirme und das Handy (Wunsch vom 19.12.). `r5106-01` geht in `r5108-01` auf.
 
-- [ ] `r5108-01` Auf jedem deiner Bildschirme (Full HD, 2300×1440, 4K) Fokus, Weiche, Prüfen und Workspaces ansehen → nirgends ein seitlicher Scrollbalken, die Ansichten nutzen die Breite, keine Liste ragt unter den Bildschirm (bei 4K mit Windows-Skalierung 150 % oder Browser-Zoom 150 % ist die Schrift gut lesbar); in der Weiche steht bei 2300×1440 und 4K das Gespräch rechts neben der Aufgabe (bei Full HD darunter). Fokus: «Agenten» ist die oberste Karte rechts, lange Titel links brechen um. Auf dem Handy die Weiche öffnen → einspaltig, nichts ragt rechts hinaus
+- [ ] `r5108-01` Auf jedem deiner Bildschirme (Full HD, 2300×1440, 4K) Fokus, Weiche, Prüfen und Workspaces ansehen → nirgends ein seitlicher Scrollbalken, die Ansichten nutzen die Breite, keine Liste ragt unter den Bildschirm; in der Weiche steht bei 2300×1440 und 4K das Gespräch rechts neben der Aufgabe (bei Full HD darunter); bei 4K mit 100 % liegen dazu Aufstellung links und Ablauf, Branch-Karte und Kriterien rechts nebeneinander (seit 2026.51.10). Fokus: «Agenten» ist die oberste Karte rechts, lange Titel links brechen um. Auf dem Handy die Weiche öffnen → einspaltig, nichts ragt rechts hinaus
 - [ ] `r5108-02` Vier Bildschirmgrössen, alle Hauptansichten ohne seitliches Scrollen, genutzte Breite, Höhen passen, Gespräch neben der Aufgabe [auto: test_ui.Screens]
 - [ ] `r5108-03` Handy: Weiche einspaltig, kein seitliches Scrollen [auto: test_ui.ScreensPhone]
 
