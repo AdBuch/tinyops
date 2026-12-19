@@ -261,7 +261,7 @@ class InApp(unittest.TestCase):
         app._wt_locations = lambda: [{"id": "local", "name": "hier", "agents": [], "conn": None, "repos": {"/w/core": "/w/core"}}]
         scan = "W\t/w/core\t/w/core/.tinyops-wt/%d\tagent/DLP-9-%d\tabc\t1\t0\t60\t1\t0\nW\t/w/core\t/w/core/.tinyops-wt/%d-apply\t\tabc\t1\t0\t60\t1\t0\n" % (rid, rid, rid)
         answer = {"clean": (1, "", "remote shell failed before producing results")}
-        app._wt_run = lambda loc, script, timeout=90: (0, scan, "") if "worktree list" in script else answer["clean"]
+        app._wt_run = lambda loc, script, timeout=90: (0, scan, "") if "emit()" in script else answer["clean"]
         self.assertEqual(app.cleanup_tick(), ["DLP-9"])
         st = json.loads(app.store.kv_get("aufraeumen"))["DLP-9"]
         self.assertEqual((st["done"], st["removed"]), (False, 0))
@@ -290,7 +290,7 @@ class InApp(unittest.TestCase):
         app.agents.store.agent_run_update(rid, status="fertig", mode="worktree")
         app._wt_locations = lambda: [{"id": "local", "name": "hier", "agents": [], "conn": None, "repos": {"/w/core": "/w/core", "/w/ui": "/w/ui"}}]
         line = "W\t/w/core\t/w/core/.tinyops-wt/%d\tagent/DLP-9-%d\tabc\t1\t0\t60\t1\t0\n" % (rid, rid)
-        app._wt_run = lambda loc, script, timeout=90: ((1, line, "scan interrupted before second repository") if "worktree list" in script
+        app._wt_run = lambda loc, script, timeout=90: ((1, line, "scan interrupted before second repository") if "emit()" in script
                                                         else (0, "R\t/w/core/.tinyops-wt/%d\tok\tentfernt\n" % rid, ""))
         loc = app.worktrees()["locations"][0]
         self.assertEqual((len(loc["items"]), loc["error"]), (1, "Einlesen unvollständig (Exit 1): scan interrupted before second repository"))
@@ -317,7 +317,7 @@ class InApp(unittest.TestCase):
         app.agents.store.agent_run_update(rid, status="fertig", mode="worktree")
         app._wt_locations = lambda: [{"id": "local", "name": "hier", "agents": [], "conn": None, "repos": {"/w/core": "/w/core", "/w/ui": "/w/ui"}}]
         line = "W\t/w/ui\t/w/ui/.tinyops-wt/%d\tagent/DLP-9-%d\tabc\t1\t0\t60\t1\t0\n" % (rid, rid)
-        app._wt_run = lambda loc, script, timeout=90: ((0, r.stdout + line, "") if "worktree list" in script
+        app._wt_run = lambda loc, script, timeout=90: ((0, r.stdout + line, "") if "emit()" in script
                                                         else (0, "R\t/w/ui/.tinyops-wt/%d\tok\tentfernt\n" % rid, ""))
         loc = app.worktrees()["locations"][0]
         self.assertIn("1 Repos ohne Worktree-Liste (/w/core: fatal: kaputt)", loc["error"])
@@ -380,7 +380,7 @@ class InApp(unittest.TestCase):
         seen = {}
 
         def run(loc, script, timeout=90):
-            if "worktree list" in script:
+            if "emit()" in script:
                 return 0, scan, ""
             seen["locked"], seen["script"] = app.agents.lock._is_owned(), script
             return 0, "R\t/w/core/.tinyops-wt/%d\tok\tentfernt\n" % other, ""
