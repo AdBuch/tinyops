@@ -97,7 +97,7 @@ printf '{"to": "%s", "text": "%s", "ts": %s}\n' "$1" "$(j "$2" | cut -c1-4000)" 
 echo "[tinyops] Nachricht an $1 notiert; zugestellt wird nach deinem Lauf, wenn der Mensch zustimmt." >&2
 ''',
     "tinyops-branch": _HELPER_HEAD + r'''# tinyops-branch [zeigen]              zeigt Branch, Ausgangsstand, gepusht, offene Änderungen und die Worktrees dieses Repos (2026.51.9)
-# tinyops-branch übernehmen "Grund"   schlägt dem Menschen vor, deinen Agent-Branch zu übernehmen; tinyops zeigt es auf der Branch-Karte.
+# tinyops-branch übernehmen "Grund"   schlägt dem Menschen vor, deinen Agent-Branch zu übernehmen; tinyops prüft und zeigt es auf der Branch-Karte.
 # Nur lesend und ein Vorschlag: es legt keinen Branch an, merged nichts und pusht nichts. Übernehmen macht der Mensch.
 export GIT_OPTIONAL_LOCKS=0
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "tinyops-branch: hier ist kein Git-Worktree (im Arbeitsordner des Laufs aufrufen)." >&2; exit 2; }
@@ -118,12 +118,12 @@ case "${1:-zeigen}" in
     echo "Agent-Branches hier: $(git for-each-ref --format='%(refname:short)' 'refs/heads/agent/' 2>/dev/null | head -n 20 | tr '\n' ' ')"
     ;;
   übernehmen|uebernehmen|adopt|propose|vorschlagen)
-    case "$br" in agent/?*) ;; *) echo "tinyops-branch: Übernehmen schlägst du nur für einen Agent-Branch (agent/…) vor; hier: ${br:-detached HEAD}." >&2; exit 2;; esac
-    [ "$dirty" = 0 ] || { echo "tinyops-branch: erst committen ($dirty geänderte Dateien). Vorgeschlagen wird ein Commit, kein offener Stand." >&2; exit 2; }
-    [ "${ahead:-1}" != 0 ] || { echo "tinyops-branch: keine Commits über dem Ausgangsstand, nichts zu übernehmen." >&2; exit 2; }
+    # Nur Fakten erheben und weitergeben; ob sich der Vorschlag übernehmen lässt, entscheidet tinyops (branchmap.problems).
     [ -n "$2" ] || { echo 'Aufruf: tinyops-branch übernehmen "Grund (was fertig ist, welche Belege)"' >&2; exit 2; }
-    printf '{"branch": "%s", "sha": "%s", "ahead": %d, "reason": "%s", "ts": %s}\n' "$(j "$br" | cut -c1-200)" "$(git rev-parse HEAD)" "${ahead:-0}" "$(j "$2" | cut -c1-1000)" "$(date +%s)" >> "$R/$N.branch"
-    echo "[tinyops] Übernehmen von $br ($sha) vorgeschlagen; der Mensch entscheidet auf der Branch-Karte." >&2
+    printf '{"branch": "%s", "sha": "%s", "ahead": %d, "dirty": %d, "reason": "%s", "ts": %s}\n' "$(j "$(printf '%s' "$br" | cut -c1-200)")" \
+      "$(git rev-parse HEAD)" "${ahead:--1}" "${dirty:-0}" "$(j "$(printf '%s' "$2" | tr '\n\r\t' '   ' | cut -c1-1000)")" "$(date +%s)" >> "$R/$N.branch"
+    echo "[tinyops] Vorschlag notiert: ${br:-detached HEAD} bei $sha, ${ahead:-?} Commits über dem Ausgangsstand, $dirty offene Änderungen." >&2
+    echo "[tinyops] Übernehmen lässt sich nur ein Agent-Branch (agent/…) ohne offene Änderungen mit Commits; die Branch-Karte sagt, was fehlt." >&2
     ;;
   *) echo 'Aufruf: tinyops-branch [zeigen] | tinyops-branch übernehmen "Grund"' >&2; exit 2;;
 esac
@@ -332,26 +332,38 @@ def remote_status_script(ids):
 
 
 def remote_report_script(rid):
-    return ('R="$HOME/.tinyops/runs"; echo "@@SUMMARY"; head -c 20000 "$R/%d.summary.md" 2>/dev/null; echo; echo "@@CHECKS"; '
-            'tail -n 50 "$R/%d.checks" 2>/dev/null; echo "@@AK"; tail -n 200 "$R/%d.ak" 2>/dev/null; echo "@@MANUAL"; tail -n 30 "$R/%d.manual" 2>/dev/null; '
-            'echo "@@FINDINGS"; tail -n 100 "$R/%d.findings" 2>/dev/null; echo "@@SAY"; tail -n 30 "$R/%d.say" 2>/dev/null; '
-            'echo "@@BRANCH"; tail -n 20 "$R/%d.branch" 2>/dev/null; '                                     # 2026.51.9: tinyops-branch
+    """Bericht, Belege und Ende des Logs eines Laufs auf dem Zielhost. Jeder Abschnitt beginnt mit einer eigenen Zeile @@NAME
+    (2026.51.9: davor immer ein Zeilenumbruch, damit ein Marker nie an Text klebt; `parse_report` erkennt nur ganze Zeilen)."""
+    i = int(rid)
+    return ('R="$HOME/.tinyops/runs"; echo "@@SUMMARY"; head -c 20000 "$R/%d.summary.md" 2>/dev/null; '
+            'printf "\\n@@CHECKS\\n"; tail -n 50 "$R/%d.checks" 2>/dev/null; printf "\\n@@AK\\n"; tail -n 200 "$R/%d.ak" 2>/dev/null; '
+            'printf "\\n@@MANUAL\\n"; tail -n 30 "$R/%d.manual" 2>/dev/null; printf "\\n@@FINDINGS\\n"; tail -n 100 "$R/%d.findings" 2>/dev/null; '
+            'printf "\\n@@SAY\\n"; tail -n 30 "$R/%d.say" 2>/dev/null; printf "\\n@@BRANCH\\n"; tail -n 20 "$R/%d.branch" 2>/dev/null; '   # 2026.51.9
             # 0.40: Kennung der Sitzung (Codex, Vibe nennen sie im Log) und das Ende des Logs für die Antwort im Gespräch
-            'echo "@@SESSION"; head -c 400000 "$R/%d.log" 2>/dev/null | grep -a -o -m1 -E %s; echo "@@TAIL"; tail -c 48000 "$R/%d.log" 2>/dev/null; true'
-            ) % (int(rid), int(rid), int(rid), int(rid), int(rid), int(rid), int(rid), int(rid), shlex.quote(SESSION_GREP), int(rid))
+            'printf "\\n@@SESSION\\n"; head -c 400000 "$R/%d.log" 2>/dev/null | grep -a -o -m1 -E %s; printf "\\n@@TAIL\\n"; tail -c 48000 "$R/%d.log" 2>/dev/null; true'
+            ) % (i, i, i, i, i, i, i, i, shlex.quote(SESSION_GREP), i)
+
+
+_REPORT_MARKS = ("checks", "ak", "manual", "findings", "say", "branch", "session", "tail")
 
 
 def parse_report(out):
     """Ausgabe von remote_report_script in ihre Teile: {summary, checks, ak, manual, findings, say, branch, session, tail}.
-    None, wenn sie nicht vollständig ankam. (2026.51.9 aus agents.collect gelöst.)"""
-    if "@@CHECKS" not in (out or ""):
-        return None
-    head, _, rest = out.partition("@@CHECKS")
-    parts = {"summary": head.split("@@SUMMARY", 1)[-1].strip("\n")}
-    for name, mark in (("checks", "@@AK"), ("ak", "@@MANUAL"), ("manual", "@@FINDINGS"), ("findings", "@@SAY"), ("say", "@@BRANCH"),
-                       ("branch", "@@SESSION"), ("session", "@@TAIL")):
-        parts[name], _, rest = rest.partition(mark)
-    parts["tail"] = rest
+    Marker zählen nur als ganze Zeile, in ihrer Reihenfolge; Text in einem Abschnitt (etwa ein Grund mit «@@SESSION») trennt nichts.
+    Fehlt ein späterer Marker, bleibt sein Teil leer. None, wenn schon @@CHECKS fehlt. (2026.51.9 aus agents.collect gelöst.)"""
+    out = out or ""
+    m = re.search(r"(?m)^@@SUMMARY\r?$", out)
+    pos, name, parts = (m.end() if m else 0), "summary", {}
+    for nxt in _REPORT_MARKS:
+        m = re.compile(r"(?m)^@@%s\r?$\n?" % nxt.upper()).search(out, pos)
+        if m is None:
+            if nxt == "checks":
+                return None
+            parts[nxt] = ""
+            continue
+        parts[name], pos, name = out[pos:m.start()], m.end(), nxt
+    parts[name] = out[pos:]
+    parts["summary"] = parts["summary"].strip("\n")
     return parts
 
 

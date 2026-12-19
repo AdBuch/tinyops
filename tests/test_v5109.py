@@ -21,22 +21,44 @@ SHA = "0123456789abcdef0123456789abcdef01234567"
 
 
 def line(**kw):
-    return json.dumps(dict({"branch": "agent/T-1-5", "sha": SHA, "ahead": 2, "reason": "AK1 erfüllt", "ts": 9}, **kw))
+    return json.dumps(dict({"branch": "agent/T-1-5", "sha": SHA, "ahead": 2, "dirty": 0, "reason": "AK1 erfüllt", "ts": 9}, **kw))
 
 
 class Rules(unittest.TestCase):
     def test_parse_latest_valid(self):
-        text = "\n".join([line(reason="alt"), line(reason="neu"), "kaputt", line(branch="main"), line(branch="agent/../x"),
-                          line(sha="xyz"), line(reason="  "), line(ahead="viele")])
+        text = "\n".join([line(reason="alt"), line(reason="neu"), "kaputt", line(branch="agent/../x"), line(branch='a"b'),
+                          line(sha="xyz"), line(reason="  "), line(ahead="viele"), line(ahead=1.5), line(ts=True)])
         p = bm.parse_proposal(text)
-        self.assertEqual((p["reason"], p["ahead"], p["sha"]), ("neu", 2, SHA))
+        self.assertEqual((p["reason"], p["ahead"], p["sha"], p["dirty"]), ("neu", 2, SHA, 0))
         self.assertIsNone(bm.parse_proposal(""))
-        self.assertIsNone(bm.parse_proposal(line(branch="feature/T-1")))
         self.assertEqual(bm.parse_proposal(line(reason="a\n  b"))["reason"], "a b")
+        self.assertEqual(bm.parse_proposal(line(branch=""))["branch"], "", "detached HEAD ist eine Form, kein Formfehler")
+
+    def test_overflowing_numbers_are_invalid(self):
+        """Review vom 19.12.: 1e999 bricht das Einsammeln nicht ab, die Zeile gilt als ungültig."""
+        for k in ("ts", "ahead", "dirty"):
+            raw = line().replace('"%s": ' % k, '"%s": 1e999, "x": ' % k)
+            self.assertIsNone(bm.parse_proposal(raw), k)
+            self.assertIsNone(bm.proposal_of({"out_branch": "", "taken": "", "adopt": raw}), k)
+        self.assertIsNone(bm.parse_proposal(line(ahead=10 ** 30)))
+        self.assertEqual(bm.parse_proposal(line(reason="gut") + "\n" + line().replace('"ts": 9', '"ts": 1e999'))["reason"], "gut")
+
+    def test_problems_decided_here(self):
+        """Review vom 19.12.: ob sich ein Vorschlag übernehmen lässt, entscheidet die Fachregel, nicht das Skript."""
+        p = bm.parse_proposal
+        self.assertEqual(bm.problems(p(line())), [])
+        self.assertEqual(bm.problems(p(line(ahead=-1))), [], "Ausgangsstand unbekannt")
+        self.assertEqual(bm.problems(p(line(branch="main", ahead=0, dirty=3))),
+                         ["kein Agent-Branch (main)", "3 geänderte Dateien, nicht committet", "keine Commits über dem Ausgangsstand"])
+        self.assertEqual(bm.problems(p(line(branch=""))), ["kein Agent-Branch (detached HEAD)"])
+        self.assertEqual(bm.problems(p(line(branch="agent/"))), ["kein Agent-Branch (agent/)"])
+        v = bm.proposal_of({"out_branch": "agent/T-1-5", "taken": "", "adopt": line(dirty=1)})
+        self.assertEqual(v["problems"], ["1 geänderte Dateien, nicht committet"])
 
     def test_proposal_of(self):
         run = {"out_branch": "agent/T-1-5", "taken": "", "adopt": line()}
         self.assertFalse(bm.proposal_of(run)["other"])
+        self.assertEqual(bm.proposal_of(run)["problems"], [])
         self.assertTrue(bm.proposal_of(dict(run, out_branch="agent/T-1-6"))["other"])
         self.assertIsNone(bm.proposal_of(dict(run, taken="agent/T-1-5")), "übernommen: kein offener Vorschlag")
         self.assertIsNone(bm.proposal_of(dict(run, adopt="")))
@@ -59,16 +81,47 @@ class Report(unittest.TestCase):
         self.assertIn('"$R/3.branch"', s)
         self.assertLess(s.index("@@SAY"), s.index("@@BRANCH"))
         self.assertLess(s.index("@@BRANCH"), s.index("@@SESSION"))
-        out = ("@@SUMMARY\nBericht\n@@CHECKS\nc\n@@AK\na\n@@MANUAL\nm\n@@FINDINGS\nf\n@@SAY\ns\n@@BRANCH\n%s\n@@SESSION\nsession id: x\n"
-               "@@TAIL\nlog @@SAY im Log\n" % line())
+        out = ("@@SUMMARY\nBericht\n\n@@CHECKS\nc\n@@AK\na\n@@MANUAL\nm\n@@FINDINGS\nf\n@@SAY\ns\n@@BRANCH\n%s\n@@SESSION\nsession id: x\n"
+               "@@TAIL\nlog @@SAY im Log\n@@TAIL\nnoch Log\n" % line())
         p = agent_scripts.parse_report(out)
         self.assertEqual(p["summary"], "Bericht")
         self.assertEqual([p[k].strip() for k in ("checks", "ak", "manual", "findings", "say")], ["c", "a", "m", "f", "s"])
         self.assertEqual(bm.parse_proposal(p["branch"])["sha"], SHA)
         self.assertEqual(p["session"].strip(), "session id: x")
-        self.assertIn("@@SAY im Log", p["tail"])
+        self.assertEqual(p["tail"], "log @@SAY im Log\n@@TAIL\nnoch Log\n")
         self.assertIsNone(agent_scripts.parse_report("ssh: weg"))
+        self.assertIsNone(agent_scripts.parse_report("Text @@CHECKS im Satz"))
         self.assertIn('"$R/{rid}.branch"', (ROOT / "agent_scripts.py").read_text(encoding="utf-8"))      # beim Start weggeräumt
+
+    def test_markers_inside_text_do_not_split(self):
+        """Review vom 19.12.: ein Grund mit «@@SESSION und @@TAIL» zerlegt den Bericht nicht."""
+        prop = line(reason="Test @@SESSION und @@TAIL erfolgreich")
+        out = "@@SUMMARY\nB @@CHECKS\n@@CHECKS\n@@AK\n@@MANUAL\n@@FINDINGS\n@@SAY\n@@BRANCH\n%s\n@@SESSION\nsid\n@@TAIL\nT\n" % prop
+        p = agent_scripts.parse_report(out)
+        self.assertEqual(p["summary"], "B @@CHECKS")
+        self.assertEqual(bm.parse_proposal(p["branch"])["reason"], "Test @@SESSION und @@TAIL erfolgreich")
+        self.assertEqual((p["session"].strip(), p["tail"]), ("sid", "T\n"))
+        old = agent_scripts.parse_report("@@SUMMARY\nB\n@@CHECKS\nc\n@@AK\n@@MANUAL\n@@FINDINGS\n@@SAY\n@@SESSION\nsid\n@@TAIL\nT")
+        self.assertEqual((old["branch"], old["session"].strip(), old["tail"]), ("", "sid", "T"), "ohne @@BRANCH bleibt der Teil leer")
+
+    @unittest.skipUnless(shutil.which("sh"), "sh fehlt")
+    def test_real_script_output(self):
+        """Das Skript selbst, gegen einen Lauf-Ordner: jeder Teil kommt an, auch wenn eine Datei ohne Zeilenende endet."""
+        home = Path(tempfile.mkdtemp())
+        r = home / ".tinyops" / "runs"
+        r.mkdir(parents=True)
+        (r / "3.summary.md").write_text("Bericht ohne Zeilenende")
+        (r / "3.checks").write_text('{"cmd": "make", "exit": 0, "secs": 1, "ts": 1}')
+        (r / "3.branch").write_text(line(reason="Test @@SESSION und @@TAIL") + "\n")
+        (r / "3.log").write_text("Anfang\nsession id: 0123456789abcdef0123456789\nEnde")
+        out = subprocess.run(["sh", "-c", agent_scripts.remote_report_script(3)], env=dict(os.environ, HOME=str(home)),
+                             capture_output=True, text=True).stdout
+        p = agent_scripts.parse_report(out)
+        self.assertEqual(p["summary"], "Bericht ohne Zeilenende")
+        self.assertEqual(agent_scripts.parse_checks(p["checks"])[0]["cmd"], "make")
+        self.assertEqual(bm.parse_proposal(p["branch"])["reason"], "Test @@SESSION und @@TAIL")
+        self.assertIn("session id: 0123456789abcdef0123456789", p["session"])
+        self.assertTrue(p["tail"].endswith("Ende"))
 
 
 @unittest.skipUnless(shutil.which("sh") and shutil.which("git"), "sh oder git fehlt")
@@ -102,18 +155,36 @@ class Helper(unittest.TestCase):
         self.assertIn("Gepusht: nein", r.stdout)
         self.assertIn("Offene Änderungen: 0 Dateien", r.stdout)
         self.assertIn(str(self.repo), r.stdout)
-        self.assertEqual(self.run_("übernehmen", "fertig").returncode, 2, "nicht auf einem Agent-Branch")
+        r = self.run_("übernehmen", "fertig")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        p = bm.parse_proposal((self.runs / "5.branch").read_text(encoding="utf-8"))
+        self.assertEqual(bm.problems(p), ["kein Agent-Branch (main)", "keine Commits über dem Ausgangsstand"], "Fakten, Entscheid in branchmap")
         self.git("switch", "-q", "-c", "agent/T-1-5")
-        self.assertEqual(self.run_("übernehmen", "fertig").returncode, 2, "keine Commits über dem Ausgangsstand")
         (self.repo / "a.txt").write_text("2\n")
-        self.assertEqual(self.run_("übernehmen", "fertig").returncode, 2, "erst committen")
+        self.run_("übernehmen", "fertig")
+        p = bm.parse_proposal((self.runs / "5.branch").read_text(encoding="utf-8"))
+        self.assertEqual(bm.problems(p), ["1 geänderte Dateien, nicht committet", "keine Commits über dem Ausgangsstand"])
         self.git("commit", "-qam", "AK1")
         self.assertEqual(self.run_("übernehmen").returncode, 2, "Grund fehlt")
         r = self.run_("übernehmen", 'AK1 "erfüllt"\nTests grün')
         self.assertEqual(r.returncode, 0, r.stderr)
         p = bm.parse_proposal((self.runs / "5.branch").read_text(encoding="utf-8"))
-        self.assertEqual((p["branch"], p["sha"], p["ahead"], p["reason"]),
-                         ("agent/T-1-5", self.git("rev-parse", "HEAD").strip(), 1, 'AK1 "erfüllt" Tests grün'))
+        self.assertEqual((p["branch"], p["sha"], p["ahead"], p["dirty"], p["reason"]),
+                         ("agent/T-1-5", self.git("rev-parse", "HEAD").strip(), 1, 0, 'AK1 "erfüllt" Tests grün'))
+        self.assertEqual(bm.problems(p), [])
+        (self.runs / "5.base").unlink()
+        self.run_("übernehmen", "ohne Ausgangsstand")
+        self.assertEqual(bm.parse_proposal((self.runs / "5.branch").read_text(encoding="utf-8"))["ahead"], -1)
+
+    def test_long_reason_stays_valid_json(self):
+        """Review vom 19.12.: gekürzt wird vor dem Escaping; ein Anführungszeichen an der Grenze zerbricht das JSON nicht."""
+        self.git("switch", "-q", "-c", "agent/T-1-5")
+        for reason in ("x" * 999 + '"', "y" * 998 + "\\z", "ä" * 1200, "x" + "ä" * 1200):
+            r = self.run_("übernehmen", reason)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            p = bm.parse_proposal((self.runs / "5.branch").read_text(encoding="utf-8", errors="replace").splitlines()[-1])
+            self.assertIsNotNone(p, reason[-5:])
+            self.assertLessEqual(len(p["reason"]), 1000)
         self.assertIn("Agent-Branches hier: agent/T-1-5", self.run_("zeigen").stdout)
         self.assertEqual(self.git("branch", "--list").count("\n"), 2, "legt keinen Branch an")
         self.assertEqual(self.run_("loeschen").returncode, 2)

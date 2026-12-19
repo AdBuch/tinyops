@@ -22,23 +22,44 @@ STALE_DAYS = 3                 # ab so vielen Tagen ohne Änderung gilt ein Work
 RETRY_S = 3600                 # ein Ort war nicht erreichbar: frühestens nach einer Stunde noch einmal
 MAX_TRIES = 3                  # danach nicht mehr von selbst; die Karte sagt warum
 ACTIVE = ("läuft", "zugewiesen")
-_AGENT_BRANCH = re.compile(r"^agent/[A-Za-z0-9._/-]{1,190}$")
+_BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
 _SHA = re.compile(r"^[0-9a-f]{7,64}$")
 
 
 # ------------------------------------------------------------ Übernehmen vorschlagen (tinyops-branch)
+def _int(v, lo, hi):
+    """Ganze Zahl in [lo, hi] oder ValueError (auch für 1e999, Text, Bruchzahlen)."""
+    if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+        raise ValueError(v)
+    return v
+
+
 def _proposal(d):
-    """Ein Vorschlag, geprüft: Agent-Branch, Commit, Grund. Sonst None."""
+    """Eine Zeile aus <nr>.branch, nur auf ihre Form geprüft: Branch (leer bei detached HEAD), Commit, Grund, Zahlen. Sonst None.
+    Ob sie sich übernehmen lässt, sagt `problems`."""
     if not isinstance(d, dict):
         return None
     br, sha, why = str(d.get("branch") or ""), str(d.get("sha") or "").lower(), " ".join(str(d.get("reason") or "").split())[:1000]
-    if ".." in br or not _AGENT_BRANCH.fullmatch(br) or not _SHA.fullmatch(sha) or not why:
+    if (br and (".." in br or not _BRANCH.fullmatch(br))) or not _SHA.fullmatch(sha) or not why:
         return None
-    try:
-        ahead, ts = max(0, int(d.get("ahead") or 0)), int(d.get("ts") or 0)
-    except (TypeError, ValueError):
+    try:          # Review vom 19.12.: 1e999 und ähnliches sind ungültig, statt das Einsammeln abzubrechen
+        ahead, dirty, ts = _int(d.get("ahead", -1), -1, 10 ** 6), _int(d.get("dirty", 0), 0, 10 ** 6), _int(d.get("ts", 0), 0, 10 ** 11)
+    except ValueError:
         return None
-    return {"branch": br, "sha": sha, "ahead": ahead, "reason": why, "ts": ts}
+    return {"branch": br, "sha": sha, "ahead": ahead, "dirty": dirty, "reason": why, "ts": ts}
+
+
+def problems(p):
+    """Warum sich ein Vorschlag nicht übernehmen lässt (leer: lässt sich). Fachregel aus E27: nur ein Agent-Branch, nur ein Commit
+    ohne offene Änderungen, nur mit Commits über dem Ausgangsstand (unbekannter Ausgangsstand, ahead = -1, zählt nicht dagegen)."""
+    out = []
+    if not p["branch"].startswith("agent/") or len(p["branch"]) <= len("agent/"):
+        out.append("kein Agent-Branch (%s)" % (p["branch"] or "detached HEAD"))
+    if p["dirty"]:
+        out.append("%d geänderte Dateien, nicht committet" % p["dirty"])
+    if p["ahead"] == 0:
+        out.append("keine Commits über dem Ausgangsstand")
+    return out
 
 
 def parse_proposal(text):
@@ -55,7 +76,7 @@ def parse_proposal(text):
 
 def proposal_of(run):
     """Offener Vorschlag eines Laufs für die Ansicht, oder None (keiner, kaputt oder schon übernommen).
-    `other` sagt, dass der Agent einen anderen Branch vorschlägt als den, den tinyops für den Lauf kennt."""
+    `other` sagt, dass der Agent einen anderen Branch vorschlägt als den, den tinyops für den Lauf kennt; `problems`, was fehlt."""
     if not run or run.get("taken"):
         return None
     try:
@@ -64,6 +85,7 @@ def proposal_of(run):
         return None
     if p:
         p["other"] = bool(run.get("out_branch")) and p["branch"] != run["out_branch"]
+        p["problems"] = problems(p)
     return p
 
 

@@ -18,7 +18,8 @@ function bmWt(w) {
 // 2026.51.9: Vorschlag des Agenten (tinyops-branch übernehmen); übernehmen tust du wie bisher beim Lauf, nur lokal, ohne Push
 function bmAgentBranch(a) {
   const p = a.proposed;
-  const prop = p ? ` <span class="chip warn">Übernehmen vorgeschlagen${p.other ? ': ' + esc(p.branch) : ''} (${esc(p.sha.slice(0, 8))}${p.ahead ? ', ' + p.ahead + ' Commits' : ''})</span>
+  const bad = p && (p.problems || []).length ? ` · nicht übernehmbar: ${p.problems.map(esc).join('; ')}` : '';
+  const prop = p ? ` <span class="chip warn">Übernehmen vorgeschlagen${p.other ? ': ' + esc(p.branch || 'detached HEAD') : ''} (${esc(p.sha.slice(0, 8))}${p.ahead > 0 ? ', ' + p.ahead + ' Commits' : ''})${bad}</span>
     <span class="small">${esc(p.reason)}</span>` : '';
   return `<code>${esc(a.branch)}</code> <span class="quiet">Lauf ${a.run}, ${esc(a.status)}${a.taken ? ', übernommen' : ''}</span>${prop}`;
 }

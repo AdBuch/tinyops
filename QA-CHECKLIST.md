@@ -107,7 +107,7 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 Endspurt A, zweiter Teil: `tinyops-branch` im Lauf, Übernehmen vorschlagen auf der Branch-Karte (E27). `r5107-01` geht in `r5109-01` auf.
 
 - [ ] `r5109-01` Weiche, Aufgabe mit Läufen in zwei Repos (einer auf einem Agenten-Rechner) → «Branch-Karte» aufklappen: je Repo Feature-Branch, MR, Agent-Branches und jeder Worktree mit Ort; in einem Agenten-Worktree von Hand `git switch -c anders` → «Neu prüfen» zeigt «falscher Branch». Einen Entwickler-Lauf beauftragen, am Ende `tinyops-branch` aufzurufen und mit `tinyops-branch übernehmen "Grund"` vorzuschlagen → im Log stehen Branch, Ausgangsstand und «Gepusht»; nach dem Lauf zeigt die Branch-Karte am Agent-Branch «Übernehmen vorgeschlagen» mit Commit und Grund, nach «Übernehmen» beim Lauf nur noch «übernommen»
-- [ ] `r5109-02` Skript gegen echtes git: zeigen, Vorschlag nur auf sauberem Agent-Branch mit Commits und Grund, legt keinen Branch an [auto: test_v5109.Helper]
+- [ ] `r5109-02` Skript gegen echtes git: zeigen, Vorschlag mit Fakten, langer Grund bleibt gültig, legt keinen Branch an; übernehmbar nur sauberer Agent-Branch mit Commits [auto: test_v5109.Helper]
 - [ ] `r5109-03` Vorschlag eingesammelt (hier und über SSH), jüngster gilt, nach dem Übernehmen weg, auf der Branch-Karte [auto: test_v5109.InApp]
 
 ## 2026.51.8
