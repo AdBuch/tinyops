@@ -28,7 +28,10 @@ emit() {
   printf 'W\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$REPO" "$P" "$B" "$H" "$E" "$D" "$((now - M))" "$O" "$U"
 }
 for REPO in "$@"; do
-  git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || { printf 'N\t%s\n' "$REPO"; continue; }
+  if ! RE=$(git -C "$REPO" rev-parse --git-dir 2>&1); then           # 2026.51.7: fehlt der Checkout (N) oder ist er nicht lesbar (E)?
+    if [ -e "$REPO/.git" ]; then printf 'E\t%s\t%s\n' "$REPO" "$(printf '%s' "$RE" | tr '\t\n' '  ' | cut -c1-200)"; else printf 'N\t%s\n' "$REPO"; fi
+    continue
+  fi
   P=""; B=""; H=""
   if ! git -C "$REPO" worktree list --porcelain > "${TMPDIR:-/tmp}/tinyops-wt.$$" 2> "${TMPDIR:-/tmp}/tinyops-wt.$$.err"; then
     printf 'E\t%s\t%s\n' "$REPO" "$(tr '\t\n' '  ' < "${TMPDIR:-/tmp}/tinyops-wt.$$.err" | cut -c1-200)"     # 2026.51.7: nicht still
@@ -48,21 +51,30 @@ for REPO in "$@"; do
 done
 '''
 
-_CLEAN = r'''clean() {
+_CLEAN = r'''fail() { printf 'R\t%s\tfail\t%s\n' "$P" "$(printf '%s' "$1" | tr '\t\n' '  ' | cut -c1-200)"; }
+clean() {
   REPO=$1; P=$2
   case "$P" in *"/.tinyops-wt/"*) ;; *) printf 'R\t%s\tkeep\tnicht von tinyops\n' "$P"; return ;; esac
   if [ ! -d "$P" ]; then
     if git -C "$REPO" worktree prune 2>/dev/null; then printf 'R\t%s\tok\tEintrag entfernt (Ordner fehlte)\n' "$P"; else printf 'R\t%s\tfail\tprune ging nicht\n' "$P"; fi
     return
   fi
-  D=$(git -C "$P" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+  # 2026.51.7 (Review vom 19.12.): jede Prüfung, die selbst scheitert, ist fail (unbestätigt), nie ein fachliches keep
+  S=$(git -C "$P" status --porcelain 2>/dev/null); RC=$?
+  [ "$RC" -eq 0 ] || { fail "git status: Exit $RC"; return; }
+  D=$(printf '%s' "$S" | grep -c .)
   if [ "$D" != "0" ]; then printf 'R\t%s\tkeep\t%s geänderte Dateien\n' "$P" "$D"; return; fi
-  B=$(git -C "$P" symbolic-ref -q --short HEAD 2>/dev/null); H=$(git -C "$P" rev-parse HEAD 2>/dev/null)
-  if [ -z "$B" ] && [ -z "$(git -C "$REPO" for-each-ref --contains "$H" --count=1 --format=x refs/heads refs/remotes 2>/dev/null)" ]; then
-    printf 'R\t%s\tkeep\tCommit liegt auf keinem Branch und keinem Remote\n' "$P"; return
+  B=$(git -C "$P" symbolic-ref -q --short HEAD 2>/dev/null); RC=$?
+  [ "$RC" -le 1 ] || { fail "git symbolic-ref: Exit $RC"; return; }
+  H=$(git -C "$P" rev-parse HEAD 2>/dev/null); RC=$?
+  [ "$RC" -eq 0 ] && [ -n "$H" ] || { fail "git rev-parse HEAD: Exit $RC"; return; }
+  if [ -z "$B" ]; then
+    C=$(git -C "$REPO" for-each-ref --contains "$H" --count=1 --format=x refs/heads refs/remotes 2>/dev/null); RC=$?
+    [ "$RC" -eq 0 ] || { fail "git for-each-ref: Exit $RC"; return; }
+    [ -n "$C" ] || { printf 'R\t%s\tkeep\tCommit liegt auf keinem Branch und keinem Remote\n' "$P"; return; }
   fi
   if E=$(cd / && git -C "$REPO" worktree remove "$P" 2>&1); then printf 'R\t%s\tok\tentfernt\n' "$P"
-  else printf 'R\t%s\tfail\t%s\n' "$P" "$(printf '%s' "$E" | tr '\t\n' '  ' | cut -c1-200)"; fi
+  else fail "$E"; fi
 }
 '''
 
@@ -181,6 +193,11 @@ def busy_of(runs):
             ids.add(int(prev))
             add((by_id.get(int(prev)) or {}).get("wt"))
     return paths, ids
+
+
+def transient(why):
+    """Bleibt nur für den Moment stehen (ein Lauf arbeitet darin), nicht aus einem bleibenden Grund wie «geändert»."""
+    return bool(why) and (why == "ein laufender Lauf arbeitet darin" or bool(re.match(r"^Lauf \d+ (läuft|zugewiesen)$", why)))
 
 
 def in_use(w, busy):

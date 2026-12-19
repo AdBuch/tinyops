@@ -68,6 +68,13 @@ class Warnings(unittest.TestCase):
                          "abgelöster HEAD mit Commit auf einem Branch (Review vom 18.12.)")
         self.assertEqual(bm.warnings(wt("/a", "", pushed=True), busy), ["kein Branch ausgecheckt (detached HEAD) statt agent/X-1"])
 
+    def test_transient(self):
+        self.assertTrue(wtclean.transient("Lauf 8 läuft"))
+        self.assertTrue(wtclean.transient("Lauf 12 zugewiesen"))
+        self.assertTrue(wtclean.transient("ein laufender Lauf arbeitet darin"))
+        for why in ("3 geänderte Dateien", "Commit liegt auf keinem Branch", "", None):
+            self.assertFalse(wtclean.transient(why), why)
+
     def test_continuation_in_old_folder(self):
         """Eine Fortsetzung arbeitet im Ordner ihres Vorgängers; der Ordner gilt dann als belegt (Review vom 18.12.)."""
         runs = [{"id": 7, "status": "fertig", "wt": ""}, {"id": 12, "status": "läuft", "wt": "/h/ws/.tinyops-wt/7/"},
@@ -205,15 +212,18 @@ class InApp(unittest.TestCase):
                          "nur was weg kann, nicht der laufende, nicht das Universum, nicht OTHER-1")
         st = json.loads(self.app.store.kv_get("aufraeumen"))["DLP-7"]
         self.assertEqual((st["done"], st["removed"], st["tries"]), (False, 2, 1), "ein Ort nicht erreichbar: später noch einmal")
+        self.assertIn({"where": "Läufe", "error": "1 Worktrees noch von laufenden Läufen belegt"}, st["errors"],
+                      "belegt ist nur für den Moment: der Versuch bleibt offen")
         self.assertEqual(self.app.cleanup_tick(), [], "nicht vor einer Stunde")
         self.locs[2]["error"] = ""
+        self.locs[1]["items"][0].update(can=True, why="")                   # Lauf 8 ist inzwischen fertig
         s = json.loads(self.app.store.kv_get("aufraeumen"))
         s["DLP-7"]["ts"] -= 3700
         self.app.store.kv_set("aufraeumen", json.dumps(s))
         self.assertEqual(self.app.cleanup_tick(), ["DLP-7"])
         self.assertTrue(json.loads(self.app.store.kv_get("aufraeumen"))["DLP-7"]["done"])
         self.assertEqual(self.app.cleanup_tick(), [], "erledigt: nicht noch einmal")
-        self.assertEqual(self.app.branch_map("DLP-7", fresh=True)["cleanup"]["removed"], 4)
+        self.assertEqual(self.app.branch_map("DLP-7", fresh=True)["cleanup"]["removed"], 5)
         a = [r for r in self.app.audit_log.export() if r["action"] == "worktree.auto"]
         self.assertEqual(len(a), 2)
         self.app._cards["DLP-7"]["stage"] = "impl"
@@ -305,6 +315,54 @@ class InApp(unittest.TestCase):
         app.cleanup_tick()
         st = json.loads(app.store.kv_get("aufraeumen"))["DLP-9"]
         self.assertEqual((st["done"], st["removed"]), (False, 1), "was eingelesen war, geht; der Versuch bleibt offen")
+
+    @unittest.skipUnless(shutil.which("git") and shutil.which("sh"), "braucht git und sh")
+    def test_unreadable_repo_and_failing_checks(self):
+        """Review vom 19.12. (Runde 5): Ein vorhandenes, aber nicht lesbares Repo ist ein Fehler (E), ein fehlender Checkout nicht (N).
+        Scheitert beim Entfernen eine Prüfung (status, rev-parse, for-each-ref), ist das fail, nie ein fachliches keep."""
+        d = Path(tempfile.mkdtemp())
+        (d / "da" / ".git").mkdir(parents=True)
+        (d / "wt" / ".tinyops-wt" / "5").mkdir(parents=True)
+        fake = d / "bin"
+        fake.mkdir()
+        (fake / "git").write_text('#!/bin/sh\necho "fatal: permission denied" >&2\nexit 128\n')
+        (fake / "git").chmod(0o755)
+        env = dict(os.environ, PATH="%s:%s" % (fake, os.environ.get("PATH", "")))
+        out = subprocess.run(["sh", "-c", wtclean.scan_script([str(d / "da"), str(d / "fehlt")])], capture_output=True, text=True, env=env).stdout
+        self.assertEqual(wtclean.scan_errors(out), [(str(d / "da"), "fatal: permission denied")])
+        self.assertEqual(wtclean.parse_scan(out), ([], [str(d / "fehlt")]))
+        p = str(d / "wt" / ".tinyops-wt" / "5")
+        out = subprocess.run(["sh", "-c", wtclean.clean_script([(str(d / "wt"), p)])], capture_output=True, text=True, env=env).stdout
+        self.assertEqual(wtclean.parse_clean(out), {p: {"ok": False, "fail": True, "msg": "git status: Exit 128"}})
+
+    def test_removal_waits_for_start_and_rechecks(self):
+        """Review vom 19.12. (Runde 5, P1): Entfernen läuft unter der Sperre von agents.start und liest laufende Läufe neu;
+        eine Fortsetzung, die seit dem Einlesen im Ordner gestartet ist, bleibt stehen (nicht erledigt)."""
+        app = InApp.real(self)
+        st = app.agents.store
+        old = st.agent_run_add("a1", "DLP-9", 1, "f", "alt")
+        st.agent_run_update(old, status="fertig", mode="worktree")
+        other = st.agent_run_add("a1", "DLP-9", 1, "f", "zweiter")
+        st.agent_run_update(other, status="fertig", mode="worktree")
+        app._wt_locations = lambda: [{"id": "local", "name": "hier", "agents": [], "conn": None, "repos": {"/w/core": "/w/core"}}]
+        scan = "".join("W\t/w/core\t/w/core/.tinyops-wt/%d\tagent/DLP-9-%d\tabc\t1\t0\t60\t1\t0\n" % (r, r) for r in (old, other))
+        seen = {}
+
+        def run(loc, script, timeout=90):
+            if "worktree list" in script:
+                return 0, scan, ""
+            seen["locked"], seen["script"] = app.agents.lock._is_owned(), script
+            return 0, "R\t/w/core/.tinyops-wt/%d\tok\tentfernt\n" % other, ""
+        app._wt_run = run
+        app.worktrees()
+        new = st.agent_run_add("a1", "DLP-9", 1, "f", "Fortsetzung")             # startet nach dem Einlesen im Ordner des alten Laufs
+        st.agent_run_update(new, status="läuft", mode="worktree", wt="/w/core/.tinyops-wt/%d" % old)
+        r = app.worktrees_clean({"loc": "local", "paths": ["/w/core/.tinyops-wt/%d" % old, "/w/core/.tinyops-wt/%d" % other]})
+        self.assertTrue(seen["locked"], "das Skript läuft unter agents.lock")
+        calls = [ln for ln in seen["script"].splitlines() if ln.startswith("clean ")]
+        self.assertEqual(calls, ["clean /w/core /w/core/.tinyops-wt/%d" % other], "der belegte Ordner geht gar nicht erst ans Skript")
+        self.assertEqual((r["removed"], r["failed"]), (1, ["/w/core/.tinyops-wt/%d" % old]))
+        self.assertIn("ein laufender Lauf arbeitet darin", [k["why"] for k in r["kept"]])
 
     def test_real_scan_protects_continuation(self):
         """worktrees() selbst: der Ordner eines fertigen Laufs, in dem eine Fortsetzung läuft, kann nicht weg."""

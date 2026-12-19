@@ -249,8 +249,15 @@ class WorkspaceArea:
             items.append((hit[0], p))
         if not items:
             return {"removed": 0, "kept": [], "message": "Nichts zum Aufräumen."}
-        rc, so, se = self._wt_run(loc, wtclean.clean_script(items), timeout=180)
-        res = wtclean.parse_clean(so)
+        # 2026.51.7 (Review vom 19.12.): Entfernen und Start eines Laufs schliessen sich aus. Unter der Sperre von agents.start
+        # die laufenden und zugewiesenen Läufe neu lesen; was eine Fortsetzung belegt, die seit dem Einlesen dazukam, bleibt.
+        lock = self.agents.lock if self.agents else threading.RLock()
+        with lock:
+            busy = wtclean.busy_of(self.agents.store.agent_runs(limit=5000)) if self.agents else (set(), set())
+            res = {p: {"ok": False, "fail": True, "msg": "ein laufender Lauf arbeitet darin"} for _, p in items if wtclean.in_use({"path": p}, busy)}
+            todo = [(r, p) for r, p in items if p not in res]
+            rc, so, se = self._wt_run(loc, wtclean.clean_script(todo), timeout=180) if todo else (0, "", "")
+        res.update(wtclean.parse_clean(so))
         removed = [p for _, p in items if (res.get(p) or {}).get("ok")]
         kept = [{"path": p, "why": (res.get(p) or {}).get("msg") or (se or "keine Antwort").strip()[:200]} for _, p in items if p not in removed]
         # 2026.51.7 (Review vom 18.12.): nicht entfernt, obwohl es sollte (fail), oder ohne Antwort vom Ort (unbestätigt)
@@ -359,10 +366,12 @@ class WorkspaceArea:
         plan = wtclean.closed_plan(scan["locations"], [], cards)
         for key in due:
             by_loc, removed, kept = {}, 0, [{"path": x["path"], "why": x["why"]} for x in plan["kept"] if x["ticket"] == key]
+            busy_now = [k for k in kept if wtclean.transient(k["why"])]      # belegt ist nur für den Moment: Versuch bleibt offen
+            kept = [k for k in kept if not wtclean.transient(k["why"])]
             for it in plan["items"]:
                 if it["ticket"] == key:
                     by_loc.setdefault(it["loc"], []).append(it["path"])
-            errs = list(errors)
+            errs = list(errors) + ([{"where": "Läufe", "error": "%d Worktrees noch von laufenden Läufen belegt" % len(busy_now)}] if busy_now else [])
             for loc, paths in by_loc.items():
                 try:
                     r = self.worktrees_clean({"loc": loc, "paths": paths})
