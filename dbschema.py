@@ -136,6 +136,11 @@ def _m6_says(c):
     _add_columns(c, "agent_runs", ("says",))
 
 
+def _m7_adopt(c):
+    """2026.51.9: Vorschlag eines Agenten, seinen Branch zu übernehmen (tinyops-branch übernehmen)."""
+    _add_columns(c, "agent_runs", ("adopt",))
+
+
 # (Nummer, was sie tut, Funktion). Nur anhängen, nie ändern.
 MIGRATIONS = (
     (1, "Stand 0.44: alle Tabellen an einer Stelle, fehlende Spalten älterer Versionen", _m1_baseline),
@@ -144,6 +149,7 @@ MIGRATIONS = (
     (4, "0.49: Universen zum Testen", _m4_universes),
     (5, "2026.49.4: Roadmap-Reihenfolge und Wochenbericht", _m5_kv),
     (6, "2026.51.2: Nachrichten zwischen Agenten", _m6_says),
+    (7, "2026.51.9: Übernehmen vorschlagen (tinyops-branch)", _m7_adopt),
 )
 LATEST = MIGRATIONS[-1][0]
 

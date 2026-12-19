@@ -270,7 +270,7 @@ class _AgentMixin:
     """Zuweisungen und Läufe von Coding-Agenten an Tickets (siehe agents.py). Der Prompt wird mitgespeichert, damit man sieht, was beauftragt wurde."""
     _COLS = ("agent", "ticket", "project_id", "branch", "title", "status", "workdir", "prompt", "note", "exit_code", "created", "started", "finished",
              "mode", "out_branch", "wt", "taken", "question", "answered", "qa", "summary", "checks", "ack", "criteria", "ak", "result",
-             "phase", "parent", "gate", "gate_note", "msteps", "mchecks", "renv", "session", "resume_of", "next_run", "ask", "reply", "fresh", "mr", "findings", "tpl", "tpl_ver", "prompt_default", "says")
+             "phase", "parent", "gate", "gate_note", "msteps", "mchecks", "renv", "session", "resume_of", "next_run", "ask", "reply", "fresh", "mr", "findings", "tpl", "tpl_ver", "prompt_default", "says", "adopt")
 
     def agent_run_add(self, agent, ticket, project_id, branch, title):
         with self._conn(True) as c:

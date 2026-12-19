@@ -22,6 +22,7 @@ import threading
 import time
 from pathlib import Path
 
+import branchmap
 import briefing
 import changes
 import prompt_log
@@ -54,7 +55,7 @@ from agent_ssh import TOKEN_RE, _friendly, probe, run_remote, ssh_args  # noqa: 
 from agent_scripts import (  # noqa: F401  (0.40: aus agents.py gelöst, hier weiter erreichbar)
     HELPERS, ISO_ERR, RUNNER, _HELPER_HEAD, _delim, _resolve_base,
     answer_script, api_prepare_script, apply_script, changes_script, cleanup_script, helpers_script, parse_checks,
-    parse_question, parse_result, prepare_script, remote_kill_script, remote_report_script, remote_start_script,
+    parse_question, parse_report, parse_result, prepare_script, remote_kill_script, remote_report_script, remote_start_script,
     remote_status_script, result_script, write_helpers)
 
 log = tlog.get("agents")
@@ -389,6 +390,7 @@ class Service(ConversationMixin):
         v["criteria"] = briefing.merge(v["criteria"] or [], v.pop("ak") or [])
         v["ak"] = briefing.counts(v["criteria"])
         v["says"] = relay.load(r.get("says"))                                                       # 2026.51.2
+        v["adopt"] = branchmap.proposal_of(r)                                                       # 2026.51.9
         v["phase"] = r.get("phase") or "develop"
         v["phase_label"] = PHASE_LABEL.get(v["phase"], v["phase"])
         try:
@@ -552,7 +554,7 @@ class Service(ConversationMixin):
                 (d / ("%d.%s" % (rid, ext))).unlink()
             except OSError:
                 pass
-        for f in list(d.glob("%d.answer.*" % rid)) + [d / ("%d.%s" % (rid, x)) for x in ("question.json", "qn", "checks", "ak", "manual", "summary.md")]:
+        for f in list(d.glob("%d.answer.*" % rid)) + [d / ("%d.%s" % (rid, x)) for x in ("question.json", "qn", "checks", "ak", "manual", "branch", "summary.md")]:
             try:
                 f.unlink()
             except OSError:
@@ -657,21 +659,17 @@ class Service(ConversationMixin):
             if conn is None:
                 d = self.run_dir
                 rd = lambda ext: (d / ("%d.%s" % (r["id"], ext))).read_text(encoding="utf-8", errors="replace") if (d / ("%d.%s" % (r["id"], ext))).exists() else ""
-                summary, checks, ak, manual, findings, says = rd("summary.md")[:20000], rd("checks"), rd("ak"), rd("manual"), rd("findings"), rd("say")
+                summary, checks, ak, manual, findings, says, adopt = (rd("summary.md")[:20000], rd("checks"), rd("ak"), rd("manual"), rd("findings"),
+                                                                       rd("say"), rd("branch"))
                 logt = rd("log")
                 sess_line, tail = logt[:400000], logt[-48000:]
             else:
                 rc, out, _ = run_remote(conn, remote_report_script(r["id"]), timeout=20)
-                if rc != 0 or "@@CHECKS" not in out:
+                p = parse_report(out) if rc == 0 else None           # 2026.51.9: Teile in agent_scripts, dazu der Vorschlag aus tinyops-branch
+                if p is None:
                     return False
-                head, _, checks = out.partition("@@CHECKS")
-                checks, _, ak = checks.partition("@@AK")
-                ak, _, manual = ak.partition("@@MANUAL")
-                manual, _, sess_line = manual.partition("@@SESSION")
-                manual, _, findings = manual.partition("@@FINDINGS")
-                findings, _, says = findings.partition("@@SAY")             # 2026.51.2: Nachrichten an andere Agenten
-                sess_line, _, tail = sess_line.partition("@@TAIL")
-                summary = head.split("@@SUMMARY", 1)[-1].strip("\n")
+                summary, checks, ak, manual, findings, says, adopt, sess_line, tail = (p[k] for k in (
+                    "summary", "checks", "ak", "manual", "findings", "say", "branch", "session", "tail"))
             summary, reply = clean_text(summary, 20000).strip(), last_reply(tail)
             found = parse_findings(clean_text(findings, 120000))
             if not found and r.get("phase") == "review":      # 0.44.1: Agent ohne tinyops-finding: Befunde aus Bericht oder letzter Antwort
@@ -682,6 +680,8 @@ class Service(ConversationMixin):
                                         findings=json.dumps(found, ensure_ascii=False))
             if says.strip() and not relay.load(r.get("says")):          # einmal einsammeln; danach hält die Spalte, was zugestellt ist
                 self.store.agent_run_update(r["id"], says=json.dumps(relay.parse_says(clean_text(says, 140000)), ensure_ascii=False))
+            if branchmap.parse_proposal(adopt):                         # 2026.51.9: der jüngste Vorschlag gilt
+                self.store.agent_run_update(r["id"], adopt=json.dumps(branchmap.parse_proposal(clean_text(adopt, 30000)), ensure_ascii=False))
             if not r.get("session") and find_session(a, sess_line):      # 0.40: Codex und Vibe vergeben die Kennung selbst
                 self.store.agent_run_update(r["id"], session=find_session(a, sess_line))
             cur = self.store.agent_run(r["id"]) or r

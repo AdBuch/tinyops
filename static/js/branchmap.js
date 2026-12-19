@@ -15,6 +15,14 @@ function bmWt(w) {
   return `<li>${ic('branch')} <code title="${esc(w.path)}">${esc(w.branch || '(ohne Branch) ' + (w.sha || ''))}</code>
     <span class="quiet">${esc(w.where)} · ${esc(tail)}${w.run ? ' · Lauf ' + w.run : ''}</span>${pushed}${warn || '<span class="chip">ok</span>'}</li>`;
 }
+// 2026.51.9: Vorschlag des Agenten (tinyops-branch übernehmen); übernehmen tust du wie bisher beim Lauf, nur lokal, ohne Push
+function bmAgentBranch(a) {
+  const p = a.proposed;
+  const bad = p && (p.problems || []).length ? ` · nicht übernehmbar: ${p.problems.map(esc).join('; ')}` : '';
+  const prop = p ? ` <span class="chip warn">Übernehmen vorgeschlagen${p.other ? ': ' + esc(p.branch || 'detached HEAD') : ''} (${esc(p.sha.slice(0, 8))}${p.ahead > 0 ? ', ' + p.ahead + ' Commits' : ''})${bad}</span>
+    <span class="small">${esc(p.reason)}</span>` : '';
+  return `<code>${esc(a.branch)}</code> <span class="quiet">Lauf ${a.run}, ${esc(a.status)}${a.taken ? ', übernommen' : ''}</span>${prop}`;
+}
 function bmCleanup(c) {
   if (!c) return '';
   const when = c.ts ? new Date(c.ts * 1000).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
@@ -27,7 +35,7 @@ function bmHtml(key) {
   const repos = d.repos.map(r => `<li class="bmrepo"><b>${esc(r.name)}</b>
       ${r.feature.length ? `<div class="small">Feature-Branch: ${r.feature.map(b => `<code>${esc(b)}</code>`).join(' ')}</div>` : ''}
       ${r.mrs.length ? `<div class="small">MR: ${r.mrs.map(m => `<a href="${esc(m.url)}" target="_blank" rel="noopener">!${m.iid}</a>${m.draft ? ' (Draft)' : ''}`).join(' ')}</div>` : ''}
-      ${r.agent_branches.length ? `<div class="small">Agent-Branches: ${r.agent_branches.map(a => `<code>${esc(a.branch)}</code> <span class="quiet">Lauf ${a.run}, ${esc(a.status)}${a.taken ? ', übernommen' : ''}</span>`).join(' · ')}</div>` : ''}
+      ${r.agent_branches.length ? `<div class="small">Agent-Branches: ${r.agent_branches.map(bmAgentBranch).join(' · ')}</div>` : ''}
       ${r.worktrees.length ? `<ul class="bmwt">${r.worktrees.map(bmWt).join('')}</ul>` : '<div class="small quiet">Kein Worktree.</div>'}</li>`).join('');
   const unis = d.universes.map(u => `<li>${ic('planet')} Universum <b>${esc(u.name)}</b> <span class="quiet">${u.up ? 'läuft' : 'gestoppt'} · ${Object.keys(u.repos || {}).length} Repos</span></li>`).join('');
   const errs = (d.errors || []).map(x => `<div class="warn-t small">${esc(x.where)}: ${esc(x.error)}</div>`).join('');

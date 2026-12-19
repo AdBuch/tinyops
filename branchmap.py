@@ -9,13 +9,84 @@ Aufräumen beim Abschluss (E27, ersetzt «auf deinen Klick» vom 09.12.): Steht 
 sauberen Worktrees einmal von selbst. Was weg darf, entscheidet weiter `wtclean.verdict` und am Ort das Skript `wtclean.clean_script`
 (nur sauber, Commit auf einem Branch oder Remote, ohne --force). Branches bleiben. Universen räumt dieser Weg nicht auf, weil
 dabei die Daten der Umsysteme verloren gehen; die stehen auf der Karte mit «über das Universum entfernen».
+Übernehmen vorschlagen (2026.51.9): Ein Agent ruft im Lauf `tinyops-branch übernehmen "Grund"` auf. tinyops sammelt das mit dem Bericht
+ein (Spalte `adopt` des Laufs) und zeigt es am Agent-Branch; übernehmen tust du, wie bisher, nur lokal und ohne Push.
+
 Hier stehen nur Regeln; Einlesen, Entfernen und Speichern macht `area_workspaces` (Adapter: SSH, git, Datenbank)."""
+import json
+import re
+
 import wtclean
 
 STALE_DAYS = 3                 # ab so vielen Tagen ohne Änderung gilt ein Worktree eines fertigen Laufs als liegen gelassen
 RETRY_S = 3600                 # ein Ort war nicht erreichbar: frühestens nach einer Stunde noch einmal
 MAX_TRIES = 3                  # danach nicht mehr von selbst; die Karte sagt warum
 ACTIVE = ("läuft", "zugewiesen")
+_BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
+_SHA = re.compile(r"^[0-9a-f]{7,64}$")
+
+
+# ------------------------------------------------------------ Übernehmen vorschlagen (tinyops-branch)
+def _int(v, lo, hi):
+    """Ganze Zahl in [lo, hi] oder ValueError (auch für 1e999, Text, Bruchzahlen)."""
+    if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+        raise ValueError(v)
+    return v
+
+
+def _proposal(d):
+    """Eine Zeile aus <nr>.branch, nur auf ihre Form geprüft: Branch (leer bei detached HEAD), Commit, Grund, Zahlen. Sonst None.
+    Ob sie sich übernehmen lässt, sagt `problems`."""
+    if not isinstance(d, dict):
+        return None
+    br, sha, why = str(d.get("branch") or ""), str(d.get("sha") or "").lower(), " ".join(str(d.get("reason") or "").split())[:1000]
+    if (br and (".." in br or not _BRANCH.fullmatch(br))) or not _SHA.fullmatch(sha) or not why:
+        return None
+    try:          # Review vom 19.12.: 1e999 und ähnliches sind ungültig, statt das Einsammeln abzubrechen
+        ahead, dirty, ts = _int(d.get("ahead", -1), -1, 10 ** 6), _int(d.get("dirty", 0), 0, 10 ** 6), _int(d.get("ts", 0), 0, 10 ** 11)
+    except ValueError:
+        return None
+    return {"branch": br, "sha": sha, "ahead": ahead, "dirty": dirty, "reason": why, "ts": ts}
+
+
+def problems(p):
+    """Warum sich ein Vorschlag nicht übernehmen lässt (leer: lässt sich). Fachregel aus E27: nur ein Agent-Branch, nur ein Commit
+    ohne offene Änderungen, nur mit Commits über dem Ausgangsstand (unbekannter Ausgangsstand, ahead = -1, zählt nicht dagegen)."""
+    out = []
+    if not p["branch"].startswith("agent/") or len(p["branch"]) <= len("agent/"):
+        out.append("kein Agent-Branch (%s)" % (p["branch"] or "detached HEAD"))
+    if p["dirty"]:
+        out.append("%d geänderte Dateien, nicht committet" % p["dirty"])
+    if p["ahead"] == 0:
+        out.append("keine Commits über dem Ausgangsstand")
+    return out
+
+
+def parse_proposal(text):
+    """Aus <nr>.branch (JSON je Zeile): der jüngste gültige Vorschlag, sonst None."""
+    for line in reversed((text or "").splitlines()):
+        try:
+            p = _proposal(json.loads(line))
+        except ValueError:
+            continue
+        if p:
+            return p
+    return None
+
+
+def proposal_of(run):
+    """Offener Vorschlag eines Laufs für die Ansicht, oder None (keiner, kaputt oder schon übernommen).
+    `other` sagt, dass der Agent einen anderen Branch vorschlägt als den, den tinyops für den Lauf kennt; `problems`, was fehlt."""
+    if not run or run.get("taken"):
+        return None
+    try:
+        p = _proposal(json.loads(run.get("adopt") or "null"))
+    except ValueError:
+        return None
+    if p:
+        p["other"] = bool(run.get("out_branch")) and p["branch"] != run["out_branch"]
+        p["problems"] = problems(p)
+    return p
 
 
 def _repo(repos, pid, names):
@@ -69,7 +140,7 @@ def build(task, card, runs, locations, universes, names=None, cleanup=None):
         _add(rp["feature"], r.get("branch"))
         if r.get("out_branch"):
             rp["agent_branches"].append({"branch": r["out_branch"], "run": r["id"], "status": r.get("status") or "",
-                                         "taken": bool(r.get("taken")), "agent": r.get("agent") or ""})
+                                         "taken": bool(r.get("taken")), "agent": r.get("agent") or "", "proposed": proposal_of(r)})
     for it in (card or {}).get("items") or []:
         if it.get("project_id") is None:
             continue
