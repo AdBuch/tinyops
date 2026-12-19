@@ -164,6 +164,8 @@ class Scan(unittest.TestCase):
         out = subprocess.run(["sh", "-c", wtclean.scan_script([str(d / "repo")])], capture_output=True, text=True).stdout
         rows, _ = wtclean.parse_scan(out)
         self.assertEqual({r["path"].rsplit("/", 1)[-1]: r["pushed"] for r in rows}, {"1": True, "2": False})
+        self.assertTrue(wtclean.scan_complete(out), "der echte Scan endet mit der Abschlusszeile")
+        self.assertFalse(wtclean.scan_complete(out[:out.index("Z\tende")]), "ohne Abschluss: unvollständig (Review vom 19.12.)")
         g("worktree", "add", "-q", "-b", "agent/X-3", str(d / ".tinyops-wt" / "3"), "main", cwd=d / "repo")
         g("worktree", "add", "-q", "-b", "agent/X-4", str(d / ".tinyops-wt" / "4"), "main", cwd=d / "repo")
         g("worktree", "lock", str(d / ".tinyops-wt" / "3"), cwd=d / "repo")
@@ -261,7 +263,7 @@ class InApp(unittest.TestCase):
         app._wt_locations = lambda: [{"id": "local", "name": "hier", "agents": [], "conn": None, "repos": {"/w/core": "/w/core"}}]
         scan = "W\t/w/core\t/w/core/.tinyops-wt/%d\tagent/DLP-9-%d\tabc\t1\t0\t60\t1\t0\nW\t/w/core\t/w/core/.tinyops-wt/%d-apply\t\tabc\t1\t0\t60\t1\t0\n" % (rid, rid, rid)
         answer = {"clean": (1, "", "remote shell failed before producing results")}
-        app._wt_run = lambda loc, script, timeout=90: (0, scan, "") if "emit()" in script else answer["clean"]
+        app._wt_run = lambda loc, script, timeout=90: (0, scan + "Z\tende\n", "") if "emit()" in script else answer["clean"]
         self.assertEqual(app.cleanup_tick(), ["DLP-9"])
         st = json.loads(app.store.kv_get("aufraeumen"))["DLP-9"]
         self.assertEqual((st["done"], st["removed"]), (False, 0))
@@ -366,6 +368,23 @@ class InApp(unittest.TestCase):
         self.assertEqual(len(errs), 2, out)
         self.assertTrue(all("for-each-ref" in m and "Exit 128" in m for _, m in errs), errs)
 
+    def test_truncated_scan_is_not_done(self):
+        """Review vom 19.12. (Runde 10): Der SSH-Adapter kürzt lange Ausgaben ohne Fehler; ohne Abschlusszeile ist der Ort
+        unvollständig und der Versuch bleibt offen, auch wenn eingelesene Worktrees schon entfernt werden."""
+        app = InApp.real(self)
+        app._cards = {"DLP-9": {"stage": "done"}}
+        rid = app.agents.store.agent_run_add("a1", "DLP-9", 1, "f", "x")
+        app.agents.store.agent_run_update(rid, status="fertig", mode="worktree")
+        app._wt_locations = lambda: [{"id": "c1", "name": "Agenten-Rechner", "agents": [], "conn": None, "repos": {"/w/core": "/w/core"}}]
+        line = "W\t/w/core\t/w/core/.tinyops-wt/%d\tagent/DLP-9-%d\tabc\t1\t0\t60\t1\t0\n" % (rid, rid)
+        app._wt_run = lambda loc, script, timeout=90: ((0, line + "W\t/w/core\t/w/co", "") if "emit()" in script
+                                                        else (0, "R\t/w/core/.tinyops-wt/%d\tok\tentfernt\n" % rid, ""))
+        loc = app.worktrees()["locations"][0]
+        self.assertTrue(loc["error"].startswith("Einlesen unvollständig: die Ausgabe kam nicht bis zum Ende an"), loc["error"])
+        app.cleanup_tick()
+        st = json.loads(app.store.kv_get("aufraeumen"))["DLP-9"]
+        self.assertEqual((st["done"], st["removed"]), (False, 1))
+
     def test_more_than_one_batch(self):
         """Review vom 19.12. (Runde 9): Mehr Worktrees als in ein Paket passen: alle werden bearbeitet; worktrees_clean selbst
         meldet einen Überhang als unbestätigt statt ihn still wegzulassen."""
@@ -383,7 +402,7 @@ class InApp(unittest.TestCase):
 
         def run(loc, script, timeout=90):
             if "emit()" in script:
-                return 0, scan, ""
+                return 0, scan + "Z\tende\n", ""
             return 0, "".join("R\t%s\tok\tentfernt\n" % ln.split(" ")[2] for ln in script.splitlines() if ln.startswith("clean ")), ""
         app._wt_run = run
         app.cleanup_tick()
@@ -408,7 +427,7 @@ class InApp(unittest.TestCase):
 
         def run(loc, script, timeout=90):
             if "emit()" in script:
-                return 0, scan, ""
+                return 0, scan + "Z\tende\n", ""
             seen["locked"], seen["script"] = app.agents.lock._is_owned(), script
             return 0, "R\t/w/core/.tinyops-wt/%d\tok\tentfernt\n" % other, ""
         app._wt_run = run

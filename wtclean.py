@@ -58,6 +58,7 @@ for REPO in "$@"; do
   done < "${TMPDIR:-/tmp}/tinyops-wt.$$"
   rm -f "${TMPDIR:-/tmp}/tinyops-wt.$$"
 done
+printf 'Z\tende\n'      # 2026.51.7 (Review vom 19.12.): Abschluss; fehlt er, ist die Ausgabe unvollständig (z. B. gekürzt)
 '''
 
 _CLEAN = r'''fail() { printf 'R\t%s\tfail\t%s\n' "$P" "$(printf '%s' "$1" | tr '\t\n' '  ' | cut -c1-200)"; }
@@ -118,6 +119,11 @@ def parse_scan(out):
             except ValueError:
                 continue
     return rows, missing
+
+
+def scan_complete(out):
+    """Kam die Ausgabe des Scans bis zum Ende an? Ohne Abschlusszeile fehlt ein Teil (abgebrochen oder unterwegs gekürzt)."""
+    return any(ln == "Z\tende" for ln in (out or "").splitlines())
 
 
 def scan_errors(out):
