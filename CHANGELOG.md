@@ -20,6 +20,7 @@ Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** un
 ### Intern
 - Regeln in `unifollow.py` (Fachbereich Universen): welche Repos aus einem Lauf kommen (`run_repos`), was fällig ist (`due`), Versuche festhalten (`record`), Daten des Universums danach (`apply`), ohne App mit Ersatzdaten geprüft. `area_universe` liest nur ein, holt den Branch (`git fetch` nach `refs/tinyops/run-<Nr>`, wie «Auschecken» beim Lauf) und checkt aus; der Wächter ruft es alle 30 Sekunden auf und tut ohne fälligen Lauf nichts. Neuer Audit-Eintrag `universe.follow`.
 - Ein Universum merkt sich, aus welchem Lauf ein Repo kommt (Feld `runs` in den Daten des Universums, auch nach «Bearbeiten»). Ältere Universen lesen die Nummer aus der Beschriftung «Lauf N». Keine Migration; der Stand der Versuche liegt in `kv` (Schlüssel `nachziehen`).
+- Nach dem Codex-Review vom 20.12.: Nachgezogen wird nur in der Wurzel eines eigenen, zusätzlichen Worktrees deines Checkouts (`git worktree list`); ein Unterordner des Checkouts, auch über einen Symlink, bleibt unberührt. Eine ignorierte lokale Datei, die der Agent versioniert hat, wird nicht überschrieben (`--no-overwrite-ignore`); das Nachziehen bricht dann mit Grund ab.
 
 ### Grenzen
 - **Dritter Teil von `e-coordinator`.** Noch nicht dabei: die Rolle Koordinator (`/coordinator`), die den ersten Lauf, Branch, Worktrees und Universum von selbst anlegt; `tinyops-env`; Agent-Branch anlegen über `tinyops-branch`. Das Stück bleibt offen.

@@ -185,6 +185,50 @@ class Pull(unittest.TestCase):
         self.assertEqual(_git(self.clone, "rev-parse", "HEAD"), self.old)
         self.assertEqual(self.follow()[0]["state"], "bleibt")
 
+    def set_path(self, path):
+        d = self.u()
+        d["swap"]["shop-core"] = str(path)
+        self.app.store.uni_set("shop-t1", {k: v for k, v in d.items() if k not in ("name", "created")})
+
+    def test_subfolder_of_your_checkout_is_not_touched(self):
+        """Review vom 20.12.: ein Unterordner des Checkouts (auch über einen Symlink) teilt das Git-Verzeichnis, ist aber kein Worktree."""
+        (self.clone / "sub").mkdir()
+        (self.clone / "sub" / "x.txt").write_text("x\n")
+        _git(self.clone, "add", "-A")
+        _git(self.clone, "commit", "-qm", "sub")
+        head = _git(self.clone, "rev-parse", "HEAD")
+        link = Path(self.tmp.name) / "link"
+        link.symlink_to(self.clone / "sub")
+        for p in (self.clone / "sub", link):
+            self.set_path(p)
+            self.app.store.kv_set(unifollow.KV, "{}")
+            self.app.universe_follow_tick()
+            self.assertEqual(_git(self.clone, "rev-parse", "HEAD"), head)
+            self.assertEqual(_git(self.clone, "rev-parse", "--abbrev-ref", "HEAD"), "develop")
+            self.assertEqual(self.follow()[0]["state"], "bleibt")
+
+    def test_subfolder_of_the_worktree_is_not_touched(self):
+        (self.wt / "sub").mkdir()
+        self.set_path(self.wt / "sub")
+        self.app.universe_follow_tick()
+        self.assertEqual(_git(self.wt, "rev-parse", "HEAD"), self.old)
+        self.assertEqual(self.follow()[0]["state"], "bleibt")
+
+    def test_ignored_local_file_is_not_overwritten(self):
+        """Review vom 20.12.: eine ignorierte lokale Datei, die der Agent versioniert, bricht das Nachziehen ab statt sie zu ersetzen."""
+        (self.agent / "private.txt").write_text("vom Agenten\n")
+        _git(self.agent, "add", "private.txt")
+        _git(self.agent, "commit", "-qm", "AK1: private")
+        excl = Path(_git(self.wt, "rev-parse", "--git-path", "info/exclude"))
+        excl = excl if excl.is_absolute() else self.wt / excl
+        excl.parent.mkdir(parents=True, exist_ok=True)
+        excl.write_text("private.txt\n")
+        (self.wt / "private.txt").write_text("meins\n")
+        self.app.universe_follow_tick()
+        self.assertEqual((self.wt / "private.txt").read_text(), "meins\n")
+        self.assertEqual(_git(self.wt, "rev-parse", "HEAD"), self.old)
+        self.assertEqual(self.follow()[0]["state"], "fehler")
+
     def test_branch_or_checkout_source_is_never_followed(self):
         d = self.u()
         d["picks"]["shop-core"] = {"kind": "branch", "ref": "develop"}

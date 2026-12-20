@@ -484,6 +484,18 @@ class UniverseArea:
         r = self._repo_of("gitlab", run["project_id"])
         return Path(r).name if r else ""
 
+    def _uni_own_wt(self, clone, path):
+        """Ist path die Wurzel eines eigenen, zusätzlichen Worktrees von clone (nicht der Checkout selbst, kein Unterordner davon,
+        kein fremdes Repo)? Review vom 20.12.: nur das gemeinsame Git-Verzeichnis zu vergleichen liess einen Unterordner des
+        Checkouts durch."""
+        real = os.path.realpath(path)
+        rc, top, _ = self._git(path, "rev-parse", "--show-toplevel")
+        if rc or os.path.realpath(top) != real:
+            return False
+        rc, out, _ = self._git(clone, "worktree", "list", "--porcelain")
+        wts = [os.path.realpath(x[len("worktree "):]) for x in out.splitlines() if x.startswith("worktree ")] if not rc else []
+        return real in wts[1:] and real != os.path.realpath(clone)          # der erste Eintrag ist der Checkout selbst
+
     def _uni_pull(self, run, path):
         """Stand eines Laufs in den Worktree eines Universums holen: Branch des Laufs nach refs/tinyops/run-<Nr> holen, dann
         `checkout --detach` auf dessen Commit. Nur in einem Worktree deines Checkouts, nur ohne geänderte Dateien."""
@@ -492,10 +504,7 @@ class UniverseArea:
         clone = self._repo_of("gitlab", run["project_id"]) if run.get("project_id") is not None else ""
         if not clone or not Path(path).is_dir():
             return {"state": "bleibt", "why": "Worktree fehlt" if clone else "kein lokaler Checkout für dieses Projekt"}
-        rc1, a, _ = self._git(path, "rev-parse", "--git-common-dir")
-        rc2, b, _ = self._git(clone, "rev-parse", "--git-common-dir")
-        same = not rc1 and not rc2 and os.path.realpath(os.path.join(path, a)) == os.path.realpath(os.path.join(clone, b))
-        if not same or os.path.realpath(path) == os.path.realpath(clone):
+        if not self._uni_own_wt(clone, path):
             return {"state": "bleibt", "why": "kein Worktree deines Checkouts; tinyops ändert ihn nicht"}
         rc, dirty, err = self._git(path, "status", "--porcelain", "--untracked-files=no")
         if rc:
@@ -513,7 +522,7 @@ class UniverseArea:
         _, head, _ = self._git(path, "rev-parse", "HEAD")
         if sha and sha == head:
             return {"state": "aktuell", "sha": sha}
-        rc, _, err = self._git(path, "checkout", "-q", "--detach", sha, timeout=120)
+        rc, _, err = self._git(path, "checkout", "-q", "--no-overwrite-ignore", "--detach", sha, timeout=120)   # Review vom 20.12.
         if rc:
             return {"state": "fehler", "why": "checkout: %s" % err[:200], "sha": sha}
         return {"state": "nachgezogen", "sha": sha}
