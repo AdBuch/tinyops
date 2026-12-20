@@ -5,6 +5,28 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.51.11]
+
+**Endspurt A, dritter Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im Feature-Lauf vom 20.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; das ist weiter `e-coordinator`. Dein Bericht 2026-51 war schon eingearbeitet, es gab keine Korrektur. Dieser Teil bringt deinen Wunsch vom 11.12.: **Das Universum der Aufgabe zieht nach jedem Entwickeln-Lauf nach.** Bisher zeigte ein Universum mit «Lauf» als Quelle den Stand von damals; nach jeder Runde Entwickeln musstest du es neu anlegen oder den Lauf von Hand auschecken.
+
+### Neu
+- **Universum zieht nach.** Kommt ein Repo im Universum aus einem Lauf, holt tinyops nach jedem fertigen Entwickeln-Lauf derselben Aufgabe im selben Repo dessen Stand in denselben Worktree, spätestens 30 Sekunden nach «fertig». IntelliJ und die Run-Configs zeigen so den neuesten Stand; Ordner, Ports und Umsysteme bleiben. Die Karte des Universums sagt je Repo «Lauf 12 `ab12cd34` nachgezogen 19:40».
+- **Was es nicht anfasst:** Repos aus deinem Checkout, einem Branch oder einem MR; einen Worktree mit geänderten Dateien (dann steht dort «nicht nachgezogen: 2 geänderte Dateien», deine Änderungen bleiben); einen Ordner, der kein Worktree deines Checkouts ist, und deinen Checkout selbst. Es verschiebt keinen Branch und pusht nichts (nur `checkout --detach` auf den Commit des Laufs). Läuft gerade ein Entwickeln-Lauf in diesem Repo, wartet es, bis er fertig ist.
+- Lässt sich der Branch nicht holen (Agenten-Rechner aus, SSH weg), steht der Grund am Universum; tinyops versucht es nach einer Stunde noch einmal, höchstens dreimal. Der nächste Lauf versucht es wieder.
+
+### Feinschliff (aus der Nutzung)
+- **Agentenname in den Rollen der Weiche:** 4 tote Klicks auf den Namen (Bericht 2026-51). Ein Klick öffnet jetzt seinen Lauf in dieser Rolle; hat er noch keinen, öffnet er den Auftrag wie «Starten».
+
+### Intern
+- Regeln in `unifollow.py` (Fachbereich Universen): welche Repos aus einem Lauf kommen (`run_repos`), was fällig ist (`due`), Versuche festhalten (`record`), Daten des Universums danach (`apply`), ohne App mit Ersatzdaten geprüft. `area_universe` liest nur ein, holt den Branch (`git fetch` nach `refs/tinyops/run-<Nr>`, wie «Auschecken» beim Lauf) und checkt aus; der Wächter ruft es alle 30 Sekunden auf und tut ohne fälligen Lauf nichts. Neuer Audit-Eintrag `universe.follow`.
+- Ein Universum merkt sich, aus welchem Lauf ein Repo kommt (Feld `runs` in den Daten des Universums, auch nach «Bearbeiten»). Ältere Universen lesen die Nummer aus der Beschriftung «Lauf N». Keine Migration; der Stand der Versuche liegt in `kv` (Schlüssel `nachziehen`).
+- Nach dem Codex-Review vom 20.12.: Nachgezogen wird nur in der Wurzel eines eigenen, zusätzlichen Worktrees deines Checkouts (`git worktree list`); ein Unterordner des Checkouts, auch über einen Symlink, bleibt unberührt. Eine ignorierte lokale Datei, die der Agent versioniert hat, wird nicht überschrieben (`--no-overwrite-ignore`); das Nachziehen bricht dann mit Grund ab.
+
+### Grenzen
+- **Dritter Teil von `e-coordinator`.** Noch nicht dabei: die Rolle Koordinator (`/coordinator`), die den ersten Lauf, Branch, Worktrees und Universum von selbst anlegt; `tinyops-env`; Agent-Branch anlegen über `tinyops-branch`. Das Stück bleibt offen.
+- Nachgezogen wird nur ein Repo, das du im Dialog mit «Lauf» geladen hast. Ein Universum, das noch keinen Lauf zeigt, legt es nicht an; das macht später der Koordinator.
+- Umsysteme startet es nicht neu; Anwendungen aus IntelliJ startest du nach dem Nachziehen selbst neu.
+
 ## [2026.51.10]
 
 Direkt beauftragt, deine Rückmeldung vom 19.12.: «Mein 4K-Screen ist 43 Zoll, mit 100 % perfekt», also wie vier Full-HD-Bildschirme, zwei neben- und zwei übereinander. 2026.51.8 ging bei 4K noch von einer kleinen Schrift aus; dein Fall ist 3840 Pixel bei normaler Schrift.

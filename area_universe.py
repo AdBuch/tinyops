@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 import tlog
+import unifollow
 import universe
 import workspaces
 from common import UserError
@@ -51,7 +52,7 @@ def clean_variants(raw, errors):
 
 
 class UniverseArea:
-    USES = {"area_ide": ("ide_open", "run_checkout", "_launch_ide", "_repo_of")}
+    USES = {"area_ide": ("ide_open", "run_checkout", "_launch_ide", "_repo_of", "_run_src")}
 
     def _uni_cfg(self):
         return self.cfg.get("universes") or {}
@@ -67,12 +68,12 @@ class UniverseArea:
         if self.demo:
             return _demo()
         jobs = self._uni_jobs()
-        items = []
+        items, follow = [], unifollow.load(self.store.kv_get(unifollow.KV))
         for u in self.store.uni_all():
             p = Path(u.get("path") or "")
             j = jobs.get(u["name"]) or {}
             items.append(dict(u, exists=(p / universe.MARK).is_file(), job=j.get("state") or "", log=j.get("log") or "",
-                              up=u.get("up") and j.get("state") != "stoppt"))
+                              up=u.get("up") and j.get("state") != "stoppt", follow=unifollow.view(follow, u["name"])))
         roots = [x["path"] for x in workspaces.roots_of(self.cfg)]
         return {"items": items, "variants": self._uni_cfg().get("variants") or [], "max": MAX_OPEN,
                 "branch_pattern": self._uni_cfg().get("branch_pattern") or universe.DEFAULT_PATTERN,
@@ -343,6 +344,7 @@ class UniverseArea:
         if not picks and src.get("kind") in ("mr", "run"):                   # Aufruf wie 0.49.0: nur die Quelle eintauschen
             picks = {self._uni_src_repo(src): {"kind": src["kind"]}}
         swap, drop, made, warn, labels, kept = {}, [], [[r, w] for r, w in (old or {}).get("made") or []], [], {}, {}
+        runs = {}                                                          # 2026.51.11: aus welchem Lauf ein Repo kommt (unifollow)
         for rn in info["repos"]:
             pk = picks.get(rn) or {"kind": "release"}                     # 2026.50.2: was nicht gewählt ist, wird nicht geladen
             rp = str((Path(tpl).parent / rn).resolve())
@@ -362,11 +364,14 @@ class UniverseArea:
             elif k in ("mr", "run") and old and (old.get("swap") or {}).get(rn):     # beim Bearbeiten: die Quelle von damals behalten
                 swap[rn] = old["swap"][rn]
                 labels[rn] = (old.get("repos") or {}).get(rn) or k
+                if k == "run" and unifollow.run_repos(old).get(rn):
+                    runs[rn] = unifollow.run_repos(old)[rn]
             elif k == "run" and src.get("kind") == "run":
                 r = self.run_checkout(int(src.get("run")), launch=False)
                 key = key or (self.store.agent_run(int(src.get("run"))) or {}).get("ticket") or ""
                 swap[rn] = r["path"]
                 labels[rn] = "Lauf %s" % src.get("run")
+                runs[rn] = int(src.get("run"))
             elif k == "checkout":
                 labels[rn] = "dein Checkout"
             else:
@@ -407,7 +412,7 @@ class UniverseArea:
             self._uni_hide(udir, written)
         data = {"path": str(udir), "title": title, "variant": v.get("id") or (old or {}).get("variant") or "",
                 "variant_name": v.get("name") or (old or {}).get("variant_name") or info["name"], "slot": slot,
-                "key": key, "swap": swap, "repos": labels, "made": made, "configs": sel["configs"], "ports": p["ports"], "compose": p["compose"],
+                "key": key, "swap": swap, "repos": labels, "runs": runs, "made": made, "configs": sel["configs"], "ports": p["ports"], "compose": p["compose"],
                 "warnings": warn + p["warnings"], "source": src.get("kind") or (old or {}).get("source") or "auswahl",
                 "up": bool((old or {}).get("up")), "template": tpl, "mode": mode, "sel": sel, "picks": kept, "written": written}
         self.store.uni_set(name, data)
@@ -438,6 +443,89 @@ class UniverseArea:
                 self._git(str(udir), "checkout", "--", rel)
             elif f.is_file() and rel != universe.MARK:
                 f.unlink()
+
+    # -- 2026.51.11: nach jedem Entwickeln-Lauf nachziehen (Regeln in unifollow.py; hier nur Datenbank und git)
+    def universe_follow_tick(self):
+        """Vom Wächter: Repos aus einem Lauf auf den Stand des jüngsten fertigen Entwickeln-Laufs derselben Aufgabe bringen."""
+        if self.demo or not getattr(self, "agents", None):
+            return []
+        try:
+            return self._uni_follow()
+        except Exception as e:                         # noqa: BLE001  der Wächter macht danach weiter (Aufräumen, Bericht)
+            log.warning("Universen nachziehen: %s", scrub(str(e)))
+            return []
+
+    def _uni_follow(self):
+        unis = self.store.uni_all()
+        state = unifollow.forget(unifollow.load(self.store.kv_get(unifollow.KV)), [u["name"] for u in unis])
+        due = unifollow.due(unis, lambda key: self.store.agent_runs(ticket=key), self._uni_run_repo, state, time.time())
+        for it in due:
+            try:
+                res = self._uni_pull(self.store.agent_run(it["run"]) or {}, it["path"])
+            except Exception as e:                     # noqa: BLE001  auch SSH oder Agent weg: Versuch zählt, nächster in einer Stunde
+                res = {"state": "fehler", "why": scrub(str(e))[:300]}
+            state = unifollow.record(state, it, res, time.time())
+            u = next((x for x in self.store.uni_all() if x["name"] == it["universe"]), None)    # inzwischen entfernt? dann nichts schreiben
+            d = unifollow.apply(u, it, res) if u else None
+            if d:
+                self.store.uni_set(u["name"], d)
+            self.audit("universe.follow", (u or {}).get("key") or it["universe"], ok=res["state"] != "fehler", name=it["universe"],
+                       repo=it["repo"], run=it["run"], state=res["state"], sha=(res.get("sha") or "")[:12])
+            log.info("Universum %s, %s: Lauf %d %s%s", it["universe"], it["repo"], it["run"], res["state"], (": " + res["why"]) if res.get("why") else "")
+        self.store.kv_set(unifollow.KV, json.dumps(state, ensure_ascii=False))
+        if due and hasattr(self, "hub"):
+            self.hub.publish("universe")
+        return due
+
+    def _uni_run_repo(self, run):
+        """Name des Repos eines Laufs, wie ihn der Aggregator kennt (Ordnername deines Checkouts)."""
+        if run.get("project_id") is None:
+            return ""
+        r = self._repo_of("gitlab", run["project_id"])
+        return Path(r).name if r else ""
+
+    def _uni_own_wt(self, clone, path):
+        """Ist path die Wurzel eines eigenen, zusätzlichen Worktrees von clone (nicht der Checkout selbst, kein Unterordner davon,
+        kein fremdes Repo)? Review vom 20.12.: nur das gemeinsame Git-Verzeichnis zu vergleichen liess einen Unterordner des
+        Checkouts durch."""
+        real = os.path.realpath(path)
+        rc, top, _ = self._git(path, "rev-parse", "--show-toplevel")
+        if rc or os.path.realpath(top) != real:
+            return False
+        rc, out, _ = self._git(clone, "worktree", "list", "--porcelain")
+        wts = [os.path.realpath(x[len("worktree "):]) for x in out.splitlines() if x.startswith("worktree ")] if not rc else []
+        return real in wts[1:] and real != os.path.realpath(clone)          # der erste Eintrag ist der Checkout selbst
+
+    def _uni_pull(self, run, path):
+        """Stand eines Laufs in den Worktree eines Universums holen: Branch des Laufs nach refs/tinyops/run-<Nr> holen, dann
+        `checkout --detach` auf dessen Commit. Nur in einem Worktree deines Checkouts, nur ohne geänderte Dateien."""
+        if not run:
+            return {"state": "bleibt", "why": "Lauf gibt es nicht mehr"}
+        clone = self._repo_of("gitlab", run["project_id"]) if run.get("project_id") is not None else ""
+        if not clone or not Path(path).is_dir():
+            return {"state": "bleibt", "why": "Worktree fehlt" if clone else "kein lokaler Checkout für dieses Projekt"}
+        if not self._uni_own_wt(clone, path):
+            return {"state": "bleibt", "why": "kein Worktree deines Checkouts; tinyops ändert ihn nicht"}
+        rc, dirty, err = self._git(path, "status", "--porcelain", "--untracked-files=no")
+        if rc:
+            return {"state": "fehler", "why": "git status: %s" % err[:200]}
+        if dirty.strip():
+            return {"state": "bleibt", "why": "%d geänderte Dateien; nicht nachgezogen" % len(dirty.splitlines())}
+        branch, src, env, _ = self._run_src(run)
+        if not branch:
+            return {"state": "bleibt", "why": "Lauf ohne eigenen Branch (gemeinsamer Ordner oder Export)"}
+        ref = "refs/tinyops/run-%d" % int(run["id"])
+        rc, _, err = self._git(clone, "fetch", "--no-tags", src, "+%s:%s" % (branch, ref), timeout=180, env=env)
+        if rc:
+            return {"state": "fehler", "why": "Branch %s nicht geholt: %s" % (branch, err[:200])}
+        _, sha, _ = self._git(clone, "rev-parse", ref)
+        _, head, _ = self._git(path, "rev-parse", "HEAD")
+        if sha and sha == head:
+            return {"state": "aktuell", "sha": sha}
+        rc, _, err = self._git(path, "checkout", "-q", "--no-overwrite-ignore", "--detach", sha, timeout=120)   # Review vom 20.12.
+        if rc:
+            return {"state": "fehler", "why": "checkout: %s" % err[:200], "sha": sha}
+        return {"state": "nachgezogen", "sha": sha}
 
     # -- Umsysteme, IntelliJ, entfernen
     def _uni_get(self, name):

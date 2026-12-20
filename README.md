@@ -479,6 +479,8 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 
 **Seit 0.49.1:** «Universum» gibt es bei jeder Aufgabe mit Ticket (Werkzeuge rechts, Detail-Panel oben, Ctrl+K) und in Workspaces als «Neues Universum». Im Dialog wählst du je Repo des Aggregators die Quelle: dein Checkout, einen Branch, MR oder Lauf, oder als Release. Branches wie `*{key}*` (Einstellung unter Varianten) sind vorgewählt.
 
+**Nachziehen (seit 2026.51.11):** Kommt ein Repo aus einem Lauf, zieht das Universum nach jedem fertigen Entwickeln-Lauf derselben Aufgabe in diesem Repo nach: tinyops holt den neuen Stand in denselben Worktree (`checkout --detach`, kein Branch verschoben, nichts gepusht). Ein Worktree mit geänderten Dateien bleibt, wie er ist; der Grund steht an der Karte des Universums.
+
 **Varianten (seit 0.49.1 Vorlagen):** Workspaces → Universen → Varianten. Je Variante ein Aggregator (Ordner mit `pom.xml`, der die Repos über `../` einbindet, und Run-Configs), die Run-Configs, zusätzliche Spring-Profile (z. B. `h2` oder dein persönliches Profil für Oracle oder MSSQL), Compose-Dienste (z. B. postgres, redis, activemq) und Repos, die als Release aus Maven kommen.
 
 **Ports:** Universum 1 nimmt 21000 bis 21039, Universum 2 21040 bis 21079 und so weiter. Welcher Port wofür, steht in `universe.env` und in Workspaces.
@@ -928,7 +930,8 @@ Die Ideenbox fasst höchstens 25 Ideen, unbehandelte verfallen nach 30 Tagen. Si
     area_pipeline.py     Bereich Roadmap und Wochenbericht (2026.49.4)
     tools/release.py     Release-Prüfung und nächste Versionsnummer (2026.49.4)
     universe.py          Universen: Aggregator lesen, Ports vergeben, POM, .idea, Run-Configs, Compose umschreiben (0.49)
-    area_universe.py     Bereich Universen: Varianten, anlegen, Umsysteme hoch und runter, entfernen (0.49)
+    area_universe.py     Bereich Universen: Varianten, anlegen, Umsysteme hoch und runter, entfernen (0.49), nachziehen (2026.51.11)
+    unifollow.py         Regeln: welches Universum nach einem Entwickeln-Lauf nachzieht (2026.51.11)
     ux.py                Nutzung der Oberfläche: Ereignisse, Auswertung, Bericht mit Agenten-Läufen und Funktionen (0.47)
     area_workspaces.py   Bereich Workspaces, mit «Worktrees aufräumen» (0.46)
     wtclean.py           Worktrees von tinyops finden und sicher entfernen, lokal und über SSH (Skripte und Regeln)

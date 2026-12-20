@@ -102,6 +102,14 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.51.11
+
+Endspurt A, dritter Teil: Das Universum zieht nach jedem Entwickeln-Lauf nach (E27). `r32-04` geht in `r34-02` auf.
+
+- [ ] `r5111-01` Universum für eine Aufgabe mit «Lauf» als Quelle eines Repos anlegen, IntelliJ offen lassen → den Entwickler weiterarbeiten lassen («Zurück ans Entwickeln» oder Ablauf); spätestens 30 s nach «fertig» zeigt die Karte des Universums «<Repo>: Lauf <neu> … nachgezogen», IntelliJ zeigt die neuen Änderungen, Ports und Umsysteme bleiben. Eine Datei im Worktree des Universums von Hand ändern, nächsten Lauf abwarten → «nicht nachgezogen: 1 geänderte Dateien», deine Änderung ist noch da. In der Weiche einen Agentennamen in den Rollen anklicken → öffnet seinen Lauf, ohne Lauf den Auftrag
+- [ ] `r5111-02` Regeln: nur Repos aus einem Lauf, jüngster fertiger Entwickeln-Lauf derselben Aufgabe und desselben Repos, wartet auf laufende, höchstens drei Versuche im Stundentakt [auto: test_v5111.Rules]
+- [ ] `r5111-03` Mit echtem git: zieht in denselben Worktree nach, ohne Branch zu verschieben; geänderter, fremder Ordner und dein Checkout bleiben [auto: test_v5111.Pull]
+
 ## 2026.51.10
 
 4K mit 100 % auf 43 Zoll (Rückmeldung vom 19.12.). Von Hand in `r5108-01`.
@@ -428,7 +436,7 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 ## 0.34.0
 
 - [ ] `r34-01` Helpdesk: ein Ticket aus der Queue oder «Ich beobachte» öffnen → «Als Fokus anheften, Zeit starten» → Hero zeigt das Ticket, «Zeit läuft»; Tab «Zeit» zeigt einen Abschnitt darauf
-- [ ] `r34-02` Einstellungen → IntelliJ und Review-Umgebung: Pfad bei einem Projekt leer lassen, das in Workspaces liegt → Platzhalter «aus Workspaces: …»; «In IntelliJ öffnen» an einem MR nimmt diesen Checkout. Bei einem Projekt mit Compose-Datei → «Vorschlag: Docker Compose mit …» → Umsysteme anhaken (z. B. PostgreSQL, ein zweites Repo), speichern
+- [ ] `r34-02` Einstellungen → IntelliJ und Review-Umgebung: Pfad bei einem Projekt leer lassen, das in Workspaces liegt → Platzhalter «aus Workspaces: …»; «In IntelliJ öffnen» an einem MR nimmt diesen Checkout. Bei einem Projekt mit Compose-Datei → «Vorschlag: Docker Compose mit …» → Umsysteme anhaken (z. B. PostgreSQL, ein zweites Repo), speichern. Mit eingetragenem Pfad im Lauf «In IntelliJ öffnen» → IntelliJ öffnet `.tinyops-wt/…-run<nr>`, dein Checkout ist unverändert; bei einem Agenten auf dem SSH-Rechner holt es den Branch von dort (seit 2026.51.11 mit `r32-04` zusammengelegt)
 - [ ] `r34-04` MR im Fokus → «Ausprobieren» → Prompt kopieren, git-Befehle kopieren; «Starten» → läuft, «Öffnen» geht auf den Port, `docker ps` zeigt die Umsysteme; «Stoppen» räumt auf; dasselbe im Lauf eines Agenten (Ausprobieren → Review-Umgebung starten)
 - [ ] `r34-05` Tab «Zeit» und Einstellungen → Zeiterfassung → nirgends mehr MCP oder Projectron, Buchen nur über BCS [auto: test_ui.Views]
 
@@ -441,7 +449,6 @@ Abgelöst, weil neuere Punkte dasselbe prüfen: `r20-07` und `r20-08` durch `r32
 - [ ] `r32-01` Fokus → unter dem Titel Repo und Branch als Piktogramm; derselbe Branch hat in der Liste darunter dasselbe Bild [auto: test_ui.Views]
 - [ ] `r32-02` Umsetzen-Lauf fertig → oben «Kurz vorab»: ein Satz, jede Datei mit +/− und Begründung; eine Datei ohne Begründung ist markiert [auto: test_ui.AgentCycle]
 - [ ] `r32-03` «Als MR-Beschreibung kopieren» → in einen GitLab-MR einfügen → Vorschau zeigt Abschnitte und Checkliste sauber; «Als Ticket-Kommentar kopieren» → in Jira eingefügt lesbar, tinyops selbst hat nichts ins Ticket geschrieben
-- [ ] `r32-04` Einstellungen → IntelliJ und Review-Umgebung → Pfad zum Checkout eintragen → im Lauf «In IntelliJ öffnen» → IntelliJ öffnet `.tinyops-wt/…-run<nr>`, dein Checkout ist unverändert; bei einem Agenten auf dem SSH-Rechner holt es den Branch von dort (dein Schlüssel muss funktionieren)
 
 ## 0.31.0
 

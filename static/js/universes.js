@@ -23,12 +23,26 @@ function uniState(u) {
   if (!u.compose) return 'ohne Umsysteme';
   return u.up ? 'Umsysteme laufen (zuletzt)' : 'Umsysteme aus';
 }
+// 2026.51.11: Repos aus einem Lauf ziehen nach jedem fertigen Entwickeln-Lauf der Aufgabe nach (unifollow.py)
+function uniFollow(u) {
+  const f = u.follow || [];
+  if (!f.length) return '';
+  const at = ts => ts ? new Date(ts * 1000).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : '';
+  return f.map(x => {
+    if (x.state === 'nachgezogen' || x.state === 'aktuell')
+      return `<div class="small quiet" title="Zieht nach jedem fertigen Entwickeln-Lauf dieser Aufgabe nach">${ic('branch')} ${esc(x.repo)}: Lauf ${x.run} <code data-copy="${esc(x.sha)}" title="${esc(x.sha)}">${esc(String(x.sha || "").slice(0, 8))}</code> ${x.state === 'aktuell' ? 'war schon aktuell' : 'nachgezogen'} ${esc(at(x.ts))}</div>`;
+    const why = x.why ? ': ' + esc(x.why) : '';
+    if (x.state === 'bleibt') return `<div class="small warn-t">${esc(x.repo)}: Lauf ${x.run} nicht nachgezogen${why}</div>`;
+    return `<div class="small bad-t">${esc(x.repo)}: Lauf ${x.run} nicht geholt${why}${x.gave_up ? ' · nicht mehr von selbst; der nächste Lauf versucht es wieder' : ' · nächster Versuch in einer Stunde'}</div>`;
+  }).join('');
+}
 function uniCard(u, small) {
   const busy = u.job === 'startet' || u.job === 'stoppt';
   const main = (u.ports || []).filter(p => !String(p.name).includes(':')).slice(0, 4);
   return `<div class="uni ${u.up ? 'up' : ''} ${u.job === 'fehler' ? 'err' : ''}" data-uname="${esc(u.name)}">
     <div class="unihead"><b>${esc(u.name)}</b>${u.key ? `<span class="chip tk">${esc(u.key)}</span>` : ''}<span class="quiet small">${esc(u.variant_name || '')}</span></div>
     <div class="small"><span class="unidot"></span>${esc(uniState(u))}${!u.exists ? ' · <b class="bad-t">Ordner fehlt</b>' : ''}</div>
+    ${uniFollow(u)}
     ${!small && main.length ? `<div class="small quiet">${main.map(p => `${esc(p.name)} <code data-copy="${p.port}">${p.port}</code>`).join(' · ')}</div>` : ''}
     <div class="row small unibtns">
       <button data-uact="open" title="${esc(u.path)}">${ic('ide')} IntelliJ</button>
