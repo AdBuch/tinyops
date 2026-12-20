@@ -50,6 +50,7 @@
   .wwho { display: flex; align-items: center; gap: 6px; background: var(--focus-bg); color: var(--focus); border-radius: 8px; padding: 4px 4px 4px 9px; font-weight: 600; font-size: 13px; }
   .wwho small { font-weight: 500; color: var(--quiet); cursor: pointer; } .wwho small.run { color: var(--focus); }
   .wwho button { margin-left: auto; padding: 2px 6px; color: var(--focus); }
+  .wwho .wnm { margin-left: 0; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; } .wwho .wnm:hover { text-decoration: underline; }   /* 2026.51.11 */
   .wgo { margin-top: auto; align-self: flex-start; display: inline-flex; gap: 5px; align-items: center; }
   #wDock { grid-column: 1 / -1; position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 24px; border-top: 1px solid var(--line); background: var(--raised); }
   .wdh { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--quiet); margin-right: 6px; }

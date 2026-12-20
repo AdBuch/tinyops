@@ -90,7 +90,9 @@ function wSetup(e) {
   const slots = W_ROLES.map(([id, lab, most, what]) => {
     const who = crew[id] || [];
     const chips = who.map((aid, i) => { const r = runs.find(x => x.agent === aid && x.phase === id);
-      return `<span class="wwho${id !== 'plan' && i ? ' alt' : ''}">${id !== 'plan' && i ? '<i>Ersatz</i>' : ''}${esc(names[aid] || aid)}${r ? ` <small class="${r.active ? 'run' : ''}" data-arun="${r.id}" title="Lauf ${r.id} öffnen">${esc(r.status)}</small>` : ''}<button type="button" class="quiet-btn" data-wrm="${esc(id + ':' + aid)}" aria-label="${esc(names[aid] || aid)} als ${esc(lab)} entfernen">${ic('x')}</button></span>`; }).join('');
+      const nm = r ? `<button type="button" class="wnm" data-arun="${r.id}" title="Lauf ${r.id} öffnen">${esc(names[aid] || aid)}</button>`
+        : `<button type="button" class="wnm" data-wgo="${esc(id)}" title="Auftrag für ${esc(lab)} öffnen (wie «Starten»)">${esc(names[aid] || aid)}</button>`;
+      return `<span class="wwho${id !== 'plan' && i ? ' alt' : ''}">${id !== 'plan' && i ? '<i>Ersatz</i>' : ''}${nm}${r ? ` <small class="${r.active ? 'run' : ''}" data-arun="${r.id}" title="Lauf ${r.id} öffnen">${esc(r.status)}</small>` : ''}<button type="button" class="quiet-btn" data-wrm="${esc(id + ':' + aid)}" aria-label="${esc(names[aid] || aid)} als ${esc(lab)} entfernen">${ic('x')}</button></span>`; }).join('');
     const go = who.length ? `<button type="button" class="wgo" data-wgo="${esc(id)}" title="Auftragsdialog für ${esc(lab)} öffnen">${ic('play')} Starten</button>` : '';
     return `<div class="wslot${WPICK ? ' pick' : ''}" data-wrole="${esc(id)}" ${WPICK ? 'role="button" tabindex="0"' : ''}><div class="wsh"><b>${esc(lab)}</b><small>${id === 'plan' ? who.length + ' von ' + most : who.length > 1 ? '+ ' + (who.length - 1) + ' Ersatz' : ''}</small></div>
       <div class="small quiet">${esc(what)}</div>${chips}${who.length < most ? `<div class="small quiet wdrop">${WPICK ? 'Klick: hier besetzen' : who.length ? (id === 'plan' ? 'weiteren Planer hierher ziehen' : 'Ersatz hierher ziehen') : 'Agent hierher ziehen'}</div>` : ''}${go}</div>`;
