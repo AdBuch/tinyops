@@ -680,8 +680,8 @@ class Service(ConversationMixin):
                                         findings=json.dumps(found, ensure_ascii=False))
             if says.strip() and not relay.load(r.get("says")):          # einmal einsammeln; danach hält die Spalte, was zugestellt ist
                 self.store.agent_run_update(r["id"], says=json.dumps(relay.parse_says(clean_text(says, 140000)), ensure_ascii=False))
-            if branchmap.parse_proposal(adopt):                         # 2026.51.9: der jüngste Vorschlag gilt
-                self.store.agent_run_update(r["id"], adopt=json.dumps(branchmap.parse_proposal(clean_text(adopt, 30000)), ensure_ascii=False))
+            if branchmap.collected(clean_text(adopt, 30000)):           # 2026.51.9 Vorschlag, 2026.52.1 im Lauf angelegte Branches
+                self.store.agent_run_update(r["id"], **branchmap.collected(clean_text(adopt, 30000)))
             if not r.get("session") and find_session(a, sess_line):      # 0.40: Codex und Vibe vergeben die Kennung selbst
                 self.store.agent_run_update(r["id"], session=find_session(a, sess_line))
             cur = self.store.agent_run(r["id"]) or r
