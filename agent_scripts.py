@@ -7,6 +7,7 @@ import re
 import shlex
 from pathlib import Path
 
+import branchmap
 import secretscan
 from agent_cmd import _sh_path, clean_text, remote_cmdline
 from agent_rules import diff_counts
@@ -134,20 +135,24 @@ case "${1:-zeigen}" in
     [ -n "$n" ] || { echo 'Aufruf: tinyops-branch anlegen [--wechseln] NAME ["Grund"]   (NAME ohne oder mit agent/ davor)' >&2; exit 2; }
     case "$n" in agent/*) ;; *) n="agent/$n";; esac
     ok=1
-    case "$n" in agent/|*..*|*//*|*/|*.|*.lock|*/.*) ok=0;; esac
-    printf '%s' "$n" | grep -Eq '^agent/[A-Za-z0-9._][A-Za-z0-9._/-]{0,193}$' || ok=0
+    case "$n" in @@BAD@@) ok=0;; esac
+    [ "$(printf '%s\n' "$n" | wc -l | tr -d ' ')" = 1 ] && printf '%s\n' "$n" | grep -Eq '@@ERE@@' || ok=0
     git check-ref-format --branch "$n" >/dev/null 2>&1 || ok=0
     [ $ok = 1 ] || { echo "tinyops-branch: «$n» geht nicht als Branch-Name (nur Buchstaben, Ziffern, . _ - /, unter agent/)." >&2; exit 2; }
     git rev-parse -q --verify HEAD >/dev/null 2>&1 || { echo "tinyops-branch: noch kein Commit, von dem der Branch abzweigen kann." >&2; exit 2; }
     git show-ref -q --verify "refs/heads/$n" && { echo "tinyops-branch: $n gibt es schon; tinyops überschreibt keinen Branch." >&2; exit 2; }
     if [ $sw = 1 ]; then
-      case "$br" in agent/?*) ;; *) echo "tinyops-branch: --wechseln nur von deinem Agent-Branch aus (hier: ${br:-detached HEAD}); ohne --wechseln wird nur angelegt." >&2; exit 2;; esac
+      case "$br" in @@SWITCH@@) ;; *) echo "tinyops-branch: --wechseln nur von deinem Agent-Branch aus (hier: ${br:-detached HEAD}); ohne --wechseln wird nur angelegt." >&2; exit 2;; esac
       git checkout -q -b "$n" || exit 1
     else
       git branch --no-track "$n" HEAD || exit 1
     fi
-    printf '{"created": "%s", "sha": "%s", "from": "%s", "switched": %d, "reason": "%s", "ts": %s}\n' "$(j "$n")" "$(git rev-parse HEAD)" \
-      "$(j "$(printf '%s' "$br" | cut -c1-200)")" "$sw" "$(j "$(printf '%s' "$why" | tr '\n\r\t' '   ' | cut -c1-300)")" "$(date +%s)" >> "$R/$N.branch"
+    # Review vom 21.12.: Ist der Eintrag nicht geschrieben, steht der Branch trotzdem; das ist ein Teilerfolg, kein Erfolg (Exit 4)
+    if ! printf '{"created": "%s", "sha": "%s", "from": "%s", "switched": %d, "reason": "%s", "ts": %s}\n' "$(j "$n")" "$(git rev-parse HEAD)" \
+      "$(j "$(printf '%s' "$br" | cut -c1-200)")" "$sw" "$(j "$(printf '%s' "$why" | tr '\n\r\t' '   ' | cut -c1-300)")" "$(date +%s)" >> "$R/$N.branch" 2>/dev/null; then
+      echo "tinyops-branch: $n ist angelegt$( [ $sw = 1 ] && echo ' und ausgecheckt'), aber nicht bei tinyops eingetragen ($R/$N.branch nicht schreibbar). Nicht erneut anlegen; sag es im Bericht." >&2
+      exit 4
+    fi
     if [ $sw = 1 ]; then echo "[tinyops] $n bei $sha angelegt, du stehst jetzt darauf. Nicht gepusht." >&2
     else echo "[tinyops] $n bei $sha angelegt; du bleibst auf ${br:-detached HEAD}. Nicht gepusht." >&2; fi
     ;;
@@ -159,6 +164,10 @@ if [ $# -gt 0 ]; then printf '%s\n' "$*"; else cat; fi | head -c 20000 > "$R/$N.
 echo "[tinyops] Bericht gespeichert." >&2
 ''',
 }
+
+# 2026.52.1, Review vom 21.12.: die Regeln für «anlegen» kommen aus dem Fachbereich (branchmap), damit Skript und Einsammeln dasselbe prüfen
+HELPERS["tinyops-branch"] = (HELPERS["tinyops-branch"].replace("@@BAD@@", branchmap.sh_case(branchmap.AGENT_BRANCH_BAD))
+                             .replace("@@ERE@@", branchmap.AGENT_BRANCH_ERE).replace("@@SWITCH@@", branchmap.SWITCH_FROM))
 
 
 def helpers_script():

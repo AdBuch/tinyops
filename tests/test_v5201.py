@@ -19,6 +19,10 @@ import branchmap as bm  # noqa: E402
 import server  # noqa: E402
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
+GOOD = ("agent/x", "agent/T-1-5-ui", "agent/a/b.c_d", "agent/a-", "agent/" + "y" * 194)
+BAD = ("", "agent/", "main", "feature/T-1", "agent/../main", "agent/a..b", "agent/a//b", "agent/a/", "agent/a.", "agent/a.lock",
+       "agent/a.lock/b", "agent/.x", "agent/a/.b", "agent/-x", "agent/a/-b", "agent/a b", 'agent/a"b', "agent/a:b", "agent/a~1", "agent/a^",
+       "agent/a\\b", "agent/x\n", "agent/x\nmain", "agent/" + "y" * 195, "agent/a'b", "agent/$(id)")
 
 
 def made(**kw):
@@ -33,9 +37,14 @@ class Rules(unittest.TestCase):
     def test_name_rule(self):
         for ok in ("agent/x", "agent/T-1-5-ui", "agent/a/b.c_d"):
             self.assertTrue(bm.agent_branch_ok(ok), ok)
-        for bad in ("", "agent/", "main", "feature/T-1", "agent/../main", "agent/a//b", "agent/a/", "agent/a.", "agent/a.lock",
-                    "agent/.x", "agent/a/.b", "agent/a b", 'agent/a"b', "agent/a:b", "agent/-x" + "y" * 300, None):
+        for bad in BAD:
             self.assertFalse(bm.agent_branch_ok(bad), bad)
+        self.assertFalse(bm.agent_branch_ok(None))
+
+    def test_may_switch(self):
+        self.assertTrue(bm.may_switch("agent/T-1-5"))
+        for no in ("", "agent/", "main", "feature/T-1", "develop", "agent/x\nmain", None):
+            self.assertFalse(bm.may_switch(no), no)
 
     def test_parse_created(self):
         text = "\n".join([made(reason="alt"), prop(), made(created="agent/zwei", switched=1), made(reason="neu"), "kaputt",
@@ -149,6 +158,34 @@ class Helper(unittest.TestCase):
         c = self.created()[0]
         self.assertEqual((c["branch"], c["from"], c["switched"], c["reason"]), ("agent/T-1-5-b", "agent/T-1-5", True, "Teil B"))
 
+    def test_same_rule_as_domain(self):
+        """Review vom 21.12.: Skript und Fachregel entscheiden gleich, weil die Regel aus branchmap ins Skript kommt."""
+        self.assertNotIn("@@", agent_scripts.HELPERS["tinyops-branch"].replace("@@BRANCH", ""))
+        ok = []
+        for name in GOOD + BAD:
+            if not name:
+                continue
+            full = name if name.startswith("agent/") else "agent/" + name          # das Skript setzt agent/ davor
+            r = self.run_("anlegen", name)
+            self.assertEqual(r.returncode == 0, bm.agent_branch_ok(full), (name, r.stderr))
+            ok += [full] if r.returncode == 0 else []
+        self.assertEqual(self.branches(), sorted(ok + ["main"]))
+        self.assertEqual(sorted(c["branch"] for c in self.created()), sorted(ok))
+        self.assertTrue(set(GOOD) <= set(ok))
+
+    def test_unregistered_is_partial_success(self):
+        """Review vom 21.12.: Lässt sich der Eintrag nicht schreiben, steht der Branch trotzdem; Exit 4 sagt das, statt Erfolg zu melden."""
+        (self.runs / "5.branch").mkdir()
+        self.git("switch", "-q", "-c", "agent/T-1-5")
+        r = self.run_("anlegen", "--wechseln", "b")
+        self.assertEqual(r.returncode, 4, r.stderr)
+        self.assertIn("angelegt und ausgecheckt, aber nicht bei tinyops eingetragen", r.stderr)
+        self.assertIn("Nicht erneut anlegen", r.stderr)
+        self.assertEqual(self.git("symbolic-ref", "--short", "HEAD").strip(), "agent/b")
+        r = self.run_("anlegen", "c")
+        self.assertEqual(r.returncode, 4)
+        self.assertIn("ist angelegt, aber nicht", r.stderr)
+
     def test_bad_names(self):
         for bad in ("", "../main", "a..b", "a//b", "a/", "a.lock", ".x", "a b", "a:b", "a~1", "a^", "a\\b", "x" * 300, "agent/"):
             r = self.run_("anlegen", bad) if bad else self.run_("anlegen")
@@ -172,6 +209,14 @@ class Helper(unittest.TestCase):
         text = (self.runs / "5.branch").read_text(encoding="utf-8")
         self.assertEqual(bm.parse_proposal(text)["branch"], "agent/T-1-5-b")
         self.assertEqual([c["branch"] for c in bm.parse_created(text)], ["agent/T-1-5-b"])
+
+
+class View(unittest.TestCase):
+    def test_switch_is_history(self):
+        """Review vom 21.12.: «switched» beschreibt das Anlegen, nicht den heutigen Stand des Worktrees."""
+        js = (ROOT / "static" / "js" / "branchmap.js").read_text(encoding="utf-8")
+        self.assertIn("beim Anlegen darauf gewechselt", js)
+        self.assertNotIn("Lauf steht darauf", js)
 
 
 class InApp(unittest.TestCase):

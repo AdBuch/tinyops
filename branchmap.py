@@ -16,6 +16,7 @@ an, mit `--wechseln` steht der Lauf danach darauf. tinyops sammelt das ein (Spal
 ein Worktree auf einem im Lauf angelegten Branch gilt nicht als «falscher Branch».
 
 Hier stehen nur Regeln; Einlesen, Entfernen und Speichern macht `area_workspaces` (Adapter: SSH, git, Datenbank)."""
+import fnmatch
 import json
 import re
 
@@ -78,14 +79,29 @@ def parse_proposal(text):
 
 
 # ------------------------------------------------------------ Agent-Branch anlegen (tinyops-branch anlegen, 2026.52.1)
+# Fachregeln aus E27, an einer Stelle: tinyops-branch (agent_scripts) bekommt sie als ERE und sh-Muster eingesetzt (Review vom 21.12.),
+# damit Skript und Einsammeln dasselbe prüfen. git check-ref-format bleibt im Skript als technische Prüfung dazu.
 MAX_CREATED = 20
+AGENT_BRANCH_ERE = "^agent/[A-Za-z0-9_][A-Za-z0-9._/-]{0,193}$"       # POSIX ERE und Python re zugleich
+AGENT_BRANCH_BAD = ("*..*", "*//*", "*/", "*.", "*.lock", "*.lock/*", "*/.*", "*/-*")   # sh-case- und fnmatch-Muster
+SWITCH_FROM = "agent/?*"        # wechseln nur von einem Agent-Branch aus, nie von einem Feature-Branch, main oder detached HEAD
+_AGENT_BRANCH = re.compile(AGENT_BRANCH_ERE)
 
 
 def agent_branch_ok(name):
-    """Fachregel aus E27: tinyops legt im Lauf nur Branches unter agent/ an, mit einem Namen, den git ohne Umschreiben annimmt."""
-    n = str(name or "")
-    return (n.startswith("agent/") and len(n) > len("agent/") and bool(_BRANCH.fullmatch(n)) and ".." not in n and "//" not in n
-            and not n.endswith(("/", ".", ".lock")) and "/." not in n)
+    """Nur Branches unter agent/, mit einem Namen, den git ohne Umschreiben annimmt."""
+    n = name if isinstance(name, str) else ""
+    return bool(_AGENT_BRANCH.match(n)) and not n.endswith("\n") and not any(fnmatch.fnmatchcase(n, b) for b in AGENT_BRANCH_BAD)
+
+
+def may_switch(current):
+    """Ob ein Lauf beim Anlegen auf den neuen Branch wechseln darf: nur von seinem Agent-Branch aus (current leer: detached HEAD)."""
+    return isinstance(current, str) and "\n" not in current and fnmatch.fnmatchcase(current, SWITCH_FROM)
+
+
+def sh_case(patterns):
+    """sh-case-Muster aus einer Liste (für die Skripte), z. B. «*..*|*//*»."""
+    return "|".join(patterns)
 
 
 def _creation(d):
