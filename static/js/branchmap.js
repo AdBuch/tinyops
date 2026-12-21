@@ -16,10 +16,15 @@ function bmWt(w) {
     <span class="quiet">${esc(w.where)} · ${esc(tail)}${w.run ? ' · Lauf ' + w.run : ''}</span>${pushed}${warn || '<span class="chip">ok</span>'}</li>`;
 }
 // 2026.51.9: Vorschlag des Agenten (tinyops-branch übernehmen); übernehmen tust du wie bisher beim Lauf, nur lokal, ohne Push
+// 2026.52.1: im Lauf mit «tinyops-branch anlegen» angelegt (nur agent/…, ohne Push)
+function bmCreated(c) {
+  return ` <span class="chip" title="${esc(c.reason || 'ohne Grund')}">im Lauf angelegt bei ${esc(c.sha.slice(0, 8))}${c.from ? ' von ' + esc(c.from) : ''}${c.switched ? ', beim Anlegen darauf gewechselt' : ''}</span>`;
+}
 function bmAgentBranch(a) {
+  if (a.created) return `<code>${esc(a.branch)}</code> <span class="quiet">Lauf ${a.run}, ${esc(a.status)}</span>${bmCreated(a.created)}`;
   const p = a.proposed;
   const bad = p && (p.problems || []).length ? ` · nicht übernehmbar: ${p.problems.map(esc).join('; ')}` : '';
-  const prop = p ? ` <span class="chip warn">Übernehmen vorgeschlagen${p.other ? ': ' + esc(p.branch || 'detached HEAD') : ''} (${esc(p.sha.slice(0, 8))}${p.ahead > 0 ? ', ' + p.ahead + ' Commits' : ''})${bad}</span>
+  const prop = p ? ` <span class="chip warn">Übernehmen vorgeschlagen${p.other ? ': ' + esc(p.branch || 'detached HEAD') + (p.created ? ' (im Lauf angelegt)' : '') : ''} (${esc(p.sha.slice(0, 8))}${p.ahead > 0 ? ', ' + p.ahead + ' Commits' : ''})${bad}</span>
     <span class="small">${esc(p.reason)}</span>` : '';
   return `<code>${esc(a.branch)}</code> <span class="quiet">Lauf ${a.run}, ${esc(a.status)}${a.taken ? ', übernommen' : ''}</span>${prop}`;
 }

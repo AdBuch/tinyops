@@ -7,6 +7,7 @@ import re
 import shlex
 from pathlib import Path
 
+import branchmap
 import secretscan
 from agent_cmd import _sh_path, clean_text, remote_cmdline
 from agent_rules import diff_counts
@@ -98,7 +99,9 @@ echo "[tinyops] Nachricht an $1 notiert; zugestellt wird nach deinem Lauf, wenn 
 ''',
     "tinyops-branch": _HELPER_HEAD + r'''# tinyops-branch [zeigen]              zeigt Branch, Ausgangsstand, gepusht, offene Änderungen und die Worktrees dieses Repos (2026.51.9)
 # tinyops-branch übernehmen "Grund"   schlägt dem Menschen vor, deinen Agent-Branch zu übernehmen; tinyops prüft und zeigt es auf der Branch-Karte.
-# Nur lesend und ein Vorschlag: es legt keinen Branch an, merged nichts und pusht nichts. Übernehmen macht der Mensch.
+# tinyops-branch anlegen [--wechseln] NAME ["Grund"]   legt agent/NAME beim aktuellen Commit an (2026.52.1); mit --wechseln stehst du danach
+#   darauf (nur von einem Agent-Branch aus). tinyops führt ihn auf der Branch-Karte bei deinem Lauf.
+# Es merged nichts, löscht nichts, überschreibt keinen Branch und pusht nichts. Übernehmen macht der Mensch.
 export GIT_OPTIONAL_LOCKS=0
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "tinyops-branch: hier ist kein Git-Worktree (im Arbeitsordner des Laufs aufrufen)." >&2; exit 2; }
 br=$(git symbolic-ref -q --short HEAD 2>/dev/null); sha=$(git rev-parse --short HEAD 2>/dev/null)
@@ -125,7 +128,46 @@ case "${1:-zeigen}" in
     echo "[tinyops] Vorschlag notiert: ${br:-detached HEAD} bei $sha, ${ahead:-?} Commits über dem Ausgangsstand, $dirty offene Änderungen." >&2
     echo "[tinyops] Übernehmen lässt sich nur ein Agent-Branch (agent/…) ohne offene Änderungen mit Commits; die Branch-Karte sagt, was fehlt." >&2
     ;;
-  *) echo 'Aufruf: tinyops-branch [zeigen] | tinyops-branch übernehmen "Grund"' >&2; exit 2;;
+  anlegen|create|neu|new)
+    # Nur unter agent/, kein Überschreiben, kein Push (E27). Was davon auf der Karte steht, prüft tinyops noch einmal (branchmap.agent_branch_ok).
+    shift; sw=0; n=""; why=""
+    for a in "$@"; do case "$a" in --wechseln|-w|--switch) sw=1;; *) if [ -z "$n" ]; then n="$a"; elif [ -z "$why" ]; then why="$a"; fi;; esac; done
+    [ -n "$n" ] || { echo 'Aufruf: tinyops-branch anlegen [--wechseln] NAME ["Grund"]   (NAME ohne oder mit agent/ davor)' >&2; exit 2; }
+    case "$n" in agent/*) ;; *) n="agent/$n";; esac
+    ok=1
+    case "$n" in @@BAD@@) ok=0;; esac
+    [ "$(printf '%s\n' "$n" | wc -l | tr -d ' ')" = 1 ] && printf '%s\n' "$n" | grep -Eq '@@ERE@@' || ok=0
+    git check-ref-format --branch "$n" >/dev/null 2>&1 || ok=0
+    [ $ok = 1 ] || { echo "tinyops-branch: «$n» geht nicht als Branch-Name (nur Buchstaben, Ziffern, . _ - /, unter agent/)." >&2; exit 2; }
+    git rev-parse -q --verify HEAD >/dev/null 2>&1 || { echo "tinyops-branch: noch kein Commit, von dem der Branch abzweigen kann." >&2; exit 2; }
+    git show-ref -q --verify "refs/heads/$n" && { echo "tinyops-branch: $n gibt es schon; tinyops überschreibt keinen Branch." >&2; exit 2; }
+    if [ $sw = 1 ]; then
+      case "$br" in @@SWITCH@@) ;; *) echo "tinyops-branch: --wechseln nur von deinem Agent-Branch aus (hier: ${br:-detached HEAD}); ohne --wechseln wird nur angelegt." >&2; exit 2;; esac
+      git checkout -q -b "$n"; rc=$?
+    else
+      git branch --no-track "$n" HEAD; rc=$?
+    fi
+    # Review vom 21.12.: Meldet git einen Fehler (z. B. ein Hook), zählt, was tatsächlich da ist: kein Branch heisst sicherer Fehlschlag (Exit 1),
+    # ein angelegter Branch wird eingetragen, wie er steht, und als Teilerfolg gemeldet (Exit 4).
+    if [ $rc != 0 ]; then
+      git show-ref -q --verify "refs/heads/$n" || { echo "tinyops-branch: git konnte $n nicht anlegen (Exit $rc); es ist nichts angelegt." >&2; exit 1; }
+      if [ "$(git symbolic-ref -q --short HEAD 2>/dev/null)" = "$n" ]; then sw=1; else sw=0; fi
+    fi
+    made=$(git rev-parse "refs/heads/$n")
+    # Review vom 21.12.: Ist der Eintrag nicht geschrieben, steht der Branch trotzdem; das ist ein Teilerfolg, kein Erfolg (Exit 4)
+    if ! printf '{"created": "%s", "sha": "%s", "from": "%s", "switched": %d, "reason": "%s", "ts": %s}\n' "$(j "$n")" "$made" \
+      "$(j "$(printf '%s' "$br" | cut -c1-200)")" "$sw" "$(j "$(printf '%s' "$why" | tr '\n\r\t' '   ' | cut -c1-300)")" "$(date +%s)" >> "$R/$N.branch" 2>/dev/null; then
+      echo "tinyops-branch: $n ist angelegt$( [ $sw = 1 ] && echo ' und ausgecheckt'), aber nicht bei tinyops eingetragen ($R/$N.branch nicht schreibbar). Nicht erneut anlegen; sag es im Bericht." >&2
+      exit 4
+    fi
+    if [ $rc != 0 ]; then
+      echo "tinyops-branch: $n ist angelegt$( [ $sw = 1 ] && echo ' und ausgecheckt' || echo ', aber nicht ausgecheckt') und eingetragen; git meldete trotzdem Exit $rc (z. B. ein Hook). Nicht erneut anlegen; sag es im Bericht." >&2
+      exit 4
+    fi
+    if [ $sw = 1 ]; then echo "[tinyops] $n bei $sha angelegt, du stehst jetzt darauf. Nicht gepusht." >&2
+    else echo "[tinyops] $n bei $sha angelegt; du bleibst auf ${br:-detached HEAD}. Nicht gepusht." >&2; fi
+    ;;
+  *) echo 'Aufruf: tinyops-branch [zeigen] | tinyops-branch übernehmen "Grund" | tinyops-branch anlegen [--wechseln] NAME ["Grund"]' >&2; exit 2;;
 esac
 ''',
     "tinyops-report": _HELPER_HEAD + r'''# tinyops-report < bericht.md   oder   tinyops-report "Text"   speichert den Ergebnisbericht (Markdown, höchstens 20 KB)
@@ -133,6 +175,10 @@ if [ $# -gt 0 ]; then printf '%s\n' "$*"; else cat; fi | head -c 20000 > "$R/$N.
 echo "[tinyops] Bericht gespeichert." >&2
 ''',
 }
+
+# 2026.52.1, Review vom 21.12.: die Regeln für «anlegen» kommen aus dem Fachbereich (branchmap), damit Skript und Einsammeln dasselbe prüfen
+HELPERS["tinyops-branch"] = (HELPERS["tinyops-branch"].replace("@@BAD@@", branchmap.sh_case(branchmap.AGENT_BRANCH_BAD))
+                             .replace("@@ERE@@", branchmap.AGENT_BRANCH_ERE).replace("@@SWITCH@@", branchmap.SWITCH_FROM))
 
 
 def helpers_script():
@@ -338,7 +384,7 @@ def remote_report_script(rid):
     return ('R="$HOME/.tinyops/runs"; echo "@@SUMMARY"; head -c 20000 "$R/%d.summary.md" 2>/dev/null; '
             'printf "\\n@@CHECKS\\n"; tail -n 50 "$R/%d.checks" 2>/dev/null; printf "\\n@@AK\\n"; tail -n 200 "$R/%d.ak" 2>/dev/null; '
             'printf "\\n@@MANUAL\\n"; tail -n 30 "$R/%d.manual" 2>/dev/null; printf "\\n@@FINDINGS\\n"; tail -n 100 "$R/%d.findings" 2>/dev/null; '
-            'printf "\\n@@SAY\\n"; tail -n 30 "$R/%d.say" 2>/dev/null; printf "\\n@@BRANCH\\n"; tail -n 20 "$R/%d.branch" 2>/dev/null; '   # 2026.51.9
+            'printf "\\n@@SAY\\n"; tail -n 30 "$R/%d.say" 2>/dev/null; printf "\\n@@BRANCH\\n"; tail -n 60 "$R/%d.branch" 2>/dev/null; '   # 2026.51.9
             # 0.40: Kennung der Sitzung (Codex, Vibe nennen sie im Log) und das Ende des Logs für die Antwort im Gespräch
             'printf "\\n@@SESSION\\n"; head -c 400000 "$R/%d.log" 2>/dev/null | grep -a -o -m1 -E %s; printf "\\n@@TAIL\\n"; tail -c 48000 "$R/%d.log" 2>/dev/null; true'
             ) % (i, i, i, i, i, i, i, i, shlex.quote(SESSION_GREP), i)

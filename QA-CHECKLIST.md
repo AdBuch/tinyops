@@ -102,6 +102,15 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.52.1
+
+Endspurt A, vierter Teil: Agent-Branch anlegen über `tinyops-branch` (E27). `r5109-01` geht in `r5201-01` auf.
+
+- [ ] `r5201-01` Weiche, Aufgabe mit Läufen in zwei Repos (einer auf einem Agenten-Rechner) → «Branch-Karte» aufklappen: je Repo Feature-Branch, MR, Agent-Branches und jeder Worktree mit Ort. Einen Entwickler-Lauf beauftragen, `tinyops-branch anlegen --wechseln teil-b "Grund"` aufzurufen, dort zu committen und mit `tinyops-branch übernehmen "Grund"` vorzuschlagen → nach dem Lauf steht `agent/teil-b` beim Lauf mit «im Lauf angelegt … beim Anlegen darauf gewechselt», der Worktree ohne «falscher Branch», der Vorschlag mit «(im Lauf angelegt)». In einem Agenten-Worktree von Hand `git switch -c anders` → «Neu prüfen» zeigt «falscher Branch»
+- [ ] `r5201-02` Regeln: nur `agent/…` mit gültigem Namen, jüngster Eintrag je Branch, höchstens 20, «angelegt» ist kein Vorschlag, gewechselter Branch ist kein «falscher Branch» [auto: test_v5201.Rules]
+- [ ] `r5201-03` Skript gegen echtes git: legt an ohne zu wechseln, wechselt nur von einem Agent-Branch aus, überschreibt nichts, lehnt schlechte Namen ab; Übernehmen vorschlagen geht weiter [auto: test_v5201.Helper]
+- [ ] `r5201-04` Angelegte Branches eingesammelt, auf der Branch-Karte beim Lauf, eine leere Datei löscht den Stand nicht [auto: test_v5201.InApp]
+
 ## 2026.51.11
 
 Endspurt A, dritter Teil: Das Universum zieht nach jedem Entwickeln-Lauf nach (E27). `r32-04` geht in `r34-02` auf.
@@ -118,9 +127,8 @@ Endspurt A, dritter Teil: Das Universum zieht nach jedem Entwickeln-Lauf nach (E
 
 ## 2026.51.9
 
-Endspurt A, zweiter Teil: `tinyops-branch` im Lauf, Übernehmen vorschlagen auf der Branch-Karte (E27). `r5107-01` geht in `r5109-01` auf.
+Endspurt A, zweiter Teil: `tinyops-branch` im Lauf, Übernehmen vorschlagen auf der Branch-Karte (E27). `r5107-01` geht in `r5109-01` auf, das in `r5201-01`.
 
-- [ ] `r5109-01` Weiche, Aufgabe mit Läufen in zwei Repos (einer auf einem Agenten-Rechner) → «Branch-Karte» aufklappen: je Repo Feature-Branch, MR, Agent-Branches und jeder Worktree mit Ort; in einem Agenten-Worktree von Hand `git switch -c anders` → «Neu prüfen» zeigt «falscher Branch». Einen Entwickler-Lauf beauftragen, am Ende `tinyops-branch` aufzurufen und mit `tinyops-branch übernehmen "Grund"` vorzuschlagen → im Log stehen Branch, Ausgangsstand und «Gepusht»; nach dem Lauf zeigt die Branch-Karte am Agent-Branch «Übernehmen vorgeschlagen» mit Commit und Grund, nach «Übernehmen» beim Lauf nur noch «übernommen»
 - [ ] `r5109-02` Skript gegen echtes git: zeigen, Vorschlag mit Fakten, langer Grund bleibt gültig, legt keinen Branch an; übernehmbar nur sauberer Agent-Branch mit Commits [auto: test_v5109.Helper]
 - [ ] `r5109-03` Vorschlag eingesammelt (hier und über SSH), jüngster gilt, nach dem Übernehmen weg, auf der Branch-Karte [auto: test_v5109.InApp]
 

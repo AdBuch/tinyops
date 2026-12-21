@@ -5,6 +5,27 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.52.1]
+
+**Endspurt A, vierter Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im zusätzlichen Feature-Lauf vom 21.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; das ist weiter `e-coordinator`. Es gab keine offene Korrektur und keinen offenen PR. Dieser Teil bringt **Agent-Branch anlegen über `tinyops-branch`**, das Werkzeug, mit dem der Koordinator später Branches anlegt. Bisher konnte ein Agent einen weiteren Branch nur mit git selbst anlegen; die Branch-Karte kannte ihn nicht und meldete «falscher Branch», sobald der Lauf darauf wechselte.
+
+### Neu
+- **`tinyops-branch anlegen NAME "Grund"`** legt im Lauf einen Branch `agent/NAME` beim aktuellen Commit an (`agent/` kommt davor, wenn es fehlt). Der Agent bleibt, wo er war. Mit **`--wechseln`** steht er danach auf dem neuen Branch, offene Änderungen wandern mit; das geht nur von seinem Agent-Branch aus, nie von deinem Feature-Branch oder `main`.
+- **Auf der Branch-Karte** steht der neue Branch beim Lauf: «im Lauf angelegt bei `ab12cd34` von `agent/T-1-5`», mit «beim Anlegen darauf gewechselt», wenn gewechselt (welcher Branch heute ausgecheckt ist, zeigt der Worktree darunter); der Grund steht im Tooltip. Ein Worktree auf einem so gewechselten Branch gilt nicht mehr als «falscher Branch». Schlägt der Agent danach diesen Branch zum Übernehmen vor, steht dort «(im Lauf angelegt)».
+- Die Werkzeug-Hinweise für Agenten (`prompts/agent-tools.md`) sagen: einen weiteren Branch nur mit `tinyops-branch anlegen`, nicht mit git selbst; keine Branches löschen.
+
+### Intern
+- Regeln in `branchmap.py` (Fachbereich Agentenläufe und Worktrees): `agent_branch_ok` (nur `agent/…`, Name ohne `..`, `//`, `.lock`, Punkt am Anfang eines Teils), `parse_created` (je Branch der jüngste Eintrag, höchstens 20), `created_of` (aus dem Lauf, nochmals geprüft) und `collected` (was aus `<nr>.branch` in den Lauf geht). Die Karte (`build`, `warnings`, `proposal_of`) nutzt sie; alles ohne App mit Ersatzdaten geprüft. `agents.collect` reicht nur noch durch (Datei bei 998 Zeilen, keine neue Zeile).
+- Das Skript erhebt die Fakten und prüft den Namen mit `git check-ref-format`; es legt mit `git branch --no-track` oder `git checkout -b` an, ohne `--force`, und überschreibt keinen bestehenden Branch. Die Zeile «angelegt» steht in derselben Datei wie der Vorschlag (`<nr>.branch`) und gilt dort nicht als Vorschlag. Der Bericht vom Agenten-Rechner liest die letzten 60 statt 20 Zeilen dieser Datei.
+- Migration 8: neue Spalte `branches` in `agent_runs` (Text, leer bei bestehenden Läufen).
+- Nach dem Codex-Review vom 21.12.: Die Regeln für Name und Wechsel stehen nur in `branchmap.py` (`AGENT_BRANCH_ERE`, `AGENT_BRANCH_BAD`, `SWITCH_FROM`) und werden ins Skript eingesetzt; ein Test prüft, dass Skript und Fachregel für dieselben Namen gleich entscheiden (vorher galt `agent/-x` nur beim Einsammeln). Lässt sich der Eintrag in `<nr>.branch` nicht schreiben, meldet das Skript «angelegt, aber nicht bei tinyops eingetragen» mit Exit 4 statt Erfolg. Die Karte sagt «beim Anlegen darauf gewechselt» statt «Lauf steht darauf», weil ein späterer Wechsel das sonst falsch macht.
+- Nach der zweiten Codex-Runde vom 21.12.: Meldet git beim Anlegen einen Fehler (z. B. ein `post-checkout`-Hook), prüft das Skript, was tatsächlich da ist: ohne Branch ein sicherer Fehlschlag (Exit 1, «es ist nichts angelegt»), mit Branch ein Eintrag, wie es steht (ausgecheckt oder nicht), und Exit 4. Der Herkunftsbranch (`from`) darf jeder Name sein, den git angenommen hat (z. B. mit `+`); nur Steuerzeichen bleiben draussen.
+
+### Grenzen
+- **Vierter Teil von `e-coordinator`.** Noch nicht dabei: die Rolle Koordinator (`/coordinator`), die den ersten Lauf, Branch, Worktrees und Universum von selbst anlegt, und `tinyops-env`. Das Stück bleibt offen.
+- `tinyops-branch anlegen` pusht nicht, löscht nichts und legt keine Feature-Branches an; einen Branch aus dem Ticket legst du weiter über «Branch anlegen» an (E33). Ein Branch, den ein Agent mit git selbst anlegt, steht weiter nicht auf der Karte.
+- Kein Feinschliff aus der Nutzung: Der Lauf konnte den Wochenbericht nicht lesen (siehe PR).
+
 ## [2026.51.11]
 
 **Endspurt A, dritter Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im Feature-Lauf vom 20.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; das ist weiter `e-coordinator`. Dein Bericht 2026-51 war schon eingearbeitet, es gab keine Korrektur. Dieser Teil bringt deinen Wunsch vom 11.12.: **Das Universum der Aufgabe zieht nach jedem Entwickeln-Lauf nach.** Bisher zeigte ein Universum mit «Lauf» als Quelle den Stand von damals; nach jeder Runde Entwickeln musstest du es neu anlegen oder den Lauf von Hand auschecken.
