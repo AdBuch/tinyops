@@ -11,6 +11,9 @@ sauberen Worktrees einmal von selbst. Was weg darf, entscheidet weiter `wtclean.
 dabei die Daten der Umsysteme verloren gehen; die stehen auf der Karte mit «über das Universum entfernen».
 Übernehmen vorschlagen (2026.51.9): Ein Agent ruft im Lauf `tinyops-branch übernehmen "Grund"` auf. tinyops sammelt das mit dem Bericht
 ein (Spalte `adopt` des Laufs) und zeigt es am Agent-Branch; übernehmen tust du, wie bisher, nur lokal und ohne Push.
+Agent-Branch anlegen (2026.52.1): `tinyops-branch anlegen NAME` legt am Ort des Laufs einen weiteren Branch `agent/…` beim aktuellen Commit
+an, mit `--wechseln` steht der Lauf danach darauf. tinyops sammelt das ein (Spalte `branches`) und führt den Branch auf der Karte beim Lauf;
+ein Worktree auf einem im Lauf angelegten Branch gilt nicht als «falscher Branch».
 
 Hier stehen nur Regeln; Einlesen, Entfernen und Speichern macht `area_workspaces` (Adapter: SSH, git, Datenbank)."""
 import json
@@ -37,7 +40,7 @@ def _int(v, lo, hi):
 def _proposal(d):
     """Eine Zeile aus <nr>.branch, nur auf ihre Form geprüft: Branch (leer bei detached HEAD), Commit, Grund, Zahlen. Sonst None.
     Ob sie sich übernehmen lässt, sagt `problems`."""
-    if not isinstance(d, dict):
+    if not isinstance(d, dict) or "created" in d:          # 2026.52.1: «angelegt» steht in derselben Datei, ist aber kein Vorschlag
         return None
     br, sha, why = str(d.get("branch") or ""), str(d.get("sha") or "").lower(), " ".join(str(d.get("reason") or "").split())[:1000]
     if (br and (".." in br or not _BRANCH.fullmatch(br))) or not _SHA.fullmatch(sha) or not why:
@@ -74,6 +77,68 @@ def parse_proposal(text):
     return None
 
 
+# ------------------------------------------------------------ Agent-Branch anlegen (tinyops-branch anlegen, 2026.52.1)
+MAX_CREATED = 20
+
+
+def agent_branch_ok(name):
+    """Fachregel aus E27: tinyops legt im Lauf nur Branches unter agent/ an, mit einem Namen, den git ohne Umschreiben annimmt."""
+    n = str(name or "")
+    return (n.startswith("agent/") and len(n) > len("agent/") and bool(_BRANCH.fullmatch(n)) and ".." not in n and "//" not in n
+            and not n.endswith(("/", ".", ".lock")) and "/." not in n)
+
+
+def _creation(d):
+    """Eine Zeile «angelegt» aus <nr>.branch, auf Form und Fachregel geprüft, sonst None."""
+    if not isinstance(d, dict) or "created" not in d:
+        return None
+    br, sha, frm = str(d.get("created") or ""), str(d.get("sha") or "").lower(), str(d.get("from") or "")
+    if not agent_branch_ok(br) or not _SHA.fullmatch(sha) or (frm and (".." in frm or not _BRANCH.fullmatch(frm))):
+        return None
+    try:
+        sw = d.get("switched", 0)
+        switched, ts = _int(int(sw) if isinstance(sw, bool) else sw, 0, 1), _int(d.get("ts", 0), 0, 10 ** 11)   # gespeichert als true/false
+    except ValueError:
+        return None
+    return {"branch": br, "sha": sha, "from": frm, "switched": bool(switched), "reason": " ".join(str(d.get("reason") or "").split())[:300], "ts": ts}
+
+
+def parse_created(text):
+    """Aus <nr>.branch (JSON je Zeile): die im Lauf angelegten Branches in ihrer Reihenfolge, je Name der jüngste Eintrag, höchstens 20."""
+    out = {}
+    for line in (text or "").splitlines():
+        try:
+            c = _creation(json.loads(line))
+        except ValueError:
+            continue
+        if c:
+            out.pop(c["branch"], None)
+            out[c["branch"]] = c
+    return list(out.values())[-MAX_CREATED:]
+
+
+def created_of(run):
+    """Im Lauf angelegte Branches aus der Spalte `branches` (nochmals geprüft); [] ohne oder bei kaputtem Inhalt."""
+    try:
+        raw = json.loads((run or {}).get("branches") or "[]")
+    except ValueError:
+        return []
+    if not isinstance(raw, list):
+        return []
+    made = (_creation(dict(x, created=x.get("branch"))) if isinstance(x, dict) else None for x in raw)
+    return [c for c in made if c][-MAX_CREATED:]
+
+
+def collected(text):
+    """Was aus <nr>.branch in den Lauf geht: {Spalte: JSON}. Leer, wenn nichts Gültiges darin steht (dann bleibt der alte Stand)."""
+    out, p, made = {}, parse_proposal(text), parse_created(text)
+    if p:
+        out["adopt"] = json.dumps(p, ensure_ascii=False)                 # 2026.51.9: der jüngste Vorschlag gilt
+    if made:
+        out["branches"] = json.dumps(made, ensure_ascii=False)
+    return out
+
+
 def proposal_of(run):
     """Offener Vorschlag eines Laufs für die Ansicht, oder None (keiner, kaputt oder schon übernommen).
     `other` sagt, dass der Agent einen anderen Branch vorschlägt als den, den tinyops für den Lauf kennt; `problems`, was fehlt."""
@@ -85,6 +150,7 @@ def proposal_of(run):
         return None
     if p:
         p["other"] = bool(run.get("out_branch")) and p["branch"] != run["out_branch"]
+        p["created"] = p["branch"] in {c["branch"] for c in created_of(run)}     # 2026.52.1: im Lauf angelegt, kein fremder Branch
         p["problems"] = problems(p)
     return p
 
@@ -109,7 +175,7 @@ def warnings(w, run):
     if not w.get("exists"):
         return ["Ordner fehlt, nur der Eintrag in git"]
     want = (run or {}).get("out_branch") if (run or {}).get("mode") == "worktree" and w.get("kind") == "agent" else ""
-    if want and w.get("branch") and w["branch"] != want:
+    if want and w.get("branch") and w["branch"] != want and w["branch"] not in {c["branch"] for c in created_of(run) if c["switched"]}:
         out.append("falscher Branch: %s statt %s" % (w["branch"], want))
     elif want and not w.get("branch"):                    # abgelöster HEAD statt des Agent-Branches (Review vom 18.12.)
         out.append("kein Branch ausgecheckt (detached HEAD) statt %s" % want)
@@ -141,6 +207,10 @@ def build(task, card, runs, locations, universes, names=None, cleanup=None):
         if r.get("out_branch"):
             rp["agent_branches"].append({"branch": r["out_branch"], "run": r["id"], "status": r.get("status") or "",
                                          "taken": bool(r.get("taken")), "agent": r.get("agent") or "", "proposed": proposal_of(r)})
+        for c in created_of(r):                            # 2026.52.1: im Lauf mit tinyops-branch anlegen
+            if c["branch"] != r.get("out_branch"):
+                rp["agent_branches"].append({"branch": c["branch"], "run": r["id"], "status": r.get("status") or "", "taken": False,
+                                             "agent": r.get("agent") or "", "proposed": None, "created": c})
     for it in (card or {}).get("items") or []:
         if it.get("project_id") is None:
             continue
