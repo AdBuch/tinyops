@@ -49,7 +49,7 @@ class Rules(unittest.TestCase):
     def test_parse_created(self):
         text = "\n".join([made(reason="alt"), prop(), made(created="agent/zwei", switched=1), made(reason="neu"), "kaputt",
                           made(created="main"), made(created="agent/../x"), made(sha="xyz"), made(switched=2), made(ts=1e300),
-                          made(**{"from": "a..b"})])
+                          made(**{"from": "a\nb"})])
         got = bm.parse_created(text)
         self.assertEqual([(c["branch"], c["reason"], c["switched"]) for c in got], [("agent/zwei", "UI getrennt", True), ("agent/T-1-5-ui", "neu", False)])
         self.assertEqual(bm.parse_created(""), [])
@@ -185,6 +185,42 @@ class Helper(unittest.TestCase):
         r = self.run_("anlegen", "c")
         self.assertEqual(r.returncode, 4)
         self.assertIn("ist angelegt, aber nicht", r.stderr)
+
+    def test_from_is_any_git_name(self):
+        """Review vom 21.12.: ein Herkunftsbranch mit +, den git angenommen hat, verwirft den Eintrag nicht."""
+        self.git("switch", "-q", "-c", "agent/existing+suffix")
+        r = self.run_("anlegen", "--wechseln", "new-one")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        c = self.created()[0]
+        self.assertEqual((c["branch"], c["from"], c["switched"]), ("agent/new-one", "agent/existing+suffix", True))
+        self.assertEqual(bm.parse_created(made(**{"from": "a\u0001b"})), [], "Steuerzeichen bleiben draussen")
+
+    def hook(self, code):
+        h = self.repo / ".git" / "hooks" / "post-checkout"
+        h.write_text("#!/bin/sh\nexit %d\n" % code)
+        h.chmod(0o755)
+
+    def test_hook_fails_after_checkout(self):
+        """Review vom 21.12.: Ein fehlschlagender post-checkout-Hook nach dem Wechsel: eingetragen, wie es steht, als Teilerfolg (Exit 4)."""
+        self.git("switch", "-q", "-c", "agent/T-1-5")
+        self.hook(1)
+        r = self.run_("anlegen", "--wechseln", "b")
+        self.assertEqual(r.returncode, 4, r.stderr)
+        self.assertIn("angelegt und ausgecheckt und eingetragen; git meldete trotzdem Exit 1", r.stderr)
+        self.assertEqual(self.git("symbolic-ref", "--short", "HEAD").strip(), "agent/b")
+        c = self.created()[0]
+        self.assertEqual((c["branch"], c["switched"], c["sha"]), ("agent/b", True, self.git("rev-parse", "agent/b").strip()))
+
+    def test_git_fails_nothing_made(self):
+        """Ein sicherer Fehlschlag (Ref gesperrt): nichts angelegt, nichts eingetragen, Exit 1."""
+        lock = self.repo / ".git" / "refs" / "heads" / "agent"
+        lock.mkdir(parents=True)
+        (lock / "x.lock").write_text("")
+        r = self.run_("anlegen", "x")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("es ist nichts angelegt", r.stderr)
+        self.assertEqual(self.branches(), ["main"])
+        self.assertEqual(self.created(), [])
 
     def test_bad_names(self):
         for bad in ("", "../main", "a..b", "a//b", "a/", "a.lock", ".x", "a b", "a:b", "a~1", "a^", "a\\b", "x" * 300, "agent/"):

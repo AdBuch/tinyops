@@ -86,6 +86,7 @@ AGENT_BRANCH_ERE = "^agent/[A-Za-z0-9_][A-Za-z0-9._/-]{0,193}$"       # POSIX ER
 AGENT_BRANCH_BAD = ("*..*", "*//*", "*/", "*.", "*.lock", "*.lock/*", "*/.*", "*/-*")   # sh-case- und fnmatch-Muster
 SWITCH_FROM = "agent/?*"        # wechseln nur von einem Agent-Branch aus, nie von einem Feature-Branch, main oder detached HEAD
 _AGENT_BRANCH = re.compile(AGENT_BRANCH_ERE)
+_FROM = re.compile(r"[^\x00-\x1f\x7f]{0,200}")      # Herkunft: jeder Name, den git angenommen hat (auch mit +), nur ohne Steuerzeichen
 
 
 def agent_branch_ok(name):
@@ -109,7 +110,7 @@ def _creation(d):
     if not isinstance(d, dict) or "created" not in d:
         return None
     br, sha, frm = str(d.get("created") or ""), str(d.get("sha") or "").lower(), str(d.get("from") or "")
-    if not agent_branch_ok(br) or not _SHA.fullmatch(sha) or (frm and (".." in frm or not _BRANCH.fullmatch(frm))):
+    if not agent_branch_ok(br) or not _SHA.fullmatch(sha) or not _FROM.fullmatch(frm):    # Review vom 21.12.: «from» ist nur Herkunft
         return None
     try:
         sw = d.get("switched", 0)

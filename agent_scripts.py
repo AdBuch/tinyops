@@ -143,14 +143,25 @@ case "${1:-zeigen}" in
     git show-ref -q --verify "refs/heads/$n" && { echo "tinyops-branch: $n gibt es schon; tinyops überschreibt keinen Branch." >&2; exit 2; }
     if [ $sw = 1 ]; then
       case "$br" in @@SWITCH@@) ;; *) echo "tinyops-branch: --wechseln nur von deinem Agent-Branch aus (hier: ${br:-detached HEAD}); ohne --wechseln wird nur angelegt." >&2; exit 2;; esac
-      git checkout -q -b "$n" || exit 1
+      git checkout -q -b "$n"; rc=$?
     else
-      git branch --no-track "$n" HEAD || exit 1
+      git branch --no-track "$n" HEAD; rc=$?
     fi
+    # Review vom 21.12.: Meldet git einen Fehler (z. B. ein Hook), zählt, was tatsächlich da ist: kein Branch heisst sicherer Fehlschlag (Exit 1),
+    # ein angelegter Branch wird eingetragen, wie er steht, und als Teilerfolg gemeldet (Exit 4).
+    if [ $rc != 0 ]; then
+      git show-ref -q --verify "refs/heads/$n" || { echo "tinyops-branch: git konnte $n nicht anlegen (Exit $rc); es ist nichts angelegt." >&2; exit 1; }
+      if [ "$(git symbolic-ref -q --short HEAD 2>/dev/null)" = "$n" ]; then sw=1; else sw=0; fi
+    fi
+    made=$(git rev-parse "refs/heads/$n")
     # Review vom 21.12.: Ist der Eintrag nicht geschrieben, steht der Branch trotzdem; das ist ein Teilerfolg, kein Erfolg (Exit 4)
-    if ! printf '{"created": "%s", "sha": "%s", "from": "%s", "switched": %d, "reason": "%s", "ts": %s}\n' "$(j "$n")" "$(git rev-parse HEAD)" \
+    if ! printf '{"created": "%s", "sha": "%s", "from": "%s", "switched": %d, "reason": "%s", "ts": %s}\n' "$(j "$n")" "$made" \
       "$(j "$(printf '%s' "$br" | cut -c1-200)")" "$sw" "$(j "$(printf '%s' "$why" | tr '\n\r\t' '   ' | cut -c1-300)")" "$(date +%s)" >> "$R/$N.branch" 2>/dev/null; then
       echo "tinyops-branch: $n ist angelegt$( [ $sw = 1 ] && echo ' und ausgecheckt'), aber nicht bei tinyops eingetragen ($R/$N.branch nicht schreibbar). Nicht erneut anlegen; sag es im Bericht." >&2
+      exit 4
+    fi
+    if [ $rc != 0 ]; then
+      echo "tinyops-branch: $n ist angelegt$( [ $sw = 1 ] && echo ' und ausgecheckt' || echo ', aber nicht ausgecheckt') und eingetragen; git meldete trotzdem Exit $rc (z. B. ein Hook). Nicht erneut anlegen; sag es im Bericht." >&2
       exit 4
     fi
     if [ $sw = 1 ]; then echo "[tinyops] $n bei $sha angelegt, du stehst jetzt darauf. Nicht gepusht." >&2
