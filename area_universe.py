@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 import tlog
+import unibuild
 import unifollow
 import universe
 import workspaces
@@ -301,127 +302,45 @@ class UniverseArea:
 
     def _uni_build(self, b, old):
         """Ganz oder gar nicht (2026.50.2, Rückmeldung vom 09.12.: nach «Name gibt es schon» und einem zweiten Versuch liess sich
-        das Universum nicht öffnen): schlägt etwas fehl, räumt tinyops weg, was dieser Versuch angelegt hat."""
-        undo = []
+        das Universum nicht öffnen): schlägt etwas fehl, räumt tinyops weg, was dieser Versuch angelegt hat.
+        Slot 3 (2026.52.2): die Schritte stehen in unibuild.build; hier nur Demo, Adapter und das Zurücknehmen."""
+        if self.demo:
+            return {"name": universe.slug(b.get("name") or "demo"), "path": "/home/demo/work/.tinyops-wt/u-demo", "launched": False,
+                    "hint": "Demo: nichts angelegt.", "ports": [], "warnings": []}
+        progress = unibuild.Progress()
         try:
-            return self._uni_build_steps(b, old, undo)
+            return unibuild.build(b, old, self._uni_ports(old), progress)
         except Exception:
-            for fn in reversed(undo):
+            for fn in reversed(progress.undo):
                 try:
                     fn()
                 except Exception as e:                 # noqa: BLE001  Aufräumen darf den eigentlichen Fehler nicht verdecken
                     log.warning("Universum: Zurücknehmen unvollständig: %s", e)
+            log.info("Universum: abgebrochen bei «%s» (fertig: %s)", progress.failed_at, ", ".join(progress.done) or "nichts")
             raise
 
-    def _uni_build_steps(self, b, old, undo):
-        if self.demo:
-            return {"name": universe.slug(b.get("name") or "demo"), "path": "/home/demo/work/.tinyops-wt/u-demo", "launched": False,
-                    "hint": "Demo: nichts angelegt.", "ports": [], "warnings": []}
-        vs = {v["id"]: v for v in self._uni_cfg().get("variants") or []}
-        v = vs.get(str(b.get("variant") or "")) or {}
-        sel = {"configs": b.get("configs") if b.get("configs") is not None else v.get("configs") or [],
-               "profiles": b.get("profiles") if b.get("profiles") is not None else v.get("profiles") or [],
-               "compose": b.get("compose") if b.get("compose") is not None else v.get("compose") or []}
-        sel = clean_variants([dict(sel, name="x", template="x")], {})[0]
-        sel = {k: sel[k] for k in ("configs", "profiles", "compose")}
-        have = [u for u in self.store.uni_all() if not old or u["name"] != old["name"]]
-        if old:
-            name = old["name"]
-        else:
-            name = universe.slug(b.get("name") or "", 30)
-            if not universe.NAME_RE.match(name):
-                raise UserError("Name: Kleinbuchstaben, Ziffern und Bindestrich.")
-            if any(u["name"] == name for u in have):
-                raise UserError("Ein Universum «%s» gibt es schon. «Bearbeiten» nimmt weitere Repos dazu; sonst ein anderer Name." % name)
-            if len(have) >= MAX_OPEN:
-                raise UserError("Schon %d Universen. Erst eines entfernen; mehr gleichzeitig machen den Rechner langsam." % MAX_OPEN)
-        tpl = os.path.expanduser(str((old or {}).get("template") or b.get("template") or v.get("template") or ""))
-        if not universe.is_template(tpl):
-            raise UserError("%s ist kein Aggregator mit Modulen (../) und Run-Configs." % (tpl or "Kein Aggregator gewählt;"))
-        info = universe.template_info(tpl)
-        src, key = b.get("source") or {}, str(b.get("key") or (old or {}).get("key") or "")[:40]
-        picks = b.get("repos") or {}
-        if not picks and src.get("kind") in ("mr", "run"):                   # Aufruf wie 0.49.0: nur die Quelle eintauschen
-            picks = {self._uni_src_repo(src): {"kind": src["kind"]}}
-        swap, drop, made, warn, labels, kept = {}, [], [[r, w] for r, w in (old or {}).get("made") or []], [], {}, {}
-        runs = {}                                                          # 2026.51.11: aus welchem Lauf ein Repo kommt (unifollow)
-        for rn in info["repos"]:
-            pk = picks.get(rn) or {"kind": "release"}                     # 2026.50.2: was nicht gewählt ist, wird nicht geladen
-            rp = str((Path(tpl).parent / rn).resolve())
-            k = pk.get("kind")
-            if k == "branch":
-                path, new = self._uni_branch_wt(rp, str(pk.get("ref") or ""), name)
-                if os.path.realpath(path) != os.path.realpath(rp):
-                    swap[rn] = path
-                if new:
-                    made.append([rp, path])
-                    undo.append(lambda rp=rp, path=path: self._git(rp, "worktree", "remove", "--force", path))
-                labels[rn] = pk.get("ref")
-            elif k == "mr" and src.get("kind") == "mr":
-                r = self.ide_open({"host": src.get("host"), "project_id": src.get("project_id"), "iid": src.get("iid")}, launch=False)
-                swap[rn] = r["path"]
-                labels[rn] = "MR !%s @ %s" % (src.get("iid"), r["sha"][:8])
-            elif k in ("mr", "run") and old and (old.get("swap") or {}).get(rn):     # beim Bearbeiten: die Quelle von damals behalten
-                swap[rn] = old["swap"][rn]
-                labels[rn] = (old.get("repos") or {}).get(rn) or k
-                if k == "run" and unifollow.run_repos(old).get(rn):
-                    runs[rn] = unifollow.run_repos(old)[rn]
-            elif k == "run" and src.get("kind") == "run":
-                r = self.run_checkout(int(src.get("run")), launch=False)
-                key = key or (self.store.agent_run(int(src.get("run"))) or {}).get("ticket") or ""
-                swap[rn] = r["path"]
-                labels[rn] = "Lauf %s" % src.get("run")
-                runs[rn] = int(src.get("run"))
-            elif k == "checkout":
-                labels[rn] = "dein Checkout"
-            else:
-                drop.append(rn)
-                labels[rn] = "nicht geladen (Release aus Maven)"
-            kept[rn] = pk if k in ("branch", "checkout", "release") else {"kind": k}
-        if not sel["configs"]:
-            warn.append("Keine Run-Config gewählt; das Universum hat nur Aggregator und Umsysteme.")
-        if not [r for r in labels.values() if not r.startswith("nicht geladen")]:
-            warn.append("Kein Repo geladen: IntelliJ zeigt nur den Aggregator. «Bearbeiten» nimmt Repos dazu.")
-        if old:
-            slot = old["slot"]
-        else:
-            used = {u.get("slot") for u in have}
-            slot = next(i for i in range(universe.SLOTS) if i not in used)
-        udir = Path(old["path"]) if old else Path(tpl).parent / ".tinyops-wt" / ("u-" + name)
-        mode = (old or {}).get("mode") or ("worktree" if self._uni_tpl_git(tpl) else "kopie")
-        if not old and udir.exists():
-            raise UserError("%s gibt es schon. Erst entfernen oder einen anderen Namen wählen." % udir)
-        if not old and mode == "worktree":
-            udir.parent.mkdir(parents=True, exist_ok=True)
-            rc, _, err = self._git(tpl, "worktree", "add", "--detach", str(udir), "HEAD", timeout=180)
-            if rc:
-                raise UserError("Worktree des Aggregators nicht angelegt: %s" % scrub(err)[:300])
-            undo.append(lambda: self._git(tpl, "worktree", "remove", "--force", str(udir)))
-        elif not old:
-            undo.append(lambda: udir.exists() and (udir / universe.MARK).is_file() and universe.remove(udir))
-        title = "%s · %s" % (key or name, v.get("name") or info["name"])
-        render = self._uni_render if shutil.which("docker") else None
-        inplace = mode == "worktree"
-        p = universe.plan(tpl, udir, name, title, slot, sel, swap=swap, drop=drop, render=render,
-                          env_extra={"TINYOPS_TICKET": key} if key else None, inplace=inplace)
-        if old:
-            self._uni_unwrite(old, udir, set(p["files"]) | {r for _, r in p["copies"]})
-        universe.write(p, udir, inplace=inplace)
-        written = sorted(set(p["files"]) | {r for _, r in p["copies"]} | set(p["remove"]))
-        if inplace:
-            self._uni_hide(udir, written)
-        data = {"path": str(udir), "title": title, "variant": v.get("id") or (old or {}).get("variant") or "",
-                "variant_name": v.get("name") or (old or {}).get("variant_name") or info["name"], "slot": slot,
-                "key": key, "swap": swap, "repos": labels, "runs": runs, "made": made, "configs": sel["configs"], "ports": p["ports"], "compose": p["compose"],
-                "warnings": warn + p["warnings"], "source": src.get("kind") or (old or {}).get("source") or "auswahl",
-                "up": bool((old or {}).get("up")), "template": tpl, "mode": mode, "sel": sel, "picks": kept, "written": written}
-        self.store.uni_set(name, data)
-        launched, hint = self._launch_ide(str(udir)) if b.get("open", not old) else (False, "")
-        self.audit("universe.update" if old else "universe.create", key or name, name=name, slot=slot, repos=labels,
-                   configs=len(sel["configs"]), compose=p["compose"], mode=mode)
-        if old and old.get("up") and p["compose"]:
-            warn.append("Umsysteme laufen noch mit dem alten Stand; neu starten, damit Änderungen an den Diensten gelten.")
-        return dict(data, name=name, launched=launched, hint=hint, warnings=warn + p["warnings"])
+    def _uni_ports(self, old):
+        """Adapter für unibuild: git, Store, IntelliJ und Audit dieser App."""
+        return unibuild.Ports(
+            variants={v["id"]: v for v in self._uni_cfg().get("variants") or []},
+            have=[u for u in self.store.uni_all() if not old or u["name"] != old["name"]],
+            clean=clean_variants,
+            src_repo=self._uni_src_repo,
+            branch_wt=self._uni_branch_wt,
+            drop_wt=lambda rp, path: self._git(rp, "worktree", "remove", "--force", path),
+            ide_open=lambda mr: self.ide_open(mr, launch=False),
+            run_checkout=lambda run: self.run_checkout(run, launch=False),
+            run_ticket=lambda run: (self.store.agent_run(run) or {}).get("ticket") or "",
+            tpl_git=self._uni_tpl_git,
+            tpl_wt_add=lambda tpl, udir: self._git(tpl, "worktree", "add", "--detach", str(udir), "HEAD", timeout=180)[::2],
+            tpl_wt_drop=lambda tpl, udir: self._git(tpl, "worktree", "remove", "--force", str(udir)),
+            render=self._uni_render if shutil.which("docker") else None,
+            unwrite=self._uni_unwrite,
+            hide=self._uni_hide,
+            save=self.store.uni_set,
+            launch=self._launch_ide,
+            audit=self.audit,
+            max_open=MAX_OPEN)
 
     def _uni_hide(self, udir, rels):
         """Worktree-Modus: was tinyops in Dateien des Aggregators umbiegt, soll `git status` nicht als deine Änderung zeigen

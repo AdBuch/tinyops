@@ -154,5 +154,116 @@ class Contract(unittest.TestCase):
         self.assertEqual(len(self.app.store.uni_all()), 2)
 
 
+class Steps(unittest.TestCase):
+    """unibuild ohne App: Ersatzadapter protokollieren jede Nebenwirkung."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.w, self.agg = make_ws(self.tmp.name)
+        self.calls = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def ports(self, **kw):
+        import area_universe
+        import unibuild
+        c = self.calls
+
+        def rec(name, ret=None):
+            return lambda *a, **k: (c.append((name,) + a), ret)[1]
+
+        def branch_wt(repo, ref, name):
+            if ref == "kaputt":
+                raise UserError("Ungültiger Branch-Name: kaputt")
+            path = str(self.w / ".tinyops-wt" / ("%s-u-%s" % (Path(repo).name, name)))
+            c.append(("branch_wt", Path(repo).name, ref))
+            return path, True
+        base = dict(variants={}, have=[], clean=area_universe.clean_variants, src_repo=lambda src: "shop-web", branch_wt=branch_wt,
+                    drop_wt=lambda rp, path: c.append(("drop_wt", Path(rp).name)),
+                    ide_open=lambda mr: (c.append(("ide_open", mr["iid"])), {"path": "/x/mr", "sha": "abcdef0123"})[1],
+                    run_checkout=lambda run: (c.append(("run_checkout", run)), {"path": "/x/run"})[1], run_ticket=lambda run: "T-%d" % run,
+                    tpl_git=lambda tpl: "", tpl_wt_add=rec("tpl_wt_add", (0, "")), tpl_wt_drop=rec("tpl_wt_drop"), render=None,
+                    unwrite=rec("unwrite"), hide=rec("hide"), save=lambda n, d: c.append(("save", n)),
+                    launch=lambda path: (c.append(("launch",)), (True, ""))[1], audit=lambda a, t, **d: c.append(("audit", a, t)))
+        base.update(kw)
+        return unibuild.Ports(**base)
+
+    def build(self, b, old=None, **kw):
+        import unibuild
+        self.progress = unibuild.Progress()
+        return unibuild.build(dict({"template": str(self.agg), "configs": ["Backend"]}, **b), old, self.ports(**kw), self.progress)
+
+    def test_side_effects_in_order(self):
+        u = self.build({"name": "t-1", "repos": {"shop-web": {"kind": "branch", "ref": "feature/T-1"}}})
+        self.assertEqual([x[0] for x in self.calls], ["branch_wt", "save", "launch", "audit"])
+        self.assertEqual(self.calls[-1], ("audit", "universe.create", "t-1"))
+        self.assertEqual(self.progress.done, list(__import__("unibuild").STEPS))
+        self.assertEqual(self.progress.failed_at, "")
+        self.assertEqual(len(self.progress.undo), 2)                    # eigener Worktree und Ordner des Universums
+        self.assertTrue((Path(u["path"]) / universe.MARK).is_file())
+
+    def test_worktree_mode_adds_and_hides(self):
+        u = self.build({"name": "t-2", "repos": {}, "open": False}, tpl_git=lambda tpl: tpl)
+        self.assertEqual(u["mode"], "worktree")
+        self.assertEqual([x[0] for x in self.calls], ["tpl_wt_add", "hide", "save", "audit"])
+
+    def test_failure_in_sources_shows_completed_steps(self):
+        with self.assertRaises(UserError):
+            self.build({"name": "t-3", "repos": {"shop-core": {"kind": "branch", "ref": "ok"}, "shop-web": {"kind": "branch", "ref": "kaputt"}}})
+        self.assertEqual((self.progress.done, self.progress.failed_at), (["auswahl"], "quellen"))
+        self.assertEqual(len(self.progress.undo), 1)                    # der erste Worktree ist schon angelegt und wird zurückgenommen
+        self.progress.undo[0]()
+        self.assertEqual(self.calls[-1], ("drop_wt", "shop-core"))
+        self.assertNotIn("save", [x[0] for x in self.calls])
+
+    def test_failure_when_writing_shows_completed_steps(self):
+        real = universe.write
+        universe.write = lambda *a, **k: (_ for _ in ()).throw(OSError("Platte voll"))
+        try:
+            with self.assertRaises(OSError):
+                self.build({"name": "t-4", "repos": {"shop-web": {"kind": "branch", "ref": "x"}}})
+        finally:
+            universe.write = real
+        self.assertEqual(self.progress.done, ["auswahl", "quellen", "ordner", "plan"])
+        self.assertEqual(self.progress.failed_at, "schreiben")
+        self.assertEqual([x[0] for x in self.calls], ["branch_wt"])
+
+    def test_checks_fail_before_any_side_effect(self):
+        for b, kw in (({"name": "x"}, {}), ({"name": "neu"}, {"have": [{"name": "a"}, {"name": "b"}, {"name": "c"}]}),
+                      ({"name": "neu", "template": str(self.w)}, {})):
+            with self.assertRaises(UserError):
+                self.build(dict(b, repos={"shop-web": {"kind": "branch", "ref": "x"}}), **kw)
+            self.assertEqual((self.progress.done, self.progress.undo), ([], []))
+        self.assertEqual(self.calls, [])
+
+    def test_sources_mr_run_and_edit_keep(self):
+        import unibuild
+        info = universe.template_info(str(self.agg))
+        p, undo = self.ports(), []
+        s = unibuild.sources(info, str(self.agg), {"shop-web": {"kind": "mr"}}, {"kind": "mr", "iid": 41}, None, "n", "", p, undo)
+        self.assertEqual((s.swap, s.labels["shop-web"], s.kept["shop-web"], s.drop), ({"shop-web": "/x/mr"}, "MR !41 @ abcdef01", {"kind": "mr"},
+                                                                                       ["shop-core", "shop-mail"]))
+        s = unibuild.sources(info, str(self.agg), {"shop-web": {"kind": "run"}}, {"kind": "run", "run": 7}, None, "n", "", p, undo)
+        self.assertEqual((s.swap, s.runs, s.key, s.labels["shop-web"]), ({"shop-web": "/x/run"}, {"shop-web": 7}, "T-7", "Lauf 7"))
+        old = {"swap": {"shop-web": "/x/alt"}, "repos": {"shop-web": "Lauf 3"}, "runs": {"shop-web": 3}, "picks": {"shop-web": {"kind": "run"}},
+               "made": [["/r", "/w"]]}
+        s = unibuild.sources(info, str(self.agg), {"shop-web": {"kind": "run"}}, {}, old, "n", "K", p, undo)
+        self.assertEqual((s.swap, s.runs, s.made, s.key, s.labels["shop-web"]), ({"shop-web": "/x/alt"}, {"shop-web": 3}, [["/r", "/w"]], "K", "Lauf 3"))
+        self.assertEqual(undo, [])
+
+    def test_pure_rules(self):
+        import area_universe
+        import unibuild
+        v = {"configs": ["A"], "profiles": ["p"], "compose": []}
+        self.assertEqual(unibuild.selection({}, v, area_universe.clean_variants), {"configs": ["A"], "profiles": ["p"], "compose": []})
+        self.assertEqual(unibuild.selection({"configs": []}, v, area_universe.clean_variants)["configs"], [])
+        self.assertEqual(unibuild.picks_of({}, {"kind": "mr"}, lambda s: "web"), {"web": {"kind": "mr"}})
+        self.assertEqual(unibuild.picks_of({}, {"kind": "checkout"}, lambda s: "web"), {})
+        self.assertEqual(unibuild.slot_for(None, [{"slot": 0}, {"slot": 2}]), 1)
+        self.assertEqual(unibuild.slot_for({"slot": 5}, [{"slot": 5}]), 5)
+        self.assertEqual(len(unibuild.warnings({"configs": []}, {"a": unibuild.NOT_LOADED})), 2)
+        self.assertEqual(unibuild.warnings({"configs": ["A"]}, {"a": "dein Checkout"}), [])
+
+
 if __name__ == "__main__":
     unittest.main()
