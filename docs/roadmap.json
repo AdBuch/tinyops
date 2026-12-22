@@ -322,7 +322,7 @@
    "lane": "refactoring",
    "title": "Slot 3: Universumserstellung aufteilen",
    "plan": "KW 52",
-   "status": "running",
+   "status": "done",
    "summary": "Quellen, Worktrees, Plan, Schreiben und Registrierung trennen. Atomare Port-Reservierung ist der separate Fix AUD-03.",
    "ref": "docs/MAINTENANCE-ROADMAP.md#slot-3--universumserstellung-aufteilen"
   },
