@@ -15,7 +15,7 @@ Die [Wartungsroadmap](MAINTENANCE-ROADMAP.md) führt die technischen Arbeiten mi
 | A | Fr 18.12. (sofort) | `e-coordinator` | Koordinator-Agent und Branch-Karte |
 | B | Sa 19.12. | `e-flow` | Voller Ablauf bis «Bereit zum Sichten», Integrationstests, Sonar lokal |
 | C | So 20.12. (regulär) | `e-questions` | Fragen je Aufgabe, Agenten verhandeln |
-| D | Mo 21.12. | `e-leitstand` | Leitstand in der Weiche |
+| D | Mo 21.12. | `e-leitstand` | Leitstand mit Reitern: Reviews und je Aufgabe ein eigener Reiter |
 | E | Mi 23.12. | `e-sichten` | Mini-Diff mit Warum, Noise aus, vorberechnet |
 | H | So 27.12. (regulär) | `e-mobile` | tinyops auf dem Handy im VPN |
 | F | Mo 28.12. | `e-preview` | Vorschau eines Universums über tinyops |
@@ -46,9 +46,14 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 - Im Ablauf stellt der Koordinator `tinyops-say` selbst zu, mit Grenzen (E31). Mehrere Planer gleichen ihre Pläne ab; Streitpunkte werden eine Frage mit den Ansätzen.
 - **Fertig, wenn:** Zwei Planer sind uneins, du bekommst eine Frage mit zwei Ansätzen und Empfehlung, ein Klick, und der Ablauf läuft weiter.
 
-**Lauf D – Leitstand in der Weiche**
-- Nur drei Dinge: **Aufgaben** mit Phasenleiste, **Agenten** (wer macht was, wo, auf welchem Branch, Token-Stand), **offene Fragen** oben. «Bereit zum Sichten» mit einem Klick. Ersetzt Ansichten, kommt nicht obendrauf.
-- **Fertig, wenn:** Du siehst ohne Klick, wo jede Aufgabe steht, was jeder Agent macht und welche Fragen offen sind.
+**Lauf D – Leitstand mit Reitern** (Wunsch vom 22.12.: «verschiedene Aufgaben brauchen verschiedene Interfaces, damit die Tasks nicht ineinander driften»)
+- **Reiter oben in der Weiche:** «Leitstand» (Übersicht), «Reviews» (alle Reviews von Kollegen, mit den Review-Schritten aus 2026.51.4) und **je offener Entwicklungsaufgabe ein eigener Reiter** (Ticket-Key und Kurzname, Phase und «wartet auf dich» als Marke am Reiter).
+- **Leitstand:** nur drei Dinge: Aufgaben mit Phasenleiste, Agenten (wer macht was, wo, auf welchem Branch, Token-Stand), offene Fragen oben. Ein Klick auf eine Aufgabe öffnet ihren Reiter.
+- **Reiter einer Aufgabe** zeigt nur diese Aufgabe: Ablauf, Gespräch je Agent, Branch-Karte, Universum, Sichten, Test. Nichts von anderen Aufgaben. Reviews erscheinen nie in einem Entwicklungsreiter und umgekehrt.
+- Höchstens fünf Aufgabenreiter offen (wie das WIP-Limit); weitere unter «Weitere». Ist eine Aufgabe abgeschlossen, geht ihr Reiter zu. Reihenfolge fest: zuerst, wo du dran bist. Die Reiter merken sich, welcher Bereich offen war.
+- Auf dem Handy (Lauf H) dieselben Reiter als Wischen zwischen Aufgaben, Reviews als eigener Stapel.
+- Ersetzt Ansichten, kommt nicht obendrauf: die bisherige Liste links der Weiche wird der Leitstand.
+- **Fertig, wenn:** Du siehst ohne Klick, wo jede Aufgabe steht, was jeder Agent macht und welche Fragen offen sind; ein Review und zwei Entwicklungsaufgaben stehen in drei getrennten Reitern, ohne dass sich ihre Gespräche, Befunde oder Universen mischen.
 
 **Lauf E – Sichten**
 - **Mini-Diff** je Aufgabe und je MR: nach Kriterium gruppiert, je Datei und Abschnitt «was und warum» (eigene Aufgaben aus dem Bericht des Agenten, fremde MRs vom Review-Agenten erklärt).
