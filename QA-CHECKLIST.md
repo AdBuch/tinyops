@@ -111,6 +111,13 @@ Endspurt A, vierter Teil: Agent-Branch anlegen über `tinyops-branch` (E27). `r5
 - [ ] `r5201-03` Skript gegen echtes git: legt an ohne zu wechseln, wechselt nur von einem Agent-Branch aus, überschreibt nichts, lehnt schlechte Namen ab; Übernehmen vorschlagen geht weiter [auto: test_v5201.Helper]
 - [ ] `r5201-04` Angelegte Branches eingesammelt, auf der Branch-Karte beim Lauf, eine leere Datei löscht den Stand nicht [auto: test_v5201.InApp]
 
+## 2026.52.2
+
+Refactoring: Universumserstellung in Schritte aufgeteilt, Verhalten unverändert (von Hand weiter mit den Punkten zu Universen aus 0.49 und 2026.50.2).
+
+- [ ] `r5202-01` Universum anlegen und bearbeiten: alte und neue Eingabeform, Quellen, Portblock, Warnungen, Dateien, Datensatz, Audit, Zurücknehmen [auto: test_unibuild.Contract]
+- [ ] `r5202-02` Schritte ohne App mit Ersatzadaptern: Reihenfolge der Nebenwirkungen, abgeschlossene Schritte bei einem Fehler [auto: test_unibuild.Steps]
+
 ## 2026.51.11
 
 Endspurt A, dritter Teil: Das Universum zieht nach jedem Entwickeln-Lauf nach (E27). `r32-04` geht in `r34-02` auf.

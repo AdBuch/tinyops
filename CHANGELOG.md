@@ -5,6 +5,19 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.52.2]
+
+Refactoring der Woche: **Slot 3 · Universumserstellung aufteilen** (Wartungsroadmap). Gebaut von der Pipeline im Dienstagslauf; das Stück ist das oberste offene der Lane «refactoring» in `docs/roadmap.json`, es gab keinen offenen PR dieser Lane. Für dich ändert sich nichts: «Universum anlegen» und «Bearbeiten» legen dieselben Worktrees und Dateien an, mit denselben Ports, Warnungen und Meldungen.
+
+### Intern
+- **Anlegen und Bearbeiten in Schritten** (neues Modul `unibuild.py`, Fachbereich Universen): Auswahl prüfen, Quellen je Repo, Ordner vorbereiten, Dateiplan, Schreiben, Registrieren, Melden stehen als eigene Funktionen in dieser Reihenfolge in `unibuild.build`. Git, Store, IntelliJ und Audit kommen als Adapter (`unibuild.Ports`) aus `area_universe.py`, das nur noch Demo, Adapter und das Zurücknehmen übernimmt. Warum: bisher lag alles in einer Methode von 120 Zeilen mitten in der App; jetzt lässt sich jeder Schritt mit Ersatzadaptern ohne App, Git oder IntelliJ prüfen.
+- **Welche Schritte fertig waren:** `unibuild.Progress` hält die abgeschlossenen Schritte und was zurückzunehmen ist. Schlägt ein Schritt fehl, nimmt tinyops wie seit 2026.50.2 zurück, was dieser Versuch angelegt hat, und schreibt zusätzlich ins Log, bei welchem Schritt es abbrach.
+- **Vertrag festgehalten** (`tests/test_unibuild.py`, `Contract` vor dem Umbau gegen den alten Code geschrieben): alte Eingabeform (Variante und Quelle MR oder Lauf) und neue (Auswahl je Repo), Beschriftungen der Quellen, Portblock je Slot, Warnungen, geschriebene Dateien, gespeicherter Datensatz, Audit, Zurücknehmen des neuen Worktrees, Bearbeiten im selben Ordner und Slot. `Steps` prüft Reihenfolge der Nebenwirkungen und Fehlerfälle ohne App.
+
+### Grenzen
+- Kein Verhalten geändert. Name und Slot werden weiter nicht atomar reserviert; das ist die eigene Fix-Entscheidung AUD-03.
+- Compose, IntelliJ öffnen und Entfernen bleiben in `area_universe.py`; der Umzug in einen eigenen Dienst ist Slot 8.
+
 ## [2026.52.1]
 
 **Endspurt A, vierter Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im zusätzlichen Feature-Lauf vom 21.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; das ist weiter `e-coordinator`. Es gab keine offene Korrektur und keinen offenen PR. Dieser Teil bringt **Agent-Branch anlegen über `tinyops-branch`**, das Werkzeug, mit dem der Koordinator später Branches anlegt. Bisher konnte ein Agent einen weiteren Branch nur mit git selbst anlegen; die Branch-Karte kannte ihn nicht und meldete «falscher Branch», sobald der Lauf darauf wechselte.

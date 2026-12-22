@@ -99,7 +99,7 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 | KW 51 (Endspurt A, zusätzlicher Lauf) | Zweiter Teil von `e-coordinator` (2026.51.9): `tinyops-branch` im Lauf (zeigen, Übernehmen vorschlagen, auf der Branch-Karte). Koordinator-Rolle, `tinyops-env`, Agent-Branch anlegen und das Nachziehen des Universums folgen | – |
 | KW 51 (Endspurt A, Sonntagslauf) | Dritter Teil von `e-coordinator` (2026.51.11): Das Universum zieht nach jedem Entwickeln-Lauf nach. Koordinator-Rolle, `tinyops-env` und Agent-Branch anlegen folgen | – |
 | KW 52 (Endspurt A, zusätzlicher Lauf) | Vierter Teil von `e-coordinator` (2026.52.1): Agent-Branch anlegen über `tinyops-branch` (nur `agent/…`, auf der Branch-Karte beim Lauf). Koordinator-Rolle und `tinyops-env` folgen | – |
-| KW 52 | **Endspurt** (E25): Läufe A–D und E, siehe oben | Slot 3: Universumserstellung aufteilen. AUD-03 als eigener Fix |
+| KW 52 | **Endspurt** (E25): Läufe A–D und E, siehe oben | Slot 3: Universumserstellung aufteilen (2026.52.2). AUD-03 als eigener Fix |
 | KW 53 | **Endspurt:** Läufe H, F, G, siehe oben | Slot 4: GitLab-Entwürfe als eigener Ablauf. AUD-05 als eigener Fix. Danach Bilanz |
 | 2027 KW 1 | Rest von «Änderungen je Aufgabe» (Git-Bild, Jira-Abschluss); Lern-Review und Review per Link ohne Projekt | Slot 5: Live-Ereignisse je Store |
 | 2027 KW 2 | Prompts: Verlauf und Verbesserung; «Heute» Schritt für Schritt | Slot 6: Agentenstart lokal und SSH bündeln. AUD-04 als eigener Fix |
