@@ -229,6 +229,7 @@ class App(SyncArea, TicketArea, AgentArea, TimeArea, FocusArea, QaArea, Workspac
         self.ssl_ctx = ssl.create_default_context()
         self.agents = agents.Service(cfg, self.store, store.home_dir() / "agent-runs", BASE)
         self.agents.audit = self.audit
+        self.agents.run_files = self.universe_run_files          # 2026.52.3: das Universum der Aufgabe für tinyops-env im Lauf
         if self.demo and not self.store.flow_stats()["total_xp"]:
             t = time.time()      # Demo: ein paar erfundene Erfolge der letzten Tage, damit der Spielstand etwas zeigt
             for i, (k, ph, xp, d) in enumerate((("DLP-098", 7, 60, 3), ("DLP-099", 4, 20, 2), ("DLP-101", 4, 10, 1), ("DLP-102", 4, 20, 1), ("DLP-103", 3, 10, 0))):

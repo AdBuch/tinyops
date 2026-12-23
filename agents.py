@@ -47,16 +47,14 @@ from agent_cmd import (  # noqa: F401  (0.40: aus agents.py gelöst, hier weiter
     ANSI, KINDS, MODEL, PROMPT, PROMPT_FILE, PROVIDER,
     _extra, _first, _sh_path, _short, _sub_model, _tool_line,
     agent_args, agent_env, local_spec, provider_of, remote_cmdline, render_stream,
-    stream_line, clean_text)
-from agent_cmd import SESSIONS, can_resume, find_session, last_reply, new_session  # noqa: F401  (0.40)
-from agent_scripts import SESSION_GREP, resume_prep_script  # noqa: F401  (0.40)
+    stream_line, clean_text, SESSIONS, can_resume, find_session, last_reply, new_session)
 from agent_talk import ConversationMixin
 from agent_ssh import TOKEN_RE, _friendly, probe, run_remote, ssh_args  # noqa: F401  (0.40: Verbindung in eigenem Modul)
 from agent_scripts import (  # noqa: F401  (0.40: aus agents.py gelöst, hier weiter erreichbar)
     HELPERS, ISO_ERR, RUNNER, _HELPER_HEAD, _delim, _resolve_base,
     answer_script, api_prepare_script, apply_script, changes_script, cleanup_script, helpers_script, parse_checks,
     parse_question, parse_report, parse_result, prepare_script, remote_kill_script, remote_report_script, remote_start_script,
-    remote_status_script, result_script, write_helpers)
+    remote_status_script, result_script, resume_prep_script, run_files, run_files_script, SESSION_GREP, write_helpers, write_run_files)
 
 log = tlog.get("agents")
 
@@ -70,6 +68,7 @@ class Service(ConversationMixin):
         self._access, self._clones = {}, {}       # Zugriff je Agent (kurz gemerkt) und laufende Klone
         self.poll_t = 0.0
         self.audit = lambda *a, **k: None          # setzt die App: audit(action, target, ok, actor, **detail)
+        self.run_files = lambda r: {}              # 2026.52.3, setzt die App: {Name: Text} für $R/<nr>.<Name>, z. B. das Universum für tinyops-env
 
     def _ev(self, action, r, ok=True, actor="du", **kw):
         """Audit-Eintrag zu einem Lauf: wer, wo, welche Datenklasse, welcher Modus. Der Prompt nur als Hash."""
@@ -511,9 +510,11 @@ class Service(ConversationMixin):
             try:
                 if conn is None:
                     run_wd = self._local_prepare(a, run_id, prep, stdin=data) if (mode != "shared" or resume) else wd
+                    write_run_files(self.run_dir, run_id, run_files(self.run_files, dict(r, phase=phase)))
                     self._local_start(a, run_id, run_wd, prompt, sess)
                 else:
-                    rc, out, err = run_remote(conn, remote_start_script(a, run_id, wd, prompt, prep, sess), timeout=60, stdin=data)
+                    rc, out, err = run_remote(conn, remote_start_script(a, run_id, wd, prompt, run_files_script(run_files(self.run_files, dict(r, phase=phase))) + prep,
+                                                                        sess), timeout=60, stdin=data)
                     if rc in ISO_ERR:
                         raise AgentError(ISO_ERR[rc] % wd)
                     if rc == 42:

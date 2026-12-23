@@ -15,6 +15,7 @@ from pathlib import Path
 
 import tlog
 import unibuild
+import unienv
 import unifollow
 import universe
 import workspaces
@@ -445,6 +446,19 @@ class UniverseArea:
         if rc:
             return {"state": "fehler", "why": "checkout: %s" % err[:200], "sha": sha}
         return {"state": "nachgezogen", "sha": sha}
+
+    # -- 2026.52.3: was `tinyops-env` im Lauf zeigt. Port für agents.Service.run_files; Regeln und Text in unienv, hier nur Daten holen.
+    def universe_run_files(self, r):
+        if self.demo or not r:
+            return {}
+        try:
+            mine = unienv.of_task(self.store.uni_all(), r.get("ticket"))
+            follow = unifollow.load(self.store.kv_get(unifollow.KV))
+            txt = unienv.text(mine, r.get("ticket"), self._uni_jobs(), {u["name"]: unifollow.view(follow, u["name"]) for u in mine})
+        except Exception as e:          # eine Zugabe für den Lauf; sie darf keinen Start aufhalten
+            log.warning("Universum für Lauf %s: %s", r.get("id"), scrub(e))
+            return {}
+        return {unienv.FILE: txt} if txt else {}
 
     # -- Umsysteme, IntelliJ, entfernen
     def _uni_get(self, name):
