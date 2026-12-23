@@ -18,7 +18,7 @@
    "lane": "feature",
    "title": "Endspurt A: Koordinator-Agent und Branch-Karte",
    "plan": "Endspurt 18.12.",
-   "status": "running",
+   "status": "open",
    "summary": "Dein Wunsch vom 18.12. (E27): eigene Rolle Koordinator (/coordinator), ändert keinen Code. Startet den ersten Lauf einer Aufgabe, legt Branch, Worktrees und Universum an (Compose; Kubernetes folgt mit f-k8s), hält je Aufgabe eine Branch-Karte (Repos, Feature- und Agent-Branches, Worktrees mit Ort, Universen, MR), die tinyops gegen git prüft, und räumt beim Abschluss saubere Worktrees lokal und auf den Agenten auf. Werkzeuge im Lauf: tinyops-env und tinyops-branch. Das Universum der aktiven Aufgabe zieht nach jedem Entwickeln-Lauf nach (aus f-universe-live). Abnahme: eine Aufgabe mit zwei Repos wird ohne Handarbeit eingerichtet und gestartet, die Branch-Karte stimmt, nach dem Abschluss bleibt kein sauberer Worktree. Stand 2026.51.7: Branch-Karte (gegen git geprüft) und Aufräumen beim Abschluss von selbst sind gebaut. Stand 2026.51.9: tinyops-branch im Lauf (zeigen, Übernehmen vorschlagen, auf der Branch-Karte). Stand 2026.51.11: Das Universum zieht nach jedem Entwickeln-Lauf nach (Repos aus einem Lauf). Stand 2026.52.1: Agent-Branch anlegen über tinyops-branch (nur agent/…, auf der Branch-Karte beim Lauf). Stand 2026.52.3: tinyops-env im Lauf (zeigen, Logs der Umsysteme am Ort). Offen sind Koordinator-Rolle und Universum anlegen, starten, wegräumen aus dem Lauf (braucht vorher eine Teilung von agents.py).",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
    "wishes": [
