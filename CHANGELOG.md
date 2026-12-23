@@ -5,6 +5,25 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.52.3]
+
+**Endspurt A, fünfter Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im zusätzlichen Feature-Lauf vom 23.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; das ist weiter `e-coordinator`. Es gab keine offene Korrektur und keinen offenen PR. Dieser Teil bringt **`tinyops-env` im Lauf**, das Werkzeug, mit dem ein Agent (später der Koordinator) das Universum seiner Aufgabe sieht. Bisher wusste ein Agent nicht, ob und wo es ein Universum gibt, welche Ports es hat und ob die Umsysteme laufen; Integrationstests gegen das Universum musste er raten oder du sie ihm in den Auftrag schreiben.
+
+### Neu
+- **`tinyops-env`** zeigt im Lauf das Universum der Aufgabe: Name und Titel, Umsysteme (läuft, gestoppt, startet, stoppt, Fehler, keine), Ordner, `source …/universe.env` für Ports und Adressen im Terminal, Repos mit ihrer Quelle (Lauf, Checkout, Branch), Ports und ob es nach dem Entwickeln nachgezogen ist. Es ist der Stand beim Start des Laufs; gibt es mehrere Universen zur Aufgabe, stehen die neuesten drei da.
+- **`tinyops-env logs [DIENST]`** zeigt die letzten 200 Zeilen der Umsysteme (`-n 500` für mehr, höchstens 2000; `-u NAME` bei mehreren Universen). Das geht nur auf dem Rechner, auf dem das Universum liegt; ein Lauf auf einem Agenten-Rechner bekommt «liegt nicht auf diesem Rechner» und den Hinweis auf tinyops.
+- Die Werkzeug-Hinweise für Agenten (`prompts/agent-tools.md`) nennen `tinyops-env`; starten, stoppen und entfernen macht weiter tinyops, ein Agent fragt dafür mit `tinyops-ask`.
+
+### Intern
+- Regeln und Text in `unienv.py` (Fachbereich Universen): welche Universen zur Aufgabe gehören (`of_task`, Schlüssel = Ticket des Laufs), Zustand der Umsysteme (`state`), der Text (`text`, Freitext ohne Steuerzeichen, nie eine Zeile für das Skript), Namen für Dienste und Universen und die Grenzen für `-n`, die ins Skript eingesetzt werden. Ohne App mit Ersatzdaten geprüft.
+- **Port «Dateien zum Lauf»** (`agents.Service.run_files`): Beim Start fragt der Dienst die App nach `{Name: Text}` und legt jede Datei als `<nr>.<Name>` in den Ordner des Laufs, lokal direkt, auf einem Agenten-Rechner als Heredoc im Startskript (`agent_scripts.run_files`, `run_files_script`, `write_run_files`). Nur eigene Namen, nie Dateien des Laufs (Befehl, Prompt, Exit); ein Fehler hält keinen Start auf. Die App verdrahtet ihn mit `universe_run_files` (`area_universe`, holt nur die Daten). Keine neuen App-Attribute, keine Mixins, keine neue Route, keine Migration. `agents.py` bleibt unter 1'000 Zeilen (zwei Importzeilen zusammengelegt).
+- Das Skript ruft nur `docker compose -p tinyops-<name> -f <Ordner>/compose.yaml logs --no-color --tail N [DIENST …]` auf, mit den Rechten des Agenten; Namen und Zeilenzahl sind vorher geprüft, sonst ruft es docker nie auf.
+
+### Grenzen
+- **Fünfter Teil von `e-coordinator`.** Noch nicht dabei: die Rolle Koordinator (`/coordinator`), die den ersten Lauf, Branch, Worktrees und Universum von selbst anlegt, und Universum anlegen, starten und wegräumen aus dem Lauf. Das braucht einen Rückkanal während des Laufs (wie bei `tinyops-ask`) im Abfragen der Läufe; `agents.py` steht dafür an der Grenze von 1'000 Zeilen und muss vorher geteilt werden. Das Stück bleibt offen.
+- `tinyops-env` liest nur; es startet, stoppt und entfernt nichts und gibt dem Agenten keine Zugangsdaten. Was es zeigt, ist der Stand beim Start des Laufs.
+- Kein Feinschliff aus der Nutzung: Der Lauf konnte den Wochenbericht nicht lesen (siehe PR).
+
 ## [2026.52.2]
 
 Refactoring der Woche: **Slot 3 · Universumserstellung aufteilen** (Wartungsroadmap). Gebaut von der Pipeline im Dienstagslauf; das Stück ist das oberste offene der Lane «refactoring» in `docs/roadmap.json`, es gab keinen offenen PR dieser Lane. Für dich ändert sich nichts: «Universum anlegen» und «Bearbeiten» legen dieselben Worktrees und Dateien an, mit denselben Ports, Warnungen und Meldungen.

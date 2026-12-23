@@ -9,6 +9,7 @@ from pathlib import Path
 
 import branchmap
 import secretscan
+import unienv
 from agent_cmd import _sh_path, clean_text, remote_cmdline
 from agent_rules import diff_counts
 
@@ -170,6 +171,43 @@ case "${1:-zeigen}" in
   *) echo 'Aufruf: tinyops-branch [zeigen] | tinyops-branch übernehmen "Grund" | tinyops-branch anlegen [--wechseln] NAME ["Grund"]' >&2; exit 2;;
 esac
 ''',
+    "tinyops-env": _HELPER_HEAD + r'''# tinyops-env [zeigen]   zeigt das Universum dieser Aufgabe: Umsysteme, Ordner, Repos, Ports, Nachziehen (Stand beim Start des Laufs, 2026.52.3)
+# tinyops-env logs [-u NAME] [-n ZEILEN] [DIENST ...]   letzte Zeilen der Umsysteme (docker compose logs), nur auf dem Rechner des Universums
+# Es liest nur: anlegen, starten, stoppen und entfernen macht tinyops (Universen). Es läuft mit deinen Rechten, ohne Zugangsdaten von tinyops.
+F="$R/$N.@@FILE@@"; T=$(printf '\t')
+one() { [ "$(printf '%s\n' "$1" | wc -l | tr -d ' ')" = 1 ] && printf '%s\n' "$1" | grep -Eq "$2"; }
+case "${1:-zeigen}" in
+  zeigen|show|anzeigen)
+    if [ ! -s "$F" ]; then echo "Zu dieser Aufgabe kannte tinyops beim Start des Laufs kein Universum. Anlegen und starten geht in tinyops unter Universen."; exit 0; fi
+    grep -v '^@' "$F"
+    ;;
+  logs|log)
+    shift; u=""; n=@@TAIL@@
+    while [ $# -gt 0 ]; do case "$1" in
+      -u|-n) [ $# -ge 2 ] || { echo "tinyops-env: $1 braucht einen Wert" >&2; exit 2; }; if [ "$1" = -u ]; then u="$2"; else n="$2"; fi; shift 2;;
+      --) shift; break;;
+      -*) echo "tinyops-env: unbekannte Option $1" >&2; exit 2;;
+      *) break;;
+    esac; done
+    case "$n" in ""|*[!0-9]*) echo "tinyops-env: -n ist eine Zahl von 1 bis @@MAX@@" >&2; exit 2;; esac
+    n=$(printf '%s' "$n" | sed 's/^0*//'); case "$n" in ""|?????*) echo "tinyops-env: -n ist eine Zahl von 1 bis @@MAX@@" >&2; exit 2;; esac
+    [ "$n" -le @@MAX@@ ] || { echo "tinyops-env: -n ist eine Zahl von 1 bis @@MAX@@" >&2; exit 2; }
+    for s in "$@"; do one "$s" '@@SVC@@' || { echo "tinyops-env: «$s» ist kein Name eines Dienstes" >&2; exit 2; }; done
+    if [ -n "$u" ]; then
+      one "$u" '@@NAME@@' || { echo "tinyops-env: «$u» ist kein Name eines Universums" >&2; exit 2; }
+      line=$(grep "^@compose${T}tinyops-$u${T}" "$F" 2>/dev/null | head -n 1)
+    else
+      line=$(grep "^@compose${T}" "$F" 2>/dev/null | head -n 1)
+    fi
+    [ -n "$line" ] || { echo "tinyops-env: kein Universum mit Umsystemen zu dieser Aufgabe${u:+ unter dem Namen $u}; tinyops-env zeigt, was es gibt." >&2; exit 2; }
+    p=$(printf '%s\n' "$line" | cut -f2); f=$(printf '%s\n' "$line" | cut -f3-)
+    [ -f "$f" ] || { echo "tinyops-env: Das Universum liegt nicht auf diesem Rechner ($(uname -n 2>/dev/null)); seine Logs gibt es dort, in tinyops unter Universen." >&2; exit 5; }
+    command -v docker >/dev/null 2>&1 || { echo "tinyops-env: docker fehlt hier; die Logs gibt es in tinyops unter Universen." >&2; exit 5; }
+    exec docker compose -p "$p" -f "$f" logs --no-color --tail "$n" "$@"
+    ;;
+  *) echo 'Aufruf: tinyops-env [zeigen] | tinyops-env logs [-u NAME] [-n ZEILEN] [DIENST ...]' >&2; exit 2;;
+esac
+''',
     "tinyops-report": _HELPER_HEAD + r'''# tinyops-report < bericht.md   oder   tinyops-report "Text"   speichert den Ergebnisbericht (Markdown, höchstens 20 KB)
 if [ $# -gt 0 ]; then printf '%s\n' "$*"; else cat; fi | head -c 20000 > "$R/$N.summary.md.tmp" && mv "$R/$N.summary.md.tmp" "$R/$N.summary.md"
 echo "[tinyops] Bericht gespeichert." >&2
@@ -179,6 +217,42 @@ echo "[tinyops] Bericht gespeichert." >&2
 # 2026.52.1, Review vom 21.12.: die Regeln für «anlegen» kommen aus dem Fachbereich (branchmap), damit Skript und Einsammeln dasselbe prüfen
 HELPERS["tinyops-branch"] = (HELPERS["tinyops-branch"].replace("@@BAD@@", branchmap.sh_case(branchmap.AGENT_BRANCH_BAD))
                              .replace("@@ERE@@", branchmap.AGENT_BRANCH_ERE).replace("@@SWITCH@@", branchmap.SWITCH_FROM))
+# 2026.52.3: dasselbe für tinyops-env, die Regeln kommen aus unienv
+HELPERS["tinyops-env"] = (HELPERS["tinyops-env"].replace("@@FILE@@", unienv.FILE).replace("@@TAIL@@", str(unienv.DEFAULT_TAIL))
+                          .replace("@@MAX@@", str(unienv.MAX_TAIL)).replace("@@SVC@@", unienv.SERVICE_ERE).replace("@@NAME@@", unienv.NAME_ERE))
+
+
+# ------------------------------------------------------------------ Dateien zum Lauf (2026.52.3): was die App dem Lauf beim Start mitgibt
+RUN_FILE_RE = re.compile(r"^[a-z]{1,20}$")
+_RESERVED = {"cmd", "prompt", "log", "exit", "wd", "base", "init", "qn", "checks", "ak", "manual", "findings", "say", "branch", "hb", "pid", "spec"}
+
+
+def run_files(port, r):
+    """Fragt den Port der App (Service.run_files) nach {Name: Text} für $R/<nr>.<Name>. Ein Fehler hält keinen Start auf."""
+    try:
+        got = port(r) or {}
+    except Exception:          # noqa: BLE001  (eine Zugabe: der Lauf startet trotzdem, nur ohne die Datei)
+        return {}
+    return {k: str(v)[:20000] for k, v in got.items() if isinstance(k, str) and RUN_FILE_RE.fullmatch(k) and k not in _RESERVED} if isinstance(got, dict) else {}
+
+
+def run_files_script(files):
+    """Shell für den Start auf dem Zielhost: schreibt jede Datei als Heredoc nach $R/$ID.<Name>. Erwartet R und ID."""
+    out = []
+    for name, text in sorted((files or {}).items()):
+        d = _delim(text)
+        out.append("cat > \"$R/$ID.%s\" <<'%s'\n%s\n%s" % (name, d, text.rstrip("\n"), d))
+    return "\n".join(out) + "\n" if out else ""
+
+
+def write_run_files(run_dir, rid, files):
+    """Dasselbe lokal; Fehler beim Schreiben sind still (die Datei ist eine Zugabe)."""
+    for name, text in (files or {}).items():
+        try:
+            Path(run_dir).mkdir(parents=True, exist_ok=True)
+            (Path(run_dir) / ("%d.%s" % (int(rid), name))).write_text(text.rstrip("\n") + "\n", encoding="utf-8", newline="\n")
+        except OSError:
+            pass
 
 
 def helpers_script():
