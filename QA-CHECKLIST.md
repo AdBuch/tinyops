@@ -102,6 +102,16 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.52.3
+
+Endspurt A, fünfter Teil: `tinyops-env` im Lauf (E27). `r5111-01` geht in `r5203-01` auf.
+
+- [ ] `r5203-01` Universum für eine Aufgabe mit «Lauf» als Quelle eines Repos anlegen, Umsysteme starten, IntelliJ offen lassen → einen lokalen Entwickler-Lauf derselben Aufgabe beauftragen, `tinyops-env` und `tinyops-env logs -n 20` aufzurufen und die Ausgabe in den Bericht zu schreiben: im Bericht stehen Name, «Umsysteme: läuft», Ordner, Repos, Ports und die letzten Log-Zeilen; ein Lauf auf einem Agenten-Rechner bekommt bei `logs` «liegt nicht auf diesem Rechner». Spätestens 30 s nach «fertig» zeigt die Karte des Universums «<Repo>: Lauf <neu> … nachgezogen», IntelliJ zeigt die neuen Änderungen, Ports und Umsysteme bleiben. Eine Datei im Worktree des Universums von Hand ändern, nächsten Lauf abwarten → «nicht nachgezogen: 1 geänderte Dateien», deine Änderung ist noch da. In der Weiche einen Agentennamen in den Rollen anklicken → öffnet seinen Lauf, ohne Lauf den Auftrag
+- [ ] `r5203-02` Regeln: Universen der Aufgabe (neueste zuerst, höchstens drei), Zustand der Umsysteme, Text ohne fremde Zeilen, Namen von Diensten und Universen [auto: test_v5203.Rules]
+- [ ] `r5203-03` Datei zum Lauf lokal und im Startskript gleich, als Heredoc, nur eigene Namen; ein Fehler hält keinen Start auf [auto: test_v5203.Files]
+- [ ] `r5203-04` Skript mit Ersatz für docker: zeigen, Logs mit Zeilen und Diensten, nur am Ort des Universums, falsche Eingaben rufen docker nie auf, startet und entfernt nichts [auto: test_v5203.Helper]
+- [ ] `r5203-05` In der App: Port verdrahtet, lokaler und entfernter Start bekommen die Datei, ohne Universum keine [auto: test_v5203.InApp]
+
 ## 2026.52.1
 
 Endspurt A, vierter Teil: Agent-Branch anlegen über `tinyops-branch` (E27). `r5109-01` geht in `r5201-01` auf.
@@ -120,9 +130,8 @@ Refactoring: Universumserstellung in Schritte aufgeteilt, Verhalten unverändert
 
 ## 2026.51.11
 
-Endspurt A, dritter Teil: Das Universum zieht nach jedem Entwickeln-Lauf nach (E27). `r32-04` geht in `r34-02` auf.
+Endspurt A, dritter Teil: Das Universum zieht nach jedem Entwickeln-Lauf nach (E27). `r32-04` geht in `r34-02` auf, `r5111-01` in `r5203-01`.
 
-- [ ] `r5111-01` Universum für eine Aufgabe mit «Lauf» als Quelle eines Repos anlegen, IntelliJ offen lassen → den Entwickler weiterarbeiten lassen («Zurück ans Entwickeln» oder Ablauf); spätestens 30 s nach «fertig» zeigt die Karte des Universums «<Repo>: Lauf <neu> … nachgezogen», IntelliJ zeigt die neuen Änderungen, Ports und Umsysteme bleiben. Eine Datei im Worktree des Universums von Hand ändern, nächsten Lauf abwarten → «nicht nachgezogen: 1 geänderte Dateien», deine Änderung ist noch da. In der Weiche einen Agentennamen in den Rollen anklicken → öffnet seinen Lauf, ohne Lauf den Auftrag
 - [ ] `r5111-02` Regeln: nur Repos aus einem Lauf, jüngster fertiger Entwickeln-Lauf derselben Aufgabe und desselben Repos, wartet auf laufende, höchstens drei Versuche im Stundentakt [auto: test_v5111.Rules]
 - [ ] `r5111-03` Mit echtem git: zieht in denselben Worktree nach, ohne Branch zu verschieben; geänderter, fremder Ordner und dein Checkout bleiben [auto: test_v5111.Pull]
 
