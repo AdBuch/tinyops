@@ -5,6 +5,29 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.52.4]
+
+**Endspurt A, sechster Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im Sonntagslauf vom 27.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; das ist weiter `e-coordinator`, auch `next.feature` in deinem Bericht 2026-52. Der Bericht ist eingearbeitet (deine drei Antworten, eine neue Frage), es gab keine Korrektur und keinen offenen PR. Dieser Teil bringt **`tinyops-env starten`**: Ein Agent kann die Umsysteme des Universums seiner Aufgabe starten lassen, etwa für Integrationstests. Bisher musste er dich mit `tinyops-ask` darum bitten und warten, bis du unter Universen auf «Starten» klickst.
+
+### Neu
+- **`tinyops-env starten ["Grund"]`** bittet tinyops, die Umsysteme des Universums dieser Aufgabe zu starten (`-u NAME` bei mehreren), und wartet auf die Antwort: «ok … Umsysteme laufen» (Exit 0), «abgelehnt» oder «fehler» mit Grund (Exit 1). tinyops sieht alle 30 Sekunden nach und startet wie dein Klick auf «Starten» (`docker compose up -d --wait`); die Karte des Universums zeigt «startet», dann «läuft». Kommt nach 15 Minuten keine Antwort, sagt das Skript, wie es weiter wartet (`tinyops-env starten --wait K`, Exit 3).
+- **Grenzen, die tinyops prüft:** nur Universen der eigenen Aufgabe, nur mit Umsystemen, nur starten, höchstens drei Starts je Lauf (danach entscheidest du), keine zweite Bitte, solange eine offen ist. Läuft es schon, ist die Antwort sofort «ok».
+- **Nur für Agenten auf deinem Rechner.** Das Universum liegt dort; ein lokaler Agent könnte docker ohnehin selbst aufrufen, so bleibt nur der Zustand bei tinyops. Ein Lauf auf einem Agenten-Rechner bekommt «liegt nicht auf diesem Rechner» und den Hinweis auf `tinyops-ask`. Ob das später auch Agenten-Rechner dürfen, fragt `q-env-remote` (Tab Roadmap).
+- Im Audit steht der Start als `universe.up` mit «agent», Nummer des Laufs und Grund. Die Werkzeug-Hinweise für Agenten (`prompts/agent-tools.md`) nennen `tinyops-env starten`.
+
+### Feinschliff (aus der Nutzung)
+- **Frage der Pipeline anklicken:** ein toter Klick auf eine Fragekarte in Prüfen → Roadmap (Bericht 2026-52). Ein Klick auf den Text einer Frage setzt jetzt den Cursor in ihr Antwortfeld; die Karte zeigt dafür den Textcursor.
+
+### Intern
+- Regeln in `unienv.py` (Fachbereich Universen): `parse_request` (nur «starten», Nummer 1–999, gültiger Name), `pick` (welches Universum), `step` (ein Schritt je Lauf: starten, warten, antworten; der Auftrag in `jobs` zählt vor dem Eintrag im Universum, weil «läuft» dort einen Moment früher steht) und `start_failed` (Start liess sich nicht auslösen: sicherer Fehlschlag, zählt nicht als Start). Ohne App, Dateien und docker mit Ersatzdaten geprüft.
+- `area_universe.universe_request_tick` liest nur die Datei des Laufs, ruft `step` und das bestehende «Starten» (`_uni_compose`, neu mit `actor` und Angaben fürs Audit) und schreibt die Antwort; der Wächter ruft es alle 30 Sekunden auf, ohne Bitte tut es nichts. Der Stand je Lauf liegt in `kv` (`unienv.starten`), der fertiger Läufe wird vergessen. Keine Migration, keine neue Route, keine neuen App-Attribute.
+- Dateien des Laufs: `<nr>.envreq` (Bitte, JSON, vom Skript als .tmp geschrieben und umbenannt), `<nr>.envres.<K>` (Antwort, erste Zeile ok|abgelehnt|fehler, von tinyops ebenso), `<nr>.envn` (letzte Nummer). `agent_scripts.read_run_file` und `write_run_reply`; die Namen sind für Dateien zum Start gesperrt. `agents.py` ist unverändert (999 Zeilen).
+- Tests: `test_v5204` (Regeln, Dateien, Skript mit tinyops als Ersatz, Wächter in der App); `test_v5203.Helper` prüft `starten` nicht mehr als falsche Eingabe, dafür `stoppen`.
+
+### Grenzen
+- **Sechster Teil von `e-coordinator`.** Noch nicht dabei: die Rolle Koordinator (`/coordinator`), die den ersten Lauf, Branch, Worktrees und Universum von selbst anlegt, und Universum anlegen und wegräumen aus dem Lauf. Das Stück bleibt offen.
+- Stoppen und Entfernen gehen weiter nur über dich: sie fahren mit `docker compose down -v` und löschen die Daten der Umsysteme. Was `tinyops-env` zeigt, ist weiter der Stand beim Start des Laufs; nach einem Start sagt die Antwort, dass die Umsysteme laufen.
+
 ## [2026.52.3]
 
 **Endspurt A, fünfter Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im zusätzlichen Feature-Lauf vom 23.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; das ist weiter `e-coordinator`. Es gab keine offene Korrektur und keinen offenen PR. Dieser Teil bringt **`tinyops-env` im Lauf**, das Werkzeug, mit dem ein Agent (später der Koordinator) das Universum seiner Aufgabe sieht. Bisher wusste ein Agent nicht, ob und wo es ein Universum gibt, welche Ports es hat und ob die Umsysteme laufen; Integrationstests gegen das Universum musste er raten oder du sie ihm in den Auftrag schreiben.
