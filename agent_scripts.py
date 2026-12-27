@@ -234,8 +234,8 @@ case "${1:-zeigen}" in
       if [ "$P" -gt 0 ] && [ ! -f "$R/$N.@@RES@@.$P" ]; then echo "tinyops-env: Bitte $P ist noch offen. Weiter warten mit: tinyops-env starten --wait $P" >&2; exit 3; fi
       K=$((P + 1)); [ "$K" -le @@MAXID@@ ] || { echo "tinyops-env: zu viele Bitten in diesem Lauf" >&2; exit 2; }
       echo "$K" > "$R/$N.envn"
-      printf '{"id": %d, "action": "starten", "universe": "%s", "reason": "%s", "ts": %s}\n' "$K" "$(j "$name")" "$(j "$*")" "$(date +%s)" > "$R/$N.@@REQ@@.tmp" \
-        && mv "$R/$N.@@REQ@@.tmp" "$R/$N.@@REQ@@" || { echo "tinyops-env: Bitte nicht geschrieben; es ist nichts gestartet." >&2; exit 1; }
+      printf '{"id": %d, "action": "starten", "universe": "%s", "reason": "%s", "ts": %s}\n' "$K" "$(j "$name")" "$(j "$(printf '%s' "$*" | head -c 300)")" "$(date +%s)" > "$R/$N.@@REQ@@.tmp" \
+        && mv "$R/$N.@@REQ@@.tmp" "$R/$N.@@REQ@@" || { rm -f "$R/$N.@@REQ@@.tmp" 2>/dev/null; echo "$P" > "$R/$N.envn"; echo "tinyops-env: Bitte nicht geschrieben; es ist nichts gestartet." >&2; exit 1; }
       echo "[tinyops] Bitte $K: Universum $name starten. tinyops sieht alle 30 s nach; warte auf die Antwort ..." >&2
     fi
     case "$K" in ""|*[!0-9]*) echo "tinyops-env: Nummer der Bitte fehlt" >&2; exit 2;; esac

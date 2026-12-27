@@ -205,6 +205,19 @@ class Helper(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertIn("läuft", r.stdout)
 
+    def test_write_error_keeps_number(self):
+        """Review vom 27.12.: Lässt sich die Bitte nicht schreiben, bleibt die Nummer, wie sie war; danach geht eine neue Bitte."""
+        self.write(uni(path=str(self.udir)))
+        (self.runs / "5.envreq.tmp").mkdir()              # blockiert das Schreiben der Bitte
+        r = self.run_("starten", "-t", "2")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("nichts gestartet", r.stderr)
+        self.assertEqual((self.runs / "5.envn").read_text().strip(), "0")
+        (self.runs / "5.envreq.tmp").rmdir()
+        r = self.run_("starten", answer="ok\nläuft")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.seen["id"], 1)
+
     def test_elsewhere_or_nothing(self):
         self.write(uni(path=str(self.d / "fehlt")))
         r = self.run_("starten")
@@ -225,6 +238,17 @@ class Helper(unittest.TestCase):
                      ("starten", "--wait", "x"), ("starten", "-u", "t-1-a\nx")):
             self.assertEqual(self.run_(*args).returncode, 2, args)
         self.assertFalse((self.runs / "5.envreq").exists())
+
+    def test_long_reason_still_readable(self):
+        """Ein sehr langer Grund wird gekürzt, damit tinyops die Bitte noch lesen kann (sonst wartete der Agent vergeblich)."""
+        self.write(uni(path=str(self.udir)))
+        r = self.run_("starten", "x" * 9000, answer="ok\nläuft")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(len(self.seen["reason"]), 300)
+        r = self.run_("starten", '"\\' * 3000, answer="ok\nläuft")      # Anführungszeichen und Backslashes: gekürzt vor dem Escapen
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.seen["id"], 2)
+        self.assertTrue(set(self.seen["reason"]) <= {'"', "\\"})
 
     def test_quotes_in_reason(self):
         self.write(uni(path=str(self.udir)))

@@ -496,6 +496,9 @@ class UniverseArea:
                     self._uni_compose(self._uni_get(start), "up", actor="agent", run=r["id"], reason=(req or {}).get("reason", ""))
                 except UserError as e:                 # fährt gerade, keine Umsysteme mehr: nichts gestartet, sofort antworten
                     entry, reply = unienv.start_failed(entry, str(e))
+                    data[rid] = entry                  # erst festhalten, dann antworten (sonst später eine zweite, andere Antwort)
+                    raw_kv = json.dumps(data, sort_keys=True)
+                    self.store.kv_set(unienv.KV, raw_kv)
             if reply and not agent_scripts.write_run_reply(svc.run_dir, r["id"], "%s.%d" % (unienv.RES, reply[0]), reply[1]):
                 if start and old is None:              # Start sicher nicht ausgelöst (start_failed): Reservierung zurück, wie vorher
                     data.pop(rid, None)
