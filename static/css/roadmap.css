@@ -28,6 +28,7 @@
   .rmq1 { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); } .rmq1:first-of-type { border-top: 0; }
   .rmq1 textarea { width: 100%; min-height: 34px; height: 34px; resize: vertical; } .rmq1 textarea:focus { height: 72px; } .rmq1 button.on { border-color: var(--focus); color: var(--focus); font-weight: 700; }
   .rmq1.done b { color: var(--quiet); }
+  .rmq1 { cursor: text; } .rmq1 button { cursor: pointer; }      /* 2026.52.4: Klick auf die Frage setzt den Cursor ins Antwortfeld */
   .qbadge { display: inline-block; min-width: 16px; padding: 0 5px; margin-left: 5px; border-radius: 8px; background: var(--focus); color: #fff; font-size: 11px; line-height: 16px; text-align: center; font-weight: 700; }
   .rcard.rmq { border-color: var(--focus); }
   .linklike { border: 0; background: none; padding: 0; color: var(--focus); text-decoration: underline; cursor: pointer; font: inherit; }
