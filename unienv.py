@@ -174,9 +174,11 @@ def _reply(k, st, msg):
     return (k, "%s\n%s\n" % (st, _one(msg, 600)))
 
 
-def step(req, entry, mine, jobs, now=None):
-    """Ein Schritt für einen Lauf. req: parse_request (oder None), entry: Stand dieses Laufs, mine: of_task, jobs: {Name: {state}}.
-    → (neuer Stand, Antwort (K, Text) oder None, Name des zu startenden Universums oder None). Ohne App, Dateien, docker."""
+def step(req, entry, mine, jobs, now=None, local=False):
+    """Ein Schritt für einen Lauf. req: parse_request (oder None), entry: Stand dieses Laufs, mine: of_task, jobs: {Name: {state}},
+    local: läuft der Agent auf dem Rechner von tinyops (dort liegt das Universum)? Nur dann darf er um einen Start bitten.
+    → (neuer Stand, Antwort (K, Text) oder None, Name des zu startenden Universums oder None). Ohne App, Dateien, docker.
+    Wer startet, speichert den neuen Stand (mit «pending» und dem Start im Zähler) vor dem Aufruf von docker (Review vom 27.12.)."""
     now = time.time() if now is None else now
     e = {"done": int((entry or {}).get("done") or 0), "starts": int((entry or {}).get("starts") or 0)}
     p = (entry or {}).get("pending")
@@ -205,6 +207,9 @@ def step(req, entry, mine, jobs, now=None):
     if not req or req["id"] <= e["done"]:
         return e, None, None
     k = req["id"]
+    if not local:
+        e["done"] = k
+        return e, _reply(k, "abgelehnt", "Starten geht nur für Agenten auf dem Rechner von tinyops; frag mit tinyops-ask."), None
     u, why = pick(mine, req["universe"])
     st = state(u, (jobs or {}).get(u["name"])) if u else ""
     start, rep = None, None

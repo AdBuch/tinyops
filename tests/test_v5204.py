@@ -56,7 +56,7 @@ class Rules(unittest.TestCase):
 
     def test_start_then_ok(self):
         mine = [uni()]
-        e, rep, start = unienv.step(req(1), None, mine, {}, now=100)
+        e, rep, start = unienv.step(req(1), None, mine, {}, now=100, local=True)
         self.assertEqual((rep, start), (None, "t-1-a"))
         self.assertEqual(e, {"done": 0, "starts": 1, "pending": {"id": 1, "name": "t-1-a", "since": 100}})
         e, rep, start = unienv.step(req(1), e, mine, {"t-1-a": {"state": "startet"}}, now=130)
@@ -69,7 +69,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(unienv.step(req(1), e, mine, {}, now=170)[1:], (None, None), "dieselbe Bitte nur einmal")
 
     def test_start_failed_or_gone(self):
-        e = unienv.step(req(1), None, [uni()], {}, now=0)[0]
+        e = unienv.step(req(1), None, [uni()], {}, now=0, local=True)[0]
         _, rep, _ = unienv.step(None, e, [uni()], {"t-1-a": {"state": "fehler"}}, now=10)
         self.assertTrue(rep[1].startswith("fehler\n"))
         self.assertIn("Start fehlgeschlagen", rep[1])
@@ -79,30 +79,40 @@ class Rules(unittest.TestCase):
         self.assertTrue(rep[1].startswith("fehler\n"), "nach WAIT_MAX gilt die Bitte als fehlgeschlagen")
 
     def test_rejections(self):
-        e, rep, start = unienv.step(req(1, "t-9"), None, [uni()], {})
+        e, rep, start = unienv.step(req(1, "t-9"), None, [uni()], {}, local=True)
         self.assertIsNone(start)
         self.assertTrue(rep[1].startswith("abgelehnt\n"))
         self.assertEqual(e["done"], 1)
-        _, rep, start = unienv.step(req(1), None, [uni(up=True)], {})
+        _, rep, start = unienv.step(req(1), None, [uni(up=True)], {}, local=True)
         self.assertIsNone(start)
         self.assertIn("laufen schon", rep[1])
         self.assertTrue(rep[1].startswith("ok\n"))
-        _, rep, start = unienv.step(req(1), None, [uni()], {"t-1-a": {"state": "stoppt"}})
+        _, rep, start = unienv.step(req(1), None, [uni()], {"t-1-a": {"state": "stoppt"}}, local=True)
         self.assertIsNone(start)
         self.assertIn("stoppt gerade", rep[1])
-        _, rep, start = unienv.step(req(4), {"done": 3, "starts": unienv.MAX_STARTS}, [uni()], {})
+        _, rep, start = unienv.step(req(4), {"done": 3, "starts": unienv.MAX_STARTS}, [uni()], {}, local=True)
         self.assertIsNone(start, "höchstens MAX_STARTS je Lauf")
         self.assertIn("frag mit tinyops-ask", rep[1])
         self.assertEqual(unienv.step(None, None, [uni()], {}), ({"done": 0, "starts": 0}, None, None))
 
+    def test_only_local_runs(self):
+        """Review vom 27.12.: die Regel «nur Agenten auf dem Rechner von tinyops» steht in unienv, nicht im Adapter."""
+        e, rep, start = unienv.step(req(1), None, [uni()], {}, local=False)
+        self.assertIsNone(start)
+        self.assertTrue(rep[1].startswith("abgelehnt\n"))
+        self.assertIn("nur für Agenten auf dem Rechner von tinyops", rep[1])
+        self.assertEqual(e, {"done": 1, "starts": 0})
+        self.assertIsNone(unienv.step(req(1), None, [uni()], {})[2], "ohne Angabe gilt: nicht lokal")
+        self.assertEqual(unienv.step(req(1), None, [uni()], {}, local=True)[2], "t-1-a")
+
     def test_reply_is_two_clean_lines(self):
-        _, rep, _ = unienv.step(req(1, ""), None, [uni(name="t-1-a", compose=False)], {})
+        _, rep, _ = unienv.step(req(1, ""), None, [uni(name="t-1-a", compose=False)], {}, local=True)
         lines = rep[1].splitlines()
         self.assertEqual(len(lines), 2)
         self.assertIn(lines[0], unienv.STATES)
 
     def test_start_failed_does_not_count(self):
-        e = unienv.step(req(2), {"done": 1, "starts": 1}, [uni()], {})[0]
+        e = unienv.step(req(2), {"done": 1, "starts": 1}, [uni()], {}, local=True)[0]
         e, rep = unienv.start_failed(e, "Läuft schon. Kurz warten.")
         self.assertEqual(e, {"done": 2, "starts": 1})
         self.assertTrue(rep[1].startswith("fehler\n"))
@@ -284,12 +294,66 @@ class InApp(unittest.TestCase):
         self.assertEqual(self.calls, [], "das Universum einer anderen Aufgabe nie")
         self.assertTrue(self.reply(rid).startswith("abgelehnt\n"))
 
-    def test_remote_run_ignored(self):
+    def test_remote_run_rejected(self):
         rid = self.run_for("far")
         self.ask(rid)                     # läge eine solche Datei hier, gilt sie nicht: der Lauf ist auf einem Agenten-Rechner
-        self.assertEqual(self.app.universe_request_tick(), [])
+        self.app.universe_request_tick()
         self.assertEqual(self.calls, [])
-        self.assertIsNone(self.reply(rid))
+        self.assertTrue(self.reply(rid).startswith("abgelehnt\n"))
+
+    def test_reservation_before_docker(self):
+        """Review vom 27.12.: Start und «pending» stehen in kv, bevor docker aufgerufen wird. Schlägt das Speichern fehl, startet nichts;
+        geht danach etwas schief, startet dieselbe Bitte nie ein zweites Mal."""
+        rid = self.run_for()
+        self.ask(rid)
+        seen = []
+        orig = self.app._uni_compose
+
+        def compose(u, action, actor="du", **det):
+            seen.append(json.loads(self.st.kv_get(unienv.KV))[str(rid)])
+            return orig(u, action, actor, **det)
+        self.app._uni_compose = compose
+        kv_set = self.st.kv_set
+        self.st.kv_set = lambda k, v: 1 / 0
+        self.assertEqual(self.app.universe_request_tick(), [])
+        self.assertEqual(self.calls, [], "ohne gespeicherte Reservierung kein Start")
+        self.st.kv_set = kv_set
+        self.app.universe_request_tick()
+        self.assertEqual(seen, [{"done": 0, "starts": 1, "pending": {"id": 1, "name": "t-1-a", "since": seen[0]["pending"]["since"]}}])
+        calls = {"n": 0}
+
+        def flaky(k, v):                 # das Speichern am Ende des Ticks schlägt einmal fehl
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise OSError("voll")
+            kv_set(k, v)
+        self.st.kv_set = flaky
+        self.app._uni_jobs()["t-1-a"] = {"state": "fehler"}
+        self.app.universe_request_tick()
+        self.st.kv_set = kv_set
+        for _ in range(5):
+            self.app._uni_jobs()["t-1-a"] = {"state": "fehler"}
+            self.app.universe_request_tick()
+        self.assertEqual(len(self.calls), 1, "dieselbe Bitte startet nie zweimal")
+        self.assertTrue(self.reply(rid).startswith("fehler\n"))
+
+    def test_start_failed_and_reply_not_written(self):
+        """Lässt sich der Start nicht auslösen und die Antwort nicht schreiben, gilt die Bitte als nicht bearbeitet (nächster Tick)."""
+        def busy(u, action, actor="du", **det):
+            raise UserError("Läuft schon. Kurz warten.")
+        self.app._uni_compose = busy
+        rid = self.run_for()
+        self.ask(rid)
+        import agent_scripts as ascr
+        orig = ascr.write_run_reply
+        ascr.write_run_reply = lambda *a: False
+        try:
+            self.app.universe_request_tick()
+        finally:
+            ascr.write_run_reply = orig
+        self.assertNotIn(str(rid), json.loads(self.st.kv_get(unienv.KV)))
+        self.app.universe_request_tick()
+        self.assertTrue(self.reply(rid).startswith("fehler\n"))
 
     def test_finished_runs_and_no_request(self):
         rid = self.run_for()

@@ -478,8 +478,7 @@ class UniverseArea:
         data, live, out = unienv.load(raw_kv), set(), []
         for r in self.store.agent_runs(status="läuft"):
             try:
-                if svc.agent(r["agent"]).get("connection") != "local":     # das Universum liegt hier; ein Agenten-Rechner fragt mit tinyops-ask
-                    continue
+                local = svc.agent(r["agent"]).get("connection") == "local"     # entscheidet unienv.step; hier nur aus der Konfiguration gelesen
             except Exception:                          # noqa: BLE001  Agent aus der Konfiguration entfernt: poll räumt den Lauf ab
                 continue
             rid = str(r["id"])
@@ -487,15 +486,22 @@ class UniverseArea:
             req = unienv.parse_request(agent_scripts.read_run_file(svc.run_dir, r["id"], unienv.REQ))
             if not req and not (data.get(rid) or {}).get("pending"):
                 continue
-            mine = unienv.of_task(self.store.uni_all(), r.get("ticket"))
-            entry, reply, start = unienv.step(req, data.get(rid), mine, self._uni_jobs())
+            mine, old = unienv.of_task(self.store.uni_all(), r.get("ticket")), data.get(rid)
+            entry, reply, start = unienv.step(req, old, mine, self._uni_jobs(), local=local)
             if start:
+                data[rid] = entry                      # Review vom 27.12.: Start und «pending» erst dauerhaft festhalten, dann docker
+                raw_kv = json.dumps(data, sort_keys=True)
+                self.store.kv_set(unienv.KV, raw_kv)
                 try:
                     self._uni_compose(self._uni_get(start), "up", actor="agent", run=r["id"], reason=(req or {}).get("reason", ""))
                 except UserError as e:                 # fährt gerade, keine Umsysteme mehr: nichts gestartet, sofort antworten
                     entry, reply = unienv.start_failed(entry, str(e))
             if reply and not agent_scripts.write_run_reply(svc.run_dir, r["id"], "%s.%d" % (unienv.RES, reply[0]), reply[1]):
-                continue                               # nicht geschrieben: Stand bleibt, nächster Versuch in 30 s
+                if start and old is None:              # Start sicher nicht ausgelöst (start_failed): Reservierung zurück, wie vorher
+                    data.pop(rid, None)
+                elif start:
+                    data[rid] = old
+                continue                               # nicht geschrieben: nächster Versuch in 30 s
             data[rid] = entry
             if reply:
                 out.append((r["id"],) + reply)
