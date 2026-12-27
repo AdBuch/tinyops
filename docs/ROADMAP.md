@@ -35,7 +35,7 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 - Der Ablauf je Aufgabe wird Standard und läuft durch: **Planen → Entwickeln → Review → Test → Integrationstest-Konzept → Integrationstests → Deploy → «Bereit zum Sichten».**
 - **Plan-Freigabe automatisch**, wenn keine Frage offen ist (je Aufgabe abschaltbar). Halt nur bei blockierender Frage, rotem Beleg (Build, Tests, Sonar), überschrittenen Leitplanken, leerem Kontingent oder zwei Runden ohne Fortschritt; der Grund steht da.
 - **Tester:** schreibt ein Integrationstest-Konzept (Szenarien, Umsysteme, Testdaten), setzt die gewählten Tests um und lässt sie im Universum laufen; wo möglich testet er im Browser.
-- **Sonar lokal** über `tinyops-check sonar` (E28, Frage `q-sonar`): neue Issues im geänderten Code sind rot.
+- **Sonar** über `tinyops-check sonar` gegen deinen Sonar-Server, als Branch- oder MR-Analyse, nie über den Stand von `main` (E28, Antwort auf `q-sonar` vom 25.12.): neue Issues im geänderten Code sind rot.
 - **Qualität in den Vorlagen:** nur was ein Kriterium verlangt; Refactoring ausserhalb nur als Vorschlag im Bericht; sicher (Eingaben prüfen, keine Secrets, keine neue Abhängigkeit ohne Frage); Test zu jeder Verhaltensänderung.
 - MR anlegen, Abschicken in GitLab und Abnahme bleiben bei dir.
 - **Fertig, wenn:** Ein kleines Ticket geht ohne deinen Klick bis «Bereit zum Sichten», mit grünen Belegen für Unit-Tests, Integrationstests und Sonar.
@@ -57,13 +57,13 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 
 **Lauf E – Sichten**
 - **Mini-Diff** je Aufgabe und je MR: nach Kriterium gruppiert, je Datei und Abschnitt «was und warum» (eigene Aufgaben aus dem Bericht des Agenten, fremde MRs vom Review-Agenten erklärt).
-- **Noise zugeklappt** (einstellbar, Frage `q-noise`), «Noise zeigen» klappt auf.
+- **Noise zugeklappt** (einstellbar, E35, Antwort auf `q-noise` vom 25.12.: dazu reine Konstruktoren und einfache Aufruf-Erweiterungen; generierter Code bleibt offen; Testdateien offen, nach Sinn und Zweck gegliedert), «Noise zeigen» klappt auf.
 - **Vorberechnet:** Wird dir ein MR zugewiesen oder ist ein Lauf «Bereit zum Sichten», startet ein freier Agent Erklärung und Vorprüfung selbst, auch ohne Repo über die API.
 - **Fertig, wenn:** Ein fremder MR ohne Checkout ist beim Öffnen schon erklärt, Noise ist zu, Befunde gehen als Entwürfe nach GitLab (E14).
 
 **Lauf H – tinyops auf dem Handy im VPN** (E30)
 - Ein aktives Ticket füllt den Bildschirm, wischen zum nächsten; zuerst, was auf dich wartet. Je Ticket Reiter: Fragen, Agenten, Review (Mini-Diff), Test (Prüfliste, Vorschau).
-- Selbsttest «vom Handy erreichbar?» (Adresse, Zugangsschlüssel, Zertifikat). Kein Offline-Speicher von Tickettext, Code oder Diffs. Was ein Gerät auslösen darf: Frage `q-mobile-actions`.
+- Selbsttest «vom Handy erreichbar?» (Adresse, Zugangsschlüssel, Zertifikat). Kein Offline-Speicher von Tickettext, Code oder Diffs. Ein Gerät darf antworten, Agenten Nachrichten schicken, den Ablauf weiterschalten und «Getestet» setzen, mit Schalter je Gerät, Standard aus (E36, Antwort auf `q-mobile-actions` vom 25.12.).
 - **Fertig, wenn:** Du im VPN vom Handy ein Ticket öffnest, eine Frage beantwortest und den Mini-Diff liest, ohne seitlich zu scrollen.
 
 **Lauf F – Vorschau über tinyops** (E29)

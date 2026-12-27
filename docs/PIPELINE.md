@@ -73,7 +73,7 @@ Installiert wird weiter nur auf deinen Klick in tinyops (mit Selbsttest und Rüc
   - Jira schreibt nur mit `allow_create` und Bestätigung. Der Helpdesk bleibt nur lesend.
   - Modelle und Sprache nur im eigenen Netz, ausser `allow_remote`; restricted nur an lokale Agenten.
   - Nie Browser-Cookies. Jeder Aufruf nach aussen über `apicalls.record`.
-  - Gekoppelte Geräte und Sitzungen mit Zugangsschlüssel ändern keine Einstellungen und lösen keine Aktionen am Rechner aus.
+  - Gekoppelte Geräte und Sitzungen mit Zugangsschlüssel ändern keine Einstellungen und lösen keine Aktionen am Rechner aus (einzige Ausnahme ab Endspurt H, E36: Antworten, Nachrichten an Agenten, Ablauf weiter, «Getestet», nur mit Schalter je Gerät, Standard aus).
   - Updates nur auf Klick, ohne sudo.
 - Keine internen Namen, Adressen, Herstellernamen oder persönlichen Mail-Adressen im Repo. Das Repo ist öffentlich. Inhalte aus dem Wochenbericht nur sinngemäss übernehmen, nie wörtlich mit internen Namen.
 - Dateigrössen: kein Bereich über 1'000 Zeilen, keine Oberflächendatei über 1'200. Neue Stile in `static/css/`, neue Skriptteile in `ui.PARTS`.

@@ -31,7 +31,7 @@
    "title": "Endspurt B: voller Ablauf vom Ticket bis «Bereit zum Sichten»",
    "plan": "Endspurt 19.12.",
    "status": "open",
-   "summary": "Dein Wunsch vom 18.12. (E26): Der Ablauf je Aufgabe (2026.51.3) wird Standard und läuft durch: Planen, Entwickeln, Review, Test, Integrationstest-Konzept, Integrationstests, Deploy ins Universum, «Bereit zum Sichten». Plan-Freigabe automatisch, wenn keine Frage offen ist (je Aufgabe abschaltbar). Halt nur bei blockierender Frage, rotem Beleg (Build, Tests, Sonar), überschrittenen Leitplanken, leerem Kontingent, zwei Runden ohne Fortschritt. Tester-Rolle mit Integrationstests und, wo möglich, Browser-Test (aus f-tester). Sonar lokal über tinyops-check (Frage q-sonar). Vorlagen: nur was ein Kriterium verlangt, Refactoring nur als Vorschlag, sicher, Test zu jeder Verhaltensänderung. MR und Abnahme bleiben bei dir. Dein Wunsch vom 14.12.: Entwickeln und Review spielen sich im Ablauf selbst hin und her, wie eine Pipeline für die Agenten.",
+   "summary": "Dein Wunsch vom 18.12. (E26): Der Ablauf je Aufgabe (2026.51.3) wird Standard und läuft durch: Planen, Entwickeln, Review, Test, Integrationstest-Konzept, Integrationstests, Deploy ins Universum, «Bereit zum Sichten». Plan-Freigabe automatisch, wenn keine Frage offen ist (je Aufgabe abschaltbar). Halt nur bei blockierender Frage, rotem Beleg (Build, Tests, Sonar), überschrittenen Leitplanken, leerem Kontingent, zwei Runden ohne Fortschritt. Tester-Rolle mit Integrationstests und, wo möglich, Browser-Test (aus f-tester). Sonar gegen deinen Sonar-Server als Branch- oder MR-Analyse, nie über den Stand von main (Antwort auf q-sonar, E28); ohne Branch-Analyse auf dem Server kein Scan, nur ein Hinweis. Vorlagen: nur was ein Kriterium verlangt, Refactoring nur als Vorschlag, sicher, Test zu jeder Verhaltensänderung. MR und Abnahme bleiben bei dir. Dein Wunsch vom 14.12.: Entwickeln und Review spielen sich im Ablauf selbst hin und her, wie eine Pipeline für die Agenten.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
    "wishes": [
     "wunsch-202612072317",
@@ -64,7 +64,7 @@
    "title": "Endspurt E: Sichten mit Mini-Diff, Noise aus, vorberechnet",
    "plan": "Endspurt 23.12.",
    "status": "open",
-   "summary": "Dein Wunsch vom 18.12.: je Aufgabe und je MR ein Mini-Diff, nach Kriterium gruppiert, je Datei und Abschnitt «was und warum». Noise zugeklappt (Imports, Formatierung, generierter Code, Lockfiles, reine DTOs, Mapper, Getter/Setter, reine Umbenennungen; Frage q-noise). Vorberechnet: wird dir ein MR zugewiesen oder ist ein Lauf «Bereit zum Sichten», startet ein freier Agent Erklärung und Vorprüfung selbst (aus f-autoreview), auch ohne Repo über die API (2026.51.4).",
+   "summary": "Dein Wunsch vom 18.12.: je Aufgabe und je MR ein Mini-Diff, nach Kriterium gruppiert, je Datei und Abschnitt «was und warum». Noise zugeklappt (Imports, Formatierung, Lockfiles, reine DTOs, Mapper, Getter/Setter, reine Umbenennungen, reine Konstruktoren, einfache Erweiterungen eines Aufrufs); generierter Code bleibt offen, Testdateien offen und nach Sinn und Zweck gegliedert (Antwort auf q-noise, E35). Vorberechnet: wird dir ein MR zugewiesen oder ist ein Lauf «Bereit zum Sichten», startet ein freier Agent Erklärung und Vorprüfung selbst (aus f-autoreview), auch ohne Repo über die API (2026.51.4).",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
    "wishes": [
     "wunsch-202612011120"
@@ -76,7 +76,7 @@
    "title": "Endspurt H: tinyops auf dem Handy im VPN",
    "plan": "Endspurt 27.12.",
    "status": "open",
-   "summary": "Dein Wunsch vom 18.12. (E30): die Seite fürs Handy, erreichbar im VPN. Ein aktives Ticket füllt den Bildschirm, wischen zum nächsten, zuerst was auf dich wartet. Je Ticket Reiter: Fragen, Agenten (Gespräch je Agent), Review (Mini-Diff), Test (Prüfliste, Vorschau). Selbsttest «vom Handy erreichbar?» (Adresse, Zugangsschlüssel, Zertifikat). Kein Offline-Speicher von Tickettext, Code oder Diffs. Was ein Gerät auslösen darf: Frage q-mobile-actions.",
+   "summary": "Dein Wunsch vom 18.12. (E30): die Seite fürs Handy, erreichbar im VPN. Ein aktives Ticket füllt den Bildschirm, wischen zum nächsten, zuerst was auf dich wartet. Je Ticket Reiter: Fragen, Agenten (Gespräch je Agent), Review (Mini-Diff), Test (Prüfliste, Vorschau). Selbsttest «vom Handy erreichbar?» (Adresse, Zugangsschlüssel, Zertifikat). Kein Offline-Speicher von Tickettext, Code oder Diffs. Ein gekoppeltes Gerät darf antworten, Agenten Nachrichten schicken, den Ablauf weiterschalten und «Getestet» setzen, nur mit Schalter je Gerät, Standard aus (Antwort auf q-mobile-actions, E36); nie Einstellungen, Vorlagen, Update, Branch übernehmen, Aufräumen, Datenklassen lockern.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
    "wishes": []
   },
@@ -537,7 +537,7 @@
   {
    "id": "q-sonar",
    "item": "e-flow",
-   "status": "open",
+   "status": "closed",
    "asked": "2026-12-18",
    "text": "Wo soll Sonar im Lauf eines Agenten prüfen?",
    "options": [
@@ -545,12 +545,13 @@
     "Gegen unseren Sonar-Server mit Token",
     "Nur in IntelliJ, nicht im Lauf"
    ],
-   "hint": "Empfehlung: lokal. Ein Scan gegen den Server schreibt dort Analysen; ohne Branch-Analyse überschreibt ein Branch-Scan den Stand von main. Ohne Antwort baut Endspurt B die lokale Variante (E28)."
+   "hint": "Empfehlung: lokal. Ein Scan gegen den Server schreibt dort Analysen; ohne Branch-Analyse überschreibt ein Branch-Scan den Stand von main. Ohne Antwort baut Endspurt B die lokale Variante (E28).",
+   "answer": "Gegen den Sonar-Server, als Analyse des aktuellen Branches oder, sobald ein MR besteht, des MR; ein Scan darf den Stand von main nie überschreiben (25.12., E28)."
   },
   {
    "id": "q-noise",
    "item": "e-sichten",
-   "status": "open",
+   "status": "closed",
    "asked": "2026-12-18",
    "text": "Was soll beim Sichten als Noise zugeklappt sein?",
    "options": [
@@ -558,12 +559,13 @@
     "Vorschlag und dazu Testdateien",
     "Weniger: nur Imports, Formatierung und Lockfiles"
    ],
-   "hint": "Die Liste bleibt einstellbar; «Noise zeigen» klappt alles auf."
+   "hint": "Die Liste bleibt einstellbar; «Noise zeigen» klappt alles auf.",
+   "answer": "Vorschlag, aber generierter Code ist kein Noise; dafür zugeklappt: reine Konstruktoren und einfache Erweiterungen eines Aufrufs. Testdateien bleiben offen, klar nach Sinn und Zweck gegliedert (25.12., E35)."
   },
   {
    "id": "q-mobile-actions",
    "item": "e-mobile",
-   "status": "open",
+   "status": "closed",
    "asked": "2026-12-18",
    "text": "Was darf ein gekoppeltes Handy auslösen?",
    "options": [
@@ -571,7 +573,21 @@
     "Nur lesen und Fragen beantworten wie heute",
     "Alles ausser Einstellungen"
    ],
-   "hint": "Heute lösen gekoppelte Geräte keine Aktionen am Rechner aus. Nie vom Handy: Einstellungen, Vorlagen, Update, Branch übernehmen, Aufräumen, Datenklassen lockern."
+   "hint": "Heute lösen gekoppelte Geräte keine Aktionen am Rechner aus. Nie vom Handy: Einstellungen, Vorlagen, Update, Branch übernehmen, Aufräumen, Datenklassen lockern.",
+   "answer": "Antworten, Nachrichten an Agenten, Ablauf weiter, Getestet; Schalter je Gerät, Standard aus (25.12., E36)."
+  },
+  {
+   "id": "q-env-remote",
+   "item": "e-coordinator",
+   "status": "open",
+   "asked": "2026-12-27",
+   "text": "Darf ein Agent auf einem Agenten-Rechner die Umsysteme des Universums seiner Aufgabe auf deinem Rechner starten lassen?",
+   "options": [
+    "Nein, nur Agenten auf deinem Rechner (die könnten docker ohnehin selbst starten)",
+    "Ja, nur der Koordinator, mit Schalter je Agent, Standard aus",
+    "Ja, jeder Agent der Aufgabe"
+   ],
+   "hint": "Starten heisst: tinyops führt «docker compose up» für das Universum aus; dabei läuft Code aus dem Lauf des Agenten auf deinem Rechner (in Containern). Stoppen und Entfernen löschen die Daten der Umsysteme und bleiben bei dir. Ohne Antwort gilt «nur auf deinem Rechner»."
   }
  ]
 }
