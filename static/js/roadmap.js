@@ -110,6 +110,9 @@ function rmFind(id) { for (const k of Object.keys(RM.lanes)) { const i = RM.lane
 document.addEventListener('click', async ev => {
   const g = ev.target.closest && ev.target.closest('[data-gorm]');
   if (g) { QTAB = 'roadmap'; LS.set('qtab', QTAB); RM = null; return setView('qa'); }
+  // 2026.52.4 Feinschliff: Klick auf die Frage (nicht auf eine Option) setzt den Cursor ins Antwortfeld, statt ins Leere zu gehen
+  const qc = ev.target.closest && ev.target.closest('#viewQa .rmq1');
+  if (qc && !ev.target.closest('button,textarea,a,input,select')) { const ta = qc.querySelector('textarea[data-qans]'); if (ta) ta.focus(); return; }
   const t = ev.target.closest && ev.target.closest('[data-qtab],[data-rmmove],[data-rmlater],[data-rmnoteb],[data-rmdel],[data-qopt],#rmRefresh,#fbSave,#fbPrev,#fbSend,#fbCopy');
   if (!t || !t.closest('#viewQa')) return;
   if (t.dataset.qopt) return rmAnswer(t.closest('[data-qid]').dataset.qid, t.dataset.qopt);

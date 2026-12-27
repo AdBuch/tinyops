@@ -3,6 +3,7 @@ Worktree oder Export anlegen und aufräumen, Start in tmux, Stand, Bericht, Antw
 
 0.40 aus agents.py gelöst; agents.py gibt alle Namen weiter."""
 import json
+import os
 import re
 import shlex
 from pathlib import Path
@@ -173,7 +174,9 @@ esac
 ''',
     "tinyops-env": _HELPER_HEAD + r'''# tinyops-env [zeigen]   zeigt das Universum dieser Aufgabe: Umsysteme, Ordner, Repos, Ports, Nachziehen (Stand beim Start des Laufs, 2026.52.3)
 # tinyops-env logs [-u NAME] [-n ZEILEN] [DIENST ...]   letzte Zeilen der Umsysteme (docker compose logs), nur auf dem Rechner des Universums
-# Es liest nur: anlegen, starten, stoppen und entfernen macht tinyops (Universen). Es läuft mit deinen Rechten, ohne Zugangsdaten von tinyops.
+# tinyops-env starten [-u NAME] [-t SEK] ["Grund"]   bittet tinyops, die Umsysteme zu starten, und wartet auf die Antwort (2026.52.4)
+# tinyops-env starten --wait K [-t SEK]   wartet weiter auf die Antwort zu Bitte K. Exit 0 ok, 1 abgelehnt oder Fehler, 3 noch keine Antwort.
+# Sonst liest es nur: anlegen, stoppen und entfernen macht tinyops (Universen). Es läuft mit deinen Rechten, ohne Zugangsdaten von tinyops.
 F="$R/$N.@@FILE@@"; T=$(printf '\t')
 one() { [ "$(printf '%s\n' "$1" | wc -l | tr -d ' ')" = 1 ] && printf '%s\n' "$1" | grep -Eq "$2"; }
 case "${1:-zeigen}" in
@@ -205,7 +208,46 @@ case "${1:-zeigen}" in
     command -v docker >/dev/null 2>&1 || { echo "tinyops-env: docker fehlt hier; die Logs gibt es in tinyops unter Universen." >&2; exit 5; }
     exec docker compose -p "$p" -f "$f" logs --no-color --tail "$n" "$@"
     ;;
-  *) echo 'Aufruf: tinyops-env [zeigen] | tinyops-env logs [-u NAME] [-n ZEILEN] [DIENST ...]' >&2; exit 2;;
+  starten|start)
+    shift; u=""; K=""; to="${TINYOPS_ENV_TIMEOUT:-900}"
+    while [ $# -gt 0 ]; do case "$1" in
+      -u|-t|--wait) [ $# -ge 2 ] || { echo "tinyops-env: $1 braucht einen Wert" >&2; exit 2; }
+        case "$1" in -u) u="$2";; -t) to="$2";; *) K="$2";; esac; shift 2;;
+      --) shift; break;;
+      -*) echo "tinyops-env: unbekannte Option $1" >&2; exit 2;;
+      *) break;;
+    esac; done
+    case "$to" in ""|*[!0-9]*) to=900;; esac
+    if [ -z "$K" ]; then
+      [ -s "$F" ] || { echo "tinyops-env: Zu dieser Aufgabe kannte tinyops beim Start des Laufs kein Universum. Anlegen macht tinyops unter Universen; frag mit tinyops-ask." >&2; exit 2; }
+      if [ -n "$u" ]; then
+        one "$u" '@@NAME@@' || { echo "tinyops-env: «$u» ist kein Name eines Universums" >&2; exit 2; }
+        line=$(grep "^@compose${T}tinyops-$u${T}" "$F" 2>/dev/null | head -n 1)
+      else
+        line=$(grep "^@compose${T}" "$F" 2>/dev/null | head -n 1)
+      fi
+      [ -n "$line" ] || { echo "tinyops-env: kein Universum mit Umsystemen zu dieser Aufgabe${u:+ unter dem Namen $u}; tinyops-env zeigt, was es gibt." >&2; exit 2; }
+      f=$(printf '%s\n' "$line" | cut -f3-)
+      [ -f "$f" ] || { echo "tinyops-env: Das Universum liegt nicht auf diesem Rechner ($(uname -n 2>/dev/null)). Starten geht nur für Agenten auf dem Rechner von tinyops; frag mit tinyops-ask." >&2; exit 5; }
+      name=$(printf '%s\n' "$line" | cut -f2 | sed 's/^tinyops-//')
+      P=$(cat "$R/$N.envn" 2>/dev/null || echo 0); case "$P" in ""|*[!0-9]*) P=0;; esac
+      if [ "$P" -gt 0 ] && [ ! -f "$R/$N.@@RES@@.$P" ]; then echo "tinyops-env: Bitte $P ist noch offen. Weiter warten mit: tinyops-env starten --wait $P" >&2; exit 3; fi
+      K=$((P + 1)); [ "$K" -le @@MAXID@@ ] || { echo "tinyops-env: zu viele Bitten in diesem Lauf" >&2; exit 2; }
+      echo "$K" > "$R/$N.envn"
+      printf '{"id": %d, "action": "starten", "universe": "%s", "reason": "%s", "ts": %s}\n' "$K" "$(j "$name")" "$(j "$(printf '%s' "$*" | head -c 300)")" "$(date +%s)" > "$R/$N.@@REQ@@.tmp" \
+        && mv "$R/$N.@@REQ@@.tmp" "$R/$N.@@REQ@@" || { rm -f "$R/$N.@@REQ@@.tmp" 2>/dev/null; echo "$P" > "$R/$N.envn"; echo "tinyops-env: Bitte nicht geschrieben; es ist nichts gestartet." >&2; exit 1; }
+      echo "[tinyops] Bitte $K: Universum $name starten. tinyops sieht alle 30 s nach; warte auf die Antwort ..." >&2
+    fi
+    case "$K" in ""|*[!0-9]*) echo "tinyops-env: Nummer der Bitte fehlt" >&2; exit 2;; esac
+    t=0
+    while [ ! -f "$R/$N.@@RES@@.$K" ]; do
+      if [ "$to" -gt 0 ] && [ "$t" -ge "$to" ]; then echo "[tinyops] Noch keine Antwort auf Bitte $K. Weiter warten mit: tinyops-env starten --wait $K" >&2; exit 3; fi
+      sleep 2; t=$((t + 2))
+    done
+    cat "$R/$N.@@RES@@.$K"
+    [ "$(head -n 1 "$R/$N.@@RES@@.$K")" = ok ]
+    ;;
+  *) echo 'Aufruf: tinyops-env [zeigen] | tinyops-env logs [-u NAME] [-n ZEILEN] [DIENST ...] | tinyops-env starten [-u NAME] ["Grund"]' >&2; exit 2;;
 esac
 ''',
     "tinyops-report": _HELPER_HEAD + r'''# tinyops-report < bericht.md   oder   tinyops-report "Text"   speichert den Ergebnisbericht (Markdown, höchstens 20 KB)
@@ -219,12 +261,14 @@ HELPERS["tinyops-branch"] = (HELPERS["tinyops-branch"].replace("@@BAD@@", branch
                              .replace("@@ERE@@", branchmap.AGENT_BRANCH_ERE).replace("@@SWITCH@@", branchmap.SWITCH_FROM))
 # 2026.52.3: dasselbe für tinyops-env, die Regeln kommen aus unienv
 HELPERS["tinyops-env"] = (HELPERS["tinyops-env"].replace("@@FILE@@", unienv.FILE).replace("@@TAIL@@", str(unienv.DEFAULT_TAIL))
-                          .replace("@@MAX@@", str(unienv.MAX_TAIL)).replace("@@SVC@@", unienv.SERVICE_ERE).replace("@@NAME@@", unienv.NAME_ERE))
+                          .replace("@@MAX@@", str(unienv.MAX_TAIL)).replace("@@SVC@@", unienv.SERVICE_ERE).replace("@@NAME@@", unienv.NAME_ERE)
+                          .replace("@@REQ@@", unienv.REQ).replace("@@RES@@", unienv.RES).replace("@@MAXID@@", str(unienv.MAX_ID)))
 
 
 # ------------------------------------------------------------------ Dateien zum Lauf (2026.52.3): was die App dem Lauf beim Start mitgibt
 RUN_FILE_RE = re.compile(r"^[a-z]{1,20}$")
-_RESERVED = {"cmd", "prompt", "log", "exit", "wd", "base", "init", "qn", "checks", "ak", "manual", "findings", "say", "branch", "hb", "pid", "spec"}
+_RESERVED = {"cmd", "prompt", "log", "exit", "wd", "base", "init", "qn", "checks", "ak", "manual", "findings", "say", "branch", "hb", "pid", "spec",
+             "envreq", "envres", "envn"}
 
 
 def run_files(port, r):
@@ -253,6 +297,27 @@ def write_run_files(run_dir, rid, files):
             (Path(run_dir) / ("%d.%s" % (int(rid), name))).write_text(text.rstrip("\n") + "\n", encoding="utf-8", newline="\n")
         except OSError:
             pass
+
+
+# 2026.52.4: Bitte und Antwort für `tinyops-env starten`, nur lokal (das Universum liegt auf dem Rechner von tinyops)
+def read_run_file(run_dir, rid, name, limit=4000):
+    """$R/<nr>.<Name> lesen, oder "" (fehlt, nicht lesbar)."""
+    try:
+        return (Path(run_dir) / ("%d.%s" % (int(rid), name))).read_text(encoding="utf-8", errors="replace")[:limit]
+    except OSError:
+        return ""
+
+
+def write_run_reply(run_dir, rid, name, text):
+    """$R/<nr>.<Name> erst als .tmp, dann umbenennen: das Skript wartet auf die Datei und darf nie eine halbe lesen. False bei Fehler."""
+    f = Path(run_dir) / ("%d.%s" % (int(rid), name))
+    try:
+        tmp = f.with_name(f.name + ".tmp")
+        tmp.write_text(str(text).rstrip("\n") + "\n", encoding="utf-8", newline="\n")
+        os.replace(tmp, f)
+        return True
+    except OSError:
+        return False
 
 
 def helpers_script():

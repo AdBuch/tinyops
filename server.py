@@ -63,7 +63,7 @@ from httpclient import Http  # noqa: F401
 from ideas import Ideas, similar  # noqa: F401
 from jira_client import JiraClient, jira_auth_header  # noqa: F401
 
-VERSION = "2026.52.3"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
+VERSION = "2026.52.4"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
 BASE = Path(__file__).resolve().parent
 
 
@@ -176,6 +176,7 @@ class App(SyncArea, TicketArea, AgentArea, TimeArea, FocusArea, QaArea, Workspac
                     self.agents.poll(force=True)
                 self.ablauf_tick()                                          # 2026.51.3: fertige Läufe an die nächste Rolle reichen
                 self.universe_follow_tick()                                 # 2026.51.11: Universen ziehen nach dem Entwickeln nach
+                self.universe_request_tick()                                # 2026.52.4: tinyops-env starten aus einem lokalen Lauf
                 if time.time() - getattr(self, "_cl_check", 0) >= 600:      # 2026.51.7: Worktrees fertiger Aufgaben aufräumen (E27)
                     self._cl_check = time.time()
                     self.cleanup_tick()

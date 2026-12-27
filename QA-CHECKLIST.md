@@ -102,14 +102,23 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.52.4
+
+Endspurt A, sechster Teil: `tinyops-env starten` im Lauf (E27). `r5203-01` geht in `r5204-01` auf.
+
+- [ ] `r5204-01` Universum für eine Aufgabe mit «Lauf» als Quelle eines Repos anlegen, Umsysteme gestoppt lassen, IntelliJ offen lassen → einen lokalen Entwickler-Lauf derselben Aufgabe beauftragen, `tinyops-env starten "Integrationstests"`, dann `tinyops-env` und `tinyops-env logs -n 20` aufzurufen und die Ausgaben in den Bericht zu schreiben: spätestens 30 s nach der Bitte zeigt die Karte des Universums «startet», danach «läuft»; im Bericht stehen «ok … Umsysteme laufen», Name, Ordner, Repos, Ports und die letzten Log-Zeilen; im Audit steht `universe.up` mit «agent» und der Nummer des Laufs. Ein Lauf auf einem Agenten-Rechner bekommt bei `starten` und `logs` «liegt nicht auf diesem Rechner». Spätestens 30 s nach «fertig» zeigt die Karte «<Repo>: Lauf <neu> … nachgezogen», IntelliJ zeigt die neuen Änderungen, Ports und Umsysteme bleiben. Eine Datei im Worktree des Universums von Hand ändern, nächsten Lauf abwarten → «nicht nachgezogen: 1 geänderte Dateien», deine Änderung ist noch da. In Prüfen → Roadmap auf den Text einer Frage klicken → der Cursor steht im Antwortfeld
+- [ ] `r5204-02` Regeln: Bitte lesen (nur «starten», nur gültige Namen), welches Universum (nur das der Aufgabe, mit Umsystemen), warten bis «läuft», abgelehnt, fehlgeschlagen, nach 20 min aufgegeben, höchstens drei Starts je Lauf [auto: test_v5204.Rules]
+- [ ] `r5204-03` Bitte lesen und Antwort schreiben (erst .tmp, dann umbenennen); die App schreibt beim Start nie Bitte oder Antwort [auto: test_v5204.Files]
+- [ ] `r5204-04` Skript: Bitte mit Nummer, wartet auf die Antwort (Exit 0, 1, 3), keine zweite Bitte, solange eine offen ist, `--wait`, nur am Ort des Universums, falsche Eingaben schreiben keine Bitte [auto: test_v5204.Helper]
+- [ ] `r5204-05` In der App: Wächter startet und antwortet, nur lokale Läufe und das eigene Universum, Audit mit «agent», Fehler halten den Wächter nicht auf [auto: test_v5204.InApp]
+
 ## 2026.52.3
 
-Endspurt A, fünfter Teil: `tinyops-env` im Lauf (E27). `r5111-01` geht in `r5203-01` auf.
+Endspurt A, fünfter Teil: `tinyops-env` im Lauf (E27). `r5111-01` ging in `r5203-01` auf, das seit 2026.52.4 in `r5204-01` aufgeht.
 
-- [ ] `r5203-01` Universum für eine Aufgabe mit «Lauf» als Quelle eines Repos anlegen, Umsysteme starten, IntelliJ offen lassen → einen lokalen Entwickler-Lauf derselben Aufgabe beauftragen, `tinyops-env` und `tinyops-env logs -n 20` aufzurufen und die Ausgabe in den Bericht zu schreiben: im Bericht stehen Name, «Umsysteme: läuft», Ordner, Repos, Ports und die letzten Log-Zeilen; ein Lauf auf einem Agenten-Rechner bekommt bei `logs` «liegt nicht auf diesem Rechner». Spätestens 30 s nach «fertig» zeigt die Karte des Universums «<Repo>: Lauf <neu> … nachgezogen», IntelliJ zeigt die neuen Änderungen, Ports und Umsysteme bleiben. Eine Datei im Worktree des Universums von Hand ändern, nächsten Lauf abwarten → «nicht nachgezogen: 1 geänderte Dateien», deine Änderung ist noch da. In der Weiche einen Agentennamen in den Rollen anklicken → öffnet seinen Lauf, ohne Lauf den Auftrag
 - [ ] `r5203-02` Regeln: Universen der Aufgabe (neueste zuerst, höchstens drei), Zustand der Umsysteme, Text ohne fremde Zeilen, Namen von Diensten und Universen [auto: test_v5203.Rules]
 - [ ] `r5203-03` Datei zum Lauf lokal und im Startskript gleich, als Heredoc, nur eigene Namen; ein Fehler hält keinen Start auf [auto: test_v5203.Files]
-- [ ] `r5203-04` Skript mit Ersatz für docker: zeigen, Logs mit Zeilen und Diensten, nur am Ort des Universums, falsche Eingaben rufen docker nie auf, startet und entfernt nichts [auto: test_v5203.Helper]
+- [ ] `r5203-04` Skript mit Ersatz für docker: zeigen, Logs mit Zeilen und Diensten, nur am Ort des Universums, falsche Eingaben rufen docker nie auf, stoppt und entfernt nichts [auto: test_v5203.Helper]
 - [ ] `r5203-05` In der App: Port verdrahtet, lokaler und entfernter Start bekommen die Datei, ohne Universum keine [auto: test_v5203.InApp]
 
 ## 2026.52.1

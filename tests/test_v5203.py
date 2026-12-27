@@ -1,6 +1,6 @@
 """2026.52.3, Endspurt A (fünfter Teil): `tinyops-env` im Lauf. Der Agent sieht das Universum seiner Aufgabe (Umsysteme, Ordner,
 Repos, Ports, Nachziehen; Stand beim Start) und liest die Logs der Umsysteme, nur auf dem Rechner des Universums (E27).
-Das Werkzeug startet, stoppt und entfernt nichts."""
+Das Werkzeug stoppt und entfernt nichts (starten: seit 2026.52.4 als Bitte an tinyops, tests/test_v5204.py)."""
 import json
 import os
 import subprocess
@@ -199,7 +199,7 @@ class Helper(unittest.TestCase):
         self.write(uni(path=str(self.udir)))
         for args in (("logs", "-n", "0"), ("logs", "-n", "x"), ("logs", "-n", str(unienv.MAX_TAIL + 1)), ("logs", "-n", "99999999999999999999"),
                      ("logs", "-n"), ("logs", "-u"), ("logs", "--follow"), ("logs", "a;b"), ("logs", "--", "-f"), ("logs", "a\nb"),
-                     ("logs", "-u", "../x"), ("logs", "-u", "T-1"), ("logs", "-u", "t-1-a\nx"), ("starten",), ("wegräumen",)):
+                     ("logs", "-u", "../x"), ("logs", "-u", "T-1"), ("logs", "-u", "t-1-a\nx"), ("wegräumen",), ("stoppen",)):
             r = self.run_(*args)
             self.assertEqual(r.returncode, 2, args)
         self.assertIsNone(self.argv(), "bei falscher Eingabe ruft es docker nie auf")
