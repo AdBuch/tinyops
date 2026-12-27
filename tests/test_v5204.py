@@ -114,10 +114,18 @@ class Rules(unittest.TestCase):
     def test_start_failed_does_not_count(self):
         e = unienv.step(req(2), {"done": 1, "starts": 1}, [uni()], {}, local=True)[0]
         e, rep = unienv.start_failed(e, "Läuft schon. Kurz warten.")
-        self.assertEqual(e, {"done": 2, "starts": 1})
+        self.assertEqual(e, {"done": 2, "starts": 1, "unsent": [2, rep[1]]})
         self.assertTrue(rep[1].startswith("fehler\n"))
         self.assertEqual(rep[0], 2)
         self.assertEqual(unienv.start_failed({"done": 1}, "x"), ({"done": 1}, None))
+
+    def test_unsent_reply_goes_out_first(self):
+        """Review vom 27.12. (3. Runde): eine festgehaltene Antwort kommt bei jedem Schritt wieder, bis sie als geschrieben gilt."""
+        e, rep = unienv.start_failed(unienv.step(req(2), {"done": 1, "starts": 1}, [uni()], {}, local=True)[0], "x")
+        again = unienv.step(req(2), e, [uni()], {}, local=True)
+        self.assertEqual(again, (e, rep, None), "auch nach einem Neustart: dieselbe Antwort, kein Start")
+        self.assertEqual(unienv.sent(e), {"done": 2, "starts": 1})
+        self.assertEqual(unienv.step(req(2), unienv.sent(e), [uni()], {}, local=True)[1:], (None, None))
 
     def test_load(self):
         self.assertEqual(unienv.load(None), {})
@@ -375,9 +383,35 @@ class InApp(unittest.TestCase):
             self.app.universe_request_tick()
         finally:
             ascr.write_run_reply = orig
-        self.assertNotIn(str(rid), json.loads(self.st.kv_get(unienv.KV)))
+        self.assertIn("unsent", json.loads(self.st.kv_get(unienv.KV))[str(rid)], "die Antwort bleibt festgehalten")
         self.app.universe_request_tick()
         self.assertTrue(self.reply(rid).startswith("fehler\n"))
+        self.assertEqual(json.loads(self.st.kv_get(unienv.KV))[str(rid)], {"done": 1, "starts": 0})
+
+    def test_crash_before_reply(self):
+        """Review vom 27.12. (3. Runde): tinyops endet zwischen dem Festhalten und dem Schreiben der Antwort → nach dem Neustart
+        kommt die Antwort trotzdem, ohne einen Start."""
+        def busy(u, action, actor="du", **det):
+            raise UserError("Läuft schon. Kurz warten.")
+        self.app._uni_compose = busy
+        rid = self.run_for()
+        self.ask(rid)
+        import agent_scripts as ascr
+        orig = ascr.write_run_reply
+
+        def crash(*a):
+            raise SystemExit("tinyops beendet")
+        ascr.write_run_reply = crash
+        try:
+            with self.assertRaises(SystemExit):
+                self.app._uni_requests()
+        finally:
+            ascr.write_run_reply = orig
+        self.assertIsNone(self.reply(rid))
+        self.app._uni_compose = lambda *a, **k: self.fail("kein Start beim Nachliefern")
+        self.app.universe_request_tick()
+        self.assertTrue(self.reply(rid).startswith("fehler\n"))
+        self.assertIn("Läuft schon", self.reply(rid))
 
     def test_finished_runs_and_no_request(self):
         rid = self.run_for()

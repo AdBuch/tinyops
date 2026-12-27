@@ -181,6 +181,10 @@ def step(req, entry, mine, jobs, now=None, local=False):
     Wer startet, speichert den neuen Stand (mit «pending» und dem Start im Zähler) vor dem Aufruf von docker (Review vom 27.12.)."""
     now = time.time() if now is None else now
     e = {"done": int((entry or {}).get("done") or 0), "starts": int((entry or {}).get("starts") or 0)}
+    un = (entry or {}).get("unsent")
+    if isinstance(un, list) and len(un) == 2 and isinstance(un[0], int) and isinstance(un[1], str):
+        e["unsent"] = un                  # Review vom 27.12. (3. Runde): eine festgehaltene Antwort geht raus, bevor etwas anderes passiert
+        return e, (un[0], un[1]), None
     p = (entry or {}).get("pending")
     if isinstance(p, dict) and isinstance(p.get("id"), int):
         u = next((x for x in mine if x.get("name") == p.get("name")), None)
@@ -235,7 +239,17 @@ def start_failed(entry, why):
     e = dict(entry or {})
     p = e.pop("pending", None) or {}
     k = int(p.get("id") or 0)
-    if k:
-        e["done"] = max(int(e.get("done") or 0), k)
-        e["starts"] = max(0, int(e.get("starts") or 0) - 1)       # nichts gestartet: zählt nicht
-    return e, (_reply(k, "fehler", "Universum %s nicht gestartet: %s" % (p.get("name"), why)) if k else None)
+    if not k:
+        return e, None
+    rep = _reply(k, "fehler", "Universum %s nicht gestartet: %s" % (p.get("name"), why))
+    e["done"] = max(int(e.get("done") or 0), k)
+    e["starts"] = max(0, int(e.get("starts") or 0) - 1)       # nichts gestartet: zählt nicht
+    e["unsent"] = [rep[0], rep[1]]        # bis die Antwort geschrieben ist (sent); ein Neustart dazwischen verliert sie nicht
+    return e, rep
+
+
+def sent(entry):
+    """Die Antwort ist geschrieben: nicht mehr festhalten."""
+    e = dict(entry or {})
+    e.pop("unsent", None)
+    return e

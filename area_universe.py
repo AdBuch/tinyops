@@ -484,7 +484,7 @@ class UniverseArea:
             rid = str(r["id"])
             live.add(rid)
             req = unienv.parse_request(agent_scripts.read_run_file(svc.run_dir, r["id"], unienv.REQ))
-            if not req and not (data.get(rid) or {}).get("pending"):
+            if not req and not (data.get(rid) or {}).get("pending") and not (data.get(rid) or {}).get("unsent"):
                 continue
             mine, old = unienv.of_task(self.store.uni_all(), r.get("ticket")), data.get(rid)
             entry, reply, start = unienv.step(req, old, mine, self._uni_jobs(), local=local)
@@ -500,12 +500,10 @@ class UniverseArea:
                     raw_kv = json.dumps(data, sort_keys=True)
                     self.store.kv_set(unienv.KV, raw_kv)
             if reply and not agent_scripts.write_run_reply(svc.run_dir, r["id"], "%s.%d" % (unienv.RES, reply[0]), reply[1]):
-                if start and old is None:              # Start sicher nicht ausgelöst (start_failed): Reservierung zurück, wie vorher
-                    data.pop(rid, None)
-                elif start:
-                    data[rid] = old
+                if entry.get("unsent"):                # festgehaltene Antwort (start_failed) bleibt, bis sie geschrieben ist
+                    data[rid] = entry
                 continue                               # nicht geschrieben: nächster Versuch in 30 s
-            data[rid] = entry
+            data[rid] = unienv.sent(entry)
             if reply:
                 out.append((r["id"],) + reply)
         data = {k: v for k, v in data.items() if k in live}
