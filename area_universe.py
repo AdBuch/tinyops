@@ -1,7 +1,8 @@
 """Universen (0.49): ein Ticket-Stand mit seinen Anwendungen und Umsystemen, in IntelliJ unter einem Namen.
 
 Bereich von App. Die Dateien baut universe.py (rein); hier: Varianten aus den Einstellungen, Worktree holen (wie «In IntelliJ
-öffnen»), anlegen, Umsysteme hoch und runter (nur auf Klick, `docker compose -p tinyops-<name>`), IntelliJ öffnen, entfernen.
+öffnen»), anlegen, Umsysteme hoch und runter (auf Klick, `docker compose -p tinyops-<name>`; seit 2026.52.4 startet auch ein lokaler Agent mit
+`tinyops-env starten` die Umsysteme seiner Aufgabe, Regeln in unienv), IntelliJ öffnen, entfernen.
 Alles nur am Rechner selbst (routes.py lässt gekoppelte Geräte bei /api/universes/ nicht schreiben). Nichts wird gepusht,
 kein Image gebaut oder hochgeladen; Compose baut lokal, wenn eine Datei das so will.
 """
@@ -13,6 +14,7 @@ import threading
 import time
 from pathlib import Path
 
+import agent_scripts
 import tlog
 import unibuild
 import unienv
@@ -460,6 +462,49 @@ class UniverseArea:
             return {}
         return {unienv.FILE: txt} if txt else {}
 
+    # -- 2026.52.4: `tinyops-env starten` aus einem Lauf. Regeln in unienv.step; hier nur Dateien des Laufs, kv und «Starten».
+    def universe_request_tick(self):
+        """Vom Wächter: Bitten laufender lokaler Läufe lesen, Umsysteme starten, antworten. Gibt die Antworten zurück (für Tests)."""
+        if self.demo or not getattr(self, "agents", None):
+            return []
+        try:
+            return self._uni_requests()
+        except Exception as e:                         # noqa: BLE001  der Wächter macht danach weiter
+            log.warning("Universum aus dem Lauf starten: %s", scrub(str(e)))
+            return []
+
+    def _uni_requests(self):
+        svc, raw_kv = self.agents, self.store.kv_get(unienv.KV)
+        data, live, out = unienv.load(raw_kv), set(), []
+        for r in self.store.agent_runs(status="läuft"):
+            try:
+                if svc.agent(r["agent"]).get("connection") != "local":     # das Universum liegt hier; ein Agenten-Rechner fragt mit tinyops-ask
+                    continue
+            except Exception:                          # noqa: BLE001  Agent aus der Konfiguration entfernt: poll räumt den Lauf ab
+                continue
+            rid = str(r["id"])
+            live.add(rid)
+            req = unienv.parse_request(agent_scripts.read_run_file(svc.run_dir, r["id"], unienv.REQ))
+            if not req and not (data.get(rid) or {}).get("pending"):
+                continue
+            mine = unienv.of_task(self.store.uni_all(), r.get("ticket"))
+            entry, reply, start = unienv.step(req, data.get(rid), mine, self._uni_jobs())
+            if start:
+                try:
+                    self._uni_compose(self._uni_get(start), "up", actor="agent", run=r["id"], reason=(req or {}).get("reason", ""))
+                except UserError as e:                 # fährt gerade, keine Umsysteme mehr: nichts gestartet, sofort antworten
+                    entry, reply = unienv.start_failed(entry, str(e))
+            if reply and not agent_scripts.write_run_reply(svc.run_dir, r["id"], "%s.%d" % (unienv.RES, reply[0]), reply[1]):
+                continue                               # nicht geschrieben: Stand bleibt, nächster Versuch in 30 s
+            data[rid] = entry
+            if reply:
+                out.append((r["id"],) + reply)
+        data = {k: v for k, v in data.items() if k in live}
+        new = json.dumps(data, sort_keys=True)
+        if new != (raw_kv or "{}"):
+            self.store.kv_set(unienv.KV, new)
+        return out
+
     # -- Umsysteme, IntelliJ, entfernen
     def _uni_get(self, name):
         u = next((x for x in self.store.uni_all() if x["name"] == str(name or "")), None)
@@ -483,7 +528,7 @@ class UniverseArea:
             return self._uni_remove(u, bool(b.get("force")))
         raise UserError("Unbekannte Aktion.")
 
-    def _uni_compose(self, u, action):
+    def _uni_compose(self, u, action, actor="du", **det):
         jobs = self._uni_jobs()
         if (jobs.get(u["name"]) or {}).get("state") in ("startet", "stoppt"):
             raise UserError("Läuft schon. Kurz warten.")
@@ -503,7 +548,7 @@ class UniverseArea:
             d = {k: v for k, v in u.items() if k not in ("name", "created")}
             d["up"] = ok and action == "up"
             self.store.uni_set(u["name"], d)
-            self.audit("universe." + action, u.get("key") or u["name"], ok=ok, name=u["name"])
+            self.audit("universe." + action, u.get("key") or u["name"], ok=ok, actor=actor, name=u["name"], **det)
             if hasattr(self, "hub"):
                 self.hub.publish("universe")
         threading.Thread(target=work, name="universe-" + action, daemon=True).start()
