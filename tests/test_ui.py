@@ -122,7 +122,7 @@ class UiCase(unittest.TestCase):
             self.pg.wait_for_timeout(150)
         self.fail("Wartete vergeblich auf: " + expr)
 
-    VIEWS = {"Fokus": ("focus", "viewFocus"), "Board": ("board", "viewBoard"), "Workspaces": ("ws", "viewWs"), "Listen": ("overview", "viewOverview"),
+    VIEWS = {"Fokus": ("focus", "viewFocus"), "Reviews": ("reviews", "viewReviews"), "Board": ("board", "viewBoard"), "Workspaces": ("ws", "viewWs"), "Listen": ("overview", "viewOverview"),
              "Zeit": ("time", "viewTime"), "Prüfen": ("qa", "viewQa"), "Einstellungen": ("settings", "viewSettings")}
 
     def tab(self, name):
@@ -695,11 +695,87 @@ class Sidebar(UiCase):
         self.assertEqual(cut, [], "jeder gekürzt angezeigte Code in der Weiche trägt den vollen Wert in data-copy")
 
 
+class ReviewsTab(UiCase):
+    """2026.53.1: eigener Reiter mit der Zahl der offenen Reviews."""
+    def test_count_list_and_details(self):
+        pg = self.pg
+        self.wait_js("RVP() && RVP().complete && document.querySelector('.tab [data-rvn]').textContent === '3'", 15000)
+        self.tab("Reviews")
+        self.assertEqual(pg.locator("#rvpN").inner_text(), "3")
+        rows = pg.locator("#viewReviews .rvprow")
+        self.assertEqual(rows.count(), 3)
+        self.assertIn("Sonar: Quality Gate anpassen", rows.first.inner_text())       # das älteste zuerst
+        self.assertNotIn("Vendex-Adapter", pg.locator("#viewReviews").inner_text())  # eigene Arbeit steht nie hier
+
+    def test_diff_with_findings_rating_and_level(self):
+        """Diff ansehen, Befunde an der Zeile, bewerten, Review-Art je Autor. Die Vorprüfung ist erfunden (in der Demo startet kein Agent)."""
+        pg, sent = self.pg, []
+        svc = "src/app/policy/policy-table.component.ts"
+        fs = [{"path": svc, "line": 15, "severity": "hoch", "text": "text can be null", "from": "agent"}, {"path": svc, "line": 999, "severity": "klein", "text": "weit weg", "from": "agent"},
+              {"path": svc, "line": 15, "side": "old", "severity": "mittel", "text": "alte Zeile <b>x</b>", "from": "agent"}]
+        run = {"id": 7, "status": "fertig", "agent": "Qwen", "findings": fs, "sha": "a1b2c3d4", "edited": False, "summary": "mit kleinen Punkten", "active": False, "ticket": "", "goal": "",
+               "grade": {"grade": "not_yet", "label": "noch nicht", "why": "1 Befund mit Schwere hoch", "said": "mit kleinen Punkten", "count": {"hoch": 1, "mittel": 1, "klein": 1}}, "quality": {"up": 3, "down": 1}}
+
+        def rate(route):
+            b = route.request.post_data_json
+            sent.append(b)
+            next(f for f in fs if f["text"] == b["text"])["rated"] = b["value"]
+            route.fulfill(json={"ok": True})
+        pg.route("**/api/review/state", lambda r: r.fulfill(json={"key": "k", "runs": [run], "drafts": 0, "token": False, "sha": "a1b2c3d4", "url": "u", "can_start": True}))
+        pg.route("**/api/review/rate", rate)
+        self.wait_js("RVP() && RVP().complete", 15000)
+        self.tab("Reviews")
+        pg.locator("#viewReviews .rvprow").first.locator(".rvpt").click()
+        self.wait_js("document.querySelectorAll('.dft tr.nt .dfn').length === 3")            # zwei Befunde und ein Kommentar an ihrer Zeile
+        self.assertEqual(pg.locator(".dff").count(), 3)
+        self.assertEqual(pg.locator(".dffiles h4").all_inner_texts(), ["Oberfläche 1", "Tests 1", "Bilder und Dateien 1"])
+        self.assertIn("findet ohne Gross- und Kleinschreibung", pg.locator(".dftests").inner_text())
+        self.assertIn("weit weg", pg.locator(".dfb > .dfn").inner_text())                     # ohne sichtbare Zeile: über der Datei
+        self.assertEqual(pg.locator(".dfn b b, .dfn p b").count(), 0, "Text der Befunde ist nie HTML")
+        self.assertIn("noch nicht", pg.locator(".dfgrade").inner_text())
+        self.assertIn("3 von 4", pg.locator(".dfgrade").inner_text())
+        pg.locator(".dfn", has_text="text can be null").get_by_role("button", name="Daneben").click()
+        self.wait_js("document.querySelectorAll('.dfr[aria-pressed=true]').length === 1")
+        self.assertEqual((sent[0]["value"], sent[0]["at"]), (-1, svc + ":15"))
+        pg.locator("[data-dfsplit='1']").click()
+        self.assertEqual(pg.locator(".dft.split .dfn").count(), 3, "nebeneinander zeigt dieselben Hinweise, jeden einmal")
+        w = pg.evaluate("[...document.querySelector('.dft.split tr:not(.h):not(.nt)').children].map(x => x.getBoundingClientRect().width)")
+        self.assertTrue(w[0] < 60 and w[2] < 60 and abs(w[1] - w[3]) < 3, w)
+        pg.locator("[data-dfsplit='0']").click()
+        pg.evaluate("load()")
+        pg.wait_for_timeout(800)
+        self.assertEqual(pg.locator(".df").count(), 1, "der Abgleich schliesst den Diff nicht")
+        # Suite mit dem Namen einer geerbten Eigenschaft bricht die Ansicht nicht; ein neu gestarteter Lauf erscheint ohne Neuöffnen (Review vom 28.12.)
+        pg.evaluate("(() => { DF.d.files.find(f => f.group === 'test').tests[0].suite = 'toString'; dfDraw(); })()")
+        self.assertIn("toString", pg.locator(".dftests").inner_text())
+        run.update(status="läuft", active=True)
+        pg.evaluate("(() => { DF.t = 0; renderReviews(); })()")
+        self.wait_js("document.querySelector('.df').innerText.includes('Qwen prüft gerade')")
+        pg.locator(".dfhead [data-rvlevel]").select_option("apprentice")
+        self.wait_js("Object.values(RVP().level).filter(x => x === 'apprentice').length === 3")   # gilt für alle MRs dieses Autors
+        pg.locator(".dfhead [data-rvlevel]").select_option("")
+        self.wait_js("Object.values(RVP().level).every(x => !x)")
+        pg.locator("[data-dfback]").click()
+        self.assertEqual(pg.locator("#rvpN").inner_text(), "3")
+
+    def test_unknown_is_said_and_back_is_apart(self):
+        pg = self.pg
+        self.wait_js("RVP() && RVP().complete", 15000)
+        self.tab("Reviews")
+        pg.evaluate("""(() => { const p = RVP(); p.back = [p.open.pop()]; p.missing = ['GitHub']; p.complete = false;
+            state.flow.reviews.find(r => r.id === p.back[0]).waiting = true; reviewsBadge(); renderReviews(); })()""")
+        self.assertEqual(pg.locator(".tab [data-rvn]").inner_text(), "2?")
+        self.assertIn("GitHub nicht vollständig gelesen", pg.locator("#viewReviews").inner_text())
+        self.assertIn("Liegt beim Autor", pg.locator("#viewReviews summary").inner_text())
+        pg.evaluate("(() => { const p = RVP(); p.open = []; renderReviews(); })()")
+        self.assertNotIn("Nichts offen", pg.locator("#viewReviews").inner_text())    # unbekannt ist nicht «nichts»
+
+
 class Screens(UiCase):
     """2026.51.8 (direkt beauftragt am 19.12.): die drei Bildschirme Full HD, 2300×1440 und 4K (mit 100 % und 150 % Skalierung)
     und das Handy. Keine Ansicht scrollt seitlich, breite Bildschirme nutzen die Breite, Höhen passen auf den Bildschirm."""
-    SIZES = (("Full HD", 1920, 1080), ("2300x1440", 2300, 1440), ("4K 150 %", 2560, 1440), ("4K 100 %", 3840, 2160))
-    VIEWS = ("focus", "weiche", "board", "ws", "overview", "time", "qa", "settings")
+    SIZES = (("Notebook", 1440, 900), ("klein", 1280, 800), ("Full HD", 1920, 1080), ("2300x1440", 2300, 1440), ("4K 150 %", 2560, 1440), ("4K 100 %", 3840, 2160))
+    VIEWS = ("focus", "weiche", "reviews", "board", "ws", "overview", "time", "qa", "settings")
     USED = """(() => { const v = [...document.querySelectorAll('[id^=view]')].find(e => !e.hidden && e.offsetParent !== null);
         let l = 1e9, r = 0; v.querySelectorAll('*').forEach(x => { const q = x.getBoundingClientRect(); if (q.width && q.height) { l = Math.min(l, q.left); r = Math.max(r, q.right); } });
         return { id: v.id, doc: document.documentElement.scrollWidth, vw: innerWidth, used: (r - l) / innerWidth }; })()"""
@@ -721,6 +797,9 @@ class Screens(UiCase):
                     self.assertGreater(m["used"], 0.6, "%s, %s nutzt nur %d %% der Breite" % (name, v, m["used"] * 100))
             self.assertEqual(float(pg.evaluate("getComputedStyle(document.documentElement).zoom")), 1.0,
                              "%s: kein CSS-zoom, er vergrösserte die 100vh-Höhen mit (Review vom 19.12.)" % name)
+            pg.evaluate("document.body.style.letterSpacing = '1.4px'")       # breitere Schrift als hier (CI vom 28.12.): die Kopfzeile bleibt im Bild
+            self.assertLessEqual(self.show("reviews")["doc"], w, "%s: Kopfzeile mit breiter Schrift" % name)
+            pg.evaluate("document.body.style.letterSpacing = ''")
             for box in ("viewOverview", "fStack"):        # Höhen aus 100vh passen auf den Bildschirm
                 pg.evaluate("setView(%r)" % ("overview" if box == "viewOverview" else "focus"))
                 pg.wait_for_timeout(300)
@@ -779,7 +858,7 @@ class ScreensPhone(UiCase):
     width, height = 390, 844
 
     def test_no_side_scroll(self):
-        for v in ("focus", "weiche", "qa", "settings"):
+        for v in ("focus", "weiche", "reviews", "qa", "settings"):
             self.pg.evaluate("setView(%r)" % v)
             self.pg.wait_for_timeout(500)
             doc = self.pg.evaluate("document.documentElement.scrollWidth")

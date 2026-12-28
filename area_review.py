@@ -6,13 +6,18 @@ mit Position, wo die Zeile im Diff oder in einer geänderten Datei liegt (2026.4
 Ohne `gitlab_review_token` gibt es die Befunde zum Kopieren. Bereich von App; Aufrufe in andere Bereiche stehen in USES."""
 import json
 import re
+import shlex
 
 import agents
 import briefing
+import github
 import gitlab_review
 import links
+import mrdiff
 import mrfiles
+import mrgroup
 import review_findings as rfind
+import review_level as rlevel
 import secretstore as store
 import tlog
 from common import HttpStatus, UserError, extract_keys
@@ -29,7 +34,7 @@ KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,30}-\d{1,9}$")
 
 
 class ReviewArea:
-    USES = {"area_agents": ("_find_mr",), "area_tickets": ("ticket_brief",)}
+    USES = {"area_agents": ("_find_mr", "clone_url"), "area_tickets": ("ticket_brief",), "area_ide": ("_repo_of",)}
 
     def _rv_mr(self, b):
         host = "github" if b.get("host") == "github" else "gitlab"
@@ -119,9 +124,9 @@ class ReviewArea:
         built = self._rv_built(self.agents, keys, it) if self.agents else set()
         return {"agents": self._rv_agents(self.agents, pid, built) if self.agents else [], "keys": keys, "ticket": tk,
                 "mr_desc": len((d.get("description") or "").strip()), "target": d.get("target_branch") or it.get("target_branch") or "",
-                "mine": self._rv_mine(pid, iid), "draft": bool(it.get("draft"))}
+                "mine": self._rv_mine(pid, iid), "draft": bool(it.get("draft")), "level": self._rv_level(it), "author": it.get("author") or ""}
 
-    def _rv_context(self, goal, desc, brief, cloud, mine=False, draft=False, lang="en"):
+    def _rv_context(self, goal, desc, brief, cloud, mine=False, draft=False, lang="en", level=""):
         """Was der Reviewer über das Ziel erfährt: dein Satz, die MR-Beschreibung, das Ticket mit Kriterien. Fremdtext als Daten markiert.
         0.45.1: beim eigenen MR (Co-Review) und bei einem Draft steht das dabei."""
         out = []
@@ -132,6 +137,7 @@ class ReviewArea:
                     + (" Der MR ist noch ein Entwurf (Draft): Unfertiges ist erwartet; nenn es trotzdem, wenn es so nicht bleiben darf." if draft else ""), ""]
         elif draft:
             out += ["Der MR ist noch ein Entwurf (Draft). Unfertiges ist erwartet; nenn es trotzdem, wenn es so nicht bleiben darf.", ""]
+        out += rlevel.context("" if mine else level)       # 2026.53.1: Senior, Junior, Apprentice (nach dem Autor)
         if goal:
             out += ["## Worum es geht (vom Menschen, der dich beauftragt)", "", goal, ""]
         if desc:
@@ -178,7 +184,7 @@ class ReviewArea:
         brief = self._rv_brief(tkey) if tkey else None
         mine = self._rv_mine(pid, iid)
         ctx = self._rv_context(goal, (d.get("description") or "").strip(), brief, bool(a.get("cloud", True)), mine=mine, draft=bool(it.get("draft")),
-                               lang=gitlab_review.lang_of(self.cfg))
+                               lang=gitlab_review.lang_of(self.cfg), level=self._rv_level(it))
         extra = {"source": it.get("branch") or "", "target": target, "sha": it["sha"], "mr_ref": "refs/merge-requests/%d/head" % iid, "context": ctx}
         key = self._rv_key(pid, it)
         title = "!%d %s" % (iid, it.get("title") or "")
@@ -239,13 +245,72 @@ class ReviewArea:
     def _rv_changes(self, pid, iid):
         """Diffs und Head-Commit desselben Stands (Review vom 18.12.): Head vor und nach dem Abruf der Diffs lesen; hat der Autor
         dazwischen nachgeschoben, einmal neu holen. Die Dateien kommen dann aus genau diesem Commit, nicht aus dem letzten Abgleich."""
-        for _ in range(2):
-            before = (self.client.mr(pid, iid) or {}).get("sha") or ""
-            changes = self.client.mr_changes(pid, iid)
-            after = (self.client.mr(pid, iid) or {}).get("sha") or ""
-            if before and before == after:
-                return before, changes
-        raise UserError("!%d ändert sich gerade (neue Commits während des Abrufs). Gleich noch einmal starten." % iid)
+        try:
+            return mrdiff.stable(lambda: (self.client.mr(pid, iid) or {}).get("sha") or "", lambda: self.client.mr_changes(pid, iid))
+        except mrdiff.Moving:
+            raise UserError("!%d ändert sich gerade (neue Commits während des Abrufs). Gleich noch einmal starten." % iid)
+
+    def _rv_level(self, it):
+        return rlevel.of(rlevel.load(self.store.kv_get(rlevel.KEY)), it)
+
+    def review_level(self, b):
+        """Stufe eines Autors setzen (Senior, Junior, Apprentice; leer nimmt sie weg). Bleibt in tinyops."""
+        host, author, level = str(b.get("host") or ""), str(b.get("author") or ""), str(b.get("level") or "")
+        try:
+            new = rlevel.put(rlevel.load(self.store.kv_get(rlevel.KEY)), host, author, level)
+        except ValueError as e:
+            raise UserError(str(e))
+        self.store.kv_set(rlevel.KEY, json.dumps(new, ensure_ascii=False))
+        self.audit("review.level", "", level=level or "keine")          # ohne Namen: der Verlauf ist keine Personalakte
+        return {"level": level}
+
+    def review_diff(self, b):
+        """Die Änderungen eines MR oder PR zum Ansehen (nur lesend, ohne Repository), dazu, ob es für Tests einen Checkout gibt."""
+        host = "github" if b.get("host") == "github" else "gitlab"
+        try:
+            pid, iid = int(b.get("project_id")), int(b.get("iid"))
+        except (TypeError, ValueError):
+            raise UserError("project_id und iid müssen Zahlen sein.")
+        it = self._find_mr(host, pid, iid)
+        if not it:
+            raise UserError("Diesen MR kenne ich nicht (mehr). Einmal «Neu laden».")
+        if host == "github" and not self.demo:
+            if not self.github:
+                raise UserError("GitHub ist nicht verbunden.")
+            full = it.get("project") or ""
+            try:
+                sha, rows = mrdiff.stable(lambda: self.github.pr_head(full, iid), lambda: mrdiff.from_github(self.github.pr_files(full, iid)))
+            except github.GitHubError as e:
+                raise UserError(str(e))
+            except mrdiff.Moving:
+                raise UserError("#%d ändert sich gerade (neue Commits während des Abrufs). Gleich noch einmal öffnen." % iid)
+        else:
+            if not hasattr(self.client, "mr_changes"):
+                raise UserError("GitLab ist nicht verbunden.")
+            sha, rows = self._rv_changes(pid, iid)
+        out = mrdiff.parse(rows)
+        out["groups"] = mrgroup.arrange(out["files"])
+        repo, clone = bool(self._repo_of(host, pid)) or self.demo, ""
+        if not repo:
+            try:                                    # Teil-Klon: alle Commits, Dateiinhalte erst bei Bedarf
+                clone = "git clone --filter=blob:none %s" % shlex.quote(self.clone_url(pid, "ssh"))
+            except UserError:
+                clone = ""
+        out.update(sha=sha[:12], url=it.get("url") or "", repo=repo, clone=clone, review_app=it.get("review_app") or "")
+        return out
+
+    def review_rate(self, b):
+        """Einen Befund der Vorprüfung bewerten: 1 nützlich, -1 daneben, 0 zurücknehmen. Nur in tinyops."""
+        v, f = self._rv_run({"run": b.get("run")})
+        hit = next((x for x in f if rfind.where(x) == b.get("at") and x["text"] == b.get("text")), None)
+        if hit is None:
+            raise UserError("Diesen Befund gibt es nicht mehr. Einmal neu öffnen.")
+        try:
+            rows = rlevel.rate(v["mr"].get("rated"), hit, b.get("value"))
+        except ValueError as e:
+            raise UserError(str(e))
+        self.agents.store.agent_run_update(v["id"], mr=json.dumps(dict(v["mr"], rated=rows), ensure_ascii=False))
+        return {"ok": True}
 
     def review_state(self, b):
         """Was es zu diesem MR gibt: Review-Läufe mit Befunden, deine Entwürfe von tinyops, ob ein Token da ist."""
@@ -253,9 +318,12 @@ class ReviewArea:
         key = self._rv_key(pid, it)
         runs = []
         if self.agents:
+            rated_runs = self.agents.store.agent_runs(limit=500)
             for r in sorted(self.agents.store.agent_runs(ticket=key), key=lambda r: -r["id"])[:5]:
                 v = self.agents.run_view(r)
-                runs.append({"id": v["id"], "status": v["status"], "agent": v["agent_name"], "findings": self._rv_findings(v), "sha": ((v.get("mr") or {}).get("sha") or "")[:8],
+                found = self._rv_findings(v)
+                runs.append({"id": v["id"], "status": v["status"], "agent": v["agent_name"], "findings": found,
+                             "grade": rlevel.grade(v.get("summary"), found) if v["status"] == "fertig" else None, "quality": rlevel.quality(rated_runs, r["agent"]), "tests": mrgroup.from_report(v.get("summary")), "sha": ((v.get("mr") or {}).get("sha") or "")[:8],
                              "edited": isinstance((v.get("mr") or {}).get("edited"), list),
                              "summary": (v.get("summary") or "")[:1500], "active": v["active"],
                              "ticket": (v.get("mr") or {}).get("ticket") or "", "goal": (v.get("mr") or {}).get("goal") or ""})
@@ -295,6 +363,8 @@ class ReviewArea:
         else:
             f = rfind.from_report(v.get("summary") or "", v.get("reply") or "")
         f = sorted(f, key=lambda x: (SEV_ORDER.get(x["severity"], 1), x["path"], x["line"]))
+        if mr.get("rated"):                                 # 2026.53.1: deine Bewertung je Befund
+            f = [dict(x, rated=rlevel.rated(mr["rated"], x)) for x in f]
         placed = {(x.get("at"), x.get("text")): x for x in mr.get("placed") or [] if isinstance(x, dict)}
         if placed:                                          # 2026.51.5: wo der Befund beim letzten Anlegen gelandet ist
             f = [dict(x, placed={k: hit[k] for k in ("how", "why")}) if (hit := placed.get((rfind.where(x), x["text"][:80]))) else x for x in f]

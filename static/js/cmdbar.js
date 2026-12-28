@@ -24,7 +24,7 @@ function cmdItems() {
   }
   focusEntries().forEach(e => add(eTitle(e), `${eKey(e)} · in die Mitte holen`, () => { setView('focus'); setPick(e.id); renderFocus(); }, 'aufgabe ' + eOrig(e) + ' ' + eKey(e)));
   AG().runs.slice(0, 40).forEach(r => add(`Lauf ${r.id}: ${r.agent_name}, ${r.phase_label || ''}`, `${r.ticket} · ${r.status}`, () => openRunDlg(r.id), 'agent lauf run'));
-  [['focus', 'Fokus'], ['board', 'Board'], ['ws', 'Workspaces'], ['overview', 'Listen'], ['time', 'Zeit'], ['qa', 'Prüfen'], ['settings', 'Einstellungen']]
+  [['focus', 'Fokus'], ['reviews', 'Reviews'], ['board', 'Board'], ['ws', 'Workspaces'], ['overview', 'Listen'], ['time', 'Zeit'], ['qa', 'Prüfen'], ['settings', 'Einstellungen']]
     .forEach(([v, l]) => add(`Zu «${l}»`, 'Ansicht', () => setView(v), 'ansicht view gehe'));
   add('Neue Aufgabe festhalten', 'n', () => { setView('focus'); setTimeout(() => $('fAdd').focus(), 0); }, 'aufgabe neu task');
   if (F().ideas) add('Idee festhalten', 'i', () => openIdeaDrop(), 'idee');

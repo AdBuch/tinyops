@@ -12,6 +12,8 @@ deshalb keine Punkte, und Teilergebnisse während eines Abgleichs werden nicht g
 import re
 import time
 
+import review_level
+
 PHASES = (("plan", "Planen"), ("branch", "Branch"), ("code", "Code"), ("mr", "MR"), ("check", "Prüfen"),
           ("test", "Testen"), ("merge", "Mergen"), ("done", "Fertig"))
 IDX = {p: i for i, (p, _) in enumerate(PHASES)}
@@ -323,6 +325,27 @@ def review_view(data):
                     "pipeline": it.get("pipeline", "none"), "keys": it.get("keys") or [], "host": it.get("host", "gitlab"),
                     "project_id": it.get("project_id"), "next": nxt})
     return out
+
+
+def review_panel(data, levels=None):
+    """Reiter «Reviews» (2026.53.1): welche fremden MRs auf dich warten, das älteste zuerst, und welche beim Autor liegen (nur Kennungen aus review_view).
+    Eigene MRs zählen nie, auch nicht mit dir als Reviewer; jeder MR zählt einmal. `complete` ist nur wahr, wenn GitLab und GitHub fertig gelesen sind."""
+    def ident(x):
+        return x.get("host") or "gitlab", x.get("project_id"), x.get("iid")
+    seen = {ident(x) for x in data.get("mine") or [] if x.get("iid")}
+    rows = []
+    for r in review_view(data):
+        if r.get("iid") and ident(r) in seen:
+            continue
+        seen.add(ident(r))
+        rows.append(r)
+    rows.sort(key=lambda r: -(r["age_days"] or 0))
+    todo = [r for r in rows if not r["waiting"]]
+    loading = bool(data.get("loading"))
+    missing = [s["name"] for s in data.get("sources") or [] if s["id"] in ("gitlab", "github") and not s["ok"]]
+    return {"open": [r["id"] for r in todo], "back": [r["id"] for r in rows if r["waiting"]], "oldest": todo[0]["age_days"] if todo else 0,
+            "level": {r["id"]: review_level.of(levels or {}, r) for r in rows},          # Senior, Junior, Apprentice nach dem Autor
+            "loading": loading, "missing": missing, "complete": not loading and not missing}
 
 
 REVIEW_STATES = {"requested_changes": "Du hast Änderungen angefordert", "reviewed": "Du hast kommentiert", "approved": "Du hast freigegeben"}

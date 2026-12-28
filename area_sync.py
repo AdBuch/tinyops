@@ -12,6 +12,7 @@ import flow
 import groups
 import helpdesk
 import links
+import review_level
 import settings
 import sonar
 import tlog
@@ -592,6 +593,7 @@ class SyncArea:
             data["flow"] = flow.build(data["board"]["cards"], self.store, by_ticket, complete=not data["loading"] and not data.get("errors"),
                                       goal=int((self.cfg.get("flow") or {}).get("daily_goal", 3)))
             data["flow"]["reviews"] = flow.review_view(data)
+            data["flow"]["review_panel"] = flow.review_panel(data, review_level.load(self.store.kv_get(review_level.KEY)))
             pin = self.store.pin_get()
             data["flow"]["pinned"] = pin if (pin in data["flow"]["items"] or (pin or "").startswith("rv:")) else None
         except Exception as e:   # der Ablauf ist eine Ansicht; er darf die Übersicht nie verhindern

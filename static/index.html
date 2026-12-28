@@ -15,7 +15,7 @@
 <body>
 <header>
   <h1>Arbeitspanel</h1>
-  <nav class="tabs"><button class="tab on" data-view="focus" title="Was ist als Nächstes dran?">Fokus</button><button class="tab" data-view="weiche" title="Experiment: Aufgaben in fester Reihenfolge, eine Entscheidung, erst die Testumgebung, dann Rollen per Ziehen">Weiche</button><button class="tab" data-view="board">Board</button><button class="tab" data-view="ws" title="Lokale Repos: was noch nicht gepusht ist, Worktrees der Agenten">Workspaces<b id="wsBadge" class="tabn" hidden></b></button><button class="tab" data-view="overview" title="Die bisherige Übersicht: alle MRs und Branches als Listen">Listen</button><button class="tab" data-view="time" title="Fokus-Zeit und Zeitentwürfe für Projectron">Zeit</button><button class="tab" data-view="qa" title="Prüfliste, Roadmap mit deiner Reihenfolge, Wochenbericht">Prüfen</button><button class="tab" data-view="settings">Einstellungen</button></nav>
+  <nav class="tabs"><button class="tab on" data-view="focus" title="Was ist als Nächstes dran?">Fokus</button><button class="tab" data-view="weiche" title="Experiment: Aufgaben in fester Reihenfolge, eine Entscheidung, erst die Testumgebung, dann Rollen per Ziehen">Weiche</button><button class="tab" data-view="reviews" title="Arbeit von anderen, die auf dein Review wartet">Reviews<b class="tabn" data-rvn hidden></b></button><button class="tab" data-view="board">Board</button><button class="tab" data-view="ws" title="Lokale Repos: was noch nicht gepusht ist, Worktrees der Agenten">Workspaces<b id="wsBadge" class="tabn" hidden></b></button><button class="tab" data-view="overview" title="Die bisherige Übersicht: alle MRs und Branches als Listen">Listen</button><button class="tab" data-view="time" title="Fokus-Zeit und Zeitentwürfe für Projectron">Zeit</button><button class="tab" data-view="qa" title="Prüfliste, Roadmap mit deiner Reihenfolge, Wochenbericht">Prüfen</button><button class="tab" data-view="settings">Einstellungen</button></nav>
   <span class="spacer"></span>
   <a id="pGl" class="conn" href="#settings" style="display:none"></a>
   <a id="pJi" class="conn" href="#settings" style="display:none"></a>
@@ -100,6 +100,7 @@
 <div id="viewTime" class="pview" hidden></div>
 <div id="viewQa" class="pview" hidden></div>
 <div id="viewWs" class="pview" hidden></div>
+<div id="viewReviews" class="pview" hidden></div>
 <dialog id="wsDlg" style="width:min(560px,94vw)"><div id="wsDlgBody"></div></dialog>
 <dialog id="uniDlg" style="width:min(860px,96vw)"><div id="uniDlgBody"></div></dialog>
 <dialog id="uniVarDlg" style="width:min(760px,94vw)"><div id="uniVarBody"></div></dialog>
@@ -111,6 +112,7 @@
 
 <nav id="bottomnav" aria-label="Hauptmenü">
   <button class="bn on" data-view="focus"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/></svg>Fokus</button>
+  <button class="bn" data-view="reviews"><span class="nb"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V9a3 3 0 0 0-3-3h-4M13 3.5 10.5 6 13 8.5"/></svg><b data-rvn hidden></b></span>Reviews</button>
   <button class="bn" data-view="board"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="10" y="3" width="5" height="12" rx="1.5"/><rect x="17" y="3" width="4" height="8" rx="1.5"/></svg>Board</button>
   <button class="bn" data-view="ideas"><span class="nb"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><b id="ideaBadge" hidden></b></span>Ideen</button>
   <button class="bn" data-view="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Einstellungen</button>

@@ -515,6 +515,10 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 
 **Nutzungsbericht mit mehr Daten:** Lange angesehen und nicht geklickt, Scrollen (wie oft, wie tief), markierter Text (nur wo, nie der Text), Kopieren, das Detail-Panel wie ein Dialog, Zeit bis zur ersten Aktion je Dialog. Dazu aus tinyops selbst: Agenten-Läufe je Phase (Dauer, Fehlschläge, wie lange ein fertiger Lauf auf dich wartete) und welche Funktionen du laut Verlauf benutzt hast.
 
+**Reviews (seit 2026.53.1):** Der Reiter «Reviews» zeigt nur Arbeit von anderen: am Reiter und gross oben, wie viele Reviews offen sind, darunter die Liste, das älteste zuerst. MRs, bei denen der Autor dran ist (Entwurf, von dir kommentiert, freigegeben oder zurückgeschickt), stehen eingeklappt darunter und zählen nicht. Ein «?» an der Zahl heisst: GitLab oder GitHub ist gerade nicht vollständig gelesen.
+
+«Diff ansehen» zeigt die Änderungen ohne Klon, mit Befunden der Vorprüfung und offenen Kommentaren an der Zeile. Oben steht die Einstufung; jeden Befund bewertest du mit «Nützlich» oder «Daneben». Die Review-Art (Senior, Junior, Apprentice) wählst du einmal je Autor; danach richtet sich, wie der Reviewer schreibt. Die Dateien sind nach Art geordnet, und «Tests in Worten» sagt je Testfall, was er absichert. Zum praktischen Testen stehen IntelliJ, Universum und Review-App daneben; dafür braucht es das Repository auf dem Rechner.
+
 ## 5m. Eigene Namen, Worktrees aufräumen, Zugriff aus dem Netz (neu in 0.46.0)
 
 **Eigene Namen:** Im Detail-Panel gibst du einer Aufgabe mit dem Stift neben dem Titel einen kurzen Namen, z. B. «Export Umlaute». Er steht dann im Fokus, im Hero, im Board und im Agenten-Dialog; der Titel aus Jira, GitLab oder dem Helpdesk klein daneben. Der Name gilt nur in tinyops; Jira und GitLab bleiben unverändert, und der Auftrag an einen Agenten nimmt weiter den Titel aus dem Ticket.
@@ -522,6 +526,8 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 **Worktrees aufräumen:** Workspaces → «Worktrees aufräumen» zeigt alles, was tinyops unter `.tinyops-wt` angelegt hat (Agenten-Läufe, IntelliJ, «Jetzt testen», «Übernehmen»), auf diesem Rechner und auf jedem Agenten-Rechner über SSH, mit Lauf, Ticket und Alter. «Angehakte entfernen» nimmt nur saubere, deren Commit auf einem Branch liegt; geprüft wird beim Entfernen noch einmal am Ort. Branches bleiben. Geänderte und laufende bleiben stehen, mit Grund. Bleibt beim Entfernen eines Laufs sein Worktree liegen, sagt tinyops das jetzt (bisher still).
 
 **Zugriff aus dem Netz:** Einstellungen → App und Handy → «Zugriff aus dem Netz». «Schlüssel erzeugen» zeigt den Zugangsschlüssel mit Link und QR-Code fürs Handy; «Aus dem Netz erreichbar» lässt tinyops auf allen Adressen dieses Rechners lauschen (statt nur 127.0.0.1), nur mit gespeichertem Schlüssel. Gilt nach dem Neustart («Jetzt neu starten»). Von aussen braucht jede Anfrage den Schlüssel (einmal per Link, danach ein Cookie) oder ein gekoppeltes Gerät; dieser Rechner selbst braucht keinen. Die Adresse, über die das Handy kommt, ist von selbst erlaubt; für einen Rechnernamen gibt es «Weitere Namen».
+
+**Nur im VPN (seit 2026.53.1):** Unter «Nur auf diesen Adressen» trägst du die VPN-Adresse dieses Rechners ein (WireGuard: `ip -4 addr show wg0`). tinyops lauscht dann auf 127.0.0.1 und nur dort, nicht im WLAN oder LAN. Ist das VPN beim Start noch nicht verbunden, startet tinyops trotzdem und versucht die Adresse alle 15 Sekunden wieder. In der `config.json` oder als `TINYOPS_BIND` stehen mehrere Adressen mit Komma, z. B. `"bind": "127.0.0.1, 10.0.0.5"`.
 
 ## 5l. Einstellungen und Datenbank aufgeräumt (neu in 0.45.0)
 
@@ -958,6 +964,10 @@ Die Ideenbox fasst höchstens 25 Ideen, unbehandelte verfallen nach 30 Tagen. Si
     settings_schema.py   Zahlenfelder der Einstellungen: Grenzen, Standard, Hilfe (auch für die Oberfläche)
     conntest.py          Verbindungstests: GitLab, GitHub, Sonar, lokales Modell, Sprache, Agenten
     conntest_jira.py     Verbindungstests: Jira und Helpdesk
+    listen.py            Auf welchen Adressen tinyops lauscht (dieser Rechner, VPN), auch wenn das VPN erst später kommt
+    mrdiff.py            Diff eines MR oder PR zum Ansehen, ohne geklontes Repository
+    mrgroup.py           Dateien eines MR nach Art, Testfälle in Worten
+    review_level.py      Review-Art nach dem Autor, Einstufung und Bewertung der Vorprüfung
     net.py               Netzwerk: TLS, Fehlerarten, keine Weiterleitungen
     tlog.py              Logging (Rotation, Schwärzung)
     secretstore.py       Secret-Speicher

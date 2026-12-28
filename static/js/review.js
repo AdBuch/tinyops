@@ -77,6 +77,7 @@ function rvFormHtml() {
   const keys = o.keys.length > 1 ? `<span class="small">Im MR erkannt: ${o.keys.map(k => `<button class="linkish" data-rvkey="${esc(k)}">${esc(k)}</button>`).join(' ')}</span>` : '';
   return `<div class="rvform">
     <label class="rvrow"><span>Agent</span><select id="rvAgent">${opts || '<option value="">Kein Agent eingerichtet</option>'}</select></label>${self}${rvRepoHtml(v)}
+    ${o.mine ? '' : `<div class="small rvinfo">Review-Art: <b>${esc(LEVEL_L[o.level] || 'nicht gesetzt')}</b> <span class="quiet">nach ${esc(o.author || 'dem Autor')}; ändern im Reiter «Reviews»</span></div>`}
     <label class="rvrow"><span>Ticket</span><input id="rvTicket" value="${esc(v.ticket || '')}" placeholder="z. B. DLP-123, leer für keins" autocomplete="off" spellcheck="false"></label>
     <div class="small quiet rvinfo">${tkInfo} ${keys}</div>
     <label class="rvrow top"><span>Ziel</span><textarea id="rvGoal" rows="3" maxlength="2000" placeholder="Worum geht es im MR, worauf soll der Reviewer achten? Geht wörtlich an ihn (optional)">${esc(v.goal || '')}</textarea></label>
@@ -117,10 +118,10 @@ function rvInner(d) {
   const head = `<div class="tctop">${start}<button class="linkish" data-arun="${run.id}">Lauf ${run.id}</button><span class="small quiet">${esc(run.agent)} auf ${esc(run.sha)}${run.sha && d.sha && run.sha !== d.sha ? ` · MR jetzt auf ${esc(d.sha)}` : ''}</span><span class="sp"></span>${drafts}</div>`;
   if (RV.edit && RV.edit.run === run.id) return head + rvEditHtml();
   const f = run.findings || [];
-  const n = f.filter((x, i) => !RV.off[run.id + ':' + i]).length;
+  const n = f.filter((x, i) => !rvOff(run, i)).length;
   const src = run.edited ? `<div class="rvsrc small"><span>Von dir bearbeitet.</span><button class="linkish" data-rvreset="${run.id}">Liste von ${esc(run.agent)} wiederherstellen</button></div>`
     : f.some(x => x.from === 'bericht') ? `<div class="rvsrc small"><span>${esc(run.agent)} hat die Befunde nicht über <code>tinyops-finding</code> gemeldet; tinyops hat sie aus dem Bericht gelesen. Prüf Ort und Text vor dem Anlegen.</span></div>` : '';
-  const list = f.length ? `<ul class="rvf">${f.map((x, i) => `<li><div class="rvh"><label><input type="checkbox" data-rvsel="${i}" ${RV.off[run.id + ':' + i] ? '' : 'checked'} aria-label="In GitLab übernehmen"><span class="chip ${SEV_CHIP[x.severity] || ''}">${esc(x.severity)}</span></label><code data-copy="${esc(x.path + rvAt(x, '-'))}" title="Klick kopiert">${esc(short(x.path, 52))}${esc(rvAt(x))}</code>${rvPlaced(x)}</div><p>${esc(x.text)}</p></li>`).join('')}</ul>`
+  const list = f.length ? `<ul class="rvf">${f.map((x, i) => `<li><div class="rvh"><label><input type="checkbox" data-rvsel="${i}" ${rvOff(run, i) ? '' : 'checked'} aria-label="In GitLab übernehmen"><span class="chip ${SEV_CHIP[x.severity] || ''}">${esc(x.severity)}</span></label><code data-copy="${esc(x.path + rvAt(x, '-'))}" title="Klick kopiert">${esc(short(x.path, 52))}${esc(rvAt(x))}</code>${rvPlaced(x)}</div><p>${esc(x.text)}</p></li>`).join('')}</ul>`
     : `<div class="tcfoot"><span class="small quiet">${run.status === 'fertig' ? 'Keine Befunde mit Ort erkannt. Der Bericht steht unten und im Lauf.' : esc(run.agent) + ': ' + esc(run.status)}</span><button data-rvedit="${run.id}">${ic('chat')} Befund hinzufügen</button>${src}</div>`;
   const act = f.length ? `<div class="tcfoot">${d.token ? `<button class="primary" data-rvdraft="${run.id}" ${n ? '' : 'disabled'} title="Ersetzt die Entwürfe, die tinyops an diesem MR angelegt hat; deine eigenen bleiben">${ic('chat')} ${n} als Entwürfe in GitLab</button>` : '<span class="small quiet">Für Entwürfe in GitLab: Review-Token unter Einstellungen → GitLab.</span>'}<button data-rvcopy="${run.id}">${ic('copy')} Kopieren</button><button data-rvedit="${run.id}" title="Ort, Schwere und Text ändern, Befunde löschen oder hinzufügen">Bearbeiten</button></div>` : '';
   const sum = run.summary ? `<details class="small"><summary>Bericht von ${esc(run.agent)}</summary><div class="hdtxt">${esc(run.summary)}</div></details>` : '';
@@ -142,7 +143,9 @@ function rvPlaced(x) {
   const [label, cls] = RV_HOW[p.how];
   return ` <span class="chip ${cls}" title="${esc(p.why ? 'Beim letzten Anlegen: ' + p.why : 'Beim letzten Anlegen in GitLab')}">${esc(label)}${p.why && p.how === 'allgemein' ? ': ' + esc(p.why) : ''}</span>`;
 }
-function rvOnly(run) { return (run.findings || []).map((x, i) => i).filter(i => !RV.off[run.id + ':' + i]); }
+// 2026.53.1: Was du als «daneben» bewertet hast, geht nur nach GitLab, wenn du es selbst anhakst
+function rvOff(run, i) { const k = RV.off[run.id + ':' + i]; return k === undefined ? (run.findings[i] || {}).rated === -1 : k; }
+function rvOnly(run) { return (run.findings || []).map((x, i) => i).filter(i => !rvOff(run, i)); }
 document.addEventListener('click', async ev => {
   const t = ev.target;
   const fx = t.closest && t.closest('[data-rvfx]');
@@ -173,7 +176,7 @@ document.addEventListener('click', async ev => {
     try {
       const r = await post('/api/review/start', { ...rvRef(rvMr(e)), agent: v.agent, ticket: v.ticket || '', goal: v.goal || '' });
       try { localStorage.setItem(RV_LAST, v.agent); } catch (x) { /* nur Komfort */ }
-      toast(`${r.agent} prüft (Lauf ${r.id}). Die Befunde erscheinen hier.`); RV.form = null; RV.t = 0; await load();
+      toast(`${r.agent} prüft (Lauf ${r.id}). Die Befunde erscheinen hier.`); RV.form = null; RV.t = 0; DF.t = 0; await load();
     } catch (err) { toast(err.message); go.disabled = false; }
     return;
   }
