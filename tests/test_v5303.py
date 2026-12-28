@@ -80,7 +80,7 @@ class Rules(unittest.TestCase):
 
     def test_failed_safe_or_unclear(self):
         e = unienv.handle(req(1), None, [], {}, ctx(), now=0, local=True)[0]
-        _, rep, _ = unienv.handle(None, e, [], {"t-1": {"state": "fehler", "why": "Branch fehlt"}}, ctx(), now=10)
+        _, rep, _ = unienv.handle(None, e, [], {"t-1": {"state": "fehler", "why": "Branch fehlt", "clean": True}}, ctx(), now=10)
         self.assertTrue(rep[1].startswith("fehler\n"))
         self.assertIn("Branch fehlt", rep[1])
         _, rep, _ = unienv.handle(None, e, [], {}, ctx(), now=10)
@@ -152,6 +152,59 @@ class Rules(unittest.TestCase):
         self.assertFalse(unicreate.work(plan, "T-1", 12, "", ports))
         self.assertEqual(jobs["t-1"]["state"], "fehler")
         self.assertNotIn("geheim", jobs["t-1"]["why"])
+
+
+class ReviewFirst(unittest.TestCase):
+    """Review vom 28.12. (1. Runde): sicherer Fehlschlag nur mit bestätigter Rücknahme; der laufende Lauf als Quelle."""
+    def test_unclean_failure_is_unclear(self):
+        e = unienv.handle(req(1), None, [], {}, ctx(), now=0, local=True)[0]
+        e2, rep, _ = unienv.handle(None, e, [], {"t-1": {"state": "fehler", "why": "Schreibfehler", "clean": False}}, ctx(), now=5)
+        self.assertTrue(rep[1].startswith("unklar\n"), rep)
+        self.assertEqual(e2["creates"], 1, "unklar zählt: nicht nochmals anlegen")
+        e3, rep, _ = unienv.handle(None, e, [], {"t-1": {"state": "fehler", "why": "Branch fehlt", "clean": True}}, ctx(), now=5)
+        self.assertTrue(rep[1].startswith("fehler\n"))
+        self.assertNotIn("creates", e3, "sicher nichts angelegt: zählt nicht, ein neuer Versuch geht")
+        self.assertEqual(unienv.handle(req(2), e3, [], {}, ctx(), now=6, local=True)[2][0], "anlegen")
+
+    def test_work_reports_rollback(self):
+        jobs, plan = {}, {"name": "t-1", "variant": "standard"}
+        prep = lambda *a: {"template": {"path": "/w/agg"}, "repos": []}         # noqa: E731
+
+        def fail(clean):
+            def create(b):
+                err = RuntimeError("kaputt")
+                if clean is not None:
+                    err.undo_ok = clean
+                raise err
+            return create
+        for clean, want in ((True, True), (False, False), (None, False)):
+            unicreate.work(plan, "T-1", 1, "", unicreate.Ports(prepare=prep, create=fail(clean), jobs=jobs, audit=lambda *a, **k: None))
+            self.assertIs(jobs["t-1"]["clean"], want, clean)
+
+        def bad_prep(*a):
+            raise RuntimeError("kein Aggregator")
+        unicreate.work(plan, "T-1", 1, "", unicreate.Ports(prepare=bad_prep, create=fail(None), jobs=jobs, audit=lambda *a, **k: None))
+        self.assertIs(jobs["t-1"]["clean"], True, "vor dem Anlegen ist sicher nichts entstanden")
+
+    def test_progress_rollback(self):
+        import unibuild
+        d = Path(tempfile.mkdtemp())
+        p = unibuild.Progress()
+        p.undo += [lambda: (0, "", ""), lambda: True]
+        self.assertTrue(p.rollback())
+        p.undo.append(lambda: (128, "", "fatal"))
+        self.assertFalse(p.rollback(), "Exit-Code ungleich 0 ist keine bestätigte Rücknahme")
+
+        def boom():
+            raise OSError("nein")
+        p = unibuild.Progress()
+        p.undo.append(boom)
+        self.assertFalse(p.rollback())
+        p = unibuild.Progress()
+        p.folder = d / "u-x"
+        p.folder.mkdir()
+        (p.folder / "pom.xml").write_text("halb")
+        self.assertFalse(p.rollback(), "halb geschriebener Ordner ohne Markierung bleibt stehen")
 
 
 class Helper(unittest.TestCase):
@@ -252,14 +305,18 @@ class InApp(unittest.TestCase):
             return {"key": q("key"), "template": {"path": "/w/agg"}, "repos": [{"name": "repo", "pick": {"kind": "run"}}],
                     "variant": q("variant"), "src": json.loads(q("src"))}
 
-        def create(b):
+        def create(b, old=None, active=False):
+            self.assertIsNone(old)
+            self.assertTrue(active, "der anfragende Lauf läuft noch")
             self.gate.wait(10)
-            if b.get("name") == "boom":
-                raise RuntimeError("Worktree nicht angelegt")
+            if b.get("name") in ("boom", "halb"):
+                err = RuntimeError("Worktree nicht angelegt")
+                err.undo_ok = b["name"] == "boom"          # wie _uni_build: bestätigte Rücknahme oder nicht
+                raise err
             self.made.append(b)
             self.st.uni_set(b["name"], {"path": "/w/u-" + b["name"], "key": b["key"], "title": "x", "compose": True, "up": False})
             return {}
-        self.app.universe_prepare, self.app.universe_create = prepare, create
+        self.app.universe_prepare, self.app._uni_build = prepare, create
 
     def run_for(self, agent="dev", ticket="T-1"):
         rid = self.svc.assign(agent, ticket, 7, "", "Titel")
@@ -318,6 +375,12 @@ class InApp(unittest.TestCase):
         self.app.universe_request_tick()
         self.assertTrue(self.reply(rid).startswith("fehler\n"))
         self.assertIn("Worktree nicht angelegt", self.reply(rid))
+        rid = self.run_for(ticket="HALB")
+        self.ask(rid)
+        self.app.universe_request_tick()
+        self.settle()
+        self.app.universe_request_tick()
+        self.assertTrue(self.reply(rid).startswith("unklar\n"), "Rücknahme nicht bestätigt: kein sicherer Fehlschlag")
 
     def test_restart_means_unclear(self):
         rid = self.run_for()
@@ -345,6 +408,38 @@ class InApp(unittest.TestCase):
         self.assertEqual(self.app.universe_run_files(self.st.agent_run(rid)).get(unienv.LOCAL), "1")
         rid = self.run_for("far")
         self.assertNotIn(unienv.LOCAL, self.app.universe_run_files(self.st.agent_run(rid)))
+
+    def test_running_run_as_source(self):
+        """Review vom 28.12.: der anfragende Lauf läuft noch; als Quelle muss er trotzdem gehen, sonst scheitert der Standardfall."""
+        rid = self.run_for()
+        with self.assertRaises(Exception) as cm:
+            server.App.run_checkout(self.app, rid, launch=False)
+        self.assertIn("wenn der Lauf beendet ist", str(cm.exception))
+        try:
+            server.App.run_checkout(self.app, rid, launch=False, active=True)
+        except Exception as e:                      # noqa: BLE001  hier ohne echten Branch; nur die Sperre zählt
+            self.assertNotIn("wenn der Lauf beendet ist", str(e))
+        seen = []
+        self.app.run_checkout = lambda run, launch=True, active=None: seen.append((run, launch, active)) or {"path": "/w/x"}
+        self.app._uni_ports(None, True).run_checkout(rid)
+        self.app._uni_ports(None).run_checkout(rid)
+        self.assertEqual(seen, [(rid, False, True), (rid, False, None)], "nur das Anlegen aus dem Lauf erlaubt den laufenden Lauf")
+
+    def test_build_marks_rollback(self):
+        """_uni_build meldet am Fehler, ob die Rücknahme bestätigt vollständig ist."""
+        import unibuild
+        orig = unibuild.build
+
+        def build(b, old, ports, progress):
+            progress.undo.append(lambda: (1, "", "worktree remove fehlgeschlagen"))
+            raise RuntimeError("Schreibfehler")
+        unibuild.build = build
+        try:
+            with self.assertRaises(RuntimeError) as cm:
+                server.App._uni_build(self.app, {"name": "x"}, None, active=True)
+        finally:
+            unibuild.build = orig
+        self.assertIs(cm.exception.undo_ok, False)
 
     def test_tool_in_prompt(self):
         self.assertIn("tinyops-env anlegen", (ROOT / "prompts" / "agent-tools.md").read_text(encoding="utf-8"))

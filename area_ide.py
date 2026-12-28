@@ -140,10 +140,11 @@ class IdeArea:
                         "up": reviewenv.fill(pe.get("up"), vals), "down": reviewenv.fill(pe.get("down"), vals)} if pe else None,
                 "env_state": st, "push": "git push -u origin %s" % shlex.quote(branch) if branch else ""}
 
-    def run_checkout(self, rid, launch=True):
-        """Branch des Laufs in deinen lokalen Checkout holen, eigener Worktree daneben, optional IntelliJ öffnen. Pusht nichts."""
+    def run_checkout(self, rid, launch=True, active=False):
+        """Branch des Laufs in deinen lokalen Checkout holen, eigener Worktree daneben, optional IntelliJ öffnen. Pusht nichts.
+        active (2026.53.3, nur `tinyops-env anlegen`): auch ein laufender Lauf, mit dem letzten Commit auf seinem Branch."""
         r = self.store.agent_run(rid)
-        if not r or r["status"] in ("zugewiesen", "läuft"):
+        if not r or r["status"] == "zugewiesen" or (r["status"] == "läuft" and not active):
             raise UserError("Auschecken geht, wenn der Lauf beendet ist.")
         try:
             branch, src, env, _ = self._run_src(r)

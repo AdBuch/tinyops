@@ -305,7 +305,7 @@ class UniverseArea:
             return dict(self._uni_build(b, None), hint="Demo: nichts geändert.")
         return self._uni_build(b, self._uni_get(b.get("name")))
 
-    def _uni_build(self, b, old):
+    def _uni_build(self, b, old, active=False):
         """Ganz oder gar nicht (2026.50.2, Rückmeldung vom 09.12.: nach «Name gibt es schon» und einem zweiten Versuch liess sich
         das Universum nicht öffnen): schlägt etwas fehl, räumt tinyops weg, was dieser Versuch angelegt hat.
         Slot 3 (2026.52.2): die Schritte stehen in unibuild.build; hier nur Demo, Adapter und das Zurücknehmen."""
@@ -314,18 +314,15 @@ class UniverseArea:
                     "hint": "Demo: nichts angelegt.", "ports": [], "warnings": []}
         progress = unibuild.Progress()
         try:
-            return unibuild.build(b, old, self._uni_ports(old), progress)
-        except Exception:
-            for fn in reversed(progress.undo):
-                try:
-                    fn()
-                except Exception as e:                 # noqa: BLE001  Aufräumen darf den eigentlichen Fehler nicht verdecken
-                    log.warning("Universum: Zurücknehmen unvollständig: %s", e)
+            return unibuild.build(b, old, self._uni_ports(old, active), progress)
+        except Exception as e:
+            ok = progress.rollback(lambda why: log.warning("Universum: Zurücknehmen unvollständig: %s", scrub(why)))
+            e.undo_ok = ok                             # 2026.53.3: sicherer Fehlschlag nur mit bestätigter Rücknahme (unicreate)
             log.info("Universum: abgebrochen bei «%s» (fertig: %s)", progress.failed_at, ", ".join(progress.done) or "nichts")
             raise
 
-    def _uni_ports(self, old):
-        """Adapter für unibuild: git, Store, IntelliJ und Audit dieser App."""
+    def _uni_ports(self, old, active=False):
+        """Adapter für unibuild: git, Store, IntelliJ und Audit dieser App. active: der Lauf als Quelle darf noch laufen (tinyops-env anlegen)."""
         return unibuild.Ports(
             variants={v["id"]: v for v in self._uni_cfg().get("variants") or []},
             have=[u for u in self.store.uni_all() if not old or u["name"] != old["name"]],
@@ -334,7 +331,7 @@ class UniverseArea:
             branch_wt=self._uni_branch_wt,
             drop_wt=lambda rp, path: self._git(rp, "worktree", "remove", "--force", path),
             ide_open=lambda mr: self.ide_open(mr, launch=False),
-            run_checkout=lambda run: self.run_checkout(run, launch=False),
+            run_checkout=(lambda run: self.run_checkout(run, launch=False, active=True)) if active else (lambda run: self.run_checkout(run, launch=False)),
             run_ticket=lambda run: (self.store.agent_run(run) or {}).get("ticket") or "",
             tpl_git=self._uni_tpl_git,
             tpl_wt_add=lambda tpl, udir: self._git(tpl, "worktree", "add", "--detach", str(udir), "HEAD", timeout=180)[::2],
@@ -534,7 +531,7 @@ class UniverseArea:
         """2026.53.3: Adapter für unicreate.work: Vorwahl wie im Dialog, Anlegen wie «Anlegen», Audit; im eigenen Thread."""
         ports = unicreate.Ports(
             prepare=lambda key, variant, src: self.universe_prepare({"key": key, "variant": variant, "src": json.dumps(src)}.get),
-            create=self.universe_create, jobs=self._uni_jobs(), audit=self.audit, scrub=scrub,
+            create=lambda b: self._uni_build(b, None, active=True), jobs=self._uni_jobs(), audit=self.audit, scrub=scrub,
             notify=lambda: self.hub.publish("universe") if hasattr(self, "hub") else None)
         unicreate.mark(ports.jobs, plan, r.get("ticket"))
         threading.Thread(target=unicreate.work, args=(plan, r.get("ticket") or "", r["id"], reason, ports), name="universe-create", daemon=True).start()

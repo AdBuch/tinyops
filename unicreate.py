@@ -1,7 +1,8 @@
 """Universum anlegen aus dem Lauf: `tinyops-env anlegen` (2026.53.3, Endspurt A, siebter Teil, E27). Fachbereich Universen.
 
 Ein Agent auf dem Rechner von tinyops bittet, das Universum seiner Aufgabe anzulegen, wie «Anlegen» unter Universen: mit einer
-eingerichteten Vorlage (Variante), sein eigener Lauf als Quelle für sein Repo, die anderen Repos wie im Dialog vorgewählt. Die Bitte
+eingerichteten Vorlage (Variante), sein eigener Lauf als Quelle für sein Repo (der letzte Commit auf dem Branch des Laufs, der noch
+läuft; nach dem Lauf zieht das Universum wie bisher nach), die anderen Repos wie im Dialog vorgewählt. Die Bitte
 geht über dieselben Dateien wie `tinyops-env starten` ($R/<nr>.envreq, Antwort $R/<nr>.envres.<K>, Nummern gemeinsam; unienv).
 
 Regeln: nur Agenten auf dem Rechner von tinyops; nur, solange die Aufgabe noch kein Universum hat; höchstens ein Anlegen je Lauf;
@@ -9,8 +10,9 @@ nur mit einer Vorlage, die du eingerichtet hast (gibt es mehrere, nennt der Agen
 startet es nicht (das ist `tinyops-env starten`). Stoppen, Entfernen und Bearbeiten bleiben bei dir.
 
 Ergebnis gegen den Zustand geprüft: «ok» erst, wenn das Universum mit dem Ticket der Aufgabe im Store steht. Schlägt das Anlegen fehl,
-nimmt unibuild zurück, was es angelegt hat (sicherer Fehlschlag). Ist der Auftrag weg (tinyops neu gestartet) und kein Universum da,
-heisst die Antwort «unklar»: dann sieht der Mensch unter Universen nach, statt dass der Agent blind ein zweites Mal anlegt.
+nimmt unibuild zurück, was es angelegt hat; nur wenn das bestätigt vollständig ist (unibuild.Progress.rollback), ist es ein sicherer
+Fehlschlag («fehler», zählt nicht als Anlegen). Sonst, oder ist der Auftrag weg (tinyops neu gestartet) und kein Universum da, heisst
+die Antwort «unklar»: dann sieht der Mensch unter Universen nach, statt dass der Agent blind ein zweites Mal anlegt.
 
 Hier stehen Regeln und der Ablauf eines Auftrags; Dialog-Vorwahl, Anlegen, Thread und Audit sind übergebene Adapter (Ports, area_universe).
 """
@@ -128,8 +130,14 @@ def resolve(p, e, mine, jobs, now):
     elif job.get("state") == JOB:
         rep = _reply(p["id"], "unklar", "Universum %s: nach %d Minuten nicht fertig angelegt. Nicht nochmals anlegen; der Mensch sieht unter "
                                         "Universen nach (frag mit tinyops-ask)." % (name, WAIT_MAX // 60))
-    elif job.get("state") == "fehler":
+    elif job.get("state") == "fehler" and job.get("clean") is True:
         rep = _reply(p["id"], "fehler", "Universum %s nicht angelegt, es ist nichts geblieben: %s" % (name, _one(job.get("why"), 400)))
+        e["creates"] = max(0, int(e.get("creates") or 0) - 1)     # Review vom 28.12.: nichts angelegt, zählt nicht
+        if not e["creates"]:
+            e.pop("creates")
+    elif job.get("state") == "fehler":
+        rep = _reply(p["id"], "unklar", "Universum %s nicht angelegt, aber nicht alles liess sich zurücknehmen: %s. Nicht nochmals anlegen; "
+                                        "der Mensch räumt unter Universen und Worktrees auf (frag mit tinyops-ask)." % (name, _one(job.get("why"), 300)))
     else:
         rep = _reply(p["id"], "unklar", "Universum %s: tinyops weiss nicht, ob es angelegt wurde (z. B. neu gestartet). Nicht nochmals anlegen; "
                                         "der Mensch sieht unter Universen nach (frag mit tinyops-ask)." % name)
@@ -176,11 +184,18 @@ def work(plan, ticket, run_id, reason, ports):
     ok = False
     try:
         src = {"kind": "run", "run": int(run_id)}
-        ports.create(body(ports.prepare(ticket, plan["variant"], src), plan, ticket, run_id))
-        ok = True
-        ports.jobs.pop(name, None)
-    except Exception as e:                     # noqa: BLE001  jeder Fehler wird die Antwort an den Agenten
-        st.update(state="fehler", why=ports.scrub(str(e))[:400])
+        b = body(ports.prepare(ticket, plan["variant"], src), plan, ticket, run_id)
+    except Exception as e:                     # noqa: BLE001  vor dem Anlegen: es ist sicher nichts entstanden
+        st.update(state="fehler", why=ports.scrub(str(e))[:400], clean=True)
+        b = None
+    if b is not None:
+        try:
+            ports.create(b)
+            ok = True
+            ports.jobs.pop(name, None)
+        except Exception as e:                 # noqa: BLE001  jeder Fehler wird die Antwort an den Agenten
+            # Review vom 28.12.: sicher nur, wenn das Anlegen bestätigt, dass alles zurückgenommen ist (unibuild.Progress.rollback)
+            st.update(state="fehler", why=ports.scrub(str(e))[:400], clean=getattr(e, "undo_ok", False) is True)
     ports.audit("universe.create_request", ticket or name, ok=ok, actor="agent", name=name, run=int(run_id), variant=plan["variant"],
                 reason=_one(reason, 300))
     try:
