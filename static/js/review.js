@@ -13,6 +13,18 @@ function rvMrs(e) {
   return (e.c.items || []).filter(x => x.iid && (x.host || 'gitlab') === 'gitlab' && x.project_id != null && x.state !== 'merged');
 }
 function rvMr(e) { const l = rvMrs(e), p = RV_PICK[e && e.id]; return l.find(x => `${x.project_id}:${x.iid}` === p) || l[0] || null; }
+// 2026.53.2: Womit der Agent prüft. «changes»: tinyops holt Diff und geänderte Dateien über die API, der Agent kennt den Rest des Codes nicht,
+// kein Klon nötig. «repo»: eigener Worktree im ganzen Repository, kann bauen und testen.
+function rvScope(v) {
+  const a = ((RV.form || {}).o || { agents: [] }).agents.find(x => x.id === v.agent), can = ((RV.form || {}).o || {}).can_changes !== false;
+  return a && a.api ? 'changes' : !can ? 'repo' : v.scope || LS.get('rvScope', 'changes');
+}
+function rvScopeHtml(v) {
+  const o = RV.form.o, a = o.agents.find(x => x.id === v.agent) || {}, cur = rvScope(v);
+  const opt = (k, l, d, off) => `<label class="${cur === k ? 'on' : ''}"><input type="radio" name="rvScope" value="${k}" ${cur === k ? 'checked' : ''} ${off ? 'disabled' : ''}><span><b>${l}</b><small>${off || d}</small></span></label>`;
+  return `<fieldset class="rvscope"><legend>Womit prüfen</legend>${opt('changes', 'Nur die Änderungen', 'Diff und geänderte Dateien über die API. Der Agent kennt den Rest des Codes nicht. Kein Klon nötig.', o.can_changes === false ? 'Braucht den GitLab-Zugang.' : '')}
+    ${opt('repo', 'Ganzes Repository', 'Eigener Worktree beim Agenten. Er sieht Zusammenhänge und kann bauen und testen.', a.api ? 'Dieser Agent arbeitet nicht in einem eigenen Worktree.' : '')}</fieldset>`;
+}
 const RV_LAST = 'tinyops.rvAgent';
 function rvLastAgent() { try { return localStorage.getItem(RV_LAST) || ''; } catch (e) { return ''; } }
 function rvOk(e) { return !!rvMr(e) && !!(state.agents && state.agents.enabled); }
@@ -76,7 +88,7 @@ function rvFormHtml() {
     : `${esc(tk.title || '')}${tk.status ? ' · ' + esc(tk.status) : ''} · ${tk.criteria ? tk.criteria + ' Akzeptanzkriterien, je eines wird geprüft' : 'keine Akzeptanzkriterien'}${tk.desc ? ' · Beschreibung geht mit' : ''}`;
   const keys = o.keys.length > 1 ? `<span class="small">Im MR erkannt: ${o.keys.map(k => `<button class="linkish" data-rvkey="${esc(k)}">${esc(k)}</button>`).join(' ')}</span>` : '';
   return `<div class="rvform">
-    <label class="rvrow"><span>Agent</span><select id="rvAgent">${opts || '<option value="">Kein Agent eingerichtet</option>'}</select></label>${self}${rvRepoHtml(v)}
+    <label class="rvrow"><span>Agent</span><select id="rvAgent">${opts || '<option value="">Kein Agent eingerichtet</option>'}</select></label>${self}${rvScopeHtml(v)}${rvScope(v) === 'repo' ? rvRepoHtml(v) : ''}
     ${o.mine ? '' : `<div class="small rvinfo">Review-Art: <b>${esc(LEVEL_L[o.level] || 'nicht gesetzt')}</b> <span class="quiet">nach ${esc(o.author || 'dem Autor')}; ändern im Reiter «Reviews»</span></div>`}
     <label class="rvrow"><span>Ticket</span><input id="rvTicket" value="${esc(v.ticket || '')}" placeholder="z. B. DLP-123, leer für keins" autocomplete="off" spellcheck="false"></label>
     <div class="small quiet rvinfo">${tkInfo} ${keys}</div>
@@ -105,7 +117,7 @@ function rvRepoHtml(v) {
   if (rp.state === 'dir') return '<div class="banner bad small rvinfo">Am Zielpfad liegt ein Ordner, aber kein Git-Repository. tinyops überschreibt nichts.</div>';
   return '';
 }
-function rvRepoReady(v) { const rp = ((RV.form || {}).repo || {})[v.agent]; return !rp || !!rp.error || (rp.state !== 'missing' && rp.state !== 'dir' && (rp.clone || {}).state !== 'läuft'); }
+function rvRepoReady(v) { if (rvScope(v) === 'changes') return true; const rp = ((RV.form || {}).repo || {})[v.agent]; return !rp || !!rp.error || (rp.state !== 'missing' && rp.state !== 'dir' && (rp.clone || {}).state !== 'läuft'); }
 const SEV_CHIP = { hoch: 'warn', mittel: '', klein: 'tk' };
 function rvInner(d) {
   if (d.error) return `<div class="banner bad">${esc(d.error)}</div>`;
@@ -113,9 +125,9 @@ function rvInner(d) {
   const run = (d.runs || [])[0];
   const start = d.can_start ? `<button class="${run ? '' : 'primary'}" data-rvgo="1" title="Neuer Lauf des Reviewers auf ${esc(d.sha)}">${ic('play')} ${run ? 'Neu prüfen' : 'Review starten'}</button>` : '<span class="small quiet">Noch kein Agent eingerichtet (Einstellungen → Coding-Agenten).</span>';
   const drafts = d.drafts ? `<a class="ibtn" href="${esc(d.url)}" target="_blank" rel="noopener" title="In GitLab: oben «Review abschicken» (Submit review)">${ic('ext')} ${d.drafts} Entwurf${d.drafts === 1 ? '' : 'e'} von tinyops in GitLab</a>` : '';
-  if (!run) return `<div class="tctop">${start}${drafts}</div><div class="small quiet">Der Reviewer holt genau den Stand ${esc(d.sha)} in einen eigenen Worktree, ändert nichts und schreibt Befunde mit Datei und Zeile.</div>`;
+  if (!run) return `<div class="tctop">${start}${drafts}</div><div class="small quiet">Der Reviewer prüft genau den Stand ${esc(d.sha)}, ändert nichts und schreibt Befunde mit Datei und Zeile. Er braucht dafür kein geklontes Repository.</div>`;
   if (run.active || run.status === 'zugewiesen') return `<div class="tctop"><span class="chip"><span class="agspin"></span> ${esc(run.agent)} prüft ${esc(run.sha)}</span><button class="linkish" data-arun="${run.id}">Lauf ${run.id} öffnen</button>${drafts}</div>`;
-  const head = `<div class="tctop">${start}<button class="linkish" data-arun="${run.id}">Lauf ${run.id}</button><span class="small quiet">${esc(run.agent)} auf ${esc(run.sha)}${run.sha && d.sha && run.sha !== d.sha ? ` · MR jetzt auf ${esc(d.sha)}` : ''}</span><span class="sp"></span>${drafts}</div>`;
+  const head = `<div class="tctop">${start}<button class="linkish" data-arun="${run.id}">Lauf ${run.id}</button><span class="small quiet">${esc(run.agent)}${run.only_changes ? ', nur die Änderungen,' : ''} auf ${esc(run.sha)}${run.sha && d.sha && run.sha !== d.sha ? ` · MR jetzt auf ${esc(d.sha)}` : ''}</span><span class="sp"></span>${drafts}</div>`;
   if (RV.edit && RV.edit.run === run.id) return head + rvEditHtml();
   const f = run.findings || [];
   const n = f.filter((x, i) => !rvOff(run, i)).length;
@@ -174,9 +186,9 @@ document.addEventListener('click', async ev => {
   if (go && e && RV.form && RV.form.v) {
     const v = RV.form.v; go.disabled = true;
     try {
-      const r = await post('/api/review/start', { ...rvRef(rvMr(e)), agent: v.agent, ticket: v.ticket || '', goal: v.goal || '' });
+      const r = await post('/api/review/start', { ...rvRef(rvMr(e)), agent: v.agent, ticket: v.ticket || '', goal: v.goal || '', api: rvScope(v) === 'changes' });
       try { localStorage.setItem(RV_LAST, v.agent); } catch (x) { /* nur Komfort */ }
-      toast(`${r.agent} prüft (Lauf ${r.id}). Die Befunde erscheinen hier.`); RV.form = null; RV.t = 0; DF.t = 0; await load();
+      toast(`${r.agent} prüft${r.api ? ' nur die Änderungen' : ''} (Lauf ${r.id}). Die Befunde erscheinen hier.`); RV.form = null; RV.t = 0; DF.t = 0; await load();
     } catch (err) { toast(err.message); go.disabled = false; }
     return;
   }
@@ -235,6 +247,9 @@ document.addEventListener('input', ev => {
   if (id === 'rvGoal') RV.form.v.goal = ev.target.value;
   else if (id === 'rvTicket') RV.form.v.ticket = ev.target.value.trim().toUpperCase();
   else if (id === 'rvAgent') { RV.form.v.agent = ev.target.value; rvDraw(); }   // 0.45.1: neu zeichnen, damit «hat mitgebaut» erscheint
+});
+document.addEventListener('change', ev => {
+  if (ev.target && ev.target.name === 'rvScope' && RV.form && RV.form.v) { RV.form.v.scope = ev.target.value; LS.set('rvScope', ev.target.value); rvDraw(); }
 });
 document.addEventListener('change', ev => {          // anderes Ticket eingetragen: Titel und Kriterien neu lesen
   if (!ev.target || ev.target.id !== 'rvTicket' || !RV.form || !RV.form.o) return;

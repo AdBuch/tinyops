@@ -519,6 +519,12 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 
 «Diff ansehen» zeigt die Änderungen ohne Klon, mit Befunden der Vorprüfung und offenen Kommentaren an der Zeile. Oben steht die Einstufung; jeden Befund bewertest du mit «Nützlich» oder «Daneben». Die Review-Art (Senior, Junior, Apprentice) wählst du einmal je Autor; danach richtet sich, wie der Reviewer schreibt. Die Dateien sind nach Art geordnet, und «Tests in Worten» sagt je Testfall, was er absichert. Zum praktischen Testen stehen IntelliJ, Universum und Review-App daneben; dafür braucht es das Repository auf dem Rechner.
 
+**Womit der Agent prüft (seit 2026.53.2):** «Nur die Änderungen» holt Diff und geänderte Dateien über die GitLab-API und gibt nur sie dem Agenten. Er kennt den Rest des Codes nicht, und es braucht keinen Klon. «Ganzes Repository» arbeitet in einem eigenen Worktree und kann bauen und testen. tinyops merkt sich deine Wahl.
+
+**Handy (seit 2026.53.2):** Von aussen und auf einem schmalen Bildschirm startet tinyops mit «Für dich»: Fragen der Agenten zum Beantworten, offene Reviews, deine nächsten Schritte und was gerade läuft. Reviews und Diff sind dieselben wie am Rechner. Einstellungen gehen weiter nur am Rechner.
+
+**Das Handy kommt nicht durch?** Einstellungen → App und Handy zeigt je Adresse, ob tinyops dort lauscht, und ob seit dem Start schon eine Anfrage von aussen ankam. Lauscht es, und es kommt nichts an, blockiert meist die Firewall: `sudo ufw allow in on wg0 to any port 8765 proto tcp`. Nach dem Ändern der Adresse einmal neu starten.
+
 ## 5m. Eigene Namen, Worktrees aufräumen, Zugriff aus dem Netz (neu in 0.46.0)
 
 **Eigene Namen:** Im Detail-Panel gibst du einer Aufgabe mit dem Stift neben dem Titel einen kurzen Namen, z. B. «Export Umlaute». Er steht dann im Fokus, im Hero, im Board und im Agenten-Dialog; der Titel aus Jira, GitLab oder dem Helpdesk klein daneben. Der Name gilt nur in tinyops; Jira und GitLab bleiben unverändert, und der Auftrag an einen Agenten nimmt weiter den Titel aus dem Ticket.

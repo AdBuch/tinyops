@@ -363,12 +363,13 @@ async function load() {
       FM_OPEN = false; document.title = 'tinyops';
       toast(`Fokus-Sitzung beendet (${le.minutes} min): ${FOCUS_AUTO[le.result]}`);
     }
-    renderHeader(); renderLeft(); renderAside(); renderBoard(); renderFocus(); loadUsage(false); wsBadge(); reviewsBadge();
+    renderHeader(); renderLeft(); renderAside(); renderBoard(); renderFocus(); loadUsage(false); wsBadge(); reviewsBadge(); mobilSync();
     if (view === 'time') loadTime();
     if (view === 'weiche') renderWeiche();
     if (view === 'reviews') renderReviews();
+    if (view === 'mobil') renderMobil();
     if (state.features.ideas) renderIdeas();
-    if (firstLoad) { firstLoad = false; if (!state.configured && !state.demo) setView('settings'); }
+    if (firstLoad) { firstLoad = false; if (mobilOn()) { if (view === 'focus') setView('mobil'); } else if (!state.configured && !state.demo) setView('settings'); }
   } catch (e) { if (e.offline) { setOffline(true); return; } toast(e.message); }
   // Solange synchronisiert wird, schnell nachfragen: Teilergebnisse erscheinen, ohne dass man warten muss
   if (state && state.sync && state.sync.running) pollT = setTimeout(load, 900);

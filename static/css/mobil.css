@@ -1,0 +1,16 @@
+/* 2026.53.2: Handy von aussen (body.mob). Lädt zuletzt. */
+#bottomnav button[data-view=mobil] { display: none; }
+body.mob #bottomnav button[data-view=mobil] { display: flex; }
+body.mob #bottomnav button:is([data-view=focus], [data-view=settings]) { display: none; }
+body.mob header { height: auto; min-height: 48px; padding: 6px 16px; flex-wrap: nowrap; gap: 14px; } body.mob header > :is(h1, .tabs, #demo, #ver, #voiceBtn, #cmdBtn, #logBtn, #fetched, #ideaBtn) { display: none !important; }
+body.mob .pview { padding: 14px 16px 90px; } body.mob #fx { width: 100%; }
+#viewMobil h1 { font-size: 26px; margin: 4px 0 6px; } #viewMobil h2 { font-size: 15px; margin: 24px 0 8px; } #viewMobil h2 span { color: var(--quiet); font-weight: 500; }
+.mrow { display: grid; gap: 2px; width: 100%; min-height: 56px; align-content: center; padding: 10px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; text-align: left; color: var(--ink); }
+.mrow b { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; white-space: normal; } .mrow small { font-size: 13.5px; color: var(--quiet); white-space: normal; } .mmore { min-height: 44px; }
+.mq { display: grid; gap: 8px; padding: 14px; margin-bottom: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; } .mq p { margin: 0; font-size: 16px; white-space: pre-wrap; overflow-wrap: anywhere; } .mq small { color: var(--quiet); }
+.mq button { min-height: 44px; white-space: normal; } .mq textarea { font: inherit; font-size: 16px; padding: 10px; }
+/* Einstellungen: Zugriff aus dem Netz */
+.accif { margin: 8px 0; } .accif .chip { cursor: pointer; } .accst ul { margin: 4px 0; padding-left: 18px; } .accst .bad { color: var(--bad); } .accwhy { margin-top: 8px; } .accwhy summary { cursor: pointer; font-weight: 650; } .accwhy ol { margin: 6px 0; padding-left: 20px; } .accwhy li { margin: 6px 0; } .accwhy code { overflow-wrap: anywhere; }
+.rvscope { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; padding: 0; border: 0; } .rvscope legend { font-weight: 600; font-size: 13px; padding: 0 0 6px; }
+.rvscope label { display: flex; gap: 8px; align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; } .rvscope label.on { border-color: var(--focus); background: var(--focus-bg); } .rvscope small { display: block; color: var(--quiet); }
+@media (max-width: 600px) { .rvscope { grid-template-columns: 1fr; } }

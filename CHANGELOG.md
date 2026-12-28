@@ -5,6 +5,28 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.53.2]
+
+Direkt beauftragt am 28.12.: Review nur mit den Änderungen, und tinyops war vom Handy über WireGuard nicht erreichbar.
+
+### Neu
+- **Review «Nur die Änderungen»:** Beim Start wählst du, womit der Agent prüft. tinyops holt Diff und geänderte Dateien über die GitLab-API und schickt nur sie; der Agent kennt den Rest des Codes nicht, ein Klon ist nicht nötig. Das ist die Vorgabe. «Ganzes Repository» bleibt für Reviews mit Bauen und Testen. tinyops merkt sich die Wahl und sagt beim Ergebnis, womit geprüft wurde.
+- **Oberfläche fürs Handy von aussen:** «Für dich» mit Fragen der Agenten (antworten mit einem Tipp oder in eigenen Worten), offenen Reviews, deinen nächsten Schritten und laufenden Agenten. Reviews und Diff wie am Rechner. Am Rechner ändert sich nichts.
+- **Zugriff aus dem Netz zeigt den wirklichen Stand:** je Adresse «lauscht», «wartet» oder «geht nicht» mit Grund, ob seit dem Start schon jemand von aussen ankam, und was zu prüfen ist (Firewall, WireGuard, WSL).
+
+### Behoben
+- **VPN-Adresse fehlte in der Liste:** tinyops zeigte höchstens sechs Adressen; viele Docker-Netze verdrängten die VPN-Adresse, und Link und QR-Code nannten eine Docker-Adresse. Jetzt stehen alle da, VPN zuerst, zum Anklicken; Docker-Netze kommen nie in den Link. Der Link nennt auch eine eingetragene, noch nicht gespeicherte Adresse.
+- **Anmeldeseite statt roher Fehlermeldung:** Wer von aussen ohne Zugangsschlüssel kommt, kann ihn eingeben oder das Gerät koppeln.
+- **Neustart wird angesagt:** Die Leiste unten sagte «ohne Neustart», auch wenn eine neue Adresse erst danach gilt. Jetzt steht dort «Jetzt neu starten».
+
+### Intern
+- `listen.py`: Stand je Adresse, Ordnen der Schnittstellen, letzte Anfrage von aussen (nur Zeit und eigene Adresse, kein Absender). `devices.py` liest `ip -j addr`, sonst wie bisher. `static/js/mobil.js` nutzt die Daten des Fokus; `/api/overview` sagt mit `remote`, ob die Anfrage von aussen kommt. Keine Migration, keine neue Route, keine neuen Rechte für Geräte.
+- Tests: `test_v5302`, `test_access` (Anmeldeseite), `test_ui.ReviewScope`, `PhoneOutside`, `AccessPage`.
+
+### Grenzen
+- Erster Teil von `e-mobile`: Wischen zwischen Tickets, Reiter je Ticket und der Schalter je Gerät (E36) folgen. Was ein Gerät darf, ist unverändert.
+- Ob eine Firewall blockiert, kann tinyops nicht selbst sehen; es zeigt nur, dass nichts ankommt.
+
 ## [2026.53.1]
 
 Direkt beauftragt am 28.12.: ein einfacher Reiter für Reviews, die nicht deine Arbeit sind, mit der Zahl der offenen. Dazu lauscht tinyops fürs Handy auf Wunsch nur auf der VPN-Adresse.

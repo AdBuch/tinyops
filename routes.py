@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+import os
 import re
 import secrets as pysecrets
 import time
@@ -19,7 +20,7 @@ import listen
 import settings
 import timesheet
 import tlog
-from common import UserError, _stored
+from common import LOOPBACK, UserError, _stored
 from secretstore import scrub
 
 log = tlog.get("app")
@@ -72,6 +73,10 @@ class Req:
         """0.43: Körper als Bytes (Aufnahme fürs Diktieren), nicht JSON."""
         return self._h._raw(limit)
 
+    def other_device(self):
+        acc = getattr(self._h, "_access", None)
+        return bool(acc and acc.other_device)
+
     def q(self, k, d=""):
         return (self.query.get(k) or [d])[0]
 
@@ -116,6 +121,7 @@ def _overview(app, cfg, r):
     data = app.overview(wait=False)
     data["ideas"] = app.ideas.list() if app.has("ideas") and app.ideas else []
     data["idea_cap"] = cfg["idea_cap"]
+    data["remote"] = r.other_device()               # 2026.53.2: von aussen und schmal zeigt die Seite die Oberfläche fürs Handy
     return data
 
 
@@ -341,7 +347,8 @@ def decide(method, path, query, headers, client_ip, allowed, token, session, che
             if k == "tinyops":
                 cookie_val = v
         if not cookie_val or not _eq(cookie_val, session):
-            return Access(remote, deny=(401, "Zugriffstoken fehlt: Seite einmal mit ?token=... öffnen.", False),
+            page = method == "GET" and path == "/" and ("wrong" if given else "login")      # 2026.53.2: Anmeldeseite statt roher Meldung
+            return Access(remote, deny=(401, "Zugriffstoken fehlt: Seite einmal mit ?token=... öffnen.", page),
                           log=("Abgelehnt: kein gültiger Zugriffstoken von %s (%s)", client_ip, method))
     if method != "GET" and headers.get("X-Requested-With") != "tinyops":
         return Access(remote, dev, deny=(403, "Header X-Requested-With fehlt.", False),
@@ -410,6 +417,8 @@ def make_handler(app, base, version, load_config):
             self._remote, self._dev, self._public = acc.remote, acc.dev, acc.public
             if acc.log:
                 alog.warning(*acc.log)
+            if sock_ip and sock_ip not in LOOPBACK:
+                listen.seen(sock_ip, acc.deny is None)
             if acc.redirect is not None:
                 self.send_response(302)
                 self.send_header("Location", "/")
@@ -420,7 +429,8 @@ def make_handler(app, base, version, load_config):
             if acc.deny is not None:
                 code, msg, page = acc.deny
                 if page:
-                    self._send(code, devices.NOT_PAIRED_PAGE.encode("utf-8"), "text/html")
+                    html_page = devices.NOT_PAIRED_PAGE if page is True else devices.login_page(page == "wrong")
+                    self._send(code, html_page.encode("utf-8"), "text/html")
                 else:
                     self._err(code, msg)
                 return None
@@ -595,7 +605,8 @@ def make_handler(app, base, version, load_config):
                 return self._send(200, dict(settings.view(app.cfg if not app.demo else load_config(None), app.config_path),
                                             demo=app.demo, problems=list(app.problems), configured=app.configured, hints=app.settings_hints(),
                                             listen={"bind": getattr(app, "listen_bind", "127.0.0.1"), "key": bool(token),
-                                                    "lan": devices.lan_addresses()}))
+                                                    "lan": devices.lan_addresses(), "ifaces": devices.lan_interfaces(), "status": dict(listen.STATUS), "seen": dict(listen.SEEN),
+                                                    "env": bool((os.environ.get("TINYOPS_BIND") or "").strip()), "wsl": devices.in_wsl()}))
             if method != "POST":
                 return self._err(404, "Nicht gefunden.")
             body = self._body()
@@ -620,10 +631,16 @@ def make_handler(app, base, version, load_config):
             if path == "/api/settings/access_key":      # 0.46: Zugangsschlüssel für den Zugriff aus dem Netz erzeugen
                 if app.demo:
                     return self._err(400, "Im Demo-Modus aus.")
+                hosts = listen.only(app.cfg.get("bind")) or devices.lan_addresses()
+                if body.get("only"):                    # im Formular eingetragen, noch nicht gespeichert: Link und QR-Code nennen schon diese Adresse
+                    want, bad = listen.with_home([x.strip() for x in str(body["only"]).split(",") if x.strip()])
+                    if bad:
+                        return self._err(400, bad)
+                    hosts = listen.only(want) or hosts
                 key = pysecrets.token_urlsafe(24)
                 where = store.set_secret("access_token", key)
                 app.audit("settings.access_key", "", stored=where)
-                urls = ["http://%s:%d/?token=%s" % (h, app.cfg["port"], key) for h in listen.only(app.cfg.get("bind")) or devices.lan_addresses()]
+                urls = ["http://%s:%d/?token=%s" % (h, app.cfg["port"], key) for h in hosts]
                 return self._send(200, {"key": key, "where": where, "urls": urls, "qr": qr.svg(urls[0]) if urls else "",
                                         "active": bool(token) and _eq(key, token)})
             if path == "/api/settings/restart":         # 0.46: neu starten, damit Adresse und Schlüssel gelten

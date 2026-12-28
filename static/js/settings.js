@@ -328,7 +328,7 @@ async function loadSettings() {
    </div>
   </div>
   <div class="savebar"><button class="primary" id="st-save" ${S.demo ? 'disabled' : ''}>Speichern</button>
-    <span class="quiet small" id="st-msg">Änderungen gelten sofort nach dem Speichern, ohne Neustart.</span></div>`;
+    ${accRestart() ? '<span class="small" id="st-msg"><b class="warn-t">Die Adresse fürs Netz gilt erst nach einem Neustart.</b> <button type="button" data-accrestart="1">Jetzt neu starten</button></span>' : '<span class="quiet small" id="st-msg">Änderungen gelten sofort nach dem Speichern. Nur «Zugriff aus dem Netz» braucht einen Neustart.</span>'}</div>`;
   CN = (S.connections || []).map(c => ({ ...c })); AGC = (S.agents || []).map(a => ({ ...a })); renderAgentCfg();
   GH = ((S.github || {}).repos || []).map(r => ({ ...r })); renderGhRepos();
   $('gh-test').onclick = testGithub; $('gh-search').onclick = searchGithub; $('gh-q').onkeydown = ev => { if (ev.key === 'Enter') searchGithub(); };

@@ -101,7 +101,8 @@ function setView(v) {
   $('viewFocus').hidden = v !== 'focus';
   $('viewWeiche').hidden = v !== 'weiche';            // 2026.50.2: Experiment «Weiche»
   if (typeof wFxDock === 'function') wFxDock();        // 2026.51.2: Details stehen in der Weiche in der Mitte, sonst wie bisher rechts
-  document.getElementById('viewOverview').hidden = ['settings', 'board', 'focus', 'time', 'qa', 'ws', 'weiche', 'reviews'].includes(v);
+  document.getElementById('viewOverview').hidden = ['settings', 'board', 'focus', 'time', 'qa', 'ws', 'weiche', 'reviews', 'mobil'].includes(v);
+  $('viewMobil').hidden = v !== 'mobil';
   $('viewReviews').hidden = v !== 'reviews';
   $('viewWs').hidden = v !== 'ws';
   if (v === 'ws') loadWs(false);
@@ -117,6 +118,7 @@ function setView(v) {
   if (v === 'qa') loadQa();
   if (v === 'weiche') renderWeiche();
   if (v === 'reviews') renderReviews();
+  if (v === 'mobil') renderMobil();
 }
 document.querySelectorAll('.tab, .bn').forEach(t => t.onclick = () => setView(t.dataset.view));
 document.querySelectorAll('#pGl, #pJi').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); setView('settings'); }));

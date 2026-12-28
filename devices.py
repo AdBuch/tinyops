@@ -8,11 +8,14 @@
 """
 import hashlib
 import ipaddress
+import json
 import re
 import secrets
 import threading
 import time
 import urllib.parse
+
+import listen
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"     # ohne 0/O und 1/I
 CODE_LEN = 8
@@ -216,11 +219,28 @@ document.getElementById('f').onsubmit = async ev => {
 </script></body></html>
 """
 
-NOT_PAIRED_PAGE = """<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tinyops</title><style>body{font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0}main{max-width:340px;padding:20px}
-a{display:inline-block;margin-top:12px;padding:12px 18px;border-radius:11px;background:#2747d6;color:#fff;text-decoration:none;font-weight:600}</style></head>
-<body><main><h1>Noch nicht gekoppelt</h1><p>Dieses Gerät darf tinyops erst sehen, wenn du es am Rechner gekoppelt hast.</p><a href="/pair">Jetzt koppeln</a></main></body></html>
-"""
+_LOGIN = """<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tinyops</title><link rel="icon" href="/icon.svg"><style>:root{color-scheme:light dark;--ink:#161a21;--quiet:#596271;--line:#d8dce3;--bg:#eceef1;--surface:#fff;--accent:#2747d6;--on:#fff;--bad:#bc2d26}
+@media (prefers-color-scheme:dark){:root{--ink:#e8ebf1;--quiet:#9aa3b2;--line:#29303b;--bg:#0f1217;--surface:#171b22;--accent:#7d93ff;--on:#0f1217;--bad:#ff8a80}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
+main{width:min(380px,calc(100vw - 40px))}h1{font-size:24px;margin:0 0 6px}p{color:var(--quiet);margin:0 0 18px}.bad{color:var(--bad)}
+label{display:block;font-weight:600;margin-bottom:6px}input{width:100%%;box-sizing:border-box;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+button,a.b{display:block;box-sizing:border-box;width:100%%;margin-top:14px;padding:13px;border:1px solid var(--accent);border-radius:10px;font:600 16px system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
+button,a.b.p{background:var(--accent);color:var(--on)}a.b{color:var(--accent)}</style></head><body><main>%s</main></body></html>"""
+
+NOT_PAIRED_PAGE = _LOGIN % """<h1>Noch nicht gekoppelt</h1><p>tinyops ist erreichbar. Dieses Gerät darf es erst sehen, wenn du es am Rechner koppelst: Einstellungen → App und Handy → «Code erzeugen».</p><a class="b p" href="/pair">Jetzt koppeln</a>"""
+
+
+def login_page(wrong=False):
+    """2026.53.2: Anmeldeseite von aussen, wenn es einen Zugangsschlüssel gibt (bisher kam nur eine rohe Fehlermeldung).
+    Kommt jemand über einen Link aus einer anderen App, schickt der Browser das Cookie (SameSite=Strict) beim ersten Mal nicht mit:
+    die Seite lädt sich einmal selbst neu, danach zeigt sie das Formular."""
+    return _LOGIN % ("""<h1>tinyops</h1><p>tinyops ist erreichbar. Melde dieses Gerät einmal an.</p>%s
+<form method="get" action="/"><label for="token">Zugangsschlüssel</label><input id="token" name="token" type="password" autocomplete="current-password" required>
+<button type="submit">Anmelden</button></form><a class="b" href="/pair">Stattdessen mit Code koppeln</a>%s""" % (
+        '<p class="bad" role="alert">Dieser Schlüssel gilt nicht. Am Rechner nachsehen oder einen neuen erzeugen; er gilt erst nach dem Neustart.</p>' if wrong else "",
+        "" if wrong else "<script>try{if(!sessionStorage.getItem('t')){sessionStorage.setItem('t','1');location.replace('/')}}catch(e){}</script>"))
+
 
 MANIFEST = {
     "name": "tinyops", "short_name": "tinyops", "description": "Dein Arbeitspanel: Fokus, Reviews, Agenten, Zeit.",
@@ -248,27 +268,46 @@ self.addEventListener('fetch', e => {
 """
 
 
-def lan_addresses():
-    """0.46: IPv4-Adressen dieses Rechners im eigenen Netz (für den Link aufs Handy). Nur lokal nachgesehen, keine Anfrage nach draussen."""
+def _ip_rows():
+    """(Adresse, Schnittstelle, Art) aus `ip`; ohne `ip` (macOS, Windows, schlanke Container) nur Adressen."""
     import socket
     import subprocess
+    try:
+        r = subprocess.run(["ip", "-j", "-d", "-4", "addr"], capture_output=True, text=True, timeout=3)
+        if r.returncode == 0:
+            rows = [(a.get("local") or "", x.get("ifname") or "", (x.get("linkinfo") or {}).get("info_kind") or "")
+                    for x in json.loads(r.stdout or "[]") for a in x.get("addr_info") or []]
+            if rows:
+                return rows
+    except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
+        pass
     found = []
     try:
-        for fam, _, _, _, sa in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            found.append(sa[0])
+        for _, _, _, _, sa in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            found.append((sa[0], "", ""))
     except OSError:
         pass
     try:
         r = subprocess.run(["hostname", "-I"], capture_output=True, text=True, timeout=3)
-        found += r.stdout.split() if r.returncode == 0 else []
+        found += [(a, "", "") for a in r.stdout.split()] if r.returncode == 0 else []
     except (OSError, subprocess.SubprocessError):
         pass
-    out = []
-    for a in found:
-        try:
-            ip = ipaddress.ip_address(a)
-        except ValueError:
-            continue
-        if ip.version == 4 and not ip.is_loopback and not ip.is_link_local and a not in out:
-            out.append(a)
-    return sorted(out, key=lambda a: (not ipaddress.ip_address(a).is_private, a))[:6]
+    return found
+
+
+def lan_interfaces():
+    """2026.53.2: IPv4-Adressen dieses Rechners mit Schnittstelle, VPN zuerst. Nur lokal nachgesehen, keine Anfrage nach draussen."""
+    return listen.interfaces(_ip_rows())
+
+
+def lan_addresses():
+    """0.46: Adressen dieses Rechners, unter denen ein anderes Gerät ihn erreichen kann (für den Link aufs Handy)."""
+    return listen.reachable(lan_interfaces())
+
+
+def in_wsl():
+    try:
+        with open("/proc/version", encoding="utf-8") as f:
+            return "microsoft" in f.read().lower()
+    except OSError:
+        return False

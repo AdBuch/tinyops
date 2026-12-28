@@ -3,6 +3,7 @@ mistralPush(); addEventListener('hashchange', mistralPush);
 if (location.hash === '#settings') setTimeout(() => setView('settings'), 0);
 if (location.hash === '#board') setTimeout(() => setView('board'), 0);
 if (location.hash === '#ws') setTimeout(() => setView('ws'), 0);
+if (location.hash === '#mobil') setTimeout(() => setView('mobil'), 0);
 if (location.hash === '#reviews') setTimeout(() => setView('reviews'), 0);
 if (location.hash === '#weiche') setTimeout(() => setView('weiche'), 0);
 if (location.hash === '#overview' || location.hash === '#lists') setTimeout(() => setView('overview'), 0);

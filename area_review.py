@@ -124,7 +124,7 @@ class ReviewArea:
         built = self._rv_built(self.agents, keys, it) if self.agents else set()
         return {"agents": self._rv_agents(self.agents, pid, built) if self.agents else [], "keys": keys, "ticket": tk,
                 "mr_desc": len((d.get("description") or "").strip()), "target": d.get("target_branch") or it.get("target_branch") or "",
-                "mine": self._rv_mine(pid, iid), "draft": bool(it.get("draft")), "level": self._rv_level(it), "author": it.get("author") or ""}
+                "mine": self._rv_mine(pid, iid), "draft": bool(it.get("draft")), "can_changes": hasattr(self.client, "mr_changes"), "level": self._rv_level(it), "author": it.get("author") or ""}
 
     def _rv_context(self, goal, desc, brief, cloud, mine=False, draft=False, lang="en", level=""):
         """Was der Reviewer über das Ziel erfährt: dein Satz, die MR-Beschreibung, das Ticket mit Kriterien. Fremdtext als Daten markiert.
@@ -322,7 +322,7 @@ class ReviewArea:
             for r in sorted(self.agents.store.agent_runs(ticket=key), key=lambda r: -r["id"])[:5]:
                 v = self.agents.run_view(r)
                 found = self._rv_findings(v)
-                runs.append({"id": v["id"], "status": v["status"], "agent": v["agent_name"], "findings": found,
+                runs.append({"id": v["id"], "status": v["status"], "agent": v["agent_name"], "findings": found, "only_changes": bool((v.get("mr") or {}).get("api")),
                              "grade": rlevel.grade(v.get("summary"), found) if v["status"] == "fertig" else None, "quality": rlevel.quality(rated_runs, r["agent"]), "tests": mrgroup.from_report(v.get("summary")), "sha": ((v.get("mr") or {}).get("sha") or "")[:8],
                              "edited": isinstance((v.get("mr") or {}).get("edited"), list),
                              "summary": (v.get("summary") or "")[:1500], "active": v["active"],

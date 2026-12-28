@@ -53,7 +53,7 @@ function dfGrade() {
   if (!run || !run.grade) return bad + (dfEntry().r.host === 'github' ? '' : '<p class="small quiet">Noch keine Vorprüfung. «Review mit Agent» startet sie.</p>');
   const g = run.grade, q = run.quality || {}, n = (q.up || 0) + (q.down || 0), old = run.sha && DF.d && !DF.d.sha.startsWith(run.sha.slice(0, 8));
   const cnt = ['hoch', 'mittel', 'klein'].filter(s => g.count[s]).map(s => `${g.count[s]} ${s}`).join(', ') || 'keine Befunde';
-  return bad + `<section class="dfgrade g-${esc(g.grade)}" aria-label="Einstufung"><div><small>Vorprüfung von ${esc(run.agent)}</small><strong>${esc(g.label)}</strong></div>
+  return bad + `<section class="dfgrade g-${esc(g.grade)}" aria-label="Einstufung"><div><small>Vorprüfung von ${esc(run.agent)}${run.only_changes ? ', nur die Änderungen' : ''}</small><strong>${esc(g.label)}</strong></div>
     <div class="dfwhy"><span>${esc(cnt)}. ${esc(g.why)}${g.said !== g.label && g.said !== 'ohne Urteil' ? `; der Agent sagte «${esc(g.said)}»` : ''}.</span>
       ${old ? '<span class="warn-t">Geprüft wurde ein älterer Stand; Zeilen können verschoben sein.</span>' : ''}
       <span class="quiet">${n ? `Bisher waren ${q.up} von ${n} bewerteten Befunden dieses Agenten nützlich.` : 'Bewerte die Befunde unten: tinyops zeigt dann, wie oft dieser Agent richtig liegt.'}</span></div>

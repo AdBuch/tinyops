@@ -76,7 +76,7 @@
    "title": "Endspurt H: tinyops auf dem Handy im VPN",
    "plan": "Endspurt 27.12.",
    "status": "open",
-   "summary": "Dein Wunsch vom 18.12. (E30): die Seite fürs Handy, erreichbar im VPN. Ein aktives Ticket füllt den Bildschirm, wischen zum nächsten, zuerst was auf dich wartet. Je Ticket Reiter: Fragen, Agenten (Gespräch je Agent), Review (Mini-Diff), Test (Prüfliste, Vorschau). Selbsttest «vom Handy erreichbar?» (Adresse, Zugangsschlüssel, Zertifikat). Kein Offline-Speicher von Tickettext, Code oder Diffs. Ein gekoppeltes Gerät darf antworten, Agenten Nachrichten schicken, den Ablauf weiterschalten und «Getestet» setzen, nur mit Schalter je Gerät, Standard aus (Antwort auf q-mobile-actions, E36); nie Einstellungen, Vorlagen, Update, Branch übernehmen, Aufräumen, Datenklassen lockern.",
+   "summary": "Dein Wunsch vom 18.12. (E30): die Seite fürs Handy, erreichbar im VPN. Ein aktives Ticket füllt den Bildschirm, wischen zum nächsten, zuerst was auf dich wartet. Je Ticket Reiter: Fragen, Agenten (Gespräch je Agent), Review (Mini-Diff), Test (Prüfliste, Vorschau). Selbsttest «vom Handy erreichbar?» (Adresse, Zugangsschlüssel, Zertifikat). Kein Offline-Speicher von Tickettext, Code oder Diffs. Ein gekoppeltes Gerät darf antworten, Agenten Nachrichten schicken, den Ablauf weiterschalten und «Getestet» setzen, nur mit Schalter je Gerät, Standard aus (Antwort auf q-mobile-actions, E36); nie Einstellungen, Vorlagen, Update, Branch übernehmen, Aufräumen, Datenklassen lockern. Stand 2026.53.2: Startansicht «Für dich» von aussen (mobil.js), Anmeldeseite und Stand je Adresse sind gebaut; offen sind Wischen zwischen Tickets, Reiter je Ticket und der Schalter je Gerät.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
    "wishes": []
   },
