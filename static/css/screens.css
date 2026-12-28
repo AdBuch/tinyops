@@ -46,5 +46,8 @@
   #viewWeiche:not(.wfx) .wcol:has(> .wauf) > :is(.wablauf, .wbm, .wcrit) { grid-column: 2; }
 }
 /* 2026.53.1: mit dem Reiter «Reviews» passt die Kopfzeile auch auf schmale Bildschirme ohne seitlichen Scrollbalken; den Stand je Quelle zeigt der Fokus */
-@media (min-width: 961px) and (max-width: 1600px) { .tabs { gap: 12px; } header #fetched { display: none; } }
-@media (min-width: 961px) and (max-width: 1360px) { header h1 { display: none; } }
+@media (min-width: 961px) and (max-width: 1600px) {
+  header { gap: 14px; } header h1, header #fetched { display: none; }
+  /* breitere Schriften (CI, andere Systeme): zuerst geben die Reiter nach, nie die Seite */
+  .tabs { gap: 12px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; } .tab { flex: none; box-sizing: border-box; }
+}

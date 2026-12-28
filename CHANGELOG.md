@@ -22,7 +22,7 @@ Direkt beauftragt am 28.12.: ein einfacher Reiter für Reviews, die nicht deine 
 - **Nur im VPN erreichbar:** Einstellungen → App und Handy → «Nur auf diesen Adressen». tinyops lauscht auf 127.0.0.1 und nur auf den eingetragenen Adressen; bisher ging nur eine Adresse oder alle (0.0.0.0). Ist das VPN beim Start aus, startet tinyops trotzdem und versucht es alle 15 Sekunden wieder. Link und QR-Code des Zugangsschlüssels nennen dann diese Adressen. Setzt die Leitplanke aus E30 um.
 
 ### Geändert
-- Kopfzeile auf Bildschirmen bis 1600 px enger und ohne «Stand …»; bei 1280 px scrollte die Seite schon bisher seitlich.
+- Kopfzeile auf Bildschirmen bis 1600 px enger, ohne Titel und «Stand …»; bei 1280 px scrollte die Seite schon bisher seitlich.
 
 ### Intern
 - `mrdiff.py` (Diff lesen, kürzen, gleicher Stand), `mrgroup.py` (Art der Datei, Testfälle) und `review_level.py` (Art, Einstufung, Bewertung) ohne App; `area_review` holt nur. Neue Routen `/api/review/diff`, `/level` (nur am Rechner) und `/rate`. Die Review-Art liegt in `kv`, die Bewertung beim Lauf.

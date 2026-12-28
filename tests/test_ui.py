@@ -797,6 +797,9 @@ class Screens(UiCase):
                     self.assertGreater(m["used"], 0.6, "%s, %s nutzt nur %d %% der Breite" % (name, v, m["used"] * 100))
             self.assertEqual(float(pg.evaluate("getComputedStyle(document.documentElement).zoom")), 1.0,
                              "%s: kein CSS-zoom, er vergrösserte die 100vh-Höhen mit (Review vom 19.12.)" % name)
+            pg.evaluate("document.body.style.letterSpacing = '.7px'")       # breitere Schrift als hier (CI vom 28.12.): die Kopfzeile bleibt im Bild
+            self.assertLessEqual(self.show("reviews")["doc"], w, "%s: Kopfzeile mit breiter Schrift" % name)
+            pg.evaluate("document.body.style.letterSpacing = ''")
             for box in ("viewOverview", "fStack"):        # Höhen aus 100vh passen auf den Bildschirm
                 pg.evaluate("setView(%r)" % ("overview" if box == "viewOverview" else "focus"))
                 pg.wait_for_timeout(300)
