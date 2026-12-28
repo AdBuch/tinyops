@@ -13,6 +13,8 @@ Direkt beauftragt am 28.12.: ein einfacher Reiter für Reviews, die nicht deine 
 - **Reiter «Reviews»**: am Reiter und gross oben steht, wie viele Reviews offen sind, darunter die MRs und PRs von anderen, die auf dich warten, das älteste zuerst, mit «Diff ansehen» und «Review mit Agent». Was beim Autor liegt (Entwurf, von dir kommentiert, freigegeben oder zurückgeschickt), steht eingeklappt darunter und zählt nicht. Eigene MRs erscheinen nie. Auch in der unteren Leiste am Handy und in der Befehlsleiste.
 - **Die Zahl sagt, wenn sie unsicher ist:** Ist GitLab oder GitHub nicht vollständig gelesen, steht «?» daran und der Grund im Reiter, statt «nichts offen».
 - **Diff in tinyops:** «Diff ansehen» zeigt die Änderungen wie in Git, Dateien links, Zeilen mit alter und neuer Nummer, untereinander oder nebeneinander, für GitLab und GitHub. Es braucht kein geklontes Repository. Was zu gross oder binär ist, steht mit Grund da.
+- **Dateien nach Art:** Fachlogik, Oberfläche, Datenbank, Tests, Konfiguration, Dokumentation, Abhängigkeiten und Generiertes, Bilder. Abhängigkeiten und Generiertes sind zugeklappt.
+- **Tests in Worten:** über dem Diff steht je Testfall ein lesbarer Satz, ob er neu, geändert oder entfernt ist und was er erwartet (JUnit, Jest/Jasmine, Playwright, pytest/unittest, Go). Der Reviewer beschreibt dazu im Bericht, was die Tests absichern und was fehlt. Es ist gelesen, nicht ausgeführt.
 - **Befunde und offene Kommentare an der Zeile.** Passt die Zeile nicht zum Diff, stehen sie über der Datei, nie nirgends.
 - **Bewertung:** Die Vorprüfung bekommt eine Einstufung («bereit zum Mergen», «mit kleinen Punkten», «noch nicht») aus dem Urteil des Agenten und der Schwere der Befunde; das Strengere gilt. Jeden Befund bewertest du mit «Nützlich» oder «Daneben». «Daneben» zählt nicht für die Einstufung und ist beim Übernehmen nach GitLab abgewählt. Dazu steht, wie oft dieser Agent bisher richtig lag.
 - **Review-Art nach dem Autor:** Senior, Junior oder Apprentice, einmal je Autor gewählt. Der Reviewer schreibt danach knapp, erklärend oder als Lernschritt; Fehler und Sicherheit nennt er bei allen gleich streng. Die Art bleibt in tinyops, der Agent erfährt keinen Namen und erwähnt sie nicht.
@@ -23,7 +25,7 @@ Direkt beauftragt am 28.12.: ein einfacher Reiter für Reviews, die nicht deine 
 - Kopfzeile auf Bildschirmen bis 1600 px enger und ohne «Stand …»; bei 1280 px scrollte die Seite schon bisher seitlich.
 
 ### Intern
-- `mrdiff.py` (Diff lesen, kürzen, gleicher Stand) und `review_level.py` (Art, Einstufung, Bewertung) ohne App; `area_review` holt nur. Neue Routen `/api/review/diff`, `/level` (nur am Rechner) und `/rate`. Die Review-Art liegt in `kv`, die Bewertung beim Lauf.
+- `mrdiff.py` (Diff lesen, kürzen, gleicher Stand), `mrgroup.py` (Art der Datei, Testfälle) und `review_level.py` (Art, Einstufung, Bewertung) ohne App; `area_review` holt nur. Neue Routen `/api/review/diff`, `/level` (nur am Rechner) und `/rate`. Die Review-Art liegt in `kv`, die Bewertung beim Lauf.
 - Regel für den Reiter in `flow.review_panel` (Fachbereich Review), Anzeige in `static/js/reviews.js`. Adressen in `listen.py` ohne App, Server und Threads als Adapter. Keine Migration.
 - Tests: `test_v5301`, `test_v5301b`, `test_ui.ReviewsTab`, `test_ui.Screens` neu auch mit 1440 und 1280 px.
 

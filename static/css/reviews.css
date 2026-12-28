@@ -48,3 +48,9 @@
 .dfr { padding: 3px 9px; font-size: 12.5px; } .dfr[aria-pressed=true] { background: var(--focus); border-color: var(--focus); color: var(--ground); }
 @media (max-width: 960px) { .dfcols { grid-template-columns: minmax(0, 1fr); } .dffiles { position: static; max-height: 180px; } .dfbar .seg { display: none; } .dft .n { min-width: 28px; padding: 0 4px; } }
 .rvlv select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
+.dffiles h4 { margin: 12px 8px 3px; font-size: 12px; color: var(--quiet); } .dffiles h4:first-child { margin-top: 0; } .dffiles h4 span { font-weight: 400; }
+.dfg { margin: 22px 0 8px; font-size: 15px; } .dfg:first-child { margin-top: 0; } .dfnot { margin: 14px 0 0; }
+.dftests { margin: 14px 0 0; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; } .dftests > summary { cursor: pointer; }
+.dftf { margin-top: 12px; } .dftf h4 { margin: 8px 0 2px; font-size: 13.5px; } .dftf ul { list-style: none; margin: 0; padding: 0; } .dftf li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; padding: 4px 0; font-size: 14px; }
+.dftf li .chip { justify-self: start; align-self: start; } .dftf .ts-n .chip { background: var(--ok-bg); color: var(--ok); } .dftf .ts-x .chip { background: var(--bad-bg); color: var(--bad); } .dftf .ts-c .chip { background: var(--warn-bg); color: var(--warn); }
+.dftf li b { font-weight: 500; } .dftf details { font-size: 13px; color: var(--quiet); } .dftf code { display: block; overflow-wrap: anywhere; } .dfsaid { margin-top: 10px; } .dfsaid small { display: block; color: var(--quiet); }

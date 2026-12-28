@@ -12,6 +12,7 @@ os.environ.setdefault("TINYOPS_HOME", tempfile.mkdtemp())
 import flow  # noqa: E402
 import github  # noqa: E402
 import mrdiff  # noqa: E402
+import mrgroup  # noqa: E402
 import review_level as rl  # noqa: E402
 import routes  # noqa: E402
 import server  # noqa: E402
@@ -58,6 +59,35 @@ class Diff(unittest.TestCase):
             def get(self, *a, **k): return None
         with self.assertRaises(github.GitHubError):
             Broken().pr_files("a/b", 1)
+
+
+class Groups(unittest.TestCase):
+    def test_kinds(self):
+        for path, want in (("src/main/java/a/Foo.java", "code"), ("src/test/java/a/FooTest.java", "test"), ("src/app/x.component.ts", "ui"), ("src/app/x.component.spec.ts", "test"),
+                           ("src/main/resources/db/migration/V1__a.sql", "db"), ("helm/values.yaml", "config"), ("Dockerfile", "config"), ("package-lock.json", "deps"), ("pom.xml", "deps"),
+                           ("README.md", "docs"), ("a/logo.svg", "asset"), ("pkg/x_test.go", "test"), ("src/Audit.java", "code"), ("src/latest.py", "code"), ("src/Contest.java", "code"), ("tests/test_a.py", "test")):
+            self.assertEqual(mrgroup.group(path), want, path)
+
+    def cases(self, path, diff):
+        return [(c["suite"], c["name"], c["state"], c["expect"]) for c in mrgroup.tests(mrdiff.parse([{"new_path": path, "diff": diff}])["files"][0])]
+
+    def test_typescript(self):
+        self.assertEqual(self.cases("a.spec.ts", "@@ -1,6 +1,8 @@\n describe('Filter', () => {\n   it('findet alles', () => {\n-    expect(a).toBe(1);\n+    expect(a).toBe(2);\n   });\n"
+                                    "+  it('ist leer', () => {\n+    expect(b).toEqual([]);\n+  });\n-  it('alt', () => {\n"),
+                         [("Filter", "findet alles", "geändert", ["expect(a).toBe(2);"]), ("Filter", "ist leer", "neu", ["expect(b).toEqual([]);"]), ("Filter", "alt", "entfernt", [])])
+
+    def test_java(self):
+        self.assertEqual(self.cases("src/test/java/ATest.java", "@@ -0,0 +1,9 @@\n+  @Test\n+  void returnsEmptyListForNull() {\n+    assertThat(x).isEmpty();\n+  }\n+  @Test\n+  @DisplayName(\"Kunde ohne Adresse\")\n+  void a1() {\n+    helper(x);\n+  }\n"),
+                         [("", "returns empty list for null", "neu", ["assertThat(x).isEmpty();"]), ("", "Kunde ohne Adresse", "neu", [])])
+
+    def test_python_and_go_and_head(self):
+        self.assertEqual(self.cases("tests/test_a.py", "@@ -9,2 +9,2 @@ def test_leere_liste(self):\n-    self.assertEqual(a, 1)\n+    self.assertEqual(a, 2)\n     x = 1\n"),
+                         [("", "leere liste", "geändert", ["self.assertEqual(a, 2)"])])
+        self.assertEqual(self.cases("a_test.go", "@@ -1 +1 @@\n-func TestHTTPRetry(t *testing.T) {\n+func TestHTTPRetry(t *testing.TB) {\n"), [("", "HTTP retry", "geändert", [])])
+
+    def test_report_section(self):
+        self.assertEqual(mrgroup.from_report("bereit\n\n## Tests in Worten\nLeere Liste bleibt leer.\n\n## Rest\nx"), "Leere Liste bleibt leer.")
+        self.assertEqual(mrgroup.from_report("nichts"), "")
 
 
 class Level(unittest.TestCase):

@@ -92,6 +92,18 @@ function dfBody(i, at) {
   });
   return `${at.top.map(dfNote).join('')}${f.note ? `<p class="small quiet dfnone">${esc(f.note)}</p>` : ''}${out.length ? `<div class="dfscroll"><table class="dft${split ? ' split' : ''}">${split ? '<colgroup><col class="cn"><col><col class="cn"><col></colgroup>' : ''}<tbody>${out.join('')}</tbody></table></div>` : ''}`;
 }
+// Tests in Worten: was die Testfälle im Diff absichern, mit der Beschreibung des Reviewers, wenn es eine gibt
+function dfTests() {
+  const fs = DF.d.files.map((f, i) => [f, i]).filter(([f]) => f.group === 'test'), run = dfRun(), said = run && run.tests;
+  if (!fs.length && !said) return '<p class="small quiet dfnot">Dieser MR ändert keine Tests.</p>';
+  const all = fs.flatMap(([f]) => f.tests || []), n = s => all.filter(t => t.state === s).length;
+  const sum = ['neu', 'geändert', 'entfernt'].filter(n).map(s => `${n(s)} ${s}`).join(', ');
+  const li = t => `<li class="ts-${t.state === 'neu' ? 'n' : t.state === 'entfernt' ? 'x' : 'c'}"><span class="chip">${esc(t.state)}</span><div><b>${esc(t.name)}</b>${t.expect.length ? `<details><summary>${t.expect.length === 1 ? 'Eine Erwartung' : t.expect.length + ' Erwartungen'}</summary>${t.expect.map(x => `<code>${esc(x)}</code>`).join('')}</details>` : ''}</div></li>`;
+  const file = ([f, i]) => { const by = {}; (f.tests || []).forEach(t => (by[t.suite] = by[t.suite] || []).push(t));
+    return `<div class="dftf"><button type="button" class="linkish" data-dfgo="${i}">${esc(f.path.split('/').pop())}</button>${Object.entries(by).map(([s, ts]) => `${s ? `<h4>${esc(s)}</h4>` : ''}<ul>${ts.map(li).join('')}</ul>`).join('') || '<p class="small quiet">Keine Testfälle erkannt (Hilfsdateien, Testdaten oder unbekanntes Format).</p>'}${f.tests_more ? `<p class="small quiet">${f.tests_more} weitere im Diff.</p>` : ''}</div>`; };
+  return `<details class="dftests" data-dfts="1" ${LS.get('diff.tests', true) ? 'open' : ''}><summary><b>Tests in Worten</b> <span class="quiet">${esc(sum || 'keine Testfälle erkannt')}</span></summary>
+    ${said ? `<div class="hdtxt dfsaid"><small>Beschreibung von ${esc(run.agent)}</small>${esc(said)}</div>` : ''}${fs.map(file).join('')}<p class="small quiet">Aus dem Diff gelesen, nicht ausgeführt.</p></details>`;
+}
 function dfDraw() {
   const box = $('viewReviews'); if (!box || !DF.id) return;
   const d = DF.d, open = {}; box.querySelectorAll('details[data-dff]').forEach(x => { open[x.dataset.dff] = x.open; });
@@ -99,16 +111,17 @@ function dfDraw() {
   if (!d) { box.innerHTML = `<div class="df">${dfHead()}${DF.err ? `<p class="rvpw bad" role="alert">${ic('alert')} ${esc(DF.err)}</p>` : '<p class="quiet" role="status">Änderungen werden geholt …</p>'}</div>`; return; }
   const p = dfPlace(), cnt = i => p.at[i].top.length + Object.values(p.at[i].lines).flat().length;
   const num = f => `<span class="dfpm"><b class="a">+${f.add}</b> <b class="d">−${f.del}</b></span>`;
-  const isOpen = (f, i) => open[i] !== undefined ? open[i] : cnt(i) > 0 || f.add + f.del <= 400;
+  const isOpen = (f, i) => open[i] !== undefined ? open[i] : cnt(i) > 0 || (f.group !== 'deps' && f.add + f.del <= 400);      // Lockfiles und Generiertes bleiben zu
+  const ord = id => d.files.map((f, i) => [f, i]).filter(([f]) => f.group === id);
   DF.p = p;
-  box.innerHTML = `<div class="df">${dfHead()}${dfGrade()}${p.top.map(dfNote).join('')}
+  box.innerHTML = `<div class="df">${dfHead()}${dfGrade()}${p.top.map(dfNote).join('')}${dfTests()}
     <div class="dfbar"><b>${d.files.length} ${d.files.length === 1 ? 'Datei' : 'Dateien'}</b>${num(d)}<span class="sp"></span><span class="seg" role="group" aria-label="Darstellung"><button type="button" data-dfsplit="0" class="${dfSplit() ? '' : 'on'}">Untereinander</button><button type="button" data-dfsplit="1" class="${dfSplit() ? 'on' : ''}">Nebeneinander</button></span></div>
     ${d.more ? `<p class="rvpw">${d.more} weitere Dateien stehen nur im MR.</p>` : ''}
-    <div class="dfcols"><nav class="dffiles" aria-label="Dateien">${d.files.map((f, i) => `<button type="button" data-dfgo="${i}" title="${esc(f.path)}"><span>${esc(f.path.split('/').pop())}</span>${cnt(i) ? `<em title="Befunde und Kommentare">${cnt(i)}</em>` : ''}${num(f)}</button>`).join('')}</nav>
-    <div class="dfmain">${d.files.map((f, i) => `<details class="dff" data-dff="${i}" ${isOpen(f, i) ? 'open' : ''}><summary><code>${esc(f.path)}</code>${f.status !== 'geändert' ? `<span class="chip">${esc(f.status)}${f.old ? ' von ' + esc(f.old) : ''}</span>` : ''}<span class="sp"></span>${num(f)}</summary><div class="dfb">${isOpen(f, i) ? dfBody(i, p.at[i]) : ''}</div></details>`).join('')}</div></div></div>`;
+    <div class="dfcols"><nav class="dffiles" aria-label="Dateien">${(d.groups || []).map(g => `<h4>${esc(g.label)} <span>${g.files}</span></h4>${ord(g.id).map(([f, i]) => `<button type="button" data-dfgo="${i}" title="${esc(f.path)}"><span>${esc(f.path.split('/').pop())}</span>${cnt(i) ? `<em title="Befunde und Kommentare">${cnt(i)}</em>` : ''}${num(f)}</button>`).join('')}`).join('')}</nav>
+    <div class="dfmain">${(d.groups || []).map(g => `<h3 class="dfg">${esc(g.label)}</h3>${ord(g.id).map(([f, i]) => `<details class="dff" data-dff="${i}" ${isOpen(f, i) ? 'open' : ''}><summary><code>${esc(f.path)}</code>${f.status !== 'geändert' ? `<span class="chip">${esc(f.status)}${f.old ? ' von ' + esc(f.old) : ''}</span>` : ''}<span class="sp"></span>${num(f)}</summary><div class="dfb">${isOpen(f, i) ? dfBody(i, p.at[i]) : ''}</div></details>`).join('')}`).join('')}</div></div></div>`;
   scrollTo(0, y);
 }
-document.addEventListener('toggle', ev => { const x = ev.target; if (!x.dataset || x.dataset.dff === undefined || !x.open) return; const b = x.querySelector('.dfb'); if (b && !b.firstChild) b.innerHTML = dfBody(+x.dataset.dff, DF.p.at[+x.dataset.dff]); }, true);
+document.addEventListener('toggle', ev => { const x = ev.target; if (x.dataset && x.dataset.dfts) { LS.set('diff.tests', x.open); return; } if (!x.dataset || x.dataset.dff === undefined || !x.open) return; const b = x.querySelector('.dfb'); if (b && !b.firstChild) b.innerHTML = dfBody(+x.dataset.dff, DF.p.at[+x.dataset.dff]); }, true);
 document.addEventListener('click', async ev => {
   const t = ev.target; if (!t.closest) return;
   const o = t.closest('[data-dfopen]'); if (o) { dfOpen(o.dataset.dfopen); return; }

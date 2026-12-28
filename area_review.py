@@ -15,6 +15,7 @@ import gitlab_review
 import links
 import mrdiff
 import mrfiles
+import mrgroup
 import review_findings as rfind
 import review_level as rlevel
 import secretstore as store
@@ -288,6 +289,7 @@ class ReviewArea:
                 raise UserError("GitLab ist nicht verbunden.")
             sha, rows = self._rv_changes(pid, iid)
         out = mrdiff.parse(rows)
+        out["groups"] = mrgroup.arrange(out["files"])
         repo, clone = bool(self._repo_of(host, pid)) or self.demo, ""
         if not repo:
             try:                                    # Teil-Klon: alle Commits, Dateiinhalte erst bei Bedarf
@@ -321,7 +323,7 @@ class ReviewArea:
                 v = self.agents.run_view(r)
                 found = self._rv_findings(v)
                 runs.append({"id": v["id"], "status": v["status"], "agent": v["agent_name"], "findings": found,
-                             "grade": rlevel.grade(v.get("summary"), found) if v["status"] == "fertig" else None, "quality": rlevel.quality(rated_runs, r["agent"]), "sha": ((v.get("mr") or {}).get("sha") or "")[:8],
+                             "grade": rlevel.grade(v.get("summary"), found) if v["status"] == "fertig" else None, "quality": rlevel.quality(rated_runs, r["agent"]), "tests": mrgroup.from_report(v.get("summary")), "sha": ((v.get("mr") or {}).get("sha") or "")[:8],
                              "edited": isinstance((v.get("mr") or {}).get("edited"), list),
                              "summary": (v.get("summary") or "")[:1500], "active": v["active"],
                              "ticket": (v.get("mr") or {}).get("ticket") or "", "goal": (v.get("mr") or {}).get("goal") or ""})

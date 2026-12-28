@@ -728,6 +728,8 @@ class ReviewsTab(UiCase):
         pg.locator("#viewReviews .rvprow").first.locator(".rvpt").click()
         self.wait_js("document.querySelectorAll('.dft tr.nt .dfn').length === 3")            # zwei Befunde und ein Kommentar an ihrer Zeile
         self.assertEqual(pg.locator(".dff").count(), 3)
+        self.assertEqual(pg.locator(".dffiles h4").all_inner_texts(), ["Oberfläche 1", "Tests 1", "Bilder und Dateien 1"])
+        self.assertIn("findet ohne Gross- und Kleinschreibung", pg.locator(".dftests").inner_text())
         self.assertIn("weit weg", pg.locator(".dfb > .dfn").inner_text())                     # ohne sichtbare Zeile: über der Datei
         self.assertEqual(pg.locator(".dfn b b, .dfn p b").count(), 0, "Text der Befunde ist nie HTML")
         self.assertIn("noch nicht", pg.locator(".dfgrade").inner_text())
