@@ -176,7 +176,7 @@ document.addEventListener('click', async ev => {
     try {
       const r = await post('/api/review/start', { ...rvRef(rvMr(e)), agent: v.agent, ticket: v.ticket || '', goal: v.goal || '' });
       try { localStorage.setItem(RV_LAST, v.agent); } catch (x) { /* nur Komfort */ }
-      toast(`${r.agent} prüft (Lauf ${r.id}). Die Befunde erscheinen hier.`); RV.form = null; RV.t = 0; await load();
+      toast(`${r.agent} prüft (Lauf ${r.id}). Die Befunde erscheinen hier.`); RV.form = null; RV.t = 0; DF.t = 0; await load();
     } catch (err) { toast(err.message); go.disabled = false; }
     return;
   }

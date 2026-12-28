@@ -745,6 +745,12 @@ class ReviewsTab(UiCase):
         pg.evaluate("load()")
         pg.wait_for_timeout(800)
         self.assertEqual(pg.locator(".df").count(), 1, "der Abgleich schliesst den Diff nicht")
+        # Suite mit dem Namen einer geerbten Eigenschaft bricht die Ansicht nicht; ein neu gestarteter Lauf erscheint ohne Neuöffnen (Review vom 28.12.)
+        pg.evaluate("(() => { DF.d.files.find(f => f.group === 'test').tests[0].suite = 'toString'; dfDraw(); })()")
+        self.assertIn("toString", pg.locator(".dftests").inner_text())
+        run.update(status="läuft", active=True)
+        pg.evaluate("(() => { DF.t = 0; renderReviews(); })()")
+        self.wait_js("document.querySelector('.df').innerText.includes('Qwen prüft gerade')")
         pg.locator(".dfhead [data-rvlevel]").select_option("apprentice")
         self.wait_js("Object.values(RVP().level).filter(x => x === 'apprentice').length === 3")   # gilt für alle MRs dieses Autors
         pg.locator(".dfhead [data-rvlevel]").select_option("")

@@ -9,7 +9,8 @@ function dfKeep(box) {
   if (!box.querySelector('.df')) dfDraw();
   else { const h = box.querySelector('.dfhead'); if (h && !h.contains(document.activeElement)) h.outerHTML = dfHead(); }
   const live = ((DF.st || {}).runs || [])[0];
-  if (live && live.active && Date.now() - DF.t > 8000) dfNotes(DF.no);
+  // auch ohne bekannten Lauf nachsehen: ein eben gestartetes Review oder ein neuer Kommentar erscheint sonst nie (Review vom 28.12.)
+  if (DF.d && DF.st && Date.now() - DF.t > (live && live.active ? 8000 : 60000)) dfNotes(DF.no);
   return true;
 }
 async function dfOpen(id) {
@@ -99,8 +100,8 @@ function dfTests() {
   const all = fs.flatMap(([f]) => f.tests || []), n = s => all.filter(t => t.state === s).length;
   const sum = ['neu', 'geändert', 'entfernt'].filter(n).map(s => `${n(s)} ${s}`).join(', ');
   const li = t => `<li class="ts-${t.state === 'neu' ? 'n' : t.state === 'entfernt' ? 'x' : 'c'}"><span class="chip">${esc(t.state)}</span><div><b>${esc(t.name)}</b>${t.expect.length ? `<details><summary>${t.expect.length === 1 ? 'Eine Erwartung' : t.expect.length + ' Erwartungen'}</summary>${t.expect.map(x => `<code>${esc(x)}</code>`).join('')}</details>` : ''}</div></li>`;
-  const file = ([f, i]) => { const by = {}; (f.tests || []).forEach(t => (by[t.suite] = by[t.suite] || []).push(t));
-    return `<div class="dftf"><button type="button" class="linkish" data-dfgo="${i}">${esc(f.path.split('/').pop())}</button>${Object.entries(by).map(([s, ts]) => `${s ? `<h4>${esc(s)}</h4>` : ''}<ul>${ts.map(li).join('')}</ul>`).join('') || '<p class="small quiet">Keine Testfälle erkannt (Hilfsdateien, Testdaten oder unbekanntes Format).</p>'}${f.tests_more ? `<p class="small quiet">${f.tests_more} weitere im Diff.</p>` : ''}</div>`; };
+  const file = ([f, i]) => { const by = new Map(); (f.tests || []).forEach(t => { if (!by.has(t.suite)) by.set(t.suite, []); by.get(t.suite).push(t); });      // Map: eine Suite darf «toString» heissen
+    return `<div class="dftf"><button type="button" class="linkish" data-dfgo="${i}">${esc(f.path.split('/').pop())}</button>${[...by].map(([s, ts]) => `${s ? `<h4>${esc(s)}</h4>` : ''}<ul>${ts.map(li).join('')}</ul>`).join('') || '<p class="small quiet">Keine Testfälle erkannt (Hilfsdateien, Testdaten oder unbekanntes Format).</p>'}${f.tests_more ? `<p class="small quiet">${f.tests_more} weitere im Diff.</p>` : ''}</div>`; };
   return `<details class="dftests" data-dfts="1" ${LS.get('diff.tests', true) ? 'open' : ''}><summary><b>Tests in Worten</b> <span class="quiet">${esc(sum || 'keine Testfälle erkannt')}</span></summary>
     ${said ? `<div class="hdtxt dfsaid"><small>Beschreibung von ${esc(run.agent)}</small>${esc(said)}</div>` : ''}${fs.map(file).join('')}<p class="small quiet">Aus dem Diff gelesen, nicht ausgeführt.</p></details>`;
 }
