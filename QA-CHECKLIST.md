@@ -102,6 +102,15 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.53.2
+
+Direkt beauftragt: Review nur mit den Änderungen, Zugriff über das VPN, Oberfläche fürs Handy.
+
+- [ ] `r5302-01` «Nur die Änderungen» ohne Klon, «Ganzes Repository» mit Prüfung, ob es beim Agenten liegt [auto: test_ui.ReviewScope]
+- [ ] `r5302-02` Handy von aussen: «Für dich», antworten, Review öffnen, kein seitliches Scrollen; am Rechner unverändert [auto: test_ui.PhoneOutside]
+- [ ] `r5302-03` Zugriff aus dem Netz: Stand je Adresse, Hilfe, Neustart angesagt, keine Docker-Netze [auto: test_ui.AccessPage]
+- [ ] `r5302-04` Adressen ordnen, Stand beim Lauschen, Link mit der richtigen Adresse, Anmeldeseite [auto: test_v5302.Status]
+
 ## 2026.53.1
 
 Direkt beauftragt: Reiter «Reviews» und Lauschen nur im VPN.

@@ -771,11 +771,119 @@ class ReviewsTab(UiCase):
         self.assertNotIn("Nichts offen", pg.locator("#viewReviews").inner_text())    # unbekannt ist nicht «nichts»
 
 
+class ReviewScope(UiCase):
+    """2026.53.2: «Nur die Änderungen» braucht keinen Klon und geht als api an den Start."""
+    def test_only_changes_or_repo(self):
+        pg, sent = self.pg, []
+        opts = {"agents": [{"id": "ui", "ok": True, "why": "", "reviewer": True, "built": False, "api": False}], "keys": [], "ticket": None, "mr_desc": 0, "target": "main", "mine": False,
+                "draft": False, "can_changes": True, "level": "", "author": "kollege"}
+        pg.route("**/api/review/options", lambda r: r.fulfill(json=opts))
+        pg.route("**/api/agents/access", lambda r: r.fulfill(json={"repo": {"state": "missing", "path": "/x", "clone": {}}}))
+        pg.route("**/api/review/state", lambda r: r.fulfill(json={"key": "k", "runs": [], "drafts": 0, "token": False, "sha": "a1b2c3d4", "url": "u", "can_start": True}))
+        pg.route("**/api/review/start", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"id": 1, "agent": "Qwen", "api": True})))
+        self.wait_js("RVP() && RVP().complete", 15000)
+        self.tab("Reviews")
+        pg.locator("#viewReviews .rvprow").first.locator("[data-rvfx]").click()
+        self.wait_js("document.querySelector('[name=rvScope][value=changes]') && document.querySelector('[name=rvScope][value=changes]').checked")
+        self.assertEqual(pg.get_by_text("Jetzt klonen").count(), 0)
+        self.assertTrue(pg.locator("[data-rvrun]").is_enabled())
+        pg.locator("[name=rvScope][value=repo]").check()
+        self.wait_js("!!document.querySelector('[data-rvclone]')")                          # erst jetzt zählt, ob das Projekt beim Agenten liegt
+        self.assertFalse(pg.locator("[data-rvrun]").is_enabled())
+        pg.locator("[name=rvScope][value=changes]").check()
+        pg.locator("[data-rvrun]").click()
+        pg.wait_for_timeout(500)
+        self.assertIs(sent[0]["api"], True)
+
+
+class PhoneOutside(UiCase):
+    """2026.53.2: von aussen mit dem Handy: eigene Startansicht, Einstellungen fehlen, Antworten überleben den Abgleich."""
+    width, height = 390, 844
+
+    def test_start_view(self):
+        pg, sent = self.pg, []
+
+        def over(route):
+            r = route.fetch()
+            d = r.json()
+            d["remote"] = True
+            if d.get("agents"):
+                d["agents"]["runs"] = [{"id": 991, "agent": "x", "agent_name": "Qwen", "ticket": "DLP-101", "title": "Retry", "status": "läuft", "active": True, "phase": "develop", "findings": [], "qa": [],
+                                        "question": {"id": 5, "question": "Welche <b>Variante</b>?", "options": ["A", "B"], "blocking": True}}] + [x for x in d["agents"]["runs"] if not x.get("question")]
+            route.fulfill(json=d)
+        pg.route("**/api/overview", over)
+        pg.route("**/api/agents/answer", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"ok": True})))
+        pg.goto(_url)
+        self.wait_js("!document.getElementById('viewMobil').hidden && document.querySelectorAll('#viewMobil .mq').length === 1 && document.querySelectorAll('#viewMobil [data-dfopen]').length === 3", 15000)
+        self.assertEqual(pg.locator("#viewMobil .mq p b").count(), 0, "Text der Frage ist nie HTML")
+        self.assertEqual([x for x in pg.locator("#bottomnav button:visible").all_inner_texts() if "Einstellungen" in x or "Fokus" in x], [])
+        self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), 390)
+        pg.locator("#mAns991").fill("eigene Antwort")
+        pg.evaluate("load()")
+        pg.wait_for_timeout(600)
+        self.assertEqual(pg.locator("#mAns991").input_value(), "eigene Antwort")
+        pg.locator(".mq .primary").click()
+        pg.wait_for_timeout(500)
+        self.assertEqual((sent[0]["run"], sent[0]["qid"], sent[0]["text"]), (991, 5, "eigene Antwort"))
+        # Am Rechner beantwortet, der Agent fragt schon das Nächste: die Antwort geht nie an die neue Frage (Review vom 28.12.)
+        pg.locator("#mAns991").fill("für die alte")
+        pg.evaluate("(() => { const q = AG().runs.find(r => r.id === 991).question; q.id = 6; q.question = 'Neue Frage'; q.options = []; renderMobil(); })()")
+        pg.locator(".mq .primary").click()
+        self.wait_js("document.getElementById('viewMobil').innerText.includes('Nicht geschickt') && document.querySelector('.mq p').innerText === 'Neue Frage'")
+        self.assertEqual(len(sent), 1)
+        self.assertIn("für die alte", pg.locator("#viewMobil [role=alert]").inner_text())
+        # Option geklickt, während ein eigener Entwurf im Feld steht: beide bleiben lesbar, nichts wird geschickt (Runde 2)
+        pg.locator("[data-mlost]").click()
+        pg.evaluate("(() => { const q = AG().runs.find(r => r.id === 991).question; q.id = 7; q.options = ['A']; renderMobil(); })()")
+        pg.locator("#mAns991").fill("mein Entwurf")
+        pg.evaluate("document.activeElement.blur(); renderMobil()")
+        self.assertEqual(pg.locator("#mAns991").input_value(), "mein Entwurf", "gleiche Frage: der Entwurf bleibt im Feld")
+        pg.evaluate("(() => { const f = state.flow; state.flow = null; renderMobil(); state.flow = f; renderMobil(); })()")
+        self.assertEqual(pg.locator("#mAns991").input_value(), "mein Entwurf", "Stand kurz nicht lesbar: der Entwurf bleibt")
+        pg.evaluate("AG().runs.find(r => r.id === 991).question.id = 8")
+        pg.locator(".mq button", has_text="A").first.click()
+        self.wait_js("document.querySelector('#viewMobil [role=alert]').innerText.includes('mein Entwurf')")
+        self.assertIn("«A»", pg.locator("#viewMobil [role=alert]").inner_text())
+        self.assertEqual((len(sent), pg.locator("#mAns991").input_value()), (1, ""))
+        pg.locator("#viewMobil [data-dfopen]").first.click()
+        self.wait_js("!!document.querySelector('.df .dft')")
+        self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), 390)
+
+    def test_not_at_the_machine(self):
+        self.wait_js("!!(state && state.flow)", 15000)
+        self.assertFalse(self.pg.evaluate("document.body.classList.contains('mob') || view === 'mobil'"))
+
+
+class AccessPage(UiCase):
+    """2026.53.2: Einstellungen sagen, wo tinyops wirklich lauscht und ob von aussen schon etwas ankam."""
+    def test_state_and_help(self):
+        pg = self.pg
+
+        def st(route):
+            r = route.fetch()
+            d = r.json()
+            d["demo"] = False
+            d["access"].update(network=True, bind="127.0.0.1, 10.8.0.14")
+            d["listen"].update(status={"127.0.0.1": {"state": "on", "why": ""}, "10.8.0.14": {"state": "wait", "why": "fehlt"}}, seen={},
+                               ifaces=[{"ip": "10.8.0.14", "name": "wg0", "kind": "vpn"}, {"ip": "172.17.0.1", "name": "docker0", "kind": "virtual"}])
+            route.fulfill(json=d)
+        pg.route("**/api/settings", st)
+        self.tab("Einstellungen")
+        self.wait_js("!!document.querySelector('.accst')", 10000)
+        t = pg.locator(".accst").text_content() + pg.locator(".accwhy").text_content()
+        for want in ("10.8.0.14:8765" if ":8765" in t else "10.8.0.14:", "wartet", "noch keine Anfrage", "ufw allow in on wg0"):
+            self.assertIn(want, t)
+        self.assertEqual(pg.locator(".savebar [data-accrestart]").count(), 1, "gespeichert, aber noch nicht neu gestartet: steht unten in der Leiste")
+        self.assertEqual(pg.locator("[data-accip]").count(), 1, "Docker-Netze werden nicht angeboten")
+        pg.evaluate("document.querySelector('[data-accip]').click()")
+        self.assertEqual(pg.evaluate("[document.getElementById('acc-only').value, document.getElementById('acc-net').checked]"), ["10.8.0.14", True])
+
+
 class Screens(UiCase):
     """2026.51.8 (direkt beauftragt am 19.12.): die drei Bildschirme Full HD, 2300×1440 und 4K (mit 100 % und 150 % Skalierung)
     und das Handy. Keine Ansicht scrollt seitlich, breite Bildschirme nutzen die Breite, Höhen passen auf den Bildschirm."""
     SIZES = (("Notebook", 1440, 900), ("klein", 1280, 800), ("Full HD", 1920, 1080), ("2300x1440", 2300, 1440), ("4K 150 %", 2560, 1440), ("4K 100 %", 3840, 2160))
-    VIEWS = ("focus", "weiche", "reviews", "board", "ws", "overview", "time", "qa", "settings")
+    VIEWS = ("focus", "weiche", "reviews", "mobil", "board", "ws", "overview", "time", "qa", "settings")
     USED = """(() => { const v = [...document.querySelectorAll('[id^=view]')].find(e => !e.hidden && e.offsetParent !== null);
         let l = 1e9, r = 0; v.querySelectorAll('*').forEach(x => { const q = x.getBoundingClientRect(); if (q.width && q.height) { l = Math.min(l, q.left); r = Math.max(r, q.right); } });
         return { id: v.id, doc: document.documentElement.scrollWidth, vw: innerWidth, used: (r - l) / innerWidth }; })()"""

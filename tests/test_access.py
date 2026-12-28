@@ -262,11 +262,19 @@ class WithKey(_Server):
         self.assertEqual(st, 200, data)
 
     def test_outside_without_key(self):
-        for method, path in (("GET", "/"), ("GET", "/api/overview"), ("POST", "/api/settings/save"), ("GET", "/api/pair/devices")):
+        for method, path in (("GET", "/api/overview"), ("POST", "/api/settings/save"), ("GET", "/api/pair/devices")):
             self.assertDenied(self.req(method, path, dict(XRW, **OUTSIDE), {} if method == "POST" else None), 401, NO_KEY)
+        st, hdr, body = self.req("GET", "/", OUTSIDE)                 # 2026.53.2: Anmeldeseite statt roher Meldung, verrät keine Daten
+        self.assertEqual((st, hdr["content-type"], hdr["cache-control"]), (401, "text/html; charset=utf-8", "no-store"))
+        self.assertIn(b'name="token"', body)
+        self.assertIn(b"/pair", body)
 
     def test_wrong_key(self):
-        self.assertDenied(self.req("GET", "/?token=falsch", OUTSIDE), 401, NO_KEY)
+        st, _, body = self.req("GET", "/?token=falsch<b>", OUTSIDE)
+        self.assertEqual(st, 401)
+        self.assertIn("gilt nicht", body.decode())
+        self.assertNotIn(b"falsch", body, "die Eingabe steht nie in der Antwort")
+        self.assertDenied(self.req("GET", "/api/overview?token=falsch", OUTSIDE), 401, NO_KEY)
         self.assertDenied(self.req("GET", "/api/overview", dict(OUTSIDE, Cookie="tinyops=" + "0" * 64)), 401, NO_KEY)
 
     def test_key_is_swapped_for_a_cookie(self):
