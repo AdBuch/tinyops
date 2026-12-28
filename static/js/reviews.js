@@ -1,0 +1,37 @@
+// 2026.53.1: Reiter «Reviews»: nur Arbeit von anderen, die auf dein Review wartet. Oben die Zahl, darunter die Liste, das Älteste zuerst.
+// Was offen ist, wie viele und ob die Zahl vollständig ist, entscheidet der Server (flow.review_panel). Die Knöpfe sind dieselben wie im Fokus.
+const RVP = () => (state && state.flow && state.flow.review_panel) || null;
+const rvDays = d => d < 1 ? 'heute' : d === 1 ? 'seit 1 Tag' : `seit ${d} Tagen`;
+function reviewsBadge() {
+  const p = RVP(), n = p ? p.open.length : 0, part = !!p && !p.complete;
+  document.querySelectorAll('[data-rvn]').forEach(b => {
+    b.hidden = !n && !part; b.textContent = part ? (n ? n + '?' : '?') : n;
+    b.title = part ? 'Zahl unvollständig: eine Quelle fehlt gerade' : n === 1 ? '1 offenes Review' : n + ' offene Reviews';
+  });
+}
+function rvpRow(e) {
+  const r = e.r, d = r.age_days || 0;
+  const ci = r.pipeline === 'failed' ? '<span class="chip bad">Pipeline rot</span>' : r.pipeline === 'running' ? '<span class="chip">Pipeline läuft</span>' : '';
+  return `<li class="rvprow${r.waiting ? ' back' : ''}">
+    <button type="button" class="rvpt" data-fopen="${esc(e.id)}" title="Details"><b>${esc(eTitle(e))}</b>
+      <small>${srcTags(e)}<span>${esc(r.project)} ${esc(mrNo(r))}</span><span>von ${esc(r.author || '?')}</span><span class="${!r.waiting && d >= 3 ? 'old' : ''}">${esc(rvDays(d))}</span></small>
+      <small>${esc(r.status)} ${ci}</small></button>
+    <div class="rvpb">${r.waiting ? goBtn(e, 'ghost') : rvBtn(e, 'ghost') + goBtn(e, 'primary')}</div></li>`;
+}
+function renderReviews() {
+  const box = $('viewReviews'); if (!box || !state) return;
+  const p = RVP();
+  if (!p) {
+    box.innerHTML = `<h1>Reviews</h1><p class="empty">${state.configured ? 'Der Stand ist gerade nicht lesbar. «Neu laden» versucht es noch einmal.' : 'Noch nicht verbunden. GitLab oder GitHub unter Einstellungen eintragen.'}</p>`;
+    return;
+  }
+  const by = Object.fromEntries(focusEntries().filter(e => e.t === 'review').map(e => [e.r.id, e]));
+  const rows = ids => ids.map(id => by[id]).filter(Boolean).map(rvpRow).join('');
+  const n = p.open.length, bopen = box.querySelector('details') ? box.querySelector('details').open : false;
+  const warn = p.loading ? '<p class="rvpw" role="status">Wird noch geladen, die Zahl kann steigen.</p>'
+    : p.missing.length ? `<p class="rvpw bad" role="status">${ic('alert')} ${esc(p.missing.join(' und '))} nicht vollständig gelesen: Die Zahl kann falsch sein.</p>` : '';
+  box.innerHTML = `<div class="rvph"><strong id="rvpN">${n}</strong><div><h1>${n === 1 ? 'offenes Review' : 'offene Reviews'}</h1>
+      <span class="quiet">Arbeit von anderen, die auf dich wartet${n ? `. Das älteste ${esc(rvDays(p.oldest))}.` : '.'}</span></div></div>${warn}
+    ${n ? `<ul class="rvpl">${rows(p.open)}</ul>` : p.complete ? '<p class="empty">Nichts offen. Niemand wartet auf dein Review.</p>' : ''}
+    ${p.back.length ? `<details class="rvpd"${bopen ? ' open' : ''}><summary>Liegt beim Autor <span class="quiet">${p.back.length}</span></summary><ul class="rvpl">${rows(p.back)}</ul></details>` : ''}`;
+}

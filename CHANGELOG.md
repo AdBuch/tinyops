@@ -5,6 +5,26 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.53.1]
+
+Direkt beauftragt am 28.12.: ein einfacher Reiter für Reviews, die nicht deine Arbeit sind, mit der Zahl der offenen. Dazu lauscht tinyops fürs Handy auf Wunsch nur auf der VPN-Adresse.
+
+### Neu
+- **Reiter «Reviews»**: am Reiter und gross oben steht, wie viele Reviews offen sind, darunter die MRs und PRs von anderen, die auf dich warten, das älteste zuerst, mit «Review öffnen», «Review mit Agent» und Details. Was beim Autor liegt (Entwurf, von dir kommentiert, freigegeben oder zurückgeschickt), steht eingeklappt darunter und zählt nicht. Eigene MRs erscheinen nie. Auch in der unteren Leiste am Handy und in der Befehlsleiste.
+- **Die Zahl sagt, wenn sie unsicher ist:** Ist GitLab oder GitHub nicht vollständig gelesen, steht «?» daran und der Grund im Reiter, statt «nichts offen».
+- **Nur im VPN erreichbar:** Einstellungen → App und Handy → «Nur auf diesen Adressen». tinyops lauscht auf 127.0.0.1 und nur auf den eingetragenen Adressen; bisher ging nur eine Adresse oder alle (0.0.0.0). Ist das VPN beim Start aus, startet tinyops trotzdem und versucht es alle 15 Sekunden wieder. Link und QR-Code des Zugangsschlüssels nennen dann diese Adressen. Setzt die Leitplanke aus E30 um.
+
+### Geändert
+- Kopfzeile auf Bildschirmen bis 1600 px enger und ohne «Stand …»; bei 1280 px scrollte die Seite schon bisher seitlich.
+
+### Intern
+- Regel für den Reiter in `flow.review_panel` (Fachbereich Review), Anzeige in `static/js/reviews.js`. Adressen in `listen.py` ohne App, Server und Threads als Adapter. Keine Migration, keine neue Route.
+- Tests: `test_v5301`, `test_ui.ReviewsTab`, `test_ui.Screens` neu auch mit 1440 und 1280 px.
+
+### Grenzen
+- GitLab liefert je Liste höchstens 50 MRs; darüber zählt der Reiter nur diese.
+- Der Fokus zeigt Reviews weiter unter «Andere warten auf dich». Endspurt D (`e-leitstand`) baut auf diesem Reiter auf.
+
 ## [2026.52.4]
 
 **Endspurt A, sechster Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im Sonntagslauf vom 27.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; das ist weiter `e-coordinator`, auch `next.feature` in deinem Bericht 2026-52. Der Bericht ist eingearbeitet (deine drei Antworten, eine neue Frage), es gab keine Korrektur und keinen offenen PR. Dieser Teil bringt **`tinyops-env starten`**: Ein Agent kann die Umsysteme des Universums seiner Aufgabe starten lassen, etwa für Integrationstests. Bisher musste er dich mit `tinyops-ask` darum bitten und warten, bis du unter Universen auf «Starten» klickst.

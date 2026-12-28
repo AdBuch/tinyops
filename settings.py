@@ -28,7 +28,7 @@ import timesheet
 import tlog
 import reviewenv
 import settings_schema as S
-from common import LOOPBACK
+import listen
 from settings_schema import int_ as _int, lst as _lst
 from conntest import (JQL_DEFAULT, _base, search_github, search_projects, suggest_identity, test_agent,  # noqa: F401
                       test_github, test_gitlab, test_llm, test_sonar, test_voice)
@@ -80,7 +80,7 @@ def view(cfg, config_path, features_default=None):
         "workspaces": dict(workspaces.cfg(cfg), found=workspaces.roots_of(cfg)),
         "app": {"phone_url": (cfg.get("app") or {}).get("phone_url", ""), "origins": list((cfg.get("app") or {}).get("origins") or []),
                 "bind": cfg.get("bind") or "127.0.0.1"},
-        "access": {"network": (cfg.get("bind") or "127.0.0.1") not in LOOPBACK, "bind": cfg.get("bind") or "127.0.0.1",     # 0.46
+        "access": {"network": listen.network(cfg.get("bind")), "only": listen.only(cfg.get("bind")), "bind": cfg.get("bind") or "127.0.0.1",     # 0.46
                    "allowed_hosts": list(cfg.get("allowed_hosts") or []), "key": secret_state(cfg, "access_token")},
         "focus": _focus_view(cfg),
         "agent_kinds": [{"id": k, "label": v["label"], "provider": v["provider"], "local": bool(v.get("local"))} for k, v in agents.KINDS.items()],
@@ -480,8 +480,14 @@ def build_config(current, p):
     if isinstance(p.get("access"), dict):       # 0.46: aus dem Netz erreichbar, nur mit Zugangsschlüssel
         acc = p["access"]
         if acc.get("network"):
-            if (cfg.get("bind") or "127.0.0.1") in LOOPBACK:
-                cfg["bind"] = "0.0.0.0"
+            if "only" in acc:                   # 2026.53.1: nur diese Adressen (z. B. VPN), leer = alle
+                bind, bad = listen.with_home(_lst(acc.get("only"), "access.only", errors, limit=8))
+                if bad:
+                    errors["access.only"] = bad
+                else:
+                    cfg["bind"] = bind
+            elif not listen.network(cfg.get("bind")):
+                cfg["bind"] = listen.ALL
             if not secret_state(cfg, "access_token")["set"]:
                 errors["access.network"] = "Erst einen Zugangsschlüssel erzeugen; ohne ihn bleibt tinyops nur auf diesem Rechner."
         else:

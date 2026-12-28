@@ -102,6 +102,15 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.53.1
+
+Direkt beauftragt: Reiter «Reviews» und Lauschen nur im VPN.
+
+- [ ] `r5301-01` Reiter «Reviews»: Zahl am Reiter und oben, älteste zuerst, eigene MRs nie, Entwürfe und Zurückgeschickte getrennt, «?» bei fehlender Quelle [auto: test_ui.ReviewsTab]
+- [ ] `r5301-02` Regeln für offen, beim Autor und unvollständig [auto: test_v5301.Panel]
+- [ ] `r5301-03` Adressen: mehrere, VPN beim Start aus, Port belegt, Eingabe in den Einstellungen [auto: test_v5301.Listen]
+- [ ] `r5301-04` Echter Server auf zwei Adressen: lokal frei, die andere nur mit Schlüssel, sonst nirgends [auto: test_v5301.TwoAddresses]
+
 ## 2026.52.4
 
 Endspurt A, sechster Teil: `tinyops-env starten` im Lauf (E27). `r5203-01` geht in `r5204-01` auf.

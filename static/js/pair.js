@@ -49,8 +49,9 @@ function accessHtml() {
   return `<h3 style="margin:18px 0 6px">Zugriff aus dem Netz</h3>
     <div class="small quiet">Ohne Tailscale oder Proxy: das Handy im selben WLAN oder VPN öffnet tinyops direkt über die Adresse dieses Rechners. Dafür braucht es einen Zugangsschlüssel; ohne ihn lässt tinyops niemanden von aussen herein. Gekoppelte Geräte (oben) gehen auch so. Dieser Rechner selbst braucht keinen Schlüssel.</div>
     <label class="check" style="margin-top:8px"><input type="checkbox" id="acc-net" ${a.network ? 'checked' : ''} ${S.demo ? 'disabled' : ''}>
-      <span><strong>Aus dem Netz erreichbar</strong> <span class="quiet small">(lauscht auf ${esc(a.network ? want : '0.0.0.0')} statt 127.0.0.1)</span></span></label>
+      <span><strong>Aus dem Netz erreichbar</strong> <span class="quiet small">(nur mit Zugangsschlüssel oder gekoppeltem Gerät)</span></span></label>
     <div class="ferr" data-err="access.network"></div>
+    ${field('acc-only', 'Nur auf diesen Adressen (optional)', (a.only || []).join(', '), { ph: 'z. B. die Adresse deines VPN', err: 'access.only', help: 'Zum Beispiel nur im VPN: die Adresse dieses Rechners im VPN eintragen. Dieser Rechner selbst (127.0.0.1) geht immer. Leer heisst alle Adressen.' })}
     <div class="row" style="margin:8px 0;align-items:center;gap:10px"><span class="small" id="acc-state">Zugangsschlüssel: ${a.key && a.key.set ? `<b class="ok-t">gespeichert</b> <span class="quiet">(${esc(a.key.source)})</span>` : '<b class="warn-t">keiner</b>'}</span>
       <button id="acc-key" ${S.demo ? 'disabled title="Im Demo-Modus aus"' : ''}>${a.key && a.key.set ? 'Neuen Schlüssel erzeugen' : 'Schlüssel erzeugen'}</button></div>
     <div id="acc-keybox"></div>

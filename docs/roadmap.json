@@ -54,7 +54,7 @@
    "title": "Endspurt D: Leitstand mit Reitern für Reviews und je Aufgabe",
    "plan": "Endspurt 21.12.",
    "status": "open",
-   "summary": "Deine Wünsche vom 18.12. und 22.12.: Reiter oben in der Weiche: «Leitstand» (Aufgaben mit Phasenleiste, Agenten mit Ort, Branch und Token-Stand, offene Fragen oben), «Reviews» (alle Reviews von Kollegen) und je offener Entwicklungsaufgabe ein eigener Reiter mit nur ihrem Ablauf, Gespräch je Agent, Branch-Karte, Universum, Sichten und Test, damit nichts ineinander driftet. Höchstens fünf Aufgabenreiter, Rest unter «Weitere»; abgeschlossene schliessen sich. Ersetzt die Liste links, kommt nicht obendrauf.",
+   "summary": "Deine Wünsche vom 18.12. und 22.12.: Reiter oben in der Weiche: «Leitstand» (Aufgaben mit Phasenleiste, Agenten mit Ort, Branch und Token-Stand, offene Fragen oben), «Reviews» (alle Reviews von Kollegen) und je offener Entwicklungsaufgabe ein eigener Reiter mit nur ihrem Ablauf, Gespräch je Agent, Branch-Karte, Universum, Sichten und Test, damit nichts ineinander driftet. Höchstens fünf Aufgabenreiter, Rest unter «Weitere»; abgeschlossene schliessen sich. Ersetzt die Liste links, kommt nicht obendrauf. Stand 2026.53.1: Der Reiter «Reviews» mit Zahl und Liste steht oben in der Hauptleiste; darauf aufbauen, keinen zweiten anlegen.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
    "wishes": []
   },

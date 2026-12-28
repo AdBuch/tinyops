@@ -43,6 +43,7 @@ import ux
 import flow
 import github
 import links
+import listen
 import sonar
 import aiquota
 import net
@@ -63,7 +64,7 @@ from httpclient import Http  # noqa: F401
 from ideas import Ideas, similar  # noqa: F401
 from jira_client import JiraClient, jira_auth_header  # noqa: F401
 
-VERSION = "2026.52.4"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
+VERSION = "2026.53.1"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
 BASE = Path(__file__).resolve().parent
 
 
@@ -492,7 +493,7 @@ def run_preflight(cfg, config_path, demo):
     if jc["url"] and not demo:
         n = "jira_token" if jc["auth"] == "bearer" else "jira_password"
         line("ok" if secrets.get(n) else "fail", "Jira-Zugang (%s)" % n, "gefunden" if secrets.get(n) else "fehlt")
-    local = cfg["bind"] in LOOPBACK
+    local = not listen.network(cfg["bind"])
     line("ok" if local or secrets.get("access_token") else "fail", "Zugriffsschutz",
          "nur lokal (%s)" % cfg["bind"] if local else ("bind %s mit Zugriffstoken, erlaubte Hosts: %s" % (cfg["bind"], ", ".join(cfg["allowed_hosts"]) or "nur localhost")
                                                        if secrets.get("access_token") else "bind %s ohne access_token: das Panel startet so nicht" % cfg["bind"]))
@@ -757,17 +758,18 @@ def main():
     log.info("Config: %s, %d Projekt(e), Log: %s", path or "(keine, Ersteinrichtung im Browser)", len(cfg["projects"]), logfile or "nur Konsole")
     print("Secrets:")
     secrets = resolve_secrets(cfg, args.demo, show=True)
-    if cfg["bind"] not in LOOPBACK and not secrets.get("access_token"):
+    if listen.network(cfg["bind"]) and not secrets.get("access_token"):
         raise SystemExit("bind=%s ist nicht nur lokal erreichbar. Setze erst einen Zugriffstoken: "
                          "python3 server.py --set-secret access_token" % cfg["bind"])
     warn_plain_http(cfg["gitlab_url"], "GitLab")
     warn_plain_http(jira_cfg(cfg)["url"], "Jira")
     app = App(cfg, args.demo, secrets, config_path)
     app.listen_bind = cfg["bind"]                  # 0.46: was gerade gilt (die Einstellungen zeigen, wenn ein Neustart fehlt)
-    srv = ThreadingHTTPServer((cfg["bind"], cfg["port"]), make_handler(app))
-    log.info("Lauscht auf http://%s:%d (Zugriffstoken: %s, erlaubte Hosts: %s)", cfg["bind"], cfg["port"],
+    handler = make_handler(app)
+    srv = listen.serve(cfg["bind"], lambda a: ThreadingHTTPServer((a, cfg["port"]), handler), log)
+    log.info("Lauscht auf %s, Port %d (Zugriffstoken: %s, erlaubte Hosts: %s)", cfg["bind"], cfg["port"],
              "ja" if secrets.get("access_token") else "nein", ", ".join(cfg["allowed_hosts"]) or "nur lokal")
-    print("tinyops läuft auf http://%s:%d %s" % (cfg["bind"], cfg["port"], "(Demo)" if args.demo else ""))
+    print("tinyops läuft auf %s %s" % (", ".join("http://%s:%d" % (a, cfg["port"]) for a in listen.addresses(cfg["bind"])), "(Demo)" if args.demo else ""))
     if not app.configured and not args.demo:
         print("Noch nicht eingerichtet: Öffne die Adresse im Browser, dort liegt die Seite «Einstellungen» (GitLab und Jira verbinden).")
     try:

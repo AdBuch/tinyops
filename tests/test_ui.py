@@ -122,7 +122,7 @@ class UiCase(unittest.TestCase):
             self.pg.wait_for_timeout(150)
         self.fail("Wartete vergeblich auf: " + expr)
 
-    VIEWS = {"Fokus": ("focus", "viewFocus"), "Board": ("board", "viewBoard"), "Workspaces": ("ws", "viewWs"), "Listen": ("overview", "viewOverview"),
+    VIEWS = {"Fokus": ("focus", "viewFocus"), "Reviews": ("reviews", "viewReviews"), "Board": ("board", "viewBoard"), "Workspaces": ("ws", "viewWs"), "Listen": ("overview", "viewOverview"),
              "Zeit": ("time", "viewTime"), "Prüfen": ("qa", "viewQa"), "Einstellungen": ("settings", "viewSettings")}
 
     def tab(self, name):
@@ -695,11 +695,38 @@ class Sidebar(UiCase):
         self.assertEqual(cut, [], "jeder gekürzt angezeigte Code in der Weiche trägt den vollen Wert in data-copy")
 
 
+class ReviewsTab(UiCase):
+    """2026.53.1: eigener Reiter mit der Zahl der offenen Reviews."""
+    def test_count_list_and_details(self):
+        pg = self.pg
+        self.wait_js("RVP() && RVP().complete && document.querySelector('.tab [data-rvn]').textContent === '3'", 15000)
+        self.tab("Reviews")
+        self.assertEqual(pg.locator("#rvpN").inner_text(), "3")
+        rows = pg.locator("#viewReviews .rvprow")
+        self.assertEqual(rows.count(), 3)
+        self.assertIn("Sonar: Quality Gate anpassen", rows.first.inner_text())       # das älteste zuerst
+        self.assertNotIn("Vendex-Adapter", pg.locator("#viewReviews").inner_text())  # eigene Arbeit steht nie hier
+        rows.first.locator(".rvpt").click()
+        self.wait_js("!document.getElementById('fx').hidden && document.getElementById('fx').innerText.includes('Quality Gate')")
+
+    def test_unknown_is_said_and_back_is_apart(self):
+        pg = self.pg
+        self.wait_js("RVP() && RVP().complete", 15000)
+        self.tab("Reviews")
+        pg.evaluate("""(() => { const p = RVP(); p.back = [p.open.pop()]; p.missing = ['GitHub']; p.complete = false;
+            state.flow.reviews.find(r => r.id === p.back[0]).waiting = true; reviewsBadge(); renderReviews(); })()""")
+        self.assertEqual(pg.locator(".tab [data-rvn]").inner_text(), "2?")
+        self.assertIn("GitHub nicht vollständig gelesen", pg.locator("#viewReviews").inner_text())
+        self.assertIn("Liegt beim Autor", pg.locator("#viewReviews summary").inner_text())
+        pg.evaluate("(() => { const p = RVP(); p.open = []; renderReviews(); })()")
+        self.assertNotIn("Nichts offen", pg.locator("#viewReviews").inner_text())    # unbekannt ist nicht «nichts»
+
+
 class Screens(UiCase):
     """2026.51.8 (direkt beauftragt am 19.12.): die drei Bildschirme Full HD, 2300×1440 und 4K (mit 100 % und 150 % Skalierung)
     und das Handy. Keine Ansicht scrollt seitlich, breite Bildschirme nutzen die Breite, Höhen passen auf den Bildschirm."""
-    SIZES = (("Full HD", 1920, 1080), ("2300x1440", 2300, 1440), ("4K 150 %", 2560, 1440), ("4K 100 %", 3840, 2160))
-    VIEWS = ("focus", "weiche", "board", "ws", "overview", "time", "qa", "settings")
+    SIZES = (("Notebook", 1440, 900), ("klein", 1280, 800), ("Full HD", 1920, 1080), ("2300x1440", 2300, 1440), ("4K 150 %", 2560, 1440), ("4K 100 %", 3840, 2160))
+    VIEWS = ("focus", "weiche", "reviews", "board", "ws", "overview", "time", "qa", "settings")
     USED = """(() => { const v = [...document.querySelectorAll('[id^=view]')].find(e => !e.hidden && e.offsetParent !== null);
         let l = 1e9, r = 0; v.querySelectorAll('*').forEach(x => { const q = x.getBoundingClientRect(); if (q.width && q.height) { l = Math.min(l, q.left); r = Math.max(r, q.right); } });
         return { id: v.id, doc: document.documentElement.scrollWidth, vw: innerWidth, used: (r - l) / innerWidth }; })()"""
@@ -779,7 +806,7 @@ class ScreensPhone(UiCase):
     width, height = 390, 844
 
     def test_no_side_scroll(self):
-        for v in ("focus", "weiche", "qa", "settings"):
+        for v in ("focus", "weiche", "reviews", "qa", "settings"):
             self.pg.evaluate("setView(%r)" % v)
             self.pg.wait_for_timeout(500)
             doc = self.pg.evaluate("document.documentElement.scrollWidth")

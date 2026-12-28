@@ -45,3 +45,6 @@
   #viewWeiche:not(.wfx) .wcol > section.wauf { grid-column: 1; grid-row: span 3; }
   #viewWeiche:not(.wfx) .wcol:has(> .wauf) > :is(.wablauf, .wbm, .wcrit) { grid-column: 2; }
 }
+/* 2026.53.1: mit dem Reiter «Reviews» passt die Kopfzeile auch auf schmale Bildschirme ohne seitlichen Scrollbalken; den Stand je Quelle zeigt der Fokus */
+@media (min-width: 961px) and (max-width: 1600px) { .tabs { gap: 12px; } header #fetched { display: none; } }
+@media (min-width: 961px) and (max-width: 1360px) { header h1 { display: none; } }

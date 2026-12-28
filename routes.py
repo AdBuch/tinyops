@@ -15,6 +15,7 @@ import voice
 import qr
 import ui
 import secretstore as store
+import listen
 import settings
 import timesheet
 import tlog
@@ -619,7 +620,7 @@ def make_handler(app, base, version, load_config):
                 key = pysecrets.token_urlsafe(24)
                 where = store.set_secret("access_token", key)
                 app.audit("settings.access_key", "", stored=where)
-                urls = ["http://%s:%d/?token=%s" % (h, app.cfg["port"], key) for h in devices.lan_addresses()]
+                urls = ["http://%s:%d/?token=%s" % (h, app.cfg["port"], key) for h in listen.only(app.cfg.get("bind")) or devices.lan_addresses()]
                 return self._send(200, {"key": key, "where": where, "urls": urls, "qr": qr.svg(urls[0]) if urls else "",
                                         "active": bool(token) and _eq(key, token)})
             if path == "/api/settings/restart":         # 0.46: neu starten, damit Adresse und Schlüssel gelten
