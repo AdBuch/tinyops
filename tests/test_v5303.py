@@ -441,6 +441,51 @@ class InApp(unittest.TestCase):
             unibuild.build = orig
         self.assertIs(cm.exception.undo_ok, False)
 
+    def test_build_safe_only_before_writes(self):
+        """Review vom 28.12. (2. Runde): ab «quellen» kann etwas liegen geblieben sein (Checkout des Laufs, Worktree des Aggregators),
+        auch wenn die Rücknahme nichts meldet. Sicher ist nur ein Fehler in der Auswahl."""
+        import unibuild
+        orig = unibuild.build
+        for done, want in (([], True), (["auswahl"], False), (["auswahl", "quellen"], False)):
+            def build(b, old, ports, progress, done=done):
+                for s in done:
+                    progress.did(s)
+                raise RuntimeError("kaputt")
+            unibuild.build = build
+            try:
+                with self.assertRaises(RuntimeError) as cm:
+                    server.App._uni_build(self.app, {"name": "x"}, None, active=True)
+            finally:
+                unibuild.build = orig
+            self.assertIs(cm.exception.undo_ok, want, done)
+
+    def test_real_build_failure_after_run_checkout_is_unclear(self):
+        """Mit echtem _uni_build: der Checkout des laufenden Laufs ist angelegt, danach scheitert die Planung → «unklar»."""
+        import unibuild
+        made = []
+
+        def run_checkout(run, launch=True, active=False):
+            made.append(run)
+            return {"path": "/w/x-run%d" % run}
+        self.app.run_checkout = run_checkout
+        orig_plan = unibuild.universe.plan
+
+        def plan(*a, **k):
+            raise RuntimeError("docker compose config: kaputt")
+        tpl = Path(tempfile.mkdtemp()) / "agg"
+        (tpl / ".run").mkdir(parents=True)
+        (tpl / ".run" / "App.run.xml").write_text('<component name="ProjectRunConfigurationManager"><configuration name="App" type="Application"/></component>')
+        (tpl / "pom.xml").write_text("<project><modules><module>../repo</module></modules></project>")
+        unibuild.universe.plan = plan
+        try:
+            with self.assertRaises(Exception) as cm:
+                server.App._uni_build(self.app, {"name": "t-9", "key": "T-9", "template": str(tpl), "repos": {"repo": {"kind": "run"}},
+                                                 "source": {"kind": "run", "run": 1}, "open": False}, None, active=True)
+        finally:
+            unibuild.universe.plan = orig_plan
+        self.assertTrue(made, "der Checkout des Laufs war schon angelegt")
+        self.assertIs(cm.exception.undo_ok, False)
+
     def test_tool_in_prompt(self):
         self.assertIn("tinyops-env anlegen", (ROOT / "prompts" / "agent-tools.md").read_text(encoding="utf-8"))
 

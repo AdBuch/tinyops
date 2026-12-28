@@ -317,7 +317,9 @@ class UniverseArea:
             return unibuild.build(b, old, self._uni_ports(old, active), progress)
         except Exception as e:
             ok = progress.rollback(lambda why: log.warning("Universum: Zurücknehmen unvollständig: %s", scrub(why)))
-            e.undo_ok = ok                             # 2026.53.3: sicherer Fehlschlag nur mit bestätigter Rücknahme (unicreate)
+            # 2026.53.3 (Review vom 28.12., 2. Runde): ein sicherer Fehlschlag nur, wenn noch nichts nach aussen geschrieben war; was
+            # ab «quellen» schiefgeht, kann Worktrees, Checkouts oder Ordner hinterlassen haben, auch wenn die Rücknahme nichts meldet
+            e.undo_ok = ok and progress.wrote_nothing
             log.info("Universum: abgebrochen bei «%s» (fertig: %s)", progress.failed_at, ", ".join(progress.done) or "nichts")
             raise
 

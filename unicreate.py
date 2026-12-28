@@ -10,9 +10,10 @@ nur mit einer Vorlage, die du eingerichtet hast (gibt es mehrere, nennt der Agen
 startet es nicht (das ist `tinyops-env starten`). Stoppen, Entfernen und Bearbeiten bleiben bei dir.
 
 Ergebnis gegen den Zustand geprüft: «ok» erst, wenn das Universum mit dem Ticket der Aufgabe im Store steht. Schlägt das Anlegen fehl,
-nimmt unibuild zurück, was es angelegt hat; nur wenn das bestätigt vollständig ist (unibuild.Progress.rollback), ist es ein sicherer
-Fehlschlag («fehler», zählt nicht als Anlegen). Sonst, oder ist der Auftrag weg (tinyops neu gestartet) und kein Universum da, heisst
-die Antwort «unklar»: dann sieht der Mensch unter Universen nach, statt dass der Agent blind ein zweites Mal anlegt.
+nimmt unibuild zurück, was es angelegt hat. Ein sicherer Fehlschlag («fehler», zählt nicht als Anlegen) ist es nur, wenn noch nichts
+nach aussen geschrieben war (Vorwahl, Auswahl; unibuild.Progress.wrote_nothing). Scheitert es später, oder ist der Auftrag weg
+(tinyops neu gestartet) und kein Universum da, heisst die Antwort «unklar»: dann sieht der Mensch unter Universen und Worktrees nach,
+statt dass der Agent blind ein zweites Mal anlegt.
 
 Hier stehen Regeln und der Ablauf eines Auftrags; Dialog-Vorwahl, Anlegen, Thread und Audit sind übergebene Adapter (Ports, area_universe).
 """
@@ -194,7 +195,7 @@ def work(plan, ticket, run_id, reason, ports):
             ok = True
             ports.jobs.pop(name, None)
         except Exception as e:                 # noqa: BLE001  jeder Fehler wird die Antwort an den Agenten
-            # Review vom 28.12.: sicher nur, wenn das Anlegen bestätigt, dass alles zurückgenommen ist (unibuild.Progress.rollback)
+            # Review vom 28.12.: sicher nur, wenn das Anlegen bestätigt, dass nichts geschrieben war (undo_ok, area_universe._uni_build)
             st.update(state="fehler", why=ports.scrub(str(e))[:400], clean=getattr(e, "undo_ok", False) is True)
     ports.audit("universe.create_request", ticket or name, ok=ok, actor="agent", name=name, run=int(run_id), variant=plan["variant"],
                 reason=_one(reason, 300))

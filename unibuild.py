@@ -61,6 +61,12 @@ class Progress:
         return ok
 
     @property
+    def wrote_nothing(self):
+        """Ist noch kein Schritt fertig, der nach aussen schreibt? «auswahl» liest nur; ab «quellen» legen Worktrees, Checkouts und
+        Ordner etwas an (Review vom 28.12., 2. Runde). Nur dann ist ein Fehlschlag sicher, was auch immer die Rücknahme meldet."""
+        return not self.done
+
+    @property
     def failed_at(self):
         """Der Schritt, der nicht fertig wurde ("" wenn alle durch sind)."""
         return next((s for s in STEPS if s not in self.done), "")
