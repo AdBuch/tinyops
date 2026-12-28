@@ -102,6 +102,15 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.53.3
+
+Endspurt A, siebter Teil: `tinyops-env anlegen` im Lauf (E27). `r5204-01` geht in `r5303-01` auf.
+
+- [ ] `r5303-01` Unter Universen eine Vorlage speichern, für eine Aufgabe ohne Universum einen lokalen Entwickler-Lauf beauftragen, `tinyops-env anlegen "Integrationstests"`, danach `tinyops-env` und `tinyops-env starten` aufzurufen und die Ausgaben in den Bericht zu schreiben → spätestens etwa eine Minute nach der Bitte steht unter Universen ein Universum mit dem Ticket als Namen, das Repo des Laufs mit «Lauf <nr>», IntelliJ bleibt zu; im Bericht stehen «ok … angelegt», das Universum mit Ordner und Ports und danach «Umsysteme laufen»; im Audit `universe.create_request` und `universe.up` mit «agent». Ein zweites `tinyops-env anlegen` im selben Lauf wird abgelehnt; ein Lauf auf einem Agenten-Rechner bekommt bei `anlegen`, `starten` und `logs` «nur auf dem Rechner von tinyops» bzw. «liegt nicht auf diesem Rechner». `tinyops-env logs -n 20` zeigt die letzten Log-Zeilen. Spätestens 30 s nach «fertig» zeigt die Karte «<Repo>: Lauf <neu> … nachgezogen»; eine Datei im Worktree von Hand ändern, nächsten Lauf abwarten → «nicht nachgezogen: 1 geänderte Dateien», deine Änderung ist noch da. In Prüfen → Roadmap auf den Text einer Frage klicken → der Cursor steht im Antwortfeld
+- [ ] `r5303-02` Regeln: Bitte lesen (Vorlage), Name aus dem Ticket, welche Vorlage, abgelehnt (Agenten-Rechner, schon ein Universum, einmal je Lauf, gerade am Anlegen, drei Universen), ok erst mit Universum im Store, fehler nur, wenn noch nichts geschrieben war, sonst unklar, Auftrag mit Ersatzadaptern [auto: test_v5303.Rules]
+- [ ] `r5303-03` Skript: Bitte mit gemeinsamer Nummer, Exit 0, 1, 3, 4, `--wait`, auf einem Agenten-Rechner keine Bitte, falsche Eingaben schreiben keine Bitte [auto: test_v5303.Helper]
+- [ ] `r5303-04` In der App: festhalten vor dem Anlegen, Lauf als Quelle, `<nr>.universe` neu vor der Antwort, zweiter Lauf wartet, Fehler und Neustart, nur lokal [auto: test_v5303.InApp]
+
 ## 2026.53.2
 
 Direkt beauftragt: Review nur mit den Änderungen, Zugriff über das VPN, Oberfläche fürs Handy.
@@ -125,9 +134,8 @@ Direkt beauftragt: Reiter «Reviews» und Lauschen nur im VPN.
 
 ## 2026.52.4
 
-Endspurt A, sechster Teil: `tinyops-env starten` im Lauf (E27). `r5203-01` geht in `r5204-01` auf.
+Endspurt A, sechster Teil: `tinyops-env starten` im Lauf (E27). `r5203-01` ging in `r5204-01` auf, das seit 2026.53.3 in `r5303-01` aufgeht.
 
-- [ ] `r5204-01` Universum für eine Aufgabe mit «Lauf» als Quelle eines Repos anlegen, Umsysteme gestoppt lassen, IntelliJ offen lassen → einen lokalen Entwickler-Lauf derselben Aufgabe beauftragen, `tinyops-env starten "Integrationstests"`, dann `tinyops-env` und `tinyops-env logs -n 20` aufzurufen und die Ausgaben in den Bericht zu schreiben: spätestens 30 s nach der Bitte zeigt die Karte des Universums «startet», danach «läuft»; im Bericht stehen «ok … Umsysteme laufen», Name, Ordner, Repos, Ports und die letzten Log-Zeilen; im Audit steht `universe.up` mit «agent» und der Nummer des Laufs. Ein Lauf auf einem Agenten-Rechner bekommt bei `starten` und `logs` «liegt nicht auf diesem Rechner». Spätestens 30 s nach «fertig» zeigt die Karte «<Repo>: Lauf <neu> … nachgezogen», IntelliJ zeigt die neuen Änderungen, Ports und Umsysteme bleiben. Eine Datei im Worktree des Universums von Hand ändern, nächsten Lauf abwarten → «nicht nachgezogen: 1 geänderte Dateien», deine Änderung ist noch da. In Prüfen → Roadmap auf den Text einer Frage klicken → der Cursor steht im Antwortfeld
 - [ ] `r5204-02` Regeln: Bitte lesen (nur «starten», nur gültige Namen), welches Universum (nur das der Aufgabe, mit Umsystemen), warten bis «läuft», abgelehnt, fehlgeschlagen, nach 20 min aufgegeben, höchstens drei Starts je Lauf [auto: test_v5204.Rules]
 - [ ] `r5204-03` Bitte lesen und Antwort schreiben (erst .tmp, dann umbenennen); die App schreibt beim Start nie Bitte oder Antwort [auto: test_v5204.Files]
 - [ ] `r5204-04` Skript: Bitte mit Nummer, wartet auf die Antwort (Exit 0, 1, 3), keine zweite Bitte, solange eine offen ist, `--wait`, nur am Ort des Universums, falsche Eingaben schreiben keine Bitte [auto: test_v5204.Helper]

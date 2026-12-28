@@ -5,6 +5,28 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.53.3]
+
+**Endspurt A, siebter Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im zusätzlichen Feature-Lauf vom 28.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; das ist weiter `e-coordinator`. Es gab keine offene Korrektur und keinen offenen PR; das private Repo mit dem Wochenbericht war für diesen Lauf nicht freigegeben (der Bericht 2026-52 ist seit dem Sonntagslauf eingearbeitet). Dieser Teil bringt **`tinyops-env anlegen`**: Ein Agent kann das Universum seiner Aufgabe anlegen lassen, statt dich mit `tinyops-ask` darum zu bitten. Zusammen mit `tinyops-env starten` richtet ein Lauf sein Universum ohne Handarbeit ein, das braucht der Koordinator.
+
+### Neu
+- **`tinyops-env anlegen ["Grund"]`** bittet tinyops, das Universum dieser Aufgabe anzulegen, und wartet auf die Antwort. tinyops sieht alle 30 Sekunden nach und legt es an wie «Anlegen» unter Universen: mit deiner Vorlage (bei mehreren nennt der Agent sie mit `-v VORLAGE`; die Antwort listet sie), der Lauf ist die Quelle für sein Repo (der letzte Commit auf seinem Branch, auch während er noch läuft; nach dem Lauf zieht das Universum wie bisher nach), die anderen Repos wie im Dialog vorgewählt, Name aus dem Ticket. IntelliJ öffnet nicht, die Umsysteme startet es nicht (dafür `tinyops-env starten`). Danach zeigt `tinyops-env` das neue Universum.
+- **Grenzen, die tinyops prüft:** nur Agenten auf deinem Rechner (auf einem Agenten-Rechner sagt das Skript das sofort), nur solange die Aufgabe noch kein Universum hat, höchstens einmal je Lauf, nicht während ein anderer Lauf derselben Aufgabe gerade anlegt, nicht über die drei Universen hinaus.
+- **Ergebnis gegen den Zustand geprüft:** «ok» erst, wenn das Universum mit dem Ticket der Aufgabe dasteht. Schlägt das Anlegen fehl, nimmt tinyops zurück, was es angelegt hat. Scheitert es, bevor etwas geschrieben war (keine Vorlage, Name belegt, kein Aggregator), antwortet es «fehler» mit Grund, und der Versuch zählt nicht. Scheitert es später (dabei können Worktrees, ein Checkout des Laufs oder ein halber Ordner liegen bleiben) oder weiss tinyops nicht, ob es geklappt hat (z. B. neu gestartet), heisst die Antwort «unklar» (Exit 4): der Agent legt nicht nochmals an, und du siehst unter Universen und Worktrees nach.
+- Im Audit steht die Bitte als `universe.create_request` mit «agent», Nummer des Laufs, Vorlage und Grund, dazu wie bisher `universe.create`. Die Werkzeug-Hinweise für Agenten nennen `tinyops-env anlegen`.
+
+### Intern
+- Neues Modul `unicreate.py` (Fachbereich Universen): Regeln (`accept`, `resolve`, `name_for`, `pick_variant`, `body`) ohne App, Dateien und git; der Auftrag (`work`) mit übergebenen Adaptern (`Ports`: Vorwahl, Anlegen, Aufträge, Audit). Mit Ersatzadaptern geprüft.
+- `unienv.handle` verteilt eine Bitte auf Starten oder Anlegen (gemeinsame Nummern und Dateien `<nr>.envreq`/`<nr>.envres.<K>`); `unienv.step` bleibt für Starten. Der Stand je Lauf in `kv` (`unienv.starten`) zählt neu `creates`.
+- `area_universe` reicht nur durch: Vorwahl (`universe_prepare`) und Anlegen (`universe_create`) als Adapter, Auftrag im eigenen Thread, eingetragen vor dem Start des Threads. Nach «ok» schreibt es `<nr>.universe` neu, bevor es antwortet. Lokale Läufe bekommen beim Start `<nr>.envlocal`. Keine Migration, keine neue Route, keine neuen App-Attribute.
+- `unibuild.Progress.rollback` nimmt zurück und meldet, ob das bestätigt vollständig ist (kein Fehler, kein Exit-Code ungleich 0, eigener Ordner weg); `_uni_build` hängt `undo_ok` an den Fehler: wahr nur, wenn noch kein Schritt nach aussen geschrieben hatte (`Progress.wrote_nothing`) und die Rücknahme nichts meldet. Für «Anlegen» unter Universen ändert sich nichts. `run_checkout(active=True)` erlaubt nur für das Anlegen aus dem Lauf einen laufenden Lauf als Quelle.
+- Tests: `test_v5303` (Regeln, Skript mit tinyops als Ersatz, Wächter in der App mit Ersatz fürs Anlegen, Rücknahme, laufender Lauf als Quelle).
+
+### Grenzen
+- **Siebter Teil von `e-coordinator`.** Noch nicht dabei: die Rolle Koordinator (`/coordinator`), die den ersten Lauf von selbst startet und diese Werkzeuge nutzt. Das Stück bleibt offen.
+- Wegräumen, Stoppen und Bearbeiten aus dem Lauf gibt es bewusst nicht: Entfernen und Stoppen löschen die Daten der Umsysteme (E27). Ob Agenten-Rechner anlegen und starten dürfen, hängt an `q-env-remote`.
+- Kein Feinschliff aus der Nutzung in diesem Release: ohne Zugriff auf den Bericht fehlen die Beobachtungen dafür.
+
 ## [2026.53.2]
 
 Direkt beauftragt am 28.12.: Review nur mit den Änderungen, und tinyops war vom Handy über WireGuard nicht erreichbar.

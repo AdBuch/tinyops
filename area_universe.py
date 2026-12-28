@@ -2,7 +2,8 @@
 
 Bereich von App. Die Dateien baut universe.py (rein); hier: Varianten aus den Einstellungen, Worktree holen (wie «In IntelliJ
 öffnen»), anlegen, Umsysteme hoch und runter (auf Klick, `docker compose -p tinyops-<name>`; seit 2026.52.4 startet auch ein lokaler Agent mit
-`tinyops-env starten` die Umsysteme seiner Aufgabe, Regeln in unienv), IntelliJ öffnen, entfernen.
+`tinyops-env starten` die Umsysteme seiner Aufgabe, Regeln in unienv; seit 2026.53.3 legt er mit `tinyops-env anlegen` das Universum
+seiner Aufgabe an, Regeln in unicreate), IntelliJ öffnen, entfernen.
 Alles nur am Rechner selbst (routes.py lässt gekoppelte Geräte bei /api/universes/ nicht schreiben). Nichts wird gepusht,
 kein Image gebaut oder hochgeladen; Compose baut lokal, wenn eine Datei das so will.
 """
@@ -17,6 +18,7 @@ from pathlib import Path
 import agent_scripts
 import tlog
 import unibuild
+import unicreate
 import unienv
 import unifollow
 import universe
@@ -303,7 +305,7 @@ class UniverseArea:
             return dict(self._uni_build(b, None), hint="Demo: nichts geändert.")
         return self._uni_build(b, self._uni_get(b.get("name")))
 
-    def _uni_build(self, b, old):
+    def _uni_build(self, b, old, active=False):
         """Ganz oder gar nicht (2026.50.2, Rückmeldung vom 09.12.: nach «Name gibt es schon» und einem zweiten Versuch liess sich
         das Universum nicht öffnen): schlägt etwas fehl, räumt tinyops weg, was dieser Versuch angelegt hat.
         Slot 3 (2026.52.2): die Schritte stehen in unibuild.build; hier nur Demo, Adapter und das Zurücknehmen."""
@@ -312,18 +314,17 @@ class UniverseArea:
                     "hint": "Demo: nichts angelegt.", "ports": [], "warnings": []}
         progress = unibuild.Progress()
         try:
-            return unibuild.build(b, old, self._uni_ports(old), progress)
-        except Exception:
-            for fn in reversed(progress.undo):
-                try:
-                    fn()
-                except Exception as e:                 # noqa: BLE001  Aufräumen darf den eigentlichen Fehler nicht verdecken
-                    log.warning("Universum: Zurücknehmen unvollständig: %s", e)
+            return unibuild.build(b, old, self._uni_ports(old, active), progress)
+        except Exception as e:
+            ok = progress.rollback(lambda why: log.warning("Universum: Zurücknehmen unvollständig: %s", scrub(why)))
+            # 2026.53.3 (Review vom 28.12., 2. Runde): ein sicherer Fehlschlag nur, wenn noch nichts nach aussen geschrieben war; was
+            # ab «quellen» schiefgeht, kann Worktrees, Checkouts oder Ordner hinterlassen haben, auch wenn die Rücknahme nichts meldet
+            e.undo_ok = ok and progress.wrote_nothing
             log.info("Universum: abgebrochen bei «%s» (fertig: %s)", progress.failed_at, ", ".join(progress.done) or "nichts")
             raise
 
-    def _uni_ports(self, old):
-        """Adapter für unibuild: git, Store, IntelliJ und Audit dieser App."""
+    def _uni_ports(self, old, active=False):
+        """Adapter für unibuild: git, Store, IntelliJ und Audit dieser App. active: der Lauf als Quelle darf noch laufen (tinyops-env anlegen)."""
         return unibuild.Ports(
             variants={v["id"]: v for v in self._uni_cfg().get("variants") or []},
             have=[u for u in self.store.uni_all() if not old or u["name"] != old["name"]],
@@ -332,7 +333,7 @@ class UniverseArea:
             branch_wt=self._uni_branch_wt,
             drop_wt=lambda rp, path: self._git(rp, "worktree", "remove", "--force", path),
             ide_open=lambda mr: self.ide_open(mr, launch=False),
-            run_checkout=lambda run: self.run_checkout(run, launch=False),
+            run_checkout=(lambda run: self.run_checkout(run, launch=False, active=True)) if active else (lambda run: self.run_checkout(run, launch=False)),
             run_ticket=lambda run: (self.store.agent_run(run) or {}).get("ticket") or "",
             tpl_git=self._uni_tpl_git,
             tpl_wt_add=lambda tpl, udir: self._git(tpl, "worktree", "add", "--detach", str(udir), "HEAD", timeout=180)[::2],
@@ -454,13 +455,15 @@ class UniverseArea:
         if self.demo or not r:
             return {}
         try:
-            mine = unienv.of_task(self.store.uni_all(), r.get("ticket"))
-            follow = unifollow.load(self.store.kv_get(unifollow.KV))
-            txt = unienv.text(mine, r.get("ticket"), self._uni_jobs(), {u["name"]: unifollow.view(follow, u["name"]) for u in mine})
+            txt = self._uni_text(r, unienv.of_task(self.store.uni_all(), r.get("ticket")))
+            local = self.agents.agent(r["agent"]).get("connection") == "local" if r.get("agent") and getattr(self, "agents", None) else False
         except Exception as e:          # eine Zugabe für den Lauf; sie darf keinen Start aufhalten
             log.warning("Universum für Lauf %s: %s", r.get("id"), scrub(e))
             return {}
-        return {unienv.FILE: txt} if txt else {}
+        out = {unienv.FILE: txt} if txt else {}
+        if local:                       # 2026.53.3: das Skript sagt Agenten anderswo gleich, dass anlegen hier nicht geht (entscheiden tut unienv.handle)
+            out[unienv.LOCAL] = "1"
+        return out
 
     # -- 2026.52.4: `tinyops-env starten` aus einem Lauf. Regeln in unienv.step; hier nur Dateien des Laufs, kv und «Starten».
     def universe_request_tick(self):
@@ -486,8 +489,18 @@ class UniverseArea:
             req = unienv.parse_request(agent_scripts.read_run_file(svc.run_dir, r["id"], unienv.REQ))
             if not req and not (data.get(rid) or {}).get("pending") and not (data.get(rid) or {}).get("unsent"):
                 continue
-            mine, old = unienv.of_task(self.store.uni_all(), r.get("ticket")), data.get(rid)
-            entry, reply, start = unienv.step(req, old, mine, self._uni_jobs(), local=local)
+            alle = self.store.uni_all()
+            mine, old = unienv.of_task(alle, r.get("ticket")), data.get(rid)
+            ctx = {"ticket": r.get("ticket") or "", "variants": self._uni_cfg().get("variants") or [], "have": [u["name"] for u in alle], "max": MAX_OPEN}
+            entry, reply, todo = unienv.handle(req, old, mine, self._uni_jobs(), ctx, local=local)
+            start = todo[1] if todo and todo[0] == "starten" else None
+            if todo and todo[0] == "anlegen":          # 2026.53.3: wie beim Starten erst festhalten, dann der Auftrag (im Thread)
+                data[rid] = entry
+                raw_kv = json.dumps(data, sort_keys=True)
+                self.store.kv_set(unienv.KV, raw_kv)
+                self._uni_create_for(r, todo[1], (req or {}).get("reason", ""))
+            if todo and todo[0] == "zeigen" and not agent_scripts.write_run_reply(svc.run_dir, r["id"], unienv.FILE, self._uni_text(r, mine)):
+                continue                               # erst das neue Universum in $R/<nr>.universe, dann die Antwort; sonst in 30 s
             if start:
                 data[rid] = entry                      # Review vom 27.12.: Start und «pending» erst dauerhaft festhalten, dann docker
                 raw_kv = json.dumps(data, sort_keys=True)
@@ -511,6 +524,19 @@ class UniverseArea:
         if new != (raw_kv or "{}"):
             self.store.kv_set(unienv.KV, new)
         return out
+
+    def _uni_text(self, r, mine):
+        follow = unifollow.load(self.store.kv_get(unifollow.KV))
+        return unienv.text(mine, r.get("ticket"), self._uni_jobs(), {u["name"]: unifollow.view(follow, u["name"]) for u in mine})
+
+    def _uni_create_for(self, r, plan, reason):
+        """2026.53.3: Adapter für unicreate.work: Vorwahl wie im Dialog, Anlegen wie «Anlegen», Audit; im eigenen Thread."""
+        ports = unicreate.Ports(
+            prepare=lambda key, variant, src: self.universe_prepare({"key": key, "variant": variant, "src": json.dumps(src)}.get),
+            create=lambda b: self._uni_build(b, None, active=True), jobs=self._uni_jobs(), audit=self.audit, scrub=scrub,
+            notify=lambda: self.hub.publish("universe") if hasattr(self, "hub") else None)
+        unicreate.mark(ports.jobs, plan, r.get("ticket"))
+        threading.Thread(target=unicreate.work, args=(plan, r.get("ticket") or "", r["id"], reason, ports), name="universe-create", daemon=True).start()
 
     # -- Umsysteme, IntelliJ, entfernen
     def _uni_get(self, name):

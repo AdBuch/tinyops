@@ -34,9 +34,37 @@ class Progress:
 
     def __init__(self):
         self.done, self.undo = [], []
+        self.folder = None             # Ordner eines neuen Universums, sobald dieser Versuch ihn angelegt hat
 
     def did(self, step):
         self.done.append(step)
+
+    def rollback(self, log=None):
+        """Nimmt in umgekehrter Reihenfolge zurück, was angelegt wurde. True nur, wenn alles bestätigt weg ist (2026.53.3, Review vom 28.12.):
+        kein Schritt warf, keiner meldete einen Exit-Code ungleich 0, und der eigene Ordner steht nicht mehr da."""
+        ok = True
+        for fn in reversed(self.undo):
+            try:
+                res = fn()
+                if isinstance(res, tuple) and res and isinstance(res[0], int) and res[0]:
+                    ok = False
+                    if log:
+                        log("Exit %d" % res[0])
+            except Exception as e:                 # noqa: BLE001  Aufräumen darf den eigentlichen Fehler nicht verdecken
+                ok = False
+                if log:
+                    log(str(e))
+        if self.folder is not None and Path(self.folder).exists():
+            ok = False
+            if log:
+                log("%s steht noch da" % self.folder)
+        return ok
+
+    @property
+    def wrote_nothing(self):
+        """Ist noch kein Schritt fertig, der nach aussen schreibt? «auswahl» liest nur; ab «quellen» legen Worktrees, Checkouts und
+        Ordner etwas an (Review vom 28.12., 2. Runde). Nur dann ist ein Fehlschlag sicher, was auch immer die Rücknahme meldet."""
+        return not self.done
 
     @property
     def failed_at(self):
@@ -233,6 +261,8 @@ def build(b, old, ports, progress):
     slot = slot_for(old, ports.have)
     udir, mode = folder_of(tpl, old, name, ports)
     prepare_folder(tpl, udir, mode, old, ports, undo)
+    if not old:
+        progress.folder = udir         # 2026.53.3: gehört diesem Versuch; nach dem Zurücknehmen darf er nicht mehr dastehen
     progress.did("ordner")
     # 4. plan
     title = "%s · %s" % (s.key or name, v.get("name") or info["name"])
