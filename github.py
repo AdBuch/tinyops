@@ -167,6 +167,21 @@ class Client:
         reviews = self.get("/repos/%s/pulls/%s/reviews" % (full, number), {"per_page": 100}) or []
         return pr, comments, reviews
 
+    def pr_head(self, full, number):
+        return ((self.get("/repos/%s/pulls/%s" % (full, number)) or {}).get("head") or {}).get("sha") or ""
+
+    def pr_files(self, full, number):
+        """2026.53.1: geänderte Dateien eines PR mit Diff, höchstens 1000. Nur GET. Eine unlesbare Antwort ist ein Fehler, nicht «keine Änderungen»."""
+        out = []
+        for page in range(1, 21):
+            res = self.get("/repos/%s/pulls/%s/files" % (full, number), {"per_page": 50, "page": page}, max_body=16 << 20)
+            if not isinstance(res, list):
+                raise GitHubError("GitHub liefert die Änderungen von #%s nicht lesbar (zu gross?)." % number)
+            out.extend(res)
+            if len(res) < 50:
+                break
+        return out
+
     def thumbs(self, full, number):
         try:
             return len(self.get("/repos/%s/issues/%s/reactions" % (full, number), {"content": "+1", "per_page": 100}))

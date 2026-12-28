@@ -180,6 +180,9 @@ EXACT = {
     ("POST", "/api/prompt"): _prompt,
     ("POST", "/api/mr/env"): lambda app, cfg, r: app.mr_env(r.body()),          # 0.34: Review-Umgebung für einen MR
     ("POST", "/api/review/start"): lambda app, cfg, r: app.review_start(r.body()),          # 0.42: ▶ Review starten (Agent auf dem MR)
+    ("POST", "/api/review/diff"): lambda app, cfg, r: app.review_diff(r.body()),            # 2026.53.1: Änderungen ansehen, ohne Repository
+    ("POST", "/api/review/level"): lambda app, cfg, r: app.review_level(r.body()),          # Senior, Junior, Apprentice je Autor
+    ("POST", "/api/review/rate"): lambda app, cfg, r: app.review_rate(r.body()),            # Befund nützlich oder daneben
     ("POST", "/api/review/state"): lambda app, cfg, r: app.review_state(r.body()),
     ("POST", "/api/voice/transcribe"): lambda app, cfg, r: app.voice_transcribe(r.raw(voice.MAX_BYTES), r.q("lang")),   # 0.43: diktieren
     ("GET", "/api/voice/kit"): lambda app, cfg, r: app.voice_kit({"model": r.q("model")}),         # 0.44: eingebautes Whisper
@@ -305,7 +308,7 @@ def allowed_hosts(cfg_hosts, phone_host, sock_ip):
 
 def machine_only(method, path):
     """Schreibende Aktionen, die nur am Rechner selbst gehen (nicht vom gekoppelten Gerät, nicht mit Zugangsschlüssel von aussen)."""
-    return method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/worktrees/closed", "/api/prompts/template") or path.startswith("/api/branch/") or path.startswith("/api/universes/") or path == "/api/feedback/send")
+    return method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/worktrees/closed", "/api/prompts/template") or path.startswith("/api/branch/") or path.startswith("/api/universes/") or path == "/api/feedback/send" or path == "/api/review/level")
 
 
 def decide(method, path, query, headers, client_ip, allowed, token, session, check_device):

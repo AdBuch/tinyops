@@ -110,6 +110,8 @@ Direkt beauftragt: Reiter «Reviews» und Lauschen nur im VPN.
 - [ ] `r5301-02` Regeln für offen, beim Autor und unvollständig [auto: test_v5301.Panel]
 - [ ] `r5301-03` Adressen: mehrere, VPN beim Start aus, Port belegt, Eingabe in den Einstellungen [auto: test_v5301.Listen]
 - [ ] `r5301-04` Echter Server auf zwei Adressen: lokal frei, die andere nur mit Schlüssel, sonst nirgends [auto: test_v5301.TwoAddresses]
+- [ ] `r5301-05` Diff: Zeilennummern, Befunde und Kommentare an der Zeile, nebeneinander, bewerten, Review-Art, bleibt beim Abgleich offen [auto: test_ui.ReviewsTab]
+- [ ] `r5301-06` Diff lesen und kürzen, nichts fehlt stillschweigend; Einstufung, Bewertung, Review-Art ohne Namen beim Agenten [auto: test_v5301b.InApp]
 
 ## 2026.52.4
 

@@ -107,11 +107,27 @@ class DemoClient:
             {"id": "d4", "notes": [note(905, "kollege", "Ist das mit dem Helm-Chart abgestimmt? Die Timeouts müssen zusammenpassen.")]},
             {"id": "d5", "notes": [note(906, "gitlab", "added 1 commit", system=True, resolvable=False)]},
         ]
+        if iid in (47, 50, 52):             # fremde MRs: ein Kommentar, der zu mr_changes passt
+            disc = [{"id": "d9", "notes": [note(909, "kollege2", "Soll «onlyActive» in der Oberfläche sichtbar sein?", position=pos("src/app/policy/policy-table.component.ts", 16))]}]
         return {"target_branch": "main", "sha": sha, "web_url": "https://gitlab.example/demo/-/merge_requests/%s" % iid}, disc
 
     def mr_detail(self, project_id, iid):
         return {"title": "", "description": "Filter in der Richtlinien-Tabelle, damit Admins schneller finden. Siehe DLP-118.",
                 "target_branch": "develop", "sha": ""}
+
+    def mr_changes(self, project_id, iid):
+        """Erfundene Änderungen für die Diff-Ansicht."""
+        svc, tst = "src/app/policy/policy-table.component.ts", "src/app/policy/policy-table.component.spec.ts"
+        return [
+            {"old_path": svc, "new_path": svc, "diff": "@@ -12,14 +12,19 @@ export class PolicyTableComponent {\n   policies: Policy[] = [];\n   loading = false;\n \n"
+             "-  filter(text: string) {\n-    return this.policies.filter(p => p.name.includes(text));\n+  filter(text: string, onlyActive = false): Policy[] {\n"
+             "+    const q = text.trim().toLowerCase();\n+    return this.policies.filter(p =>\n+      p.name.toLowerCase().includes(q) && (!onlyActive || p.active));\n   }\n \n"
+             "   ngOnInit() {\n     this.loading = true;\n-    this.api.list().subscribe(p => this.policies = p);\n+    this.api.list().subscribe(p => {\n+      this.policies = p;\n"
+             "+      this.loading = false;\n+    });\n   }\n }\n"},
+            {"old_path": tst, "new_path": tst, "new_file": True, "diff": "@@ -0,0 +1,8 @@\n+describe('PolicyTableComponent', () => {\n+  it('findet ohne Gross- und Kleinschreibung', () => {\n"
+             "+    const c = new PolicyTableComponent(apiStub);\n+    c.policies = [{ name: 'Kreditkarten', active: true }];\n+    expect(c.filter('KREDIT').length).toBe(1);\n+  });\n+});\n+\n"},
+            {"old_path": "src/assets/filter.png", "new_path": "src/assets/filter.png", "new_file": True, "diff": ""},
+        ]
 
     def mr(self, project_id, iid):
         return {"title": "Demo-MR %s" % iid, "branch": "feature/DLP-101-demo-%s" % iid,

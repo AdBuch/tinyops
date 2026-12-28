@@ -706,8 +706,49 @@ class ReviewsTab(UiCase):
         self.assertEqual(rows.count(), 3)
         self.assertIn("Sonar: Quality Gate anpassen", rows.first.inner_text())       # das älteste zuerst
         self.assertNotIn("Vendex-Adapter", pg.locator("#viewReviews").inner_text())  # eigene Arbeit steht nie hier
-        rows.first.locator(".rvpt").click()
-        self.wait_js("!document.getElementById('fx').hidden && document.getElementById('fx').innerText.includes('Quality Gate')")
+
+    def test_diff_with_findings_rating_and_level(self):
+        """Diff ansehen, Befunde an der Zeile, bewerten, Review-Art je Autor. Die Vorprüfung ist erfunden (in der Demo startet kein Agent)."""
+        pg, sent = self.pg, []
+        svc = "src/app/policy/policy-table.component.ts"
+        fs = [{"path": svc, "line": 15, "severity": "hoch", "text": "text can be null", "from": "agent"}, {"path": svc, "line": 999, "severity": "klein", "text": "weit weg", "from": "agent"},
+              {"path": svc, "line": 15, "side": "old", "severity": "mittel", "text": "alte Zeile <b>x</b>", "from": "agent"}]
+        run = {"id": 7, "status": "fertig", "agent": "Qwen", "findings": fs, "sha": "a1b2c3d4", "edited": False, "summary": "mit kleinen Punkten", "active": False, "ticket": "", "goal": "",
+               "grade": {"grade": "not_yet", "label": "noch nicht", "why": "1 Befund mit Schwere hoch", "said": "mit kleinen Punkten", "count": {"hoch": 1, "mittel": 1, "klein": 1}}, "quality": {"up": 3, "down": 1}}
+
+        def rate(route):
+            b = route.request.post_data_json
+            sent.append(b)
+            next(f for f in fs if f["text"] == b["text"])["rated"] = b["value"]
+            route.fulfill(json={"ok": True})
+        pg.route("**/api/review/state", lambda r: r.fulfill(json={"key": "k", "runs": [run], "drafts": 0, "token": False, "sha": "a1b2c3d4", "url": "u", "can_start": True}))
+        pg.route("**/api/review/rate", rate)
+        self.wait_js("RVP() && RVP().complete", 15000)
+        self.tab("Reviews")
+        pg.locator("#viewReviews .rvprow").first.locator(".rvpt").click()
+        self.wait_js("document.querySelectorAll('.dft tr.nt .dfn').length === 3")            # zwei Befunde und ein Kommentar an ihrer Zeile
+        self.assertEqual(pg.locator(".dff").count(), 3)
+        self.assertIn("weit weg", pg.locator(".dfb > .dfn").inner_text())                     # ohne sichtbare Zeile: über der Datei
+        self.assertEqual(pg.locator(".dfn b b, .dfn p b").count(), 0, "Text der Befunde ist nie HTML")
+        self.assertIn("noch nicht", pg.locator(".dfgrade").inner_text())
+        self.assertIn("3 von 4", pg.locator(".dfgrade").inner_text())
+        pg.locator(".dfn", has_text="text can be null").get_by_role("button", name="Daneben").click()
+        self.wait_js("document.querySelectorAll('.dfr[aria-pressed=true]').length === 1")
+        self.assertEqual((sent[0]["value"], sent[0]["at"]), (-1, svc + ":15"))
+        pg.locator("[data-dfsplit='1']").click()
+        self.assertEqual(pg.locator(".dft.split .dfn").count(), 3, "nebeneinander zeigt dieselben Hinweise, jeden einmal")
+        w = pg.evaluate("[...document.querySelector('.dft.split tr:not(.h):not(.nt)').children].map(x => x.getBoundingClientRect().width)")
+        self.assertTrue(w[0] < 60 and w[2] < 60 and abs(w[1] - w[3]) < 3, w)
+        pg.locator("[data-dfsplit='0']").click()
+        pg.evaluate("load()")
+        pg.wait_for_timeout(800)
+        self.assertEqual(pg.locator(".df").count(), 1, "der Abgleich schliesst den Diff nicht")
+        pg.locator(".dfhead [data-rvlevel]").select_option("apprentice")
+        self.wait_js("Object.values(RVP().level).filter(x => x === 'apprentice').length === 3")   # gilt für alle MRs dieses Autors
+        pg.locator(".dfhead [data-rvlevel]").select_option("")
+        self.wait_js("Object.values(RVP().level).every(x => !x)")
+        pg.locator("[data-dfback]").click()
+        self.assertEqual(pg.locator("#rvpN").inner_text(), "3")
 
     def test_unknown_is_said_and_back_is_apart(self):
         pg = self.pg

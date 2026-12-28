@@ -24,7 +24,7 @@ log = tlog.get("audit")
 SECRETISH = re.compile(r"token|passw|secret|credential|authorization", re.I)
 
 LABELS = {
-    "jira.create": "Jira-Ticket angelegt",
+    "jira.create": "Jira-Ticket angelegt", "review.level": "Review-Art eines Autors gesetzt",
     "board.stage": "Station gesetzt", "board.add": "Aufgabe angelegt", "board.remove": "Aufgabe gelöscht oder Station zurückgesetzt",
     "board.plan_idea": "Idee eingeplant", "board.assign": "In Kategorie gelegt", "board.unassign": "Aus Kategorie genommen",
     "pool.create": "Kategorie angelegt", "pool.rename": "Kategorie umbenannt", "pool.delete": "Kategorie gelöscht",

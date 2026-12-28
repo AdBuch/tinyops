@@ -64,7 +64,7 @@
    "title": "Endspurt E: Sichten mit Mini-Diff, Noise aus, vorberechnet",
    "plan": "Endspurt 23.12.",
    "status": "open",
-   "summary": "Dein Wunsch vom 18.12.: je Aufgabe und je MR ein Mini-Diff, nach Kriterium gruppiert, je Datei und Abschnitt «was und warum». Noise zugeklappt (Imports, Formatierung, Lockfiles, reine DTOs, Mapper, Getter/Setter, reine Umbenennungen, reine Konstruktoren, einfache Erweiterungen eines Aufrufs); generierter Code bleibt offen, Testdateien offen und nach Sinn und Zweck gegliedert (Antwort auf q-noise, E35). Vorberechnet: wird dir ein MR zugewiesen oder ist ein Lauf «Bereit zum Sichten», startet ein freier Agent Erklärung und Vorprüfung selbst (aus f-autoreview), auch ohne Repo über die API (2026.51.4).",
+   "summary": "Dein Wunsch vom 18.12.: je Aufgabe und je MR ein Mini-Diff, nach Kriterium gruppiert, je Datei und Abschnitt «was und warum». Noise zugeklappt (Imports, Formatierung, Lockfiles, reine DTOs, Mapper, Getter/Setter, reine Umbenennungen, reine Konstruktoren, einfache Erweiterungen eines Aufrufs); generierter Code bleibt offen, Testdateien offen und nach Sinn und Zweck gegliedert (Antwort auf q-noise, E35). Vorberechnet: wird dir ein MR zugewiesen oder ist ein Lauf «Bereit zum Sichten», startet ein freier Agent Erklärung und Vorprüfung selbst (aus f-autoreview), auch ohne Repo über die API (2026.51.4). Stand 2026.53.1: Diff-Ansicht mit Befunden an der Zeile, Einstufung, Bewertung und Review-Art nach Autor gibt es im Reiter «Reviews» (mrdiff.py, review_level.py, diff.js); offen sind Gruppieren nach Kriterium, Noise und das Vorberechnen ohne Klick.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
    "wishes": [
     "wunsch-202612011120"
