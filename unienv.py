@@ -4,8 +4,9 @@ Ein Agent sieht im Lauf mit `tinyops-env`, welches Universum zu seiner Aufgabe g
 Repos mit ihrer Quelle, Ports, ob es nach dem Entwickeln nachgezogen ist. Mit `tinyops-env logs [DIENST]` liest er die letzten
 Zeilen der Umsysteme (`docker compose logs`), aber nur auf dem Rechner, auf dem das Universum liegt.
 
-Das Werkzeug liest nur, ausser `tinyops-env starten` (2026.52.4, unten): darum bittet der Agent, tinyops startet. Anlegen, Stoppen
-und Entfernen bleiben bei tinyops (Universen), weil dabei Daten der Umsysteme verloren gehen können und tinyops den Zustand führt. Es läuft mit den Rechten des Agenten selbst; tinyops gibt ihm nichts dazu,
+Das Werkzeug liest nur, ausser `tinyops-env starten` (2026.52.4, unten) und `tinyops-env anlegen` (2026.53.3, Regeln in unicreate):
+darum bittet der Agent, tinyops startet oder legt an. Stoppen, Entfernen und Bearbeiten bleiben bei tinyops (Universen), weil dabei
+Daten der Umsysteme verloren gehen können und tinyops den Zustand führt. Es läuft mit den Rechten des Agenten selbst; tinyops gibt ihm nichts dazu,
 keine Zugangsdaten und keinen Befehl, den er nicht ohnehin hätte.
 
 Was es zeigt, ist der Stand beim Start des Laufs: tinyops schreibt ihn als `<nr>.universe` in den Ordner des Laufs (lokal direkt,
@@ -14,6 +15,8 @@ auf einem Agenten-Rechner mit dem Startskript). Hier stehen nur Regeln und der T
 import json
 import re
 import time
+
+import unicreate
 
 FILE = "universe"                      # $R/<nr>.universe
 NAME_ERE = "^[a-z0-9][a-z0-9-]{1,40}$"            # wie universe.NAME_RE; POSIX ERE und Python re zugleich
@@ -88,7 +91,7 @@ def text(universes, ticket, jobs=None, follow=None, now=None):
     if not mine:
         return ""
     when = time.strftime("%d.%m. %H:%M", time.localtime(now or time.time()))
-    out = ["Universen der Aufgabe %s, Stand beim Start des Laufs (%s). Starten: tinyops-env starten. Anlegen, stoppen und entfernen macht tinyops (Universen)."
+    out = ["Universen der Aufgabe %s, Stand beim Start des Laufs (%s). Starten: tinyops-env starten. Stoppen und entfernen macht tinyops (Universen)."
            % (_one(ticket, 120), when)]
     for u in mine:
         n = u["name"]
@@ -120,10 +123,11 @@ def text(universes, ticket, jobs=None, follow=None, now=None):
 # Bitte als $R/<nr>.envreq, tinyops (Wächter, alle 30 s) startet wie «Starten» unter Universen und antwortet in $R/<nr>.envres.<K>.
 # Nur starten: Stoppen und Entfernen fahren mit `down -v` und löschen die Daten der Umsysteme, sie bleiben bei dir.
 # Hier stehen nur die Regeln; Lesen und Schreiben der Dateien macht agent_scripts, Starten area_universe (Adapter).
+LOCAL = "envlocal"                     # $R/<nr>.envlocal: nur bei Agenten auf dem Rechner von tinyops (2026.53.3, für anlegen)
 REQ = "envreq"                         # $R/<nr>.envreq: die letzte Bitte, ein JSON-Objekt
 RES = "envres"                         # $R/<nr>.envres.<K>: Antwort auf Bitte K, erste Zeile ok|abgelehnt|fehler
-KV = "unienv.starten"                  # Stand je Lauf in kv: {Lauf: {done, starts, pending}}
-ACTIONS = ("starten",)
+KV = "unienv.starten"                  # Stand je Lauf in kv: {Lauf: {done, starts, creates, pending}} (Name des Schlüssels bleibt)
+ACTIONS = ("starten", unicreate.ACTION)
 MAX_ID = 999
 MAX_STARTS = 3                         # je Lauf; danach entscheidest du (gegen eine Schleife aus Start und Fehler)
 WAIT_MAX = 1200                        # Sekunden; so lange wartet tinyops auf «läuft», dann gilt die Bitte als fehlgeschlagen
@@ -143,7 +147,13 @@ def parse_request(raw):
         return None
     if name and not name_ok(name):
         return None
-    return {"id": k, "action": act, "universe": name, "reason": _one(d.get("reason"), 300)}
+    out = {"id": k, "action": act, "universe": name, "reason": _one(d.get("reason"), 300)}
+    if act == unicreate.ACTION:                         # 2026.53.3: welche Vorlage (leer: die einzige)
+        v = d.get("variant") or ""
+        if v and not unicreate.variant_ok(v):
+            return None
+        out["variant"] = v
+    return out
 
 
 def load(raw):
@@ -164,7 +174,7 @@ def pick(mine, name):
     else:
         u = next((x for x in mine if x.get("compose")), None) or (mine[0] if mine else None)
         if not u:
-            return None, "Zu dieser Aufgabe gibt es kein Universum. Anlegen macht tinyops unter Universen; frag mit tinyops-ask."
+            return None, "Zu dieser Aufgabe gibt es kein Universum. Anlegen: tinyops-env anlegen."
     if not u.get("compose"):
         return None, "Das Universum %s hat keine Umsysteme; es gibt nichts zu starten." % u["name"]
     return u, ""
@@ -180,7 +190,7 @@ def step(req, entry, mine, jobs, now=None, local=False):
     → (neuer Stand, Antwort (K, Text) oder None, Name des zu startenden Universums oder None). Ohne App, Dateien, docker.
     Wer startet, speichert den neuen Stand (mit «pending» und dem Start im Zähler) vor dem Aufruf von docker (Review vom 27.12.)."""
     now = time.time() if now is None else now
-    e = {"done": int((entry or {}).get("done") or 0), "starts": int((entry or {}).get("starts") or 0)}
+    e = _base(entry)
     un = (entry or {}).get("unsent")
     if isinstance(un, list) and len(un) == 2 and isinstance(un[0], int) and isinstance(un[1], str):
         e["unsent"] = un                  # Review vom 27.12. (3. Runde): eine festgehaltene Antwort geht raus, bevor etwas anderes passiert
@@ -208,7 +218,7 @@ def step(req, entry, mine, jobs, now=None, local=False):
         if rep:
             e["done"] = max(e["done"], p["id"])
         return e, rep, None
-    if not req or req["id"] <= e["done"]:
+    if not req or req["id"] <= e["done"] or req.get("action") != "starten":
         return e, None, None
     k = req["id"]
     if not local:
@@ -232,6 +242,31 @@ def step(req, entry, mine, jobs, now=None, local=False):
     if rep:
         e["done"] = k
     return e, rep, start
+
+
+def _base(entry):
+    e = {"done": int((entry or {}).get("done") or 0), "starts": int((entry or {}).get("starts") or 0)}
+    if (entry or {}).get("creates"):
+        e["creates"] = int(entry["creates"])           # 2026.53.3: Anlegen je Lauf (unicreate.MAX_CREATES)
+    return e
+
+
+def handle(req, entry, mine, jobs, ctx=None, now=None, local=False):
+    """2026.53.3: ein Schritt für einen Lauf, Starten und Anlegen. ctx: {ticket, variants, have (Namen aller Universen), max}.
+    → (neuer Stand, Antwort (K, Text) oder None, Auftrag oder None). Auftrag: ("starten", Name), ("anlegen", Plan) oder ("zeigen", None),
+    wenn das Universum angelegt ist und $R/<nr>.universe vor der Antwort neu geschrieben werden soll. Ohne App, Dateien, docker."""
+    now = time.time() if now is None else now
+    ctx = ctx or {}
+    un, p = (entry or {}).get("unsent"), (entry or {}).get("pending")
+    if not un and isinstance(p, dict) and isinstance(p.get("id"), int) and p.get("action") == unicreate.ACTION:
+        e, rep = unicreate.resolve(p, _base(entry), mine, jobs, now)
+        return e, rep, (("zeigen", None) if rep and rep[1].startswith("ok\n") else None)
+    if not un and not (isinstance(p, dict) and isinstance(p.get("id"), int)) and req and req.get("action") == unicreate.ACTION and req["id"] > _base(entry)["done"]:
+        e, rep, plan = unicreate.accept(dict(req, ticket=ctx.get("ticket") or ""), _base(entry), mine, ctx.get("variants"), ctx.get("have"),
+                                        int(ctx.get("max") or MAX_UNIVERSES), local, now, jobs=jobs)
+        return e, rep, (("anlegen", plan) if plan else None)
+    e, rep, start = step(req, entry, mine, jobs, now=now, local=local)
+    return e, rep, (("starten", start) if start else None)
 
 
 def start_failed(entry, why):

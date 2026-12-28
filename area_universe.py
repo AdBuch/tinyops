@@ -2,7 +2,8 @@
 
 Bereich von App. Die Dateien baut universe.py (rein); hier: Varianten aus den Einstellungen, Worktree holen (wie «In IntelliJ
 öffnen»), anlegen, Umsysteme hoch und runter (auf Klick, `docker compose -p tinyops-<name>`; seit 2026.52.4 startet auch ein lokaler Agent mit
-`tinyops-env starten` die Umsysteme seiner Aufgabe, Regeln in unienv), IntelliJ öffnen, entfernen.
+`tinyops-env starten` die Umsysteme seiner Aufgabe, Regeln in unienv; seit 2026.53.3 legt er mit `tinyops-env anlegen` das Universum
+seiner Aufgabe an, Regeln in unicreate), IntelliJ öffnen, entfernen.
 Alles nur am Rechner selbst (routes.py lässt gekoppelte Geräte bei /api/universes/ nicht schreiben). Nichts wird gepusht,
 kein Image gebaut oder hochgeladen; Compose baut lokal, wenn eine Datei das so will.
 """
@@ -17,6 +18,7 @@ from pathlib import Path
 import agent_scripts
 import tlog
 import unibuild
+import unicreate
 import unienv
 import unifollow
 import universe
@@ -454,13 +456,15 @@ class UniverseArea:
         if self.demo or not r:
             return {}
         try:
-            mine = unienv.of_task(self.store.uni_all(), r.get("ticket"))
-            follow = unifollow.load(self.store.kv_get(unifollow.KV))
-            txt = unienv.text(mine, r.get("ticket"), self._uni_jobs(), {u["name"]: unifollow.view(follow, u["name"]) for u in mine})
+            txt = self._uni_text(r, unienv.of_task(self.store.uni_all(), r.get("ticket")))
+            local = self.agents.agent(r["agent"]).get("connection") == "local" if r.get("agent") and getattr(self, "agents", None) else False
         except Exception as e:          # eine Zugabe für den Lauf; sie darf keinen Start aufhalten
             log.warning("Universum für Lauf %s: %s", r.get("id"), scrub(e))
             return {}
-        return {unienv.FILE: txt} if txt else {}
+        out = {unienv.FILE: txt} if txt else {}
+        if local:                       # 2026.53.3: das Skript sagt Agenten anderswo gleich, dass anlegen hier nicht geht (entscheiden tut unienv.handle)
+            out[unienv.LOCAL] = "1"
+        return out
 
     # -- 2026.52.4: `tinyops-env starten` aus einem Lauf. Regeln in unienv.step; hier nur Dateien des Laufs, kv und «Starten».
     def universe_request_tick(self):
@@ -486,8 +490,18 @@ class UniverseArea:
             req = unienv.parse_request(agent_scripts.read_run_file(svc.run_dir, r["id"], unienv.REQ))
             if not req and not (data.get(rid) or {}).get("pending") and not (data.get(rid) or {}).get("unsent"):
                 continue
-            mine, old = unienv.of_task(self.store.uni_all(), r.get("ticket")), data.get(rid)
-            entry, reply, start = unienv.step(req, old, mine, self._uni_jobs(), local=local)
+            alle = self.store.uni_all()
+            mine, old = unienv.of_task(alle, r.get("ticket")), data.get(rid)
+            ctx = {"ticket": r.get("ticket") or "", "variants": self._uni_cfg().get("variants") or [], "have": [u["name"] for u in alle], "max": MAX_OPEN}
+            entry, reply, todo = unienv.handle(req, old, mine, self._uni_jobs(), ctx, local=local)
+            start = todo[1] if todo and todo[0] == "starten" else None
+            if todo and todo[0] == "anlegen":          # 2026.53.3: wie beim Starten erst festhalten, dann der Auftrag (im Thread)
+                data[rid] = entry
+                raw_kv = json.dumps(data, sort_keys=True)
+                self.store.kv_set(unienv.KV, raw_kv)
+                self._uni_create_for(r, todo[1], (req or {}).get("reason", ""))
+            if todo and todo[0] == "zeigen" and not agent_scripts.write_run_reply(svc.run_dir, r["id"], unienv.FILE, self._uni_text(r, mine)):
+                continue                               # erst das neue Universum in $R/<nr>.universe, dann die Antwort; sonst in 30 s
             if start:
                 data[rid] = entry                      # Review vom 27.12.: Start und «pending» erst dauerhaft festhalten, dann docker
                 raw_kv = json.dumps(data, sort_keys=True)
@@ -511,6 +525,19 @@ class UniverseArea:
         if new != (raw_kv or "{}"):
             self.store.kv_set(unienv.KV, new)
         return out
+
+    def _uni_text(self, r, mine):
+        follow = unifollow.load(self.store.kv_get(unifollow.KV))
+        return unienv.text(mine, r.get("ticket"), self._uni_jobs(), {u["name"]: unifollow.view(follow, u["name"]) for u in mine})
+
+    def _uni_create_for(self, r, plan, reason):
+        """2026.53.3: Adapter für unicreate.work: Vorwahl wie im Dialog, Anlegen wie «Anlegen», Audit; im eigenen Thread."""
+        ports = unicreate.Ports(
+            prepare=lambda key, variant, src: self.universe_prepare({"key": key, "variant": variant, "src": json.dumps(src)}.get),
+            create=self.universe_create, jobs=self._uni_jobs(), audit=self.audit, scrub=scrub,
+            notify=lambda: self.hub.publish("universe") if hasattr(self, "hub") else None)
+        unicreate.mark(ports.jobs, plan, r.get("ticket"))
+        threading.Thread(target=unicreate.work, args=(plan, r.get("ticket") or "", r["id"], reason, ports), name="universe-create", daemon=True).start()
 
     # -- Umsysteme, IntelliJ, entfernen
     def _uni_get(self, name):

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import branchmap
 import secretscan
+import unicreate
 import unienv
 from agent_cmd import _sh_path, clean_text, remote_cmdline
 from agent_rules import diff_counts
@@ -176,12 +177,34 @@ esac
 # tinyops-env logs [-u NAME] [-n ZEILEN] [DIENST ...]   letzte Zeilen der Umsysteme (docker compose logs), nur auf dem Rechner des Universums
 # tinyops-env starten [-u NAME] [-t SEK] ["Grund"]   bittet tinyops, die Umsysteme zu starten, und wartet auf die Antwort (2026.52.4)
 # tinyops-env starten --wait K [-t SEK]   wartet weiter auf die Antwort zu Bitte K. Exit 0 ok, 1 abgelehnt oder Fehler, 3 noch keine Antwort.
-# Sonst liest es nur: anlegen, stoppen und entfernen macht tinyops (Universen). Es läuft mit deinen Rechten, ohne Zugangsdaten von tinyops.
+# tinyops-env anlegen [-v VORLAGE] [-t SEK] ["Grund"]   bittet tinyops, das Universum dieser Aufgabe anzulegen (2026.53.3); --wait K wie oben.
+#   Exit 0 ok (tinyops-env zeigt es dann), 1 abgelehnt oder Fehler, 3 noch keine Antwort, 4 unklar (nicht nochmals anlegen), 5 nicht hier.
+# Sonst liest es nur: stoppen, entfernen und bearbeiten macht tinyops (Universen). Es läuft mit deinen Rechten, ohne Zugangsdaten von tinyops.
 F="$R/$N.@@FILE@@"; T=$(printf '\t')
 one() { [ "$(printf '%s\n' "$1" | wc -l | tr -d ' ')" = 1 ] && printf '%s\n' "$1" | grep -Eq "$2"; }
+# Bitte K schreiben (Nummern gemeinsam für starten und anlegen): ask AKTION UNIVERSUM VORLAGE GRUND
+ask() {
+  P=$(cat "$R/$N.envn" 2>/dev/null || echo 0); case "$P" in ""|*[!0-9]*) P=0;; esac
+  if [ "$P" -gt 0 ] && [ ! -f "$R/$N.@@RES@@.$P" ]; then echo "tinyops-env: Bitte $P ist noch offen. Weiter warten mit: tinyops-env $1 --wait $P" >&2; exit 3; fi
+  K=$((P + 1)); [ "$K" -le @@MAXID@@ ] || { echo "tinyops-env: zu viele Bitten in diesem Lauf" >&2; exit 2; }
+  echo "$K" > "$R/$N.envn"
+  printf '{"id": %d, "action": "%s", "universe": "%s", "variant": "%s", "reason": "%s", "ts": %s}\n' "$K" "$1" "$(j "$2")" "$(j "$3")" "$(j "$(printf '%s' "$4" | head -c 300)")" "$(date +%s)" > "$R/$N.@@REQ@@.tmp" \
+    && mv "$R/$N.@@REQ@@.tmp" "$R/$N.@@REQ@@" || { rm -f "$R/$N.@@REQ@@.tmp" 2>/dev/null; echo "$P" > "$R/$N.envn"; if [ "$1" = starten ]; then w=gestartet; else w=angelegt; fi; echo "tinyops-env: Bitte nicht geschrieben; es ist nichts $w." >&2; exit 1; }
+}
+# auf die Antwort zu Bitte K warten: answer AKTION K SEK
+answer() {
+  case "$2" in ""|*[!0-9]*) echo "tinyops-env: Nummer der Bitte fehlt" >&2; exit 2;; esac
+  t=0
+  while [ ! -f "$R/$N.@@RES@@.$2" ]; do
+    if [ "$3" -gt 0 ] && [ "$t" -ge "$3" ]; then echo "[tinyops] Noch keine Antwort auf Bitte $2. Weiter warten mit: tinyops-env $1 --wait $2" >&2; exit 3; fi
+    sleep 2; t=$((t + 2))
+  done
+  cat "$R/$N.@@RES@@.$2"
+  case "$(head -n 1 "$R/$N.@@RES@@.$2")" in ok) exit 0;; unklar) exit 4;; *) exit 1;; esac
+}
 case "${1:-zeigen}" in
   zeigen|show|anzeigen)
-    if [ ! -s "$F" ]; then echo "Zu dieser Aufgabe kannte tinyops beim Start des Laufs kein Universum. Anlegen und starten geht in tinyops unter Universen."; exit 0; fi
+    if [ ! -s "$F" ]; then echo "Zu dieser Aufgabe kannte tinyops beim Start des Laufs kein Universum. Anlegen: tinyops-env anlegen (nur auf dem Rechner von tinyops)."; exit 0; fi
     grep -v '^@' "$F"
     ;;
   logs|log)
@@ -219,7 +242,7 @@ case "${1:-zeigen}" in
     esac; done
     case "$to" in ""|*[!0-9]*) to=900;; esac
     if [ -z "$K" ]; then
-      [ -s "$F" ] || { echo "tinyops-env: Zu dieser Aufgabe kannte tinyops beim Start des Laufs kein Universum. Anlegen macht tinyops unter Universen; frag mit tinyops-ask." >&2; exit 2; }
+      [ -s "$F" ] || { echo "tinyops-env: Zu dieser Aufgabe kannte tinyops beim Start des Laufs kein Universum. Anlegen: tinyops-env anlegen." >&2; exit 2; }
       if [ -n "$u" ]; then
         one "$u" '@@NAME@@' || { echo "tinyops-env: «$u» ist kein Name eines Universums" >&2; exit 2; }
         line=$(grep "^@compose${T}tinyops-$u${T}" "$F" 2>/dev/null | head -n 1)
@@ -230,24 +253,30 @@ case "${1:-zeigen}" in
       f=$(printf '%s\n' "$line" | cut -f3-)
       [ -f "$f" ] || { echo "tinyops-env: Das Universum liegt nicht auf diesem Rechner ($(uname -n 2>/dev/null)). Starten geht nur für Agenten auf dem Rechner von tinyops; frag mit tinyops-ask." >&2; exit 5; }
       name=$(printf '%s\n' "$line" | cut -f2 | sed 's/^tinyops-//')
-      P=$(cat "$R/$N.envn" 2>/dev/null || echo 0); case "$P" in ""|*[!0-9]*) P=0;; esac
-      if [ "$P" -gt 0 ] && [ ! -f "$R/$N.@@RES@@.$P" ]; then echo "tinyops-env: Bitte $P ist noch offen. Weiter warten mit: tinyops-env starten --wait $P" >&2; exit 3; fi
-      K=$((P + 1)); [ "$K" -le @@MAXID@@ ] || { echo "tinyops-env: zu viele Bitten in diesem Lauf" >&2; exit 2; }
-      echo "$K" > "$R/$N.envn"
-      printf '{"id": %d, "action": "starten", "universe": "%s", "reason": "%s", "ts": %s}\n' "$K" "$(j "$name")" "$(j "$(printf '%s' "$*" | head -c 300)")" "$(date +%s)" > "$R/$N.@@REQ@@.tmp" \
-        && mv "$R/$N.@@REQ@@.tmp" "$R/$N.@@REQ@@" || { rm -f "$R/$N.@@REQ@@.tmp" 2>/dev/null; echo "$P" > "$R/$N.envn"; echo "tinyops-env: Bitte nicht geschrieben; es ist nichts gestartet." >&2; exit 1; }
+      ask starten "$name" "" "$*"
       echo "[tinyops] Bitte $K: Universum $name starten. tinyops sieht alle 30 s nach; warte auf die Antwort ..." >&2
     fi
-    case "$K" in ""|*[!0-9]*) echo "tinyops-env: Nummer der Bitte fehlt" >&2; exit 2;; esac
-    t=0
-    while [ ! -f "$R/$N.@@RES@@.$K" ]; do
-      if [ "$to" -gt 0 ] && [ "$t" -ge "$to" ]; then echo "[tinyops] Noch keine Antwort auf Bitte $K. Weiter warten mit: tinyops-env starten --wait $K" >&2; exit 3; fi
-      sleep 2; t=$((t + 2))
-    done
-    cat "$R/$N.@@RES@@.$K"
-    [ "$(head -n 1 "$R/$N.@@RES@@.$K")" = ok ]
+    answer starten "$K" "$to"
     ;;
-  *) echo 'Aufruf: tinyops-env [zeigen] | tinyops-env logs [-u NAME] [-n ZEILEN] [DIENST ...] | tinyops-env starten [-u NAME] ["Grund"]' >&2; exit 2;;
+  anlegen|create)
+    shift; v=""; K=""; to="${TINYOPS_ENV_TIMEOUT:-900}"
+    while [ $# -gt 0 ]; do case "$1" in
+      -v|-t|--wait) [ $# -ge 2 ] || { echo "tinyops-env: $1 braucht einen Wert" >&2; exit 2; }
+        case "$1" in -v) v="$2";; -t) to="$2";; *) K="$2";; esac; shift 2;;
+      --) shift; break;;
+      -*) echo "tinyops-env: unbekannte Option $1" >&2; exit 2;;
+      *) break;;
+    esac; done
+    case "$to" in ""|*[!0-9]*) to=900;; esac
+    if [ -z "$K" ]; then
+      [ -f "$R/$N.@@LOCAL@@" ] || { echo "tinyops-env: Anlegen geht nur für Agenten auf dem Rechner von tinyops; frag mit tinyops-ask." >&2; exit 5; }
+      if [ -n "$v" ]; then one "$v" '@@VAR@@' || { echo "tinyops-env: «$v» ist keine Kennung einer Vorlage" >&2; exit 2; }; fi
+      ask anlegen "" "$v" "$*"
+      echo "[tinyops] Bitte $K: Universum dieser Aufgabe anlegen${v:+ mit der Vorlage $v}. tinyops sieht alle 30 s nach; warte auf die Antwort ..." >&2
+    fi
+    answer anlegen "$K" "$to"
+    ;;
+  *) echo 'Aufruf: tinyops-env [zeigen] | tinyops-env logs [-u NAME] [-n ZEILEN] [DIENST ...] | tinyops-env starten [-u NAME] ["Grund"] | tinyops-env anlegen [-v VORLAGE] ["Grund"]' >&2; exit 2;;
 esac
 ''',
     "tinyops-report": _HELPER_HEAD + r'''# tinyops-report < bericht.md   oder   tinyops-report "Text"   speichert den Ergebnisbericht (Markdown, höchstens 20 KB)
@@ -262,13 +291,14 @@ HELPERS["tinyops-branch"] = (HELPERS["tinyops-branch"].replace("@@BAD@@", branch
 # 2026.52.3: dasselbe für tinyops-env, die Regeln kommen aus unienv
 HELPERS["tinyops-env"] = (HELPERS["tinyops-env"].replace("@@FILE@@", unienv.FILE).replace("@@TAIL@@", str(unienv.DEFAULT_TAIL))
                           .replace("@@MAX@@", str(unienv.MAX_TAIL)).replace("@@SVC@@", unienv.SERVICE_ERE).replace("@@NAME@@", unienv.NAME_ERE)
-                          .replace("@@REQ@@", unienv.REQ).replace("@@RES@@", unienv.RES).replace("@@MAXID@@", str(unienv.MAX_ID)))
+                          .replace("@@REQ@@", unienv.REQ).replace("@@RES@@", unienv.RES).replace("@@MAXID@@", str(unienv.MAX_ID))
+                          .replace("@@LOCAL@@", unienv.LOCAL).replace("@@VAR@@", unicreate.VARIANT_ERE))
 
 
 # ------------------------------------------------------------------ Dateien zum Lauf (2026.52.3): was die App dem Lauf beim Start mitgibt
 RUN_FILE_RE = re.compile(r"^[a-z]{1,20}$")
 _RESERVED = {"cmd", "prompt", "log", "exit", "wd", "base", "init", "qn", "checks", "ak", "manual", "findings", "say", "branch", "hb", "pid", "spec",
-             "envreq", "envres", "envn"}
+             "envreq", "envres", "envn"}       # envlocal (2026.53.3) schreibt nur area_universe.universe_run_files, für lokale Agenten
 
 
 def run_files(port, r):
