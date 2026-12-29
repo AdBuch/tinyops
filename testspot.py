@@ -122,7 +122,9 @@ if [ "$0" != "$A" ] && [ -f "$A" ] && [ "${1:-status}" != up ] && [ "${1:-status
 WD="${TE_WD:-}"; [ -n "$WD" ] || WD=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 P=$("${SHELL:-/bin/sh}" -l -c 'printf "\n%s" "$PATH"' 2>/dev/null </dev/null | tail -n 1); [ -n "$P" ] && PATH="$P:$PATH"; export PATH
 busy() { p=$(cat "$X/pid" 2>/dev/null); [ -n "$p" ] || { sleep 1; p=$(cat "$X/pid" 2>/dev/null); }; [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
-put() { printf '%s\n%s\n%s\n%s\n%s\n' "$1" "$2" "$TE_SHA" "$TE_DIRTY" "$(date +%s)" > "$S.tmp" && mv "$S.tmp" "$S"; }
+put() { printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$1" "$2" "$TE_SHA" "$TE_DIRTY" "$(date +%s)" "$TE_BRANCH" > "$S.tmp" && mv "$S.tmp" "$S"; }
+# Stand vom Starten: {sha} und {branch} heissen beim Stoppen und in den Logs dasselbe wie damals
+back() { TE_SHA=$(sed -n 3p "$S" 2>/dev/null); TE_DIRTY=$(sed -n 4p "$S" 2>/dev/null); TE_BRANCH=$(sed -n 6p "$S" 2>/dev/null); export TE_SHA TE_BRANCH; }
 state() {
   s=$(head -n 1 "$S" 2>/dev/null)
   case "$s" in startet|stoppt) [ -d "$X" ] && busy || s=unklar;; esac
@@ -138,7 +140,7 @@ go() {
     [ -d "$WD" ] || { echo "Arbeitsordner fehlt: $WD" >&2; exit 4; }
     TE_SHA=$(git -C "$WD" rev-parse HEAD 2>/dev/null); TE_DIRTY=$(git -C "$WD" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
     TE_BRANCH=$(git -C "$WD" rev-parse --abbrev-ref HEAD 2>/dev/null)
-  else TE_SHA=$(sed -n 3p "$S" 2>/dev/null); TE_DIRTY=$(sed -n 4p "$S" 2>/dev/null); TE_BRANCH=; fi
+  else back; fi
   export TE_SHA TE_BRANCH; put "$1" ""
   ( cd "$WD" 2>/dev/null || cd "$HOME"; exec sh -c "$3" ) > "$L" 2>&1 </dev/null & c=$!
   t=0; while kill -0 "$c" 2>/dev/null; do [ "$t" -ge @@LIMIT@@ ] && { kill "$c" 2>/dev/null; echo "[tinyops] nach @@LIMIT@@ s abgebrochen" >> "$L"; break; }; sleep 1; t=$((t + 1)); done
@@ -159,7 +161,7 @@ case "${1:-status}" in
   pre) pre;;
   up) pre; cp "$0" "$A.tmp" && mv "$A.tmp" "$A" || exit 5; go startet läuft "$UP";;
   down) go stoppt gestoppt "$DOWN";;
-  logs) [ -n "$LOGS" ] || { echo "Für Logs ist kein Befehl eingetragen." >&2; exit 2; }; cd "$WD" 2>/dev/null || cd "$HOME"; TE_SHA=$(sed -n 3p "$S" 2>/dev/null); export TE_SHA; exec sh -c "$LOGS";;
+  logs) [ -n "$LOGS" ] || { echo "Für Logs ist kein Befehl eingetragen." >&2; exit 2; }; cd "$WD" 2>/dev/null || cd "$HOME"; back; exec sh -c "$LOGS";;
   status) echo "Testumgebung $TE_NAME: $(state)"; h=$(sed -n 3p "$S" 2>/dev/null | cut -c1-10); [ -z "$h" ] || echo "Stand: $h"; [ -z "$URL" ] || echo "Adresse: $URL"; echo "Port: $TE_PORT";;
   raw) echo "$TE_NAME"; echo "$TE_PORT"; echo "$URL"; echo "$TARGET"; state; sed -n 2,5p "$S" 2>/dev/null; echo "@@LOG"; tail -n 60 "$L" 2>/dev/null; true;;
   *) echo "up, down, logs oder status" >&2; exit 2;;

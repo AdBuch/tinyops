@@ -203,6 +203,20 @@ class OnTheAgent(unittest.TestCase):
         self.wait(lambda: not self.app.testenv(self.rid)["ok"])
         self.svc.remove(self.rid)
 
+    def test_branch_and_sha_stay_the_same_until_stopped(self):
+        d = self.d
+        self.app.testenv(self.rid, "down")
+        self.state("gestoppt")
+        self.app.cfg["projects"][0]["agent_env"] = {"kind": "custom", "up": "mkdir -p %s/r/{branch}-{sha}" % d, "down": "rmdir %s/r/{branch}-{sha}" % d, "logs": "echo {branch}-{sha}", "url": ""}
+        self.app.testenv(self.rid, "up")
+        sha = self.state("läuft")["sha"]
+        subprocess.run(["git", "-C", str(self.wt), "checkout", "-q", "-b", "anders"], check=True)
+        subprocess.run(["git", "-C", str(self.wt), "-c", "user.name=T", "-c", "user.email=t@x", "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+        self.assertRegex(self.app.testenv(self.rid, "logs")["text"], "^agent/.*-%s$" % sha)
+        self.app.testenv(self.rid, "down")
+        self.state("gestoppt")
+        self.assertEqual([x for x in (d / "r").rglob("*%s" % sha)], [])
+
     def test_key_survives_deleted_predecessors(self):
         st = self.svc.store
         ids = [self.rid]
