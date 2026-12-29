@@ -294,6 +294,38 @@ class OnTheAgent(unittest.TestCase):
         self.assertEqual(sorted(c for c in calls() if " image rm " in c), sorted("docker image rm reg.ch/app:" + t for t in (tag, dirty)))
         self.assertFalse((d / "te1.images").exists())
 
+    def test_failed_rebuild_keeps_the_running_one(self):
+        """Bau des neuen Commits scheitert: Anzeige, Logs und Stoppen gelten weiter dem laufenden Stand (Review vom 29.12.)."""
+        d = Path(tempfile.mkdtemp(dir=self.d))
+        wt = git_repo(d / "wt")
+        git = lambda *a: subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@x", *a], cwd=wt, check=True, capture_output=True, text=True).stdout.strip()
+
+        def write(down):
+            (d / "1.testenv").write_text(testspot.script({"image": "app", "build": "test ! -f %s/kaputt && echo {image}" % d, "up": "touch %s/r-{sha}" % d, "down": down, "logs": "echo {sha}", "url": ""}, {}, "T", 1))
+        run = lambda a: subprocess.run(["sh", str(d / "1.testenv"), a], capture_output=True, text=True, env=dict(os.environ, TINYOPS_RUN_DIR=str(d), TE_WD=str(wt), SHELL="/bin/false"))
+        (d / "kaputt").write_text("")
+        write("rm %s/r-*" % d)
+        self.assertNotEqual(run("up").returncode, 0)
+        self.assertEqual(run("down").returncode, 0, "nie ausgerollt: der Stopp-Befehl würde nur scheitern")
+        (d / "kaputt").unlink()
+        self.assertEqual(run("up").returncode, 0)
+        old = git("rev-parse", "HEAD")
+        git("commit", "-q", "--allow-empty", "-m", "neu")
+        (d / "kaputt").write_text("")
+        r = run("up")
+        self.assertIn("Der bisherige Stand läuft weiter", r.stdout)
+        st = testspot.parse(run("raw").stdout)
+        self.assertEqual((st["state"], st["sha"], run("logs").stdout.strip()), ("fehler", old, old))
+        self.assertEqual(run("down").returncode, 0)
+        self.assertEqual(list(d.glob("r-*")), [])
+        # Stopp-Befehl hängt am Commit: ein neuer Stand darf den laufenden nicht verwaisen lassen
+        (d / "kaputt").unlink()
+        write("rm %s/r-{sha}" % d)
+        self.assertEqual(run("up").returncode, 0)
+        git("commit", "-q", "--allow-empty", "-m", "noch einer")
+        self.assertEqual(run("up").returncode, 6)
+        self.assertEqual((run("down").returncode, list(d.glob("r-*"))), (0, []))
+
     def test_timeout_ends_the_whole_tree(self):
         for path in (os.environ["PATH"], None):                    # mit setsid und ohne (dann über ps)
             d = Path(tempfile.mkdtemp(dir=self.d))

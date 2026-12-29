@@ -146,25 +146,28 @@ def script(entry, kube, ticket, root, limit=LIMIT):
     run = dict(vals, sha='"$TE_SHA"', branch='"$TE_BRANCH"', image='"$TE_IMAGE"', tag='"$TE_TAG"', repo=q(entry.get("image") or ""))
     url = fill(entry.get("url"), {k: v.strip("'") for k, v in vals.items() if k not in ("helm", "kubectl")})
     todo = {k: fill(entry.get(k), run) for k in ("build", "push", "up", "down", "logs")}
-    steps = ['echo "[tinyops] %s $TE_IMAGE"\n(\n%s\n) || { e=$?; echo "[tinyops] %s fehlgeschlagen.%s"; exit $e; }\n' % (say, todo[k], word, hint)
+    steps = ['echo "[tinyops] %s $TE_IMAGE"\n(\n%s\n) || { e=$?; echo "[tinyops] %s fehlgeschlagen.%s${TE_OLD:+ Der bisherige Stand läuft weiter.}"; exit $e; }\n' % (say, todo[k], word, hint)
              for k, say, word, hint in (("build", "baue", "Bauen", ""), ("push", "pushe", "Pushen", " Ist dieser Rechner bei der Registry angemeldet (docker login)?")) if todo[k]]
-    cmds = "".join("%s=%s\n" % (k, q(v)) for k, v in (("UP", "".join(steps) + todo["up"]), ("DOWN", todo["down"]), ("LOGS", todo["logs"]),
-                                                      ("REPO", entry.get("image") or ""), ("DOCKER", "1" if re.search(r"(^|[ ;&|(])docker ", todo["build"] + " ; " + todo["push"]) else "")))
+    cmds = "".join("%s=%s\n" % (k, q(v)) for k, v in (("UP", "".join(steps) + _LIVE + todo["up"]), ("DOWN", todo["down"]), ("LOGS", todo["logs"]),
+                                                      ("REPO", entry.get("image") or ""), ("EACH", "1" if re.search(r"\$TE_(SHA|BRANCH|TAG|IMAGE)", todo["down"]) else ""), ("DOCKER", "1" if re.search(r"(^|[ ;&|(])docker ", todo["build"] + " ; " + todo["push"]) else "")))
     return ("#!/bin/sh\n# Von tinyops: Testumgebung dieses Laufs. Befehle aus den Einstellungen des Projekts.\n" + cmds
             + "TARGET=%s\n" % q(target_of(kube) if needs_kube(*[entry.get(k) for k in FIELDS]) else "")
             + "URL=%s\nK=%s\nexport TE_NAME=%s TE_PORT=%d\n" % (q(url), key_of(root), q(name_of(ticket, root)), port_of(root)) + _BODY.replace("@@LIMIT@@", str(limit)))
 
 
+# Erst wenn Bauen und Pushen geklappt haben, wechselt der festgehaltene Stand ($K.live); bis dahin gilt für Stoppen und Logs der bisherige
+_LIVE = 'cp "$TE_STATE" "$TE_LIVE" || exit 1\n'
 # Beim Starten legt das Skript sich selbst als $K.sh ab. Bis zum Stoppen gilt diese Fassung: Wer inzwischen Namespace oder Befehle ändert,
 # stoppt trotzdem das, was wirklich läuft (Review vom 29.12.).
-_BODY = r'''R="${TINYOPS_RUN_DIR:-$HOME/.tinyops/runs}"; S="$R/$K.state"; L="$R/$K.log"; X="$R/$K.lock"; A="$R/$K.sh"
+_BODY = r'''R="${TINYOPS_RUN_DIR:-$HOME/.tinyops/runs}"; S="$R/$K.state"; L="$R/$K.log"; X="$R/$K.lock"; A="$R/$K.sh"; V="$R/$K.live"
 if [ "$0" != "$A" ] && [ -f "$A" ] && [ "${1:-status}" != up ] && [ "${1:-status}" != pre ]; then exec sh "$A" "$@"; fi
 WD="${TE_WD:-}"; [ -n "$WD" ] || WD=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 P=$("${SHELL:-/bin/sh}" -l -c 'printf "\n%s" "$PATH"' 2>/dev/null </dev/null | tail -n 1); [ -n "$P" ] && PATH="$P:$PATH"; export PATH
 busy() { p=$(cat "$X/pid" 2>/dev/null); [ -n "$p" ] || { sleep 1; p=$(cat "$X/pid" 2>/dev/null); }; [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
 put() { printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n' "$1" "$2" "$TE_SHA" "$TE_DIRTY" "$(date +%s)" "$TE_BRANCH" "$TE_CTX" "$TE_TAG" > "$S.tmp" && mv "$S.tmp" "$S"; }
 # Stand vom Starten: {sha} und {branch} heissen beim Stoppen und in den Logs dasselbe wie damals
-back() { TE_SHA=$(sed -n 3p "$S" 2>/dev/null); TE_DIRTY=$(sed -n 4p "$S" 2>/dev/null); TE_BRANCH=$(sed -n 6p "$S" 2>/dev/null); TE_CTX=$(sed -n 7p "$S" 2>/dev/null); TE_TAG=$(sed -n 8p "$S" 2>/dev/null); TE_IMAGE="${REPO:+$REPO:$TE_TAG}"; export TE_SHA TE_BRANCH TE_CTX TE_TAG TE_IMAGE; }
+was() { if [ -f "$V" ]; then sed -n "$1p" "$V"; else sed -n "$1p" "$S" 2>/dev/null; fi; }
+back() { TE_SHA=$(was 3); TE_DIRTY=$(was 4); TE_BRANCH=$(was 6); TE_CTX=$(was 7); TE_TAG=$(was 8); TE_IMAGE="${REPO:+$REPO:$TE_TAG}"; export TE_SHA TE_BRANCH TE_CTX TE_TAG TE_IMAGE; }
 state() {
   s=$(head -n 1 "$S" 2>/dev/null)
   case "$s" in startet|stoppt) [ -d "$X" ] && busy || s=unklar;; esac
@@ -199,11 +202,12 @@ go() {
     TE_TAG="$TE_NAME-$(printf '%.12s' "${TE_SHA:-0}")"; [ "${TE_DIRTY:-0}" = 0 ] && [ -n "$TE_SHA" ] || TE_TAG="$TE_TAG-$(date +%s)"
     TE_IMAGE="${REPO:+$REPO:$TE_TAG}"; [ -z "$REPO" ] || [ -z "$DOCKER" ] || echo "$TE_IMAGE" >> "$R/$K.images"
   else back; fi
-  export TE_SHA TE_BRANCH TE_CTX TE_TAG TE_IMAGE; put "$1" ""
+  TE_STATE="$S"; TE_LIVE="$V"; TE_OLD=; [ ! -f "$V" ] || TE_OLD=1
+  export TE_SHA TE_BRANCH TE_CTX TE_TAG TE_IMAGE TE_STATE TE_LIVE TE_OLD; put "$1" ""
   ( cd "$WD" 2>/dev/null || cd "$HOME"; exec $G sh -c "$3" ) > "$L" 2>&1 </dev/null & c=$!; gone=1
   t=0; while kill -0 "$c" 2>/dev/null; do [ "$t" -ge @@LIMIT@@ ] && { stopall "$c" || gone=; echo "[tinyops] nach @@LIMIT@@ s abgebrochen" >> "$L"; break; }; sleep 1; t=$((t + 1)); done
   if [ -n "$gone" ]; then wait "$c"; rc=$?; else echo "[tinyops] Prozesse des Befehls liessen sich nicht beenden." >> "$L"; put unklar 124; tail -n 40 "$L"; exit 124; fi
-  if [ "$rc" = 0 ]; then put "$2" 0; [ "$2" != gestoppt ] || { rm -f "$A"; images; }; else put fehler "$rc"; fi
+  if [ "$rc" = 0 ]; then put "$2" 0; [ "$2" != gestoppt ] || { rm -f "$A" "$V"; images; }; else put fehler "$rc"; fi
   tail -n 40 "$L"; [ "$rc" = 0 ] || echo "[tinyops] $1: Exit $rc" >&2
   [ "$rc" = 0 ] && [ "$2" = "läuft" ] && echo "[tinyops] Testumgebung $TE_NAME läuft${URL:+: $URL}"
   exit "$rc"
@@ -217,16 +221,19 @@ pre() {
   if [ -n "$DOCKER" ] && ! command -v docker >/dev/null 2>&1; then echo "Zum Bauen und Pushen fehlt docker auf diesem Rechner." >&2; exit 5; fi
   if [ -f "$A" ] && [ "$(grep -m1 '^DOWN=' "$A"; grep -m1 '^TARGET=' "$A")" != "$(grep -m1 '^DOWN=' "$0"; grep -m1 '^TARGET=' "$0")" ]; then
     echo "Namespace, Kontext oder Stopp-Befehl haben sich geändert, und die Testumgebung mit den alten Einstellungen steht noch. Zuerst stoppen, dann neu starten." >&2; exit 6; fi
-  if [ -f "$A" ] && [ "$(sed -n 7p "$S" 2>/dev/null)" != "$CTX" ]; then
-    echo "Auf diesem Rechner gilt inzwischen ein anderer Kubernetes-Kontext ($CTX); die Testumgebung steht noch in $(sed -n 7p "$S"). Zuerst stoppen, dann neu starten." >&2; exit 6; fi
+  if [ -f "$A" ] && [ "$(was 7)" != "$CTX" ]; then
+    echo "Auf diesem Rechner gilt inzwischen ein anderer Kubernetes-Kontext ($CTX); die Testumgebung steht noch in $(was 7). Zuerst stoppen, dann neu starten." >&2; exit 6; fi
+  if [ -n "$EACH" ] && [ -f "$V" ] && { [ "$(was 3)" != "$(git -C "$WD" rev-parse HEAD 2>/dev/null)" ] || [ "$(was 6)" != "$(git -C "$WD" rev-parse --abbrev-ref HEAD 2>/dev/null)" ] || [ "$(was 4)" != 0 ] || [ -n "$(git -C "$WD" status --porcelain 2>/dev/null)" ]; }; then
+    echo "Der Stopp-Befehl dieses Projekts gilt nur für den Stand, der gerade läuft ({sha}, {branch}, {tag} oder {image}). Zuerst stoppen, dann den neuen Stand starten." >&2; exit 6; fi
 }
 case "${1:-status}" in
   pre) pre;;
+  down) [ -f "$V" ] || { [ -d "$X" ] && busy && { echo "Gerade ist ein anderer Befehl unterwegs." >&2; exit 3; }; DOWN=true; }      # nie ausgerollt (z. B. Bau fehlgeschlagen): nichts zu stoppen
+    go stoppt gestoppt "$DOWN";;
   up) pre; cp "$0" "$A.tmp" && mv "$A.tmp" "$A" || exit 5; go startet läuft "$UP";;
-  down) go stoppt gestoppt "$DOWN";;
   logs) [ -n "$LOGS" ] || { echo "Für Logs ist kein Befehl eingetragen." >&2; exit 2; }; cd "$WD" 2>/dev/null || cd "$HOME"; back; exec sh -c "$LOGS";;
-  status) echo "Testumgebung $TE_NAME: $(state)"; h=$(sed -n 3p "$S" 2>/dev/null | cut -c1-10); [ -z "$h" ] || echo "Stand: $h"; [ -z "$URL" ] || echo "Adresse: $URL"; echo "Port: $TE_PORT";;
-  raw) echo "$TE_NAME"; echo "$TE_PORT"; echo "$URL"; echo "$TARGET"; state; for i in 2 3 4 5 7 8; do echo "$(sed -n ${i}p "$S" 2>/dev/null)"; done; echo "@@LOG"; tail -n 60 "$L" 2>/dev/null; true;;
+  status) echo "Testumgebung $TE_NAME: $(state)"; h=$(was 3 | cut -c1-10); [ -z "$h" ] || echo "Stand: $h"; [ -z "$URL" ] || echo "Adresse: $URL"; echo "Port: $TE_PORT";;
+  raw) echo "$TE_NAME"; echo "$TE_PORT"; echo "$URL"; echo "$TARGET"; state; sed -n 2p "$S" 2>/dev/null | grep . || echo; for i in 3 4 5 7 8; do echo "$(was $i)"; done; echo "@@LOG"; tail -n 60 "$L" 2>/dev/null; true;;
   *) echo "up, down, logs oder status" >&2; exit 2;;
 esac
 '''
