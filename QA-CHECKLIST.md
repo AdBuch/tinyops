@@ -102,6 +102,13 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.53.7
+
+Refactoring: Ersetzen der GitLab-Entwürfe als eigener Ablauf, Verhalten unverändert (von Hand weiter mit den Punkten zu Review-Entwürfen aus 0.42, 2026.49.8 und 2026.51.5).
+
+- [ ] `r5307-01` Entwürfe ersetzen: Reihenfolge der Aufrufe, Antwort, fremde und unmarkierte Entwürfe bleiben, Audit, Rückfall, Ist-Stand nach einem Teilfehler [auto: test_draftflow.Contract]
+- [ ] `r5307-02` Ablauf ohne App mit Ersatzclient und Ersatz-Store: Schritte, Fehler mit Schritt, Rückfall Bereich → Zeile → allgemein [auto: test_draftflow.Flow]
+
 ## 2026.53.5
 
 - [ ] `r5305-01` MR mit zwei Reviewern: beide auf demselben Commit, Befunde zusammen, nur einer je Stelle angehakt [auto: test_ui.ReviewTeam]
