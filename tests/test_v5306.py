@@ -8,6 +8,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -115,6 +116,7 @@ class OnTheAgent(unittest.TestCase):
         (d / "agent.sh").write_text("tinyops-env test start > %s/said 2>&1; echo $? >> %s/said; echo neu > code.txt; git add -A; git -c user.name=T -c user.email=t@x commit -qm x\n" % (d, d))
         self.app = server.App(c, False, {}, d / "config.json", watchdog=False)
         self.svc = self.app.agents
+        self.svc.run_dir = d / "runs"                       # je Test eigene Läufe (die Nummern wiederholen sich)
         self.rid = self.svc.assign("dev", "T-1", 7, "main", "Titel")
         self.svc.start(self.rid, "los", 7, "main")
         self.wait(lambda: self.svc.poll(force=True) or self.svc.store.agent_run(self.rid)["status"] == "fertig")
@@ -175,10 +177,59 @@ class OnTheAgent(unittest.TestCase):
         (p / "pid").write_text("999999")
         self.assertEqual(self.app.testenv(self.rid)["state"], "unklar", "abgebrochen heisst nie «läuft»")
 
+    def test_changed_settings_still_stop_what_runs(self):
+        """Namespace geändert, Eintrag gelöscht: gestoppt wird, was wirklich läuft (Review vom 29.12.)."""
+        p, d = self.app.cfg["projects"][0], self.d
+        p["agent_env"] = {"kind": "custom", "up": "echo {namespace} > %s/ns-{namespace}" % d, "down": "rm %s/ns-{namespace}" % d, "logs": "", "url": ""}
+        self.app.testenv(self.rid, "down")
+        self.wait(lambda: not self.app.testenv(self.rid)["ok"])
+        self.assertIn("Namespace", self.app.testenv(self.rid)["why"])
+        self.app.cfg["kube"] = {"context": "", "namespace": "alt"}
+        self.app.testenv(self.rid, "up")
+        self.assertEqual(self.state("läuft")["kube"]["namespace"], "alt")
+        self.app.cfg["kube"] = {"context": "", "namespace": "neu"}
+        self.assertEqual(self.app.testenv(self.rid)["kube"]["namespace"], "alt", "angezeigt wird, wo es wirklich steht")
+        with self.assertRaises(UserError) as cm:
+            self.app.testenv(self.rid, "up")
+        self.assertIn("Zuerst stoppen", str(cm.exception))
+        self.app.cfg.pop("kube")
+        self.assertEqual(self.app.testenv(self.rid)["state"], "läuft")
+        p.pop("agent_env")
+        self.assertEqual(self.app.testenv(self.rid)["state"], "läuft")
+        with self.assertRaises(agents.AgentError):
+            self.svc.remove(self.rid)
+        self.app.testenv(self.rid, "down")
+        self.wait(lambda: not (d / "ns-alt").exists())
+        self.wait(lambda: not self.app.testenv(self.rid)["ok"])
+        self.svc.remove(self.rid)
+
+    def test_key_survives_deleted_predecessors(self):
+        st = self.svc.store
+        ids = [self.rid]
+        for _ in range(2):
+            n = st.agent_run_add("dev", "T-1", 7, "main", "t")
+            st.agent_run_update(n, status="fertig", mode="worktree", wt=str(self.wt), resume_of=str(ids[-1]))
+            st.agent_run_update(ids[-1], wt="", next_run=str(n))
+            self.app.lauf_dateien({"id": n, "ticket": "T-1", "agent": "dev"})
+            ids.append(n)
+        name = self.app.testenv(ids[-1])["name"]
+        self.assertEqual(name, "ti-t-1-%d" % self.rid)
+        self.svc.remove(ids[1]), self.svc.remove(ids[0])
+        self.assertEqual((self.app.testenv(ids[-1])["name"], self.app.testenv(ids[-1])["state"]), (name, "läuft"))
+
+    def test_no_credentials_for_test_commands(self):
+        self.app.cfg["projects"][0]["agent_env"]["up"] = "env > %s/env" % self.d
+        with mock.patch.dict(os.environ, {"TINYOPS_GITLAB_TOKEN": "glpat-geheim"}):
+            self.app.testenv(self.rid, "up")
+            self.wait(lambda: (self.d / "env").exists() and self.app.testenv(self.rid)["state"] == "läuft")
+        self.assertNotIn("geheim", (self.d / "env").read_text())
+
     def test_without_setup_nothing_breaks(self):
         r = subprocess.run(["sh", "-c", agent_scripts.HELPERS["tinyops-env"], "tinyops-env", "test", "start"], capture_output=True, text=True,
                            env=dict(os.environ, TINYOPS_RUN_DIR=str(self.d), TINYOPS_RUN_ID="5"))
         self.assertEqual(r.returncode, 5)
+        self.app.testenv(self.rid, "down")
+        self.state("gestoppt")
         self.app.cfg["projects"][0].pop("agent_env")
         self.assertFalse(self.app.testenv(self.rid)["ok"])
         with self.assertRaises(UserError):
@@ -197,7 +248,7 @@ class OverSsh(unittest.TestCase):
         svc = service(env, c)
         entry = dict(testspot.KINDS["helm"], kind="helm")
         spot = testspot.Spot(svc.store.agent_run, svc.chain, lambda r: entry, lambda r: svc.conns()[svc.agent(r["agent"])["connection"]].get("kube"),
-                             lambda r, sc, t: svc._sh(svc.agent(r["agent"]), svc.conn_of(svc.agent(r["agent"])), sc, r["id"], timeout=t), lambda *a, **k: None, str)
+                             lambda r, sc, t: svc._sh(svc.agent(r["agent"]), svc.conn_of(svc.agent(r["agent"])), sc, r["id"], timeout=t), lambda *a, **k: None, str, svc.store.kv_get, svc.store.kv_set)
         svc.run_files = lambda r: {testspot.FILE: spot.text(svc.store.agent_run(r["id"]))}
         rid = svc.assign("a1", "T-1", 7, "", "t")
         svc.start(rid, "x")

@@ -44,7 +44,7 @@ class IdeArea:
                 return svc._sh(a, svc.conn_of(a), sc, run["id"], timeout=timeout)
             except agents.AgentError as e:
                 raise UserError(str(e))
-        return testspot.Spot(svc.store.agent_run, svc.chain, lambda r: (svc.project(r.get("project_id")) or {}).get("agent_env"), kube, shell, self.audit, scrub)
+        return testspot.Spot(svc.store.agent_run, svc.chain, lambda r: (svc.project(r.get("project_id")) or {}).get("agent_env"), kube, shell, self.audit, scrub, self.store.kv_get, self.store.kv_set)
 
     def testenv(self, rid, do="state"):
         try:

@@ -241,7 +241,7 @@ class Service(ConversationMixin):
             raise AgentError("Für die Isolation braucht tinyops «sh» (Windows: den Ordner Git\\bin von Git for Windows in den PATH) oder beim Agenten «gemeinsamer Ordner».")
         self.run_dir.mkdir(parents=True, exist_ok=True)
         try:
-            r = subprocess.run([shx, "-c", script], capture_output=True, timeout=timeout, env=dict(os.environ, R=str(self.run_dir), ID=str(int(rid))),
+            r = subprocess.run([shx, "-c", script], capture_output=True, timeout=timeout, env=store.child_env(R=self.run_dir, ID=int(rid)),
                                **({"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}))
         except subprocess.TimeoutExpired:
             raise AgentError("Zeitüberschreitung bei der Vorbereitung.")

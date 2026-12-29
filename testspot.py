@@ -111,10 +111,14 @@ def script(entry, kube, ticket, root):
     url = fill(entry.get("url"), {k: v.strip("'") for k, v in vals.items() if k not in ("helm", "kubectl")})
     cmds = "".join("%s=%s\n" % (k.upper(), q(fill(entry.get(k), run))) for k in ("up", "down", "logs"))
     return ("#!/bin/sh\n# Von tinyops: Testumgebung dieses Laufs. Befehle aus den Einstellungen des Projekts.\n" + cmds
+            + "TARGET=%s\n" % q(" ".join(x for x in ((kube or {}).get("namespace"), (kube or {}).get("context")) if x) if needs_kube(*[entry.get(k) for k in FIELDS]) else "")
             + "URL=%s\nK=%s\nexport TE_NAME=%s TE_PORT=%d\n" % (q(url), key_of(root), q(name_of(ticket, root)), port_of(root)) + _BODY.replace("@@LIMIT@@", str(LIMIT)))
 
 
-_BODY = r'''R="${TINYOPS_RUN_DIR:-$HOME/.tinyops/runs}"; S="$R/$K.state"; L="$R/$K.log"; X="$R/$K.lock"
+# Beim Starten legt das Skript sich selbst als $K.sh ab. Bis zum Stoppen gilt diese Fassung: Wer inzwischen Namespace oder Befehle ändert,
+# stoppt trotzdem das, was wirklich läuft (Review vom 29.12.).
+_BODY = r'''R="${TINYOPS_RUN_DIR:-$HOME/.tinyops/runs}"; S="$R/$K.state"; L="$R/$K.log"; X="$R/$K.lock"; A="$R/$K.sh"
+if [ "$0" != "$A" ] && [ -f "$A" ] && [ "${1:-status}" != up ] && [ "${1:-status}" != pre ]; then exec sh "$A" "$@"; fi
 WD="${TE_WD:-}"; [ -n "$WD" ] || WD=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 P=$("${SHELL:-/bin/sh}" -l -c 'printf "\n%s" "$PATH"' 2>/dev/null </dev/null | tail -n 1); [ -n "$P" ] && PATH="$P:$PATH"; export PATH
 busy() { p=$(cat "$X/pid" 2>/dev/null); [ -n "$p" ] || { sleep 1; p=$(cat "$X/pid" 2>/dev/null); }; [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
@@ -139,28 +143,37 @@ go() {
   ( cd "$WD" 2>/dev/null || cd "$HOME"; exec sh -c "$3" ) > "$L" 2>&1 </dev/null & c=$!
   t=0; while kill -0 "$c" 2>/dev/null; do [ "$t" -ge @@LIMIT@@ ] && { kill "$c" 2>/dev/null; echo "[tinyops] nach @@LIMIT@@ s abgebrochen" >> "$L"; break; }; sleep 1; t=$((t + 1)); done
   wait "$c"; rc=$?
-  if [ "$rc" = 0 ]; then put "$2" 0; else put fehler "$rc"; fi
+  if [ "$rc" = 0 ]; then put "$2" 0; [ "$2" != gestoppt ] || rm -f "$A"; else put fehler "$rc"; fi
   tail -n 40 "$L"; [ "$rc" = 0 ] || echo "[tinyops] $1: Exit $rc" >&2
   [ "$rc" = 0 ] && [ "$2" = "läuft" ] && echo "[tinyops] Testumgebung $TE_NAME läuft${URL:+: $URL}"
   exit "$rc"
 }
+# Darf jetzt gestartet werden? 3: Befehl unterwegs, 4: Ordner fehlt, 6: es läuft noch etwas mit anderem Ziel
+pre() {
+  if [ -d "$X" ] && busy; then echo "Gerade ist ein anderer Befehl für diese Testumgebung unterwegs." >&2; exit 3; fi
+  [ -d "$WD" ] || { echo "Arbeitsordner fehlt: $WD" >&2; exit 4; }
+  if [ -f "$A" ] && [ "$(grep -m1 '^DOWN=' "$A"; grep -m1 '^TARGET=' "$A")" != "$(grep -m1 '^DOWN=' "$0"; grep -m1 '^TARGET=' "$0")" ]; then
+    echo "Namespace, Kontext oder Stopp-Befehl haben sich geändert, und die Testumgebung mit den alten Einstellungen steht noch. Zuerst stoppen, dann neu starten." >&2; exit 6; fi
+}
 case "${1:-status}" in
-  up) go startet läuft "$UP";;
+  pre) pre;;
+  up) pre; cp "$0" "$A.tmp" && mv "$A.tmp" "$A" || exit 5; go startet läuft "$UP";;
   down) go stoppt gestoppt "$DOWN";;
   logs) [ -n "$LOGS" ] || { echo "Für Logs ist kein Befehl eingetragen." >&2; exit 2; }; cd "$WD" 2>/dev/null || cd "$HOME"; TE_SHA=$(sed -n 3p "$S" 2>/dev/null); export TE_SHA; exec sh -c "$LOGS";;
   status) echo "Testumgebung $TE_NAME: $(state)"; h=$(sed -n 3p "$S" 2>/dev/null | cut -c1-10); [ -z "$h" ] || echo "Stand: $h"; [ -z "$URL" ] || echo "Adresse: $URL"; echo "Port: $TE_PORT";;
-  raw) state; sed -n 2,5p "$S" 2>/dev/null; echo "@@LOG"; tail -n 60 "$L" 2>/dev/null; true;;
+  raw) echo "$TE_NAME"; echo "$TE_PORT"; echo "$URL"; echo "$TARGET"; state; sed -n 2,5p "$S" 2>/dev/null; echo "@@LOG"; tail -n 60 "$L" 2>/dev/null; true;;
   *) echo "up, down, logs oder status" >&2; exit 2;;
 esac
 '''
 
 
 def parse(out):
-    """Ausgabe von «raw»: Zustand, Exit-Code, Commit, offene Änderungen, Zeit, Ende der Ausgabe."""
+    """Ausgabe von «raw»: Name, Port, Adresse, Ziel (wie beim Starten), Zustand, Exit-Code, Commit, offene Änderungen, Zeit, Ende der Ausgabe."""
     head, _, log = str(out or "").partition("@@LOG\n")
-    rows = (head.splitlines() + [""] * 5)[:5]
+    rows = (head.split("\n") + [""] * 9)[:9]
+    (name, port, url, target), rows = rows[:4], rows[4:]
     num = lambda s: int(s) if s.strip().isdigit() else 0
-    return {"state": rows[0] if rows[0] in STATES else "gestoppt", "rc": rows[1] if rows[1].isdigit() else "", "sha": rows[2][:40] if re.fullmatch(r"[0-9a-f]{7,64}", rows[2]) else "",
+    return {"name": name[:60], "port": num(port), "url": url[:400] if re.match(r"^https?://", url) else "", "target": target[:300], "state": rows[0] if rows[0] in STATES else "gestoppt", "rc": rows[1] if rows[1].isdigit() else "", "sha": rows[2][:40] if re.fullmatch(r"[0-9a-f]{7,64}", rows[2]) else "",
             "dirty": num(rows[3]), "ts": num(rows[4]), "log": log[-8000:]}
 
 
@@ -181,13 +194,23 @@ def why_not(run, entry):
 class Spot:
     """Ports: run_of(id) -> Lauf oder None; chain(run) -> Läufe derselben Sitzung (ältester zuerst); entry_of(run), kube_of(run) ->
     Einstellungen; shell(run, script, timeout) -> (rc, stdout, stderr) auf dem Rechner des Agenten mit R und ID, UserError wenn nicht
-    erreichbar; audit(action, target, **detail); clean_text für Ausgaben."""
+    erreichbar; audit(action, target, **detail); scrub für Ausgaben; get(k), put(k, v): Speicher für den Schlüssel je Lauf."""
 
-    def __init__(self, run_of, chain, entry_of, kube_of, shell, audit, scrub):
-        self.run_of, self.chain, self.entry_of, self.kube_of, self.shell, self.audit, self.scrub = run_of, chain, entry_of, kube_of, shell, audit, scrub
+    def __init__(self, run_of, chain, entry_of, kube_of, shell, audit, scrub, get, put):
+        self.run_of, self.chain, self.entry_of, self.kube_of, self.shell, self.audit, self.scrub, self.get, self.put = run_of, chain, entry_of, kube_of, shell, audit, scrub, get, put
+
+    def _known(self, run):
+        v = self.get("testenv.key.%d" % int(run["id"])) or ""
+        return int(v) if v.isdigit() else None
 
     def _root(self, run):
-        return self.chain(run)[0]["id"]
+        """Schlüssel der Testumgebung: der erste Lauf der Sitzung, beim Start festgehalten. Er bleibt, auch wenn frühere Läufe gelöscht werden."""
+        k = self._known(run)
+        if k is None:
+            first = self.chain(run)[0]
+            k = self._known(first) or first["id"]
+            self.put("testenv.key.%d" % int(run["id"]), str(k))
+        return k
 
     def text(self, run):
         """Skript für den Start eines Laufs oder '' (nicht eingerichtet)."""
@@ -196,7 +219,7 @@ class Spot:
 
     def _ready(self, rid):
         run = self.run_of(rid)
-        why = why_not(run, self.entry_of(run) if run else None)
+        why = why_not(run, (self.entry_of(run) or (self.left(run) and {"alt": 1})) if run else None)      # läuft noch etwas, geht Stoppen auch ohne Eintrag
         if why:
             raise UserError(why)
         last = self.chain(run)[-1]
@@ -204,7 +227,19 @@ class Spot:
 
     def _call(self, run, what, timeout=25, detach=False):
         """Skript frisch hinschreiben (die Einstellungen können sich geändert haben) und aufrufen."""
-        body, wd = self.text(run), run.get("wt") or ""
+        try:
+            body = self.text(run)
+        except UserError:                  # Namespace inzwischen weg: für alles ausser Starten gilt die Fassung vom Start
+            if what in ("pre", "up"):
+                raise
+            body = ""
+        wd = run.get("wt") or ""
+        if not body:
+            if what in ("pre", "up"):
+                raise UserError(why_not(run, None))
+            a = '"$R/%s.sh"' % key_of(self._root(run))
+            sc = "[ -f %s ] || exit 7\nTINYOPS_RUN_DIR=\"$R\" TE_WD=%s %ssh %s %s" % (a, shlex.quote(wd), "nohup " if detach else "", a, what)
+            return self.shell(run, sc + (" >/dev/null 2>&1 </dev/null & echo gestartet\n" if detach else "\n"), timeout)
         d = "TINYOPS_TE_EOF"
         f = '"$R/%d.%s"' % (int(run["id"]), FILE)
         call = "TINYOPS_RUN_DIR=\"$R\" TE_WD=%s %ssh %s %s" % (shlex.quote(wd), "nohup " if detach else "", f, what)
@@ -214,24 +249,26 @@ class Spot:
     def state(self, rid):
         run = self.run_of(rid)
         e = self.entry_of(run) if run else None
-        why = why_not(run, e)
+        why = why_not(run, e or (run and self.left(run) and {"alt": 1}))
         if why:
             return {"ok": False, "why": why}
-        run, root = self._ready(rid), self._root(run)
-        out = {"ok": True, "kind": KINDS[e["kind"]]["label"], "name": name_of(run["ticket"], root), "port": port_of(root), "logs": bool(e.get("logs"))}
-        kube = self.kube_of(run) or {}
-        if needs_kube(*[e.get(k) for k in FIELDS]):
-            out["kube"] = kube
+        run = self._ready(rid)
+        out = {"ok": True, "kind": KINDS[e["kind"]]["label"] if e else "Frühere Einstellung", "logs": bool(e.get("logs")) if e else True}
         try:
             rc, txt, err = self._call(run, "raw")
         except UserError as x:
             return dict(out, ok=False, why=str(x))
+        if rc == 7:                        # nichts läuft, und mit den heutigen Einstellungen liesse sich nichts starten: der Grund dafür
+            try:
+                self.text(run)
+            except UserError as x:
+                return dict(out, ok=False, why=str(x))
         if rc:
             return dict(out, ok=False, why=self.scrub(err or txt)[:300] or "Exit %s" % rc)
         st = parse(txt)
         st["log"] = self.scrub(st["log"])
-        vals = dict(tools(kube) if kube.get("namespace") else {}, name=out["name"], port=str(out["port"]), ticket=str(run["ticket"]))
-        return dict(out, url=fill(e.get("url"), {k: v.strip("'") for k, v in vals.items() if k not in ("helm", "kubectl")}), **st)
+        ns, _, ctx = st.pop("target").partition(" ")
+        return dict(out, **st, **({"kube": {"namespace": ns, "context": ctx}} if ns else {}))
 
     def do(self, rid, action):
         run = self._ready(rid)
@@ -242,6 +279,10 @@ class Spot:
             return {"text": self.scrub((out + ("\n" + err if err else ""))[-60000:]).strip() or "(keine Ausgabe)"}
         if not run.get("wt") and action == "up":
             raise UserError("Der Arbeitsordner dieses Laufs ist nicht mehr da.")
+        if action == "up":                 # Gründe, die dagegen sprechen, sofort sagen; danach läuft es losgelöst
+            rc, out, err = self._call(run, "pre")
+            if rc:
+                raise UserError(self.scrub(err or out).strip()[:400] or "Starten geht gerade nicht (Exit %s)." % rc)
         self.audit("testenv." + action, run.get("ticket") or "", run=run["id"], agent=run.get("agent"), name=name_of(run["ticket"], self._root(run)))
         rc, out, err = self._call(run, action, detach=True)
         if rc or "gestartet" not in out:
@@ -250,7 +291,7 @@ class Spot:
 
     def left(self, run):
         """Steht zu diesem Lauf noch eine Testumgebung? Für die Frage vor dem Entfernen. Nicht erreichbar heisst: keine Aussage, nichts aufhalten."""
-        if not run or not run.get("wt") or why_not(run, self.entry_of(run)):
+        if not run or not run.get("wt") or self._known(run) is None:
             return False
         try:
             rc, out, _ = self.shell(run, 'head -n 1 "$R/%s.state" 2>/dev/null; true' % key_of(self._root(run)), 15)
