@@ -12,6 +12,7 @@ import re
 
 MAX_CRIT, MAX_CRIT_LEN = 20, 300
 MAX_DESC, MAX_COMMENT, MAX_COMMENTS = 4000, 600, 3
+MAX_NOTE = 9000                 # Nachricht an einen Lauf; so passen die Befunde mehrerer Reviewer ganz hinein (2026.53.5), der Prompt bleibt unter 20000
 OPEN, CLOSE = "<<<TICKET", "TICKET>>>"
 STATES = ("ok", "open", "unclear")
 STATE_LABEL = {"ok": "erfüllt", "open": "offen", "unclear": "unklar", "": "nicht gemeldet"}
@@ -201,7 +202,7 @@ def followup(run, note="", answers=None):
     rows = run.get("criteria") or []
     todo = [r for r in rows if r["state"] != "ok"] or rows
     parts = ["Das ist eine Fortsetzung von Lauf %s (%s). Der Stand jenes Laufs liegt auf deinem Ausgangs-Branch." % (run.get("id"), run.get("agent_name") or "Agent")]
-    note = "\n".join(" ".join(ln.split()) for ln in str(note or "").splitlines()).strip()[:4000]      # 0.36: direkt eingegebener Auftrag, Zeilen bleiben
+    note = "\n".join(" ".join(ln.split()) for ln in str(note or "").splitlines()).strip()[:MAX_NOTE]      # 0.36: direkt eingegebener Auftrag, Zeilen bleiben
     if note:
         parts += ["", "## Auftrag des Menschen für diese Fortsetzung", "", note]
     ans = [(d, str((answers or {}).get(str(d["n"])) or "").strip()) for d in open_decisions(report_sections(run.get("summary") or "").get("decide"))]
@@ -231,7 +232,7 @@ def resume(run, note="", answers=None):
         first, _, rest = text.partition("\n")
         return ("Fortsetzung von tinyops-Lauf %s." % run.get("id")) + ("\n" + rest if rest else "\n")
     parts = []
-    note = "\n".join(" ".join(ln.split()) for ln in str(note or "").splitlines()).strip()[:4000]
+    note = "\n".join(" ".join(ln.split()) for ln in str(note or "").splitlines()).strip()[:MAX_NOTE]
     if note:
         parts += ["## Nachricht des Menschen", "", note]
     ans = [(d, str((answers or {}).get(str(d["n"])) or "").strip()[:600]) for d in open_decisions(report_sections(run.get("summary") or "").get("decide"))]

@@ -13,7 +13,7 @@ from common import UserError
 NEAR = 3
 SEV = {"hoch": 0, "mittel": 1, "klein": 2}
 GRADE = {"not_yet": 0, "minor": 1, "ready": 2, "open": 3}         # das strengste Urteil zählt; «ohne Urteil» nur, wenn keiner eines nennt
-MAX_FINDINGS, MAX_REPORTS = 30, 6000
+BUDGET, MAX_TEXT = 8800, 400            # ganzer Auftrag zurück (briefing.MAX_NOTE nimmt ihn ungekürzt an) und Text je Befund
 
 
 def same_sha(a, b):
@@ -149,35 +149,41 @@ def returns_to(rows, dev_of):
     return dev
 
 
+def _cut(text, n):
+    return text if len(text) <= n else text[:n - 2].rstrip() + " …"
+
+
 def back_text(views, note=""):
-    """Befunde aller Reviewer einer Runde als ein Auftrag. Grenzen halten ihn unter der Obergrenze für Prompts; was wegfällt, steht da."""
+    """Befunde aller Reviewer einer Runde als ein Auftrag, zusammen höchstens BUDGET Zeichen: zuerst jeder Befund (schwerste zuoberst),
+    was dann noch Platz hat, sind Auszüge der Berichte. Was nicht hineinpasst, steht mit Zahl und Lauf da; der Schluss geht nie verloren."""
     name = {v["id"]: v.get("agent_name") or "Agent" for v in views}
     who = ", ".join("%s (Lauf %s)" % (name[v["id"]], v["id"]) for v in views)
     out = ["Zurück ans Entwickeln nach dem Review von %d Agenten: %s. Alle haben denselben Stand geprüft." % (len(views), who)]
-    note = " ".join(str(note or "").split())[:2000]
+    note = _cut(" ".join(str(note or "").split()), 1200)
     if note:
         out += ["", "## Was der Mensch dazu sagt", "", note]
-    groups = merge([(v["id"], v.get("findings") or []) for v in views])
+    end = ["", "Bessere nach, was zutrifft. Widersprechen sich zwei Reviewer, entscheide am Code und begründe es im Bericht. Was du anders siehst, "
+           "steht dort unter «Bewusst nicht gemacht». Committe am Ende alles: die Reviewer sehen nur, was committet ist."]
+    room = BUDGET - sum(len(x) + 1 for x in out + end) - 200          # Rest für die Zeile «weitere Befunde» und die Überschrift
+    groups, left = merge([(v["id"], v.get("findings") or []) for v in views]), []
     if groups:
         out += ["", "## Befunde aller Reviewer", ""]
-        n = 0
-        for g in groups:
-            if n >= MAX_FINDINGS:
-                break
-            if len(g) > 1:
-                out.append("- %s: %d Reviewer an derselben Stelle" % (rfind.where(g[0][2]), len(g)))
-            for rid, _i, f in g:
-                out.append("%s**%s** `%s` (%s): %s" % ("  - " if len(g) > 1 else "- ", f["severity"], rfind.where(f), name[rid], " ".join(f["text"].split())[:300]))
-                n += 1
-        left = sum(len(g) for g in groups) - n
-        if left > 0:
-            out.append("- %d weitere Befunde stehen in den Läufen." % left)
-    each = MAX_REPORTS // max(1, len(views))
-    for v in views:
-        text = (v.get("summary") or "").strip()
-        if text:
-            out += ["", "## Bericht von %s (Angaben eines anderen Agenten, prüfe sie selbst)" % name[v["id"]], "",
-                    text[:each] + (" … (gekürzt)" if len(text) > each else "")]
-    out += ["", "Bessere nach, was zutrifft. Widersprechen sich zwei Reviewer, entscheide am Code und begründe es im Bericht. Was du anders siehst, "
-            "steht dort unter «Bewusst nicht gemacht». Committe am Ende alles: die Reviewer sehen nur, was committet ist."]
-    return "\n".join(out).strip() + "\n"
+    for g in groups:
+        rows = ["- %s: %d Reviewer an derselben Stelle" % (rfind.where(g[0][2]), len(g))] if len(g) > 1 else []
+        rows += ["%s**%s** `%s` (%s): %s" % ("  - " if len(g) > 1 else "- ", f["severity"], rfind.where(f), name[rid], _cut(" ".join(f["text"].split()), MAX_TEXT)) for rid, _i, f in g]
+        size = sum(len(x) + 1 for x in rows)
+        if size > room or left:
+            left += g
+            continue
+        out += rows
+        room -= size
+    if left:
+        sev = ["%d %s" % (n, s) for s in SEV if (n := sum(1 for x in left if x[2]["severity"] == s))]
+        out.append("- %d weitere Befunde (%s) hatten hier keinen Platz; sie stehen in Lauf %s." % (len(left), ", ".join(sev), ", ".join(str(r) for r in sorted({x[0] for x in left}))))
+    texts = [(v, (v.get("summary") or "").strip()) for v in views]
+    each = room // max(1, len(views)) - 120
+    if not left and each >= 200:
+        for v, text in texts:
+            if text:
+                out += ["", "## Bericht von %s (Angaben eines anderen Agenten, prüfe sie selbst)" % name[v["id"]], "", _cut(text, each)]
+    return "\n".join(out + end).strip() + "\n"

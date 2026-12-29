@@ -16,6 +16,8 @@ sys.path.insert(0, str(ROOT / "tests"))
 os.environ.setdefault("TINYOPS_HOME", tempfile.mkdtemp())
 import ablauf  # noqa: E402
 import agent_scripts  # noqa: E402
+import agents  # noqa: E402
+import briefing  # noqa: E402
 import crew  # noqa: E402
 import handover  # noqa: E402
 import reviewteam  # noqa: E402
@@ -58,12 +60,25 @@ class Merge(unittest.TestCase):
         self.assertEqual((v["runs"], v["grade"], v["agree"]), ([8, 9], "not_yet", False))
         self.assertIsNone(reviewteam.round_view([]))
 
-    def test_order_stays_below_prompt_limit(self):
-        views = [{"id": i, "agent_name": "R%d" % i, "summary": "x" * 9000, "findings": [F("a%d.py" % k, k + 1, text="y" * 900) for k in range(60)]} for i in (1, 2, 3)]
-        t = reviewteam.back_text(views)
+    def test_all_findings_arrive(self):
+        """Der Auftrag überlebt den ganzen Weg bis in den Prompt, auch in einer neuen Sitzung (Review vom 29.12.)."""
+        view = lambda i, n, size: {"id": i, "agent_name": "R%d" % i, "summary": "B" * 9000, "findings": [F("a%d_%d.py" % (i, k), k + 1, text="Befund%d_%d " % (i, k) + "y" * size) for k in range(n)]}
+        dev = {"id": 1, "phase": "develop", "criteria": [{"n": k, "text": "z" * 200, "state": "open", "note": ""} for k in range(8)]}
+        t = reviewteam.back_text([view(2, 10, 250), view(3, 10, 250)])
+        for way in (briefing.followup, briefing.resume):
+            got = way(dev, t)
+            self.assertEqual([k for i in (2, 3) for k in range(10) if "Befund%d_%d " % (i, k) not in got], [])
+            self.assertIn("Committe am Ende alles", got)
+        t = reviewteam.back_text([view(i, 60, 900) for i in (2, 3, 4)], "n" * 5000)
+        self.assertLessEqual(len(t), reviewteam.BUDGET)
+        self.assertLessEqual(reviewteam.BUDGET, briefing.MAX_NOTE)
+        self.assertIn("hatten hier keinen Platz", t)
+        self.assertIn("Committe am Ende alles", briefing.followup(dev, t))
         self.assertTrue(t.startswith("Zurück ans Entwickeln nach dem Review"))
-        self.assertLess(len(t), 18500)
-        self.assertIn("weitere Befunde stehen in den Läufen", t)
+        c = server.load_config(None)
+        c.update(data_dir=tempfile.mkdtemp(), agents=[], connections=[])
+        svc = server.App(c, False, {}, Path(c["data_dir"]) / "c.json", watchdog=False).agents
+        self.assertLess(len(svc.default_prompt("T", "K", "P", "b", mode="worktree", template="agent-followup", extra={"brief": briefing.followup(dev, t)})), agents.MAX_PROMPT)
 
 
 class StartTeam(unittest.TestCase):
