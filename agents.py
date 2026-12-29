@@ -29,6 +29,7 @@ import handover
 import outside
 import prompt_log
 import relay
+import testspot
 import review_findings
 import secretscan
 import secretstore as store
@@ -956,7 +957,7 @@ class Service(ConversationMixin):
             conn = self.conns().get(cid)
             if not conn:
                 continue
-            keep = " ".join("! -name '%d.*'" % i for i in sorted(active))
+            keep = " ".join(["! -name '%s'" % testspot.KEEP] + ["! -name '%d.*'" % i for i in sorted(active)])      # Testumgebungen behalten Zustand und Stopp-Befehl
             script = ('R="$HOME/.tinyops/runs"; [ -d "$R" ] || { echo 0; exit 0; }\n'
                       'find "$R" -maxdepth 1 -type f -mtime +%d %s -print -delete 2>/dev/null | wc -l\n' % (max(0, days - 1), keep))
             try:

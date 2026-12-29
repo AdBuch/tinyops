@@ -16,6 +16,7 @@ import reviewenv
 from common import UserError
 
 FILE = "testenv"                       # $R/<nr>.testenv
+KEEP = "te[0-9]*.*"                    # Zustand und Stopp-Befehl: die Aufbewahrung der Logs löscht sie nie (Review vom 29.12.)
 CONTEXT_RE = re.compile(r"^[A-Za-z0-9_.][A-Za-z0-9_.:@/+-]{0,199}$")
 NS_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 KINDS = {
@@ -100,7 +101,7 @@ def port_of(root):
     return 18000 + int(root) % 2000
 
 
-def script(entry, kube, ticket, root):
+def script(entry, kube, ticket, root, limit=LIMIT):
     """Das Skript eines Laufs. Aufruf: sh <Datei> up|down|logs|status. Erwartet R (Ordner der Läufe) und den Arbeitsordner in TE_WD
     (oder das aktuelle Verzeichnis im Worktree). Exit 3: gerade ist ein anderer Befehl unterwegs."""
     q = shlex.quote
@@ -112,7 +113,7 @@ def script(entry, kube, ticket, root):
     cmds = "".join("%s=%s\n" % (k.upper(), q(fill(entry.get(k), run))) for k in ("up", "down", "logs"))
     return ("#!/bin/sh\n# Von tinyops: Testumgebung dieses Laufs. Befehle aus den Einstellungen des Projekts.\n" + cmds
             + "TARGET=%s\n" % q(" ".join(x for x in ((kube or {}).get("namespace"), (kube or {}).get("context")) if x) if needs_kube(*[entry.get(k) for k in FIELDS]) else "")
-            + "URL=%s\nK=%s\nexport TE_NAME=%s TE_PORT=%d\n" % (q(url), key_of(root), q(name_of(ticket, root)), port_of(root)) + _BODY.replace("@@LIMIT@@", str(LIMIT)))
+            + "URL=%s\nK=%s\nexport TE_NAME=%s TE_PORT=%d\n" % (q(url), key_of(root), q(name_of(ticket, root)), port_of(root)) + _BODY.replace("@@LIMIT@@", str(limit)))
 
 
 # Beim Starten legt das Skript sich selbst als $K.sh ab. Bis zum Stoppen gilt diese Fassung: Wer inzwischen Namespace oder Befehle ändert,
@@ -130,21 +131,34 @@ state() {
   case "$s" in startet|stoppt) [ -d "$X" ] && busy || s=unklar;; esac
   echo "${s:-gestoppt}"
 }
+# Alle Prozesse eines Befehls beenden, auch Kindeskinder: 0, wenn keiner mehr lebt. Mit setsid hat er eine eigene Gruppe, sonst über ps.
+kids() { ps -A -o pid=,ppid= 2>/dev/null | awk -v r="$1" '{p[$1]=$2} END {for (x in p) {y=x; n=0; while (y in p && y != r && n++ < 100) y=p[y]; if (y == r && x != r) print x}}'; }
+stopall() {
+  all="$1 $(kids "$1")"
+  for g in TERM KILL; do
+    [ -z "$G" ] || kill -$g -- "-$1" 2>/dev/null; kill -$g $all 2>/dev/null
+    n=0; while [ "$n" -lt 5 ]; do left=; for a in $all; do case "$(ps -o stat= -p "$a" 2>/dev/null)" in ""|Z*) ;; *) left=1;; esac; done
+      [ -z "$G" ] || [ -z "$(ps -A -o pgid=,stat= 2>/dev/null | awk -v g="$1" '$1 == g && $2 !~ /^Z/')" ] || left=1
+      [ -n "$left" ] || return 0; sleep 1; n=$((n + 1)); done
+  done
+  return 1
+}
 go() {
   if ! mkdir "$X" 2>/dev/null; then
     if busy; then echo "Gerade ist ein anderer Befehl für diese Testumgebung unterwegs." >&2; exit 3; fi
     rm -rf "$X"; mkdir "$X" 2>/dev/null || exit 3
   fi
-  echo $$ > "$X/pid"; trap 'rm -rf "$X"' EXIT; trap 'kill "$c" 2>/dev/null; exit 130' INT TERM HUP
+  c=; G=$(command -v setsid 2>/dev/null)
+  echo $$ > "$X/pid"; trap 'rm -rf "$X"' EXIT; trap 'if stopall "$c"; then put fehler 130; else put unklar 130; fi; exit 130' INT TERM HUP
   if [ "$1" = startet ]; then
     [ -d "$WD" ] || { echo "Arbeitsordner fehlt: $WD" >&2; exit 4; }
     TE_SHA=$(git -C "$WD" rev-parse HEAD 2>/dev/null); TE_DIRTY=$(git -C "$WD" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
     TE_BRANCH=$(git -C "$WD" rev-parse --abbrev-ref HEAD 2>/dev/null)
   else back; fi
   export TE_SHA TE_BRANCH; put "$1" ""
-  ( cd "$WD" 2>/dev/null || cd "$HOME"; exec sh -c "$3" ) > "$L" 2>&1 </dev/null & c=$!
-  t=0; while kill -0 "$c" 2>/dev/null; do [ "$t" -ge @@LIMIT@@ ] && { kill "$c" 2>/dev/null; echo "[tinyops] nach @@LIMIT@@ s abgebrochen" >> "$L"; break; }; sleep 1; t=$((t + 1)); done
-  wait "$c"; rc=$?
+  ( cd "$WD" 2>/dev/null || cd "$HOME"; exec $G sh -c "$3" ) > "$L" 2>&1 </dev/null & c=$!; gone=1
+  t=0; while kill -0 "$c" 2>/dev/null; do [ "$t" -ge @@LIMIT@@ ] && { stopall "$c" || gone=; echo "[tinyops] nach @@LIMIT@@ s abgebrochen" >> "$L"; break; }; sleep 1; t=$((t + 1)); done
+  if [ -n "$gone" ]; then wait "$c"; rc=$?; else echo "[tinyops] Prozesse des Befehls liessen sich nicht beenden." >> "$L"; put unklar 124; tail -n 40 "$L"; exit 124; fi
   if [ "$rc" = 0 ]; then put "$2" 0; [ "$2" != gestoppt ] || rm -f "$A"; else put fehler "$rc"; fi
   tail -n 40 "$L"; [ "$rc" = 0 ] || echo "[tinyops] $1: Exit $rc" >&2
   [ "$rc" = 0 ] && [ "$2" = "läuft" ] && echo "[tinyops] Testumgebung $TE_NAME läuft${URL:+: $URL}"

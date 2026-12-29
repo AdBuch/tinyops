@@ -217,6 +217,31 @@ class OnTheAgent(unittest.TestCase):
         self.state("gestoppt")
         self.assertEqual([x for x in (d / "r").rglob("*%s" % sha)], [])
 
+    def test_timeout_ends_the_whole_tree(self):
+        for path in (os.environ["PATH"], None):                    # mit setsid und ohne (dann über ps)
+            d = Path(tempfile.mkdtemp(dir=self.d))
+            env = dict(os.environ, TINYOPS_RUN_DIR=str(d), TE_WD=str(d), SHELL="/bin/false")
+            sc = testspot.script({"up": "sh -c '(sleep 6; touch %s/spaet) & wait'; true" % d, "down": "true", "logs": "", "url": ""}, {}, "T", 1, limit=2)
+            if path is None:
+                sc = sc.replace("command -v setsid", "command -v gibtesnicht")
+            (d / "1.testenv").write_text(sc)
+            r = subprocess.run(["sh", str(d / "1.testenv"), "up"], env=env, capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertEqual((d / "te1.state").read_text().splitlines()[0], "fehler")
+            self.assertFalse((d / "te1.lock").exists())
+            time.sleep(5)
+            self.assertFalse((d / "spaet").exists(), "nach dem Abbruch legt niemand mehr etwas an")
+
+    def test_retention_keeps_what_is_needed_to_stop(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        for n in ("te1.state", "te1.sh", "12.log"):
+            (d / n).write_text("")
+            os.utime(d / n, (1, 1))
+        subprocess.run("find %s -maxdepth 1 -type f -mtime +3 ! -name '%s' -delete" % (d, testspot.KEEP), shell=True, check=True)
+        self.assertEqual(sorted(x.name for x in d.iterdir()), ["te1.sh", "te1.state"])
+        self.assertIn("testspot.KEEP", (ROOT / "agents.py").read_text(encoding="utf-8"))
+
     def test_key_survives_deleted_predecessors(self):
         st = self.svc.store
         ids = [self.rid]
