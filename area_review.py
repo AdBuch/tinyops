@@ -389,13 +389,7 @@ class ReviewArea:
         if not isinstance(b.get("picks"), list):
             return [self._rv_run(b)]
         out = [self._rv_run(p) for p in b["picks"][:9] if isinstance(p, dict)]
-        if not out:
-            raise UserError("Kein Review ausgewählt.")
-        one = out[0][0]["mr"]
-        for v, _ in out[1:]:
-            mr = v["mr"]
-            if (mr.get("project_id"), mr.get("iid")) != (one.get("project_id"), one.get("iid")) or not reviewteam.same_sha(mr.get("sha") or "", one.get("sha") or ""):
-                raise UserError("Diese Reviews gelten nicht demselben Stand desselben MR.")
+        reviewteam.one_round([v["mr"] for v, _ in out])
         return out
 
     @staticmethod

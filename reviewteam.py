@@ -6,6 +6,7 @@ Dieselben Regeln für zwei getrennte Arten von Arbeit:
 
 Eine Runde sind die jüngsten Läufe je Reviewer auf demselben Stand. Befunde werden nur nach dem Ort zusammengelegt (gleiche Datei und
 Fassung, Zeilen höchstens NEAR auseinander). Ob zwei Texte dasselbe meinen, behauptet tinyops nicht; beide bleiben lesbar."""
+import handover
 import review_findings as rfind
 from common import UserError
 
@@ -62,6 +63,30 @@ def start_own(ids, again, start, name):
         except UserError as e:
             raise UserError("%s startet nicht: %s%s" % (name(aid), e, " Schon gestartet: Lauf %s." % ", ".join(map(str, out)) if out else ""))
     return out
+
+
+def by_hand(dev, want, busy=()):
+    """Alle Reviewer auf deinen Klick: wen jetzt starten? dev: norm() des Laufs oder None. Dieselben Bedingungen wie im Ablauf."""
+    if not dev or dev["phase"] != "develop" or dev["status"] != "fertig":
+        raise UserError("Review braucht einen fertigen Entwickeln-Lauf.")
+    why = handover.unready(dev)
+    if why:
+        raise UserError("Lauf %d: %s. Die Reviewer sähen es nicht." % (dev["id"], why))
+    if not want:
+        raise UserError("Für diese Aufgabe sind nicht mehrere Reviewer besetzt.")
+    ids = [a for a in want if a not in busy]
+    if not ids:
+        raise UserError("Kein freier Reviewer: alle arbeiten gerade.")
+    return ids
+
+
+def one_round(mrs):
+    """Gehören diese MR-Reviews zusammen (derselbe MR, derselbe Commit)? Nur dann gehen ihre Befunde gemeinsam als Entwürfe hinaus."""
+    if not mrs:
+        raise UserError("Kein Review ausgewählt.")
+    a = mrs[0]
+    if any((m.get("project_id"), m.get("iid")) != (a.get("project_id"), a.get("iid")) or not same_sha(m.get("sha") or "", a.get("sha") or "") for m in mrs[1:]):
+        raise UserError("Diese Reviews gelten nicht demselben Stand desselben MR.")
 
 
 # -- Befunde mehrerer Reviewer zusammenlegen

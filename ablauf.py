@@ -98,7 +98,8 @@ def norm(v):
     """Was der Ablauf von einem Lauf braucht (aus run_view)."""
     crit = v.get("criteria") or []
     return {"id": v["id"], "agent": v.get("agent"), "phase": v.get("phase") or "develop", "status": v.get("status"), "active": bool(v.get("active")),
-            "mode": v.get("mode") or "", "dirty": int((v.get("result") or {}).get("dirty") or 0), "gate": v.get("gate") or "", "parent": str(v.get("parent") or ""),
+            "mode": v.get("mode") or "", "dirty": int((v.get("result") or {}).get("dirty") or 0), "resumes": bool(v.get("same_session")), "wt": v.get("wt") or "",
+            "gate": v.get("gate") or "", "parent": str(v.get("parent") or ""),
             "findings": sum(1 for f in (v.get("findings") or []) if f.get("severity") in ("hoch", "mittel")),
             "open": [c for c in crit if c.get("state") in ("open", "unclear")], "sha": ((v.get("mr") or {}).get("sha") or "")}
 
@@ -138,9 +139,10 @@ def _not_committed(dev, st, used, most):
     why = handover.unready(dev)
     if not why:
         return None
-    if used >= most:
-        return _step("stop", "Lauf %d: %s. Reviewer und Tester sähen es nicht. Committen lassen oder selbst committen, dann «Weiter»." % (dev["id"], why), who="du", run=dev["id"])
-    return _step("back", "%s: zurück ans Entwickeln zum Committen (Runde %d von %d)." % (why, used + 1, most), run=dev["id"],
+    if used >= most or not dev.get("resumes"):       # ohne seine Sitzung finge er in einem neuen Worktree an, ohne das Offene (Review vom 29.12.)
+        return _step("stop", "Lauf %d: %s. Reviewer und Tester sähen es nicht. Committe es selbst%s, dann «Weiter»." % (
+            dev["id"], why, " in %s" % dev["wt"] if dev.get("wt") else ""), who="du", run=dev["id"])
+    return _step("back", "%s: zurück ans Entwickeln zum Committen (Runde %d von %d)." % (why, used + 1, most), run=dev["id"], same=True,
                  src=st.get("from") or "commit", note=handover.COMMIT_NOTE, after=dev["id"])
 
 
@@ -270,7 +272,8 @@ def decide_review(roles, runs, st, now, busy=()):
 def tick(store, crew, runs_of, ops, audit, only=None, now_of=None, busy_of=None):
     """Für jede Aufgabe mit eingeschaltetem Ablauf den nächsten Schritt ausführen. runs_of(task) -> [norm], ops: start(task, st, role,
     parent) -> neuer Lauf, back(run, note) -> neuer Lauf, again(run) -> neuer Lauf oder None (dann neues Review),
-    reviewers(task, st, parent, agents) -> neue Läufe, back_all(runs) -> neuer Lauf. busy_of() -> Agenten, die gerade arbeiten. Gibt die
+    reviewers(task, st, parent, agents) -> neue Läufe, back_all(runs) -> neuer Lauf,
+    commit(run, note) -> neuer Lauf in derselben Sitzung und demselben Worktree, sonst UserError. busy_of() -> Agenten, die gerade arbeiten. Gibt die
     ausgeführten Schritte zurück. Ein Fehler hält nur diese Aufgabe an (Grund im Stand), nie die anderen."""
     if not _LOCK.acquire(blocking=False):
         return []
@@ -296,7 +299,7 @@ def tick(store, crew, runs_of, ops, audit, only=None, now_of=None, busy_of=None)
                     new = ops["start"](task, st, s["role"], s["parent"])
                     st.pop("from", None)
                 elif s["do"] == "back":
-                    new = ops["back_all"](s["runs"]) if s.get("runs") else ops["back"](s["run"], s.get("note", ""))
+                    new = ops["back_all"](s["runs"]) if s.get("runs") else ops["commit"](s["run"], s["note"]) if s.get("same") else ops["back"](s["run"], s.get("note", ""))
                     st["from"], st["rounds_used"] = s["src"], int(st.get("rounds_used") or 0) + 1
                 elif s["do"] == "again":
                     new = ops["again"](s["run"]) or ops["start"](task, st, "review", s["run"])

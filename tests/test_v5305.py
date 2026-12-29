@@ -28,7 +28,7 @@ TWO = {"develop": ["d"], "review": ["r1", "r2"], "review_mode": "all", "test": [
 
 def R(i, phase, agent=None, status="fertig", **kw):
     return dict({"id": i, "agent": agent or phase[0], "phase": phase, "status": status, "active": status == "läuft", "gate": "", "parent": "",
-                 "findings": 0, "open": [], "mode": "worktree", "dirty": 0, "sha": ""}, **kw)
+                 "findings": 0, "open": [], "mode": "worktree", "dirty": 0, "resumes": True, "sha": ""}, **kw)
 
 
 def F(path, line, sev="mittel", text="Text", **kw):
@@ -92,6 +92,23 @@ class StartTeam(unittest.TestCase):
         self.assertIn("B startet nicht: kaputt. Schon gestartet: Lauf 5.", str(cm.exception))
 
 
+class ByHand(unittest.TestCase):
+    def test_who_starts(self):
+        dev = R(1, "develop")
+        self.assertEqual(reviewteam.by_hand(dev, ["a", "b"], {"a"}), ["b"])
+        for d, want, busy in ((None, ["a", "b"], ()), (R(1, "review"), ["a", "b"], ()), (R(1, "develop", status="läuft"), ["a", "b"], ()), (R(1, "develop", dirty=1), ["a", "b"], ()),
+                              (dev, [], ()), (dev, ["a", "b"], {"a", "b"})):
+            with self.assertRaises(UserError):
+                reviewteam.by_hand(d, want, busy)
+
+    def test_one_round(self):
+        m = lambda iid=1, sha="abcdef12": {"project_id": 7, "iid": iid, "sha": sha}
+        reviewteam.one_round([m(), m(sha="abcdef1234")])
+        for bad in ([], [m(), m(2)], [m(), m(sha="ffffffff")]):
+            with self.assertRaises(UserError):
+                reviewteam.one_round(bad)
+
+
 class ReturnsTo(unittest.TestCase):
     def test_rules(self):
         row = lambda i, **kw: dict({"id": i, "status": "fertig", "ticket": "T", "phase": "review", "mr": "", "dev": 1}, **kw)
@@ -151,10 +168,13 @@ class DecideTeam(unittest.TestCase):
     def test_not_committed_is_not_handed_over(self):
         for roles in (TWO, {"develop": ["d"], "review": ["r1"]}, {"develop": ["d"], "test": ["t"]}):
             s = self.d([R(1, "develop", dirty=2)], roles=roles)
-            self.assertEqual((s["do"], s["run"], s["src"]), ("back", 1, "commit"), roles)
+            self.assertEqual((s["do"], s["run"], s["src"], s["same"]), ("back", 1, "commit", True), roles)
             self.assertIn("git status", s["note"])
         self.assertEqual(self.d([R(1, "develop", dirty=2)], {"from": "test"})["src"], "test", "wohin es danach geht, bleibt")
         self.assertEqual(self.d([R(1, "develop", dirty=2)], {"rounds_used": 2})["do"], "stop")
+        s = self.d([R(1, "develop", dirty=2, resumes=False, wt="/w/1")])
+        self.assertEqual(s["do"], "stop", "ein neuer Worktree hätte das Offene nicht")
+        self.assertIn("/w/1", s["why"])
         self.assertEqual(self.d([R(1, "develop", dirty=2, mode="shared")])["do"], "reviewers")
 
     def test_review_task(self):
@@ -216,7 +236,8 @@ AGENT = r"""#!/bin/sh
 # Entwickler und Reviewer für den Durchlauf: liest nur den Auftrag und den eigenen Ordner
 P="$2"; export GIT_AUTHOR_NAME=T GIT_AUTHOR_EMAIL=t@x GIT_COMMITTER_NAME=T GIT_COMMITTER_EMAIL=t@x
 case "$1" in
-  dev) if grep -q "Befunde aller Reviewer" "$P"; then echo gut > code.txt; grep -c 'Nullfall' "$P" > befunde.txt; else echo schlecht > code.txt; fi
+  dev) if grep -q OFFEN "$P"; then echo offen > code.txt; exit 0; fi
+       if grep -q "Befunde aller Reviewer" "$P"; then echo gut > code.txt; grep -c 'Nullfall' "$P" > befunde.txt; else echo schlecht > code.txt; fi
        git add -A; git commit -qm "Arbeit" ;;
   *)   if grep -q schlecht code.txt; then printf '%s\n' "Noch nicht" "" '```findings' "code.txt:1 | hoch | Nullfall fehlt, sagt $1" '```'; else echo "Bereit"; fi ;;
 esac
@@ -280,6 +301,28 @@ class Loop(unittest.TestCase):
         with self.assertRaises(UserError) as cm:
             self.app.agent_action("back", {"run": mr})
         self.assertIn("nicht an einen Entwickler", str(cm.exception))
+
+    def test_open_work_is_never_lost(self):
+        """Der Entwickler committet nicht und kann seine Sitzung nicht fortsetzen: nichts startet auf dem alten Stand (Review vom 29.12.)."""
+        self.app.crew_set({"task": "T-1", "roles": {"develop": ["dev"], "review": ["ra", "rb"], "review_mode": "all"}})
+        rid = self.svc.assign("dev", "T-1", 7, "main", "Titel")
+        self.svc.start(rid, "OFFEN lassen", 7, "main", phase="develop")
+        self.app.ablauf_set({"task": "T-1", "on": True, "key": "T-1", "title": "Titel"})
+        r = self.settle(1)[0]
+        stop = ablauf.load(self.app.store)["T-1"]["stop"]
+        self.assertIn("nicht committet", stop)
+        self.assertIn(r["wt"], stop)
+        with self.assertRaises(UserError):
+            self.app._ablauf_commit(rid, "committe")
+        self.assertEqual(len(self.svc.store.agent_runs(ticket="T-1")), 1)
+        self.app.ablauf_set({"task": "T-1", "retry": True})
+        self.assertIn("nicht committet", ablauf.load(self.app.store)["T-1"]["stop"], "ohne Commit hält er wieder an")
+        subprocess.run(GIT + ["commit", "-qam", "von Hand"], cwd=r["wt"], check=True)
+        self.app.ablauf_set({"task": "T-1", "retry": True})
+        rs = self.settle(3)
+        self.assertEqual([x["agent"] for x in rs], ["dev", "ra", "rb"])
+        for x in rs[1:]:
+            self.assertEqual((Path(x["wt"]) / "code.txt").read_text(), "offen\n")
 
     def test_reviewers_by_hand(self):
         self.app.crew_set({"task": "T-1", "roles": {"develop": ["dev"], "review": ["ra", "rb"], "review_mode": "all"}})

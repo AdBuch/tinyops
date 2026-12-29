@@ -38,6 +38,11 @@ def unready(run):
     return "%d %s nicht committet" % (n, "Datei ist" if n == 1 else "Dateien sind")
 
 
+def team_problem(mode):
+    """Warum ein Agent mit dieser Arbeitsweise nicht neben anderen prüfen kann, sonst ''."""
+    return "arbeitet im gemeinsamen Ordner. Mehrere Reviewer brauchen je einen eigenen Worktree (Einstellungen → Agenten)." if mode == "shared" else ""
+
+
 COMMIT_NOTE = ("In deinem Worktree liegt noch etwas, das nicht committet ist. Reviewer und Tester sehen nur Commits. Sieh mit `git status` nach: "
                "Was zur Aufgabe gehört, committe; Erzeugtes und Temporäres lösch oder nimm in .gitignore auf. Ändere sonst nichts.")
 

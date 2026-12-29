@@ -163,14 +163,8 @@ class AgentArea:
                 return self._agent_back(svc, b)
             if action == "reviewers":        # 2026.53.5: alle besetzten Reviewer auf einen Entwickeln-Lauf, ohne Dialog
                 dev = svc.store.agent_run(self._rid(b))
-                if not dev or (dev.get("phase") or "develop") != "develop" or dev["status"] != "fertig":
-                    raise UserError("Review braucht einen fertigen Entwickeln-Lauf.")
-                if why := handover.unready(ablauf.norm(svc.run_view(dev))):
-                    raise UserError("Lauf %d: %s. Die Reviewer sähen es nicht." % (dev["id"], why))
-                busy, st = self._ablauf_busy(), {"key": b.get("key"), "title": b.get("title"), "url": b.get("url")}
-                ids = [x for x in crew.panel(crew.load(self.store).get(dev["ticket"])) if x not in busy]
-                if not ids:
-                    raise UserError("Kein freier Reviewer: alle arbeiten gerade.")
+                ids = reviewteam.by_hand(dev and ablauf.norm(svc.run_view(dev)), crew.panel(crew.load(self.store).get(dev["ticket"])) if dev else [], self._ablauf_busy())
+                st = {"key": b.get("key"), "title": b.get("title"), "url": b.get("url")}
                 return {"ids": self._ablauf_reviewers(dev["ticket"], st, dev["id"], ids)}
             if action == "again":            # 0.40: derselbe Reviewer prüft den nachgebesserten Stand in seiner Sitzung
                 return self._agent_again(svc, b)
@@ -237,7 +231,7 @@ class AgentArea:
             raise UserError(str(e))
         raise UserError("Unbekannte Aktion.")
 
-    def _agent_continue(self, svc, b, sync=""):
+    def _agent_continue(self, svc, b, sync="", same_only=False):
         """Weiterführen mit deiner Nachricht. Kann der Agent seine Sitzung fortsetzen (0.40), geht es dort weiter: gleicher Ordner,
         gleicher Branch, ganzer Kontext. Sonst wie bis 0.39: neuer Lauf auf dem Branch des alten, mit Zusammenfassung."""
         old = svc.store.agent_run(self._rid(b))
@@ -263,7 +257,7 @@ class AgentArea:
                 raise
             self.audit("agent.continue", old["ticket"], run=old["id"], new_run=rid, agent=aid, answers=len(answers), chars=len(text), session="gleich")
             return {"id": rid, "session": True}
-        if sync:
+        if sync or same_only:
             raise UserError(why)
         info = self.agent_action("prompt", {"agent": aid, "followup": old["id"], "note": text, "answers": answers, "key": old["ticket"]})
         rid = svc.assign(aid, old["ticket"], info["project_id"], info["branch"], old.get("title") or "")
@@ -310,6 +304,10 @@ class AgentArea:
 
     def ablauf_set(self, b):
         ablauf.set_on(self.store, b, self.audit)
+        if (b or {}).get("retry") and self.agents:      # 2026.53.5: vielleicht hast du inzwischen selbst committet: den Worktree neu ansehen
+            devs = [r for r in self.agents.store.agent_runs(ticket=str(b.get("task") or "")) if (r.get("phase") or "develop") == "develop" and r.get("wt") and r["status"] == "fertig"]
+            if devs:
+                self.agents.collect(max(devs, key=lambda r: r["id"]))
         self.ablauf_tick(only=str((b or {}).get("task") or ""))
         return self.ablauf_view()
 
@@ -318,7 +316,7 @@ class AgentArea:
             return []
         ops = {"start": self._ablauf_start, "back": lambda run, note: self._agent_back(self.agents, {"run": run, "note": note})["id"],
                "again": self._ablauf_again, "review": self._ablauf_review,
-               "reviewers": self._ablauf_reviewers, "back_all": lambda runs: self._agent_back(self.agents, {"runs": runs})["id"]}
+               "reviewers": self._ablauf_reviewers, "commit": self._ablauf_commit, "back_all": lambda runs: self._agent_back(self.agents, {"runs": runs})["id"]}
         return ablauf.tick(self.store, crew.load(self.store), self._ablauf_runs, ops, self.audit, only=only, now_of=self._ablauf_now, busy_of=self._ablauf_busy)
 
     def _ablauf_runs(self, task):
@@ -333,6 +331,13 @@ class AgentArea:
                     if v.get("phase") == "review" and (v.get("mr") or {}).get("iid") == st["iid"]]
         # 2026.53.5: Reviews eines MR (auch das Co-Review deines eigenen) hängen am selben Schlüssel, gehören aber nicht in den eigenen Ablauf
         return [ablauf.norm(svc.run_view(r)) for r in svc.store.agent_runs(ticket=task) if not r.get("mr")]
+
+    def _ablauf_commit(self, run, note):
+        """Den Entwickler zum Committen zurückrufen: nur in seiner Sitzung und seinem Worktree, dort liegt das Offene."""
+        try:
+            return self._agent_continue(self.agents, {"run": run, "text": note}, same_only=True)["id"]
+        except agents.AgentError as e:
+            raise UserError(str(e))
 
     def _ablauf_busy(self):
         return {r["agent"] for r in self.agents.store.agent_runs(limit=400) if r["status"] in ("zugewiesen", "läuft")}
@@ -382,8 +387,8 @@ class AgentArea:
         par = svc.store.agent_run(int(parent))
         if not par:
             raise UserError("Der Vorgänger-Lauf %s ist nicht mehr da." % parent)
-        if team and svc.mode(svc.agent(aid), par.get("project_id")) == "shared":
-            raise UserError("arbeitet im gemeinsamen Ordner. Mehrere Reviewer brauchen je einen eigenen Worktree (Einstellungen → Agenten).")
+        if team and (why := handover.team_problem(svc.mode(svc.agent(aid), par.get("project_id")))):
+            raise UserError(why)
         b = {"agent": aid, "phase": role, "parent": par["id"], "ticket": task, "key": st.get("key") or task, "title": st.get("title") or par.get("title") or "",
              "url": st.get("url") or "", "project_id": par.get("project_id"), "branch": par.get("branch") or ""}
         info = self.agent_action("prompt", b)

@@ -19,7 +19,7 @@ Dein Wunsch vom 29.12.: Reviews mit mehreren Agenten, klar getrennt zwischen Rev
 ### Behoben
 - **Co-Review im falschen Ablauf:** Das Review deines eigenen MR konnte als Schritt der Aufgabe zählen, wenn beide am selben Schlüssel hängen.
 - **Falscher Stand:** Fand der Reviewer oder Tester den Branch des Entwicklers nicht (z. B. auf einem anderen Rechner), prüfte er still den HEAD des Ordners. Jetzt holt tinyops den Branch einmal vom Remote; fehlt er oder der Commit weiter, startet nichts, mit Grund.
-- **Nicht Committetes:** Lässt der Entwickler etwas offen, geht es im Ablauf zuerst zum Committen zurück (zählt als Runde). Vorher prüften Reviewer und Tester einen unvollständigen Stand.
+- **Nicht Committetes:** Lässt der Entwickler etwas offen, geht es im Ablauf zuerst zum Committen zurück (zählt als Runde), in seiner Sitzung und seinem Worktree. Kann er sie nicht fortsetzen, hält der Ablauf an und nennt den Ordner; nach deinem Commit geht es mit «Weiter» weiter. Vorher prüften Reviewer und Tester einen unvollständigen Stand.
 - **Widerspruch im Auftrag:** Planer und Reviewer mit Push-Recht lasen «committe dort, am Ende pushst du». Sie bekommen jetzt einen Arbeitsbaum «nur zum Lesen».
 - Beim MR-Review mit ganzem Repository steht der Worktree schon beim Start auf dem Commit des MR, wenn er sich holen lässt.
 
