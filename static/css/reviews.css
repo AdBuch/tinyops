@@ -54,3 +54,14 @@
 .dftf { margin-top: 12px; } .dftf h4 { margin: 8px 0 2px; font-size: 13.5px; } .dftf ul { list-style: none; margin: 0; padding: 0; } .dftf li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; padding: 4px 0; font-size: 14px; }
 .dftf li .chip { justify-self: start; align-self: start; } .dftf .ts-n .chip { background: var(--ok-bg); color: var(--ok); } .dftf .ts-x .chip { background: var(--bad-bg); color: var(--bad); } .dftf .ts-c .chip { background: var(--warn-bg); color: var(--warn); }
 .dftf li b { font-weight: 500; } .dftf details { font-size: 13px; color: var(--quiet); } .dftf code { display: block; overflow-wrap: anywhere; } .dfsaid { margin-top: 10px; } .dfsaid small { display: block; color: var(--quiet); }
+/* 2026.53.5: mehrere Reviewer, Art der Arbeit, wer arbeitet wo */
+.rvags { margin: 0 0 10px; padding: 0; border: 0; display: grid; gap: 4px; } .rvags legend { font-weight: 600; margin-bottom: 6px; } .rvags legend small { font-weight: 400; color: var(--quiet); }
+.rvags label { display: flex; gap: 9px; align-items: flex-start; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; } .rvags label.on { border-color: var(--focus); background: var(--focus-bg); }
+.rvags label.off { color: var(--quiet); cursor: default; } .rvags small { display: block; }
+.rvteam { list-style: none; margin: 8px 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; } .rvteam li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 12px; font-size: 13.5px; }
+.rvteam li + li { border-top: 1px solid var(--line); } .rvteam li > span { flex: 1; min-width: 160px; color: var(--quiet); } .rvteam details { flex-basis: 100%; }
+.rvby { font-size: 12px; color: var(--quiet); } .rvone + .rvone { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); } .rvsame { display: block; margin-bottom: 4px; color: var(--focus); font-weight: 600; }
+.wkind { margin: 14px 0 0; max-width: 70ch; font-size: 13.5px; color: var(--quiet); } .wkind b { color: var(--ink); margin-right: 6px; }
+.wslot .wrvmode { display: grid; gap: 3px; } .wslot .wrvmode label { display: flex; gap: 6px; align-items: baseline; }
+.wwhere summary { cursor: pointer; } .wwhere summary h3 { display: inline; } .wwt { overflow-x: auto; margin-top: 8px; } .wwt table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.wwt th { text-align: left; font-weight: 500; color: var(--quiet); padding: 4px 12px 4px 0; } .wwt td { padding: 8px 12px 8px 0; vertical-align: top; border-top: 1px solid var(--line); } .wwt small { display: block; color: var(--quiet); } .wwt small.warn-t { color: var(--warn); } .wwt code.ag { color: var(--focus); }

@@ -422,8 +422,31 @@ def _resolve_base(base):
             'else BASE=HEAD; fi\n') % b
 
 
-def prepare_script(mode, repo_sh, root_sh, rid, branch, base, paths=()):
-    """Setzt WD (Arbeitsordner des Agenten). Exit 41 Ordner fehlt, 43 kein Git, 44 Worktree, 45 Export. Erwartet R und ID."""
+# Holt höchstens 40 s lang vom Remote und fragt nie nach einem Passwort; dauert es länger, geht es ohne weiter (der Start darf nicht hängen)
+_FETCH = ('tfetch() { GIT_TERMINAL_PROMPT=0 git -C "$REPO" fetch -q origin "$1" >/dev/null 2>&1 </dev/null & p=$!; i=0; '
+          'while kill -0 $p 2>/dev/null; do [ $i -ge 40 ] && { kill $p 2>/dev/null; break; }; sleep 1; i=$((i+1)); done; wait $p 2>/dev/null; }\n')
+
+
+def _need_base(need):
+    """2026.53.5: Der Stand des Vorgängers muss hier liegen, sonst startet nichts (Exit 50). Fehlt er, holt git ihn einmal vom Remote.
+    Mit `ref` (MR): genau dieser Commit wird der Ausgangsstand, wenn er sich holen lässt; sonst holt ihn der Agent wie bisher selbst."""
+    if not need:
+        return ""
+    q = shlex.quote
+    if need.get("ref"):
+        return _FETCH + ('git -C "$REPO" cat-file -e %(s)s^{commit} 2>/dev/null || tfetch %(r)s\n'
+                'git -C "$REPO" cat-file -e %(s)s^{commit} 2>/dev/null && BASE=%(s)s\n') % {"s": q(need["sha"]), "r": q(need["ref"])}
+    b = need["branch"]
+    return _FETCH + ('NB=%s; NS=%s\n'
+            'has() { git -C "$REPO" rev-parse -q --verify "$1^{commit}" >/dev/null 2>&1 && { [ -z "$NS" ] || git -C "$REPO" merge-base --is-ancestor "$NS" "$1" 2>/dev/null; }; }\n'
+            'if has "$NB"; then BASE="$NB"; elif has "origin/$NB"; then BASE="origin/$NB"; else\n'
+            '  tfetch "+refs/heads/$NB:refs/remotes/origin/$NB"\n'
+            '  has "origin/$NB" || exit 50\n  BASE="origin/$NB"\nfi\n') % (q(b), q(need.get("sha") or ""))
+
+
+def prepare_script(mode, repo_sh, root_sh, rid, branch, base, paths=(), need=None):
+    """Setzt WD (Arbeitsordner des Agenten). Exit 41 Ordner fehlt, 43 kein Git, 44 Worktree, 45 Export, 50 Stand des Vorgängers fehlt.
+    need: siehe handover.need. Erwartet R und ID."""
     rid = int(rid)
     s = "REPO=%s\n[ -d \"$REPO\" ] || { echo \"Arbeitsverzeichnis fehlt\" >&2; exit 41; }\n" % repo_sh
     if mode == "shared":
@@ -431,7 +454,7 @@ def prepare_script(mode, repo_sh, root_sh, rid, branch, base, paths=()):
     s += 'command -v git >/dev/null 2>&1 || { echo "git fehlt" >&2; exit 43; }\n'
     s += 'git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || { echo "kein Git-Repository" >&2; exit 43; }\n'
     s += "WD=%s/.tinyops-wt/%d\n" % (root_sh, rid)
-    s += _resolve_base(base)
+    s += _resolve_base(base) + _need_base(need)
     s += 'mkdir -p "$(dirname "$WD")"\nrm -rf "$WD"\n'
     if mode == "worktree":
         s += ('git -C "$REPO" worktree add -q -b %s "$WD" "$BASE" >&2 || { echo "Worktree konnte nicht angelegt werden" >&2; exit 44; }\n'
@@ -493,7 +516,8 @@ ISO_ERR = {41: "Das Arbeitsverzeichnis %s gibt es nicht. Repository dort klonen 
            46: "Die Änderungen liessen sich nicht auf den Ausgangsstand von %s anwenden.",
            47: "Der Arbeitsordner des Laufs unter %s ist nicht mehr da. Weiterführen geht dann nur mit einer neuen Sitzung.",
            48: "Der Arbeitsordner unter %s liess sich nicht auf den neuen Stand des Entwicklers bringen (eigene Änderungen?).",
-           49: "Der Stand des MR liess sich unter %s nicht auspacken (base64 oder tar fehlt?)."}
+           49: "Der Stand des MR liess sich unter %s nicht auspacken (base64 oder tar fehlt?).",
+           50: "Der Stand des Entwicklers liegt in %s nicht (Branch oder Commit fehlt, auch auf dem Remote). Den Agenten auf demselben Rechner nehmen oder den Branch pushen."}
 
 
 def resume_prep_script(wd_sh, old_rid, sync=""):
@@ -501,7 +525,7 @@ def resume_prep_script(wd_sh, old_rid, sync=""):
     sync: Branch, auf den ein Review-Ordner vorgespult wird (der Entwickler hat nachgebessert). Erwartet R und ID."""
     return ("WD=%s\n[ -d \"$WD\" ] || { echo \"Arbeitsordner fehlt\" >&2; exit 47; }\n"
             "for x in base init; do [ -f \"$R/%d.$x\" ] && cp \"$R/%d.$x\" \"$R/$ID.$x\"; done\n"
-            "SYNC=%s\nif [ -n \"$SYNC\" ]; then git -C \"$WD\" merge -q --ff-only \"$SYNC\" >&2 || exit 48; fi\n") % (wd_sh, int(old_rid), int(old_rid), shlex.quote(sync or ""))
+            "SYNC=%s\nif [ -n \"$SYNC\" ]; then git -C \"$WD\" merge -q --ff-only \"$SYNC\" >&2 || exit 48; git -C \"$WD\" rev-parse HEAD > \"$R/$ID.base\"; fi\n") % (wd_sh, int(old_rid), int(old_rid), shlex.quote(sync or ""))
 
 
 def remote_start_script(agent, rid, workdir, prompt, prep=None, sess=None):

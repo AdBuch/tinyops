@@ -814,22 +814,22 @@ class ReviewUnknownProject(UiCase):
 
     def form(self, n=0):
         self.pg.locator("#viewReviews .rvprow").nth(n).locator("[data-rvfx]").click()
-        self.wait_js("!!document.querySelector('#rvAgent')")
+        self.wait_js("!!document.querySelector('[data-rvag]')")
 
     def test_local_agent_is_ready(self):
         self.open(True)
-        self.assertEqual(self.pg.locator("#rvAgent").input_value(), "lokal")
+        self.assertEqual(self.pg.evaluate("RV.form.v.agents"), ["lokal"])
         self.assertTrue(self.pg.locator("[name=rvScope][value=changes]").is_checked())
         self.assertTrue(self.pg.locator("[name=rvScope][value=repo]").is_disabled())
         self.pg.locator("[data-rvrun]").click()
         self.pg.wait_for_timeout(400)
-        self.assertEqual((self.sent[0]["agent"], self.sent[0]["api"], "cloud_ok" in self.sent[0]), ("lokal", True, False))
+        self.assertEqual((self.sent[0]["agents"], self.sent[0]["api"], "cloud_ok" in self.sent[0]), (["lokal"], True, False))
 
     def test_cloud_with_tick_only_for_this_review(self):
         self.open(False)
         self.assertFalse(self.pg.locator("[data-rvrun]").is_enabled())
         self.pg.locator("#rvCloudOk").check()
-        self.assertEqual(self.pg.locator("#rvAgent").input_value(), "wolke")
+        self.assertEqual(self.pg.evaluate("RV.form.v.agents"), ["wolke"])
         self.pg.locator("#fx [data-fxclose], #fx .fxx").first.click() if self.pg.locator("#fx [data-fxclose], #fx .fxx").count() else self.pg.keyboard.press("Escape")
         self.form(1)
         self.assertFalse(self.pg.locator("#rvCloudOk").is_checked(), "der Haken geht nicht auf den nächsten MR über")
@@ -837,6 +837,102 @@ class ReviewUnknownProject(UiCase):
         self.pg.locator("[data-rvrun]").click()
         self.pg.wait_for_timeout(400)
         self.assertIs(self.sent[0]["cloud_ok"], True)
+
+
+class ReviewTeam(UiCase):
+    """2026.53.5: mehrere Reviewer: Auswahl, Befunde einer Runde zusammen, Review-Aufgabe und eigene Aufgabe klar getrennt."""
+    AGS = [{"id": i, "ok": True, "why": "", "reviewer": True, "built": False, "api": False, "release": False} for i in ("ui", "b", "c", "d")]
+
+    def run_row(self, i, agent, sev, text, **kw):
+        return dict({"id": i, "status": "fertig", "agent": agent, "agent_id": agent, "active": False, "sha": "a1b2c3d4", "only_changes": True, "edited": False, "tests": None, "quality": {},
+                     "summary": "Bericht " + agent, "grade": {"grade": "not_yet", "label": "Noch nicht", "why": "x", "said": "Noch nicht", "count": {"hoch": 1, "mittel": 0, "klein": 0}},
+                     "findings": [{"path": "a.py", "line": 3, "severity": sev, "text": text, "rated": 0}]}, **kw)
+
+    def test_choose_and_see_together(self):
+        pg, sent = self.pg, []
+        runs = []
+        pg.route("**/api/review/options", lambda r: r.fulfill(json={"agents": self.AGS, "known": True, "keys": [], "ticket": None, "mr_desc": 0, "target": "main", "mine": False, "draft": False, "can_changes": True, "level": "", "author": "k"}))
+        rnd = {"sha": "a1b2c3d4", "runs": [11, 12], "active": 0, "groups": [[[11, 0], [12, 0]]], "grade": "not_yet", "label": "Noch nicht", "agree": True}
+        pg.route("**/api/review/state", lambda r: r.fulfill(json={"key": "k", "runs": runs, "round": rnd if runs else None, "drafts": 0, "token": True, "sha": "a1b2c3d4", "url": "u", "can_start": True}))
+
+        def start(r):
+            sent.append(r.request.post_data_json)
+            runs[:] = [self.run_row(12, "Bert", "mittel", "aus Lauf zwölf"), self.run_row(11, "Anna", "hoch", "<b>elf</b>")]
+            r.fulfill(json={"id": 11, "agent": "Anna, Bert", "api": True, "runs": [{"id": 11, "agent": "Anna"}, {"id": 12, "agent": "Bert"}], "failed": []})
+        pg.route("**/api/review/start", start)
+        pg.route("**/api/review/drafts", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"created": 1, "positioned": 1, "general": 0, "why": {}, "replaced": 0})))
+        self.wait_js("RVP() && RVP().complete", 15000)
+        self.tab("Reviews")
+        pg.locator("#viewReviews .rvprow [data-rvfx]").first.click()
+        self.wait_js("!!document.querySelector('[data-rvag]')")
+        for a in ("b", "c"):
+            pg.locator("[data-rvag=%s]" % a).click()
+        self.assertTrue(pg.locator("[data-rvag=d]").is_disabled(), "höchstens drei")
+        pg.locator("[data-rvag=c]").click()
+        self.assertIn("2 Reviews starten", pg.locator("[data-rvrun]").inner_text())
+        pg.locator("[data-rvrun]").click()
+        self.wait_js("document.querySelectorAll('#rvBox .rvteam li').length === 2")
+        self.assertEqual(sent[0]["agents"], ["ui", "b"])
+        self.assertIn("2 Reviewer an derselben Stelle", pg.locator("#rvBox").inner_text())
+        self.assertEqual(pg.locator("#rvBox .rvone p b").count(), 0, "Text der Befunde ist nie HTML")
+        self.assertEqual([x.is_checked() for x in pg.locator("#rvBox [data-rvsel]").all()], [True, False], "am selben Ort ist nur einer angehakt")
+        pg.locator("#rvBox [data-rvsel][data-rvof='12']").check()
+        pg.locator("#rvBox [data-rvsel][data-rvof='11']").uncheck()
+        pg.locator("#rvBox [data-rvdraft]").click()
+        pg.wait_for_timeout(300)
+        self.assertEqual(sent[1]["picks"], [{"run": 12, "only": [0]}])
+        pg.locator("#rvBox [data-rvedit='11']").click()
+        self.assertIn("Anna", pg.locator("#rvBox h4").inner_text())
+        self.assertEqual(pg.locator("#rvBox .rvpath").count(), 1)
+
+    def test_diff_shows_only_the_current_round(self):
+        pg = self.pg
+        live = dict(self.run_row(12, "Bert", "hoch", "x"), status="läuft", active=True, findings=[], grade=None, sha="bbbbbbbb")
+        old = self.run_row(9, "Anna", "hoch", "alter Befund")
+        runs = [live, dict(live, id=11, agent="Anna", agent_id="Anna"), old]
+        pg.route("**/api/review/state", lambda r: r.fulfill(json={"key": "k", "runs": runs, "round": {"sha": "bbbbbbbb", "runs": [11, 12], "active": 2, "groups": [], "grade": None, "label": "", "agree": True},
+                                                                  "drafts": 0, "token": True, "sha": "bbbbbbbb", "url": "u", "can_start": True}))
+        self.wait_js("RVP() && RVP().complete", 15000)
+        self.tab("Reviews")
+        pg.locator("#viewReviews .rvprow [data-dfopen]").first.click()
+        self.wait_js("document.querySelector('.df') && document.querySelector('.df').innerText.includes('prüfen gerade')")
+        self.assertNotIn("alter Befund", pg.locator(".df").inner_text())
+        self.assertEqual(pg.locator(".dfgrade").count(), 0)
+
+    def test_own_task_and_review_task_are_named(self):
+        pg = self.pg
+        self.wait_js("!!(state && state.flow)", 15000)
+        pg.evaluate("setView('weiche')")
+        self.wait_js("!!document.querySelector('#wMain .whead')")
+        ids = pg.evaluate("(() => { const l = wEntries(); return [l.find(e => e.t === 'card' && !e.c.idea_id && e.c.key).id, l.find(e => e.t === 'review' && rvMr(e)).id]; })()")
+        pg.evaluate("""id => { WSEL = id; const run = (i, phase, agent, extra) => Object.assign({ id: i, ticket: id, phase, phase_label: phase, agent, agent_name: agent, status: 'fertig', active: false, findings: [], criteria: [], manual: [], where: 'lokal', gate: '',
+            tree: { access: phase === 'review' ? 'liest' : 'schreibt', place: 'eigener Worktree', branch: phase === 'review' ? '' : 'agent/x-1', from: 'f', of: '', sha: 'abc', commits: 1, warn: '' } }, extra);
+          AG().runs = [run(1, 'develop', 'dev'), run(2, 'review', 'anna', { findings: [{ severity: 'hoch' }] }), run(3, 'review', 'bert'), run(4, 'review', 'mr', { mr: { iid: 5 } })];
+          CREW = { [id]: { develop: ['ui'], review: ['ui', 'b'], review_mode: 'all' } }; renderWeiche(); }""", ids[0])
+        t = pg.locator("#wMain").inner_text()
+        self.assertIn("Eigene Aufgabe", t)
+        self.assertEqual(pg.locator("#wMain .wchain .wstepr").count(), 3, "das Review eines MR steht nicht in der Kette")
+        self.assertEqual(pg.locator("#wMain [data-wback]").get_attribute("data-wback"), "2,3")
+        self.assertEqual(pg.locator("#wMain .wwhere tbody tr").count(), 3)
+        self.assertTrue(pg.locator("[name=wRvMode][value=all]").is_checked())
+        self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
+        pg.evaluate("id => { WSEL = id; renderWeiche(); }", ids[1])
+        t = pg.locator("#wMain").inner_text()
+        self.assertIn("Review-Aufgabe", t)
+        self.assertEqual(pg.locator("#wMain .wwhere, #wMain .wablauf").count(), 0)
+        # Der ältere Reviewer schlägt einen Schritt von Hand vor, der jüngste keinen: er steht trotzdem da, mit seinem Lauf
+        pg.evaluate("""id => { const m = rvMr(fEntry(id)); m.sha = m.sha || 'abcdef1234'; const run = (i, a, manual) => ({ id: i, ticket: 'x', phase: 'review', agent: a, agent_name: a, status: 'fertig', active: false, findings: [], criteria: [], manual, mr: { iid: m.iid, project_id: m.project_id, sha: m.sha } });
+          AG().runs = [run(21, 'anna', [{ i: 0, kind: 'test', step: 'Kunde speichern', done: false }]), run(22, 'bert', [])]; renderWeiche(); }""", ids[1])
+        self.assertEqual(pg.locator("#wMain [data-wman]").get_attribute("data-wman"), "21:0")
+        # Einer gescheitert: nicht «in GitLab entscheiden», sondern neu starten, und nur ihn (Runde 6)
+        pg.evaluate("""id => { AG().agents = ['anna', 'bert'].map(i => ({ id: i, name: i, cloud: false, roles: {} })); AG().runs[0].manual = []; AG().runs[1].status = 'fehlgeschlagen';
+          CREW = { [id]: { review: ['anna', 'bert'], review_mode: 'all' } }; renderWeiche(); }""", ids[1])
+        self.assertIn("bert wurde nicht fertig", pg.locator("#wMain .wdec").inner_text())
+        sent = []
+        pg.route("**/api/review/start", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"id": 9, "agent": "bert", "api": True, "runs": [{"id": 9}], "failed": []})))
+        pg.locator("#wMain .wdec [data-wgo]").click()
+        pg.wait_for_timeout(400)
+        self.assertEqual(sent[0]["agents"], ["bert"])
 
 
 class PhoneOutside(UiCase):

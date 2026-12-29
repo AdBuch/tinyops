@@ -78,7 +78,7 @@ function wSetup(e) {
   if (e.t !== 'card' || e.c.idea_id) return '';
   const c = e.c, key = c.key || '', brs = c.items.filter(x => x.branch);
   const nbBtn = key ? `<button type="button" class="quiet-btn" data-nbr="${esc(JSON.stringify({ key, src: nbSrc(e) }))}">${ic('plus')} Branch in weiterem Repo</button>` : '';
-  const s1 = key && brs.length ? `<code>${esc(key)}</code> · ${brs.map(x => `<code title="${esc(x.project || '')}" data-copy="${esc(x.branch)}">${esc(short(x.branch, 34))}</code>`).join(' ')}${nbBtn}${wTrees(e)}`
+  const s1 = key && brs.length ? `<code>${esc(key)}</code> · ${brs.map(x => `<code title="${esc(x.project || '')}" data-copy="${esc(x.branch)}">${esc(short(x.branch, 34))}</code>`).join(' ')}${nbBtn}`
     : key ? (e.d.next.id === 'branch' ? 'Branch fehlt: oben anlegen.' : `Branch fehlt. <button type="button" data-nbr="${esc(JSON.stringify({ key, src: nbSrc(e) }))}">${ic('branch')} Branch anlegen</button>`)
       : `Ticket fehlt. ${e.d.next.id === 'ticket' ? goBtn(e, 'primary') : '<span class="quiet">Im Board oder in den Details zuordnen.</span>'}`;
   const u = key && UNI && (UNI.items || []).find(x => x.key === key);
@@ -88,14 +88,14 @@ function wSetup(e) {
       <span class="quiet">Worktree, IntelliJ mit Run-Configs, Umsysteme, eigene Ports. Kubernetes kommt mit Universen II.</span>` : '<span class="quiet">Braucht zuerst ein Ticket.</span>';
   const crew = wCrew(e), runs = wRuns(e), names = Object.fromEntries(AG().agents.map(a => [a.id, a.name]));
   const slots = W_ROLES.map(([id, lab, most, what]) => {
-    const who = crew[id] || [];
+    const who = crew[id] || [], sub = id !== 'plan' && !(id === 'review' && crew.review_mode === 'all');      // 2026.53.5: alle prüfen, kein Ersatz
     const chips = who.map((aid, i) => { const r = runs.find(x => x.agent === aid && x.phase === id);
       const nm = r ? `<button type="button" class="wnm" data-arun="${r.id}" title="Lauf ${r.id} öffnen">${esc(names[aid] || aid)}</button>`
         : `<button type="button" class="wnm" data-wgo="${esc(id)}" title="Auftrag für ${esc(lab)} öffnen (wie «Starten»)">${esc(names[aid] || aid)}</button>`;
-      return `<span class="wwho${id !== 'plan' && i ? ' alt' : ''}">${id !== 'plan' && i ? '<i>Ersatz</i>' : ''}${nm}${r ? ` <small class="${r.active ? 'run' : ''}" data-arun="${r.id}" title="Lauf ${r.id} öffnen">${esc(r.status)}</small>` : ''}<button type="button" class="quiet-btn" data-wrm="${esc(id + ':' + aid)}" aria-label="${esc(names[aid] || aid)} als ${esc(lab)} entfernen">${ic('x')}</button></span>`; }).join('');
+      return `<span class="wwho${sub && i ? ' alt' : ''}">${sub && i ? '<i>Ersatz</i>' : ''}${nm}${r ? ` <small class="${r.active ? 'run' : ''}" data-arun="${r.id}" title="Lauf ${r.id} öffnen">${esc(r.status)}</small>` : ''}<button type="button" class="quiet-btn" data-wrm="${esc(id + ':' + aid)}" aria-label="${esc(names[aid] || aid)} als ${esc(lab)} entfernen">${ic('x')}</button></span>`; }).join('');
     const go = who.length ? `<button type="button" class="wgo" data-wgo="${esc(id)}" title="Auftragsdialog für ${esc(lab)} öffnen">${ic('play')} Starten</button>` : '';
-    return `<div class="wslot${WPICK ? ' pick' : ''}" data-wrole="${esc(id)}" ${WPICK ? 'role="button" tabindex="0"' : ''}><div class="wsh"><b>${esc(lab)}</b><small>${id === 'plan' ? who.length + ' von ' + most : who.length > 1 ? '+ ' + (who.length - 1) + ' Ersatz' : ''}</small></div>
-      <div class="small quiet">${esc(what)}</div>${chips}${who.length < most ? `<div class="small quiet wdrop">${WPICK ? 'Klick: hier besetzen' : who.length ? (id === 'plan' ? 'weiteren Planer hierher ziehen' : 'Ersatz hierher ziehen') : 'Agent hierher ziehen'}</div>` : ''}${go}</div>`;
+    return `<div class="wslot${WPICK ? ' pick' : ''}" data-wrole="${esc(id)}" ${WPICK ? 'role="button" tabindex="0"' : ''}><div class="wsh"><b>${esc(lab)}</b><small>${!sub ? who.length + ' von ' + most : who.length > 1 ? '+ ' + (who.length - 1) + ' Ersatz' : ''}</small></div>
+      <div class="small quiet">${esc(what)}</div>${chips}${id === 'review' ? wMode(crew) : ''}${who.length < most ? `<div class="small quiet wdrop">${WPICK ? 'Klick: hier besetzen' : who.length ? (id === 'review' ? 'weiteren Reviewer hierher ziehen' : id === 'plan' ? 'weiteren Planer hierher ziehen' : 'Ersatz hierher ziehen') : 'Agent hierher ziehen'}</div>` : ''}${go}</div>`;
   }).join('');
   const ready = key && brs.length, env = !!u;
   return `<section class="wsetup wauf" aria-label="Aufstellung"><h3>Aufstellung <small>erst die Umgebung, dann die Agenten</small></h3>
@@ -142,7 +142,7 @@ function renderWeiche() {
     ${done.length ? `<details class="wideas" id="wArch" ${done.some(e => cur && e.id === cur.id) ? 'open' : ''}><summary>Archiv <small>${done.length} fertig</small></summary>${done.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}
     <details class="wideas" id="wClosed" ${WCL.open ? 'open' : ''}><summary>Abgeschlossenes aufräumen${WCL.d ? ` <small>${WCL.d.items.length + WCL.d.universes.length}</small>` : ''}</summary>${wClosedHtml(null)}</details>`;
   const keep = ['wMsg', 'wAnsIn', 'wAll', 'wGoal'].filter(id => $(id)).map(id => ({ id, v: $(id).value, f: document.activeElement === $(id) }));     // Eingaben überstehen das Neuzeichnen
-  $('wMain').innerHTML = cur ? `<div class="wcol"><div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${cur.t === 'review' ? wRvTrack(cur) : trackHtml(cur.d, true)}${wDecision(cur)}${wDone(cur)}${cur.t === 'review' ? wReview(cur) : wSetup(cur) + wAblauf(cur) + wBranchMap(cur)}${wCriteria(cur)}</div>${wChat(cur)}`
+  $('wMain').innerHTML = cur ? `<div class="wcol"><div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${cur.t === 'review' ? wRvTrack(cur) : trackHtml(cur.d, true)}${wDecision(cur)}${wDone(cur)}${wKind(cur)}${cur.t === 'review' ? wReview(cur) : wSetup(cur) + wAblauf(cur) + wBranchMap(cur) + wWhere(cur)}${wCriteria(cur)}</div>${wChat(cur)}`
     : '<div class="wdec calm"><h2>Noch keine Aufgabe.</h2><p>Links oben einen Ticket-Key eintragen.</p></div>';
   $('wDock').innerHTML = wDock();
   keep.forEach(k => { const x = $(k.id); if (x) { x.value = k.v; if (k.f) x.focus(); } });
@@ -162,6 +162,7 @@ function wAssign(role, aid) {
   if (!e || !(e.t === 'card' || (e.t === 'review' && role === 'review'))) { toast(e && e.t === 'review' ? 'Bei einem Review gibt es nur den Reviewer.' : 'Rollen gibt es für Aufgaben mit Ticket oder Branch.'); return; }
   const r = W_ROLES.find(x => x[0] === role), cur = Object.assign({}, wCrew(e)), list = (cur[role] || []).filter(x => x !== aid);
   cur[role] = list.concat(aid).slice(0, r[2]);
+  if (role === 'review' && list.length === 1 && cur.review.length === 2) cur.review_mode = 'all';      // 2026.53.5: der zweite Reviewer prüft mit; umstellbar
   WPICK = null; wCrewSave(e.id, cur);
 }
 async function wAdd() {
@@ -227,16 +228,14 @@ function wGo(role) {
     const dev = wRuns(e).filter(r => r.phase === 'develop' && r.status === 'fertig').sort((a, b) => b.id - a.id)[0];
     if (!dev && role === 'review' && typeof rvMr === 'function' && rvMr(e)) return wReviewStart(e);      // eigener MR ohne Agenten-Lauf: Co-Review
     if (!dev) { toast(role === 'review' ? 'Review braucht zuerst einen fertigen Entwickeln-Lauf oder einen MR.' : 'Test braucht zuerst einen fertigen Entwickeln-Lauf.'); return; }
+    if (role === 'review' && wCrew(e).review_mode === 'all') {      // 2026.53.5: alle auf denselben Lauf, ohne Dialog je Agent
+      post('/api/agents/reviewers', { run: dev.id, key: e.c.key || '', title: e.c.title || '', url: e.c.url || '' })
+        .then(async r => { toast(`${r.ids.length} Reviewer prüfen Lauf ${dev.id}: ${r.ids.map(x => 'Lauf ' + x).join(', ')}`); await load(); }).catch(err => toast(err.message));
+      return;
+    }
     o.parent = dev.id; o.pid = dev.project_id;
   }
   agentRow(e.c.id, e.c.key || '', e.c.title, e.c.url, e.c.items); openAgentDlg(o);
-}
-// -- Branches und Worktrees der Agenten an dieser Aufgabe: wo sie liegen, wie weit sie sind, übernehmen im Lauf («Übernehmen in …»)
-function wTrees(e) {
-  const rs = wRuns(e).filter(r => r.out_branch || r.mode === 'worktree').sort((a, b) => b.id - a.id).slice(0, 6);
-  if (!rs.length) return '';
-  return `<ul class="wtrees">${rs.map(r => `<li><code class="ag">${esc(r.out_branch || r.branch || '?')}</code><span>${esc(r.agent_name)} · ${esc(r.phase_label || '')} · ${esc(r.where || '')}${r.mode === 'worktree' ? ' · eigener Worktree' : r.mode ? ' · ' + esc(r.mode) : ''}</span>
-    <span class="quiet">${esc(r.taken ? 'übernommen' : r.status)}</span><button type="button" class="quiet-btn" data-arun="${r.id}" title="Lauf ${r.id}: Änderungen, «Übernehmen in …»">Lauf ${r.id}</button></li>`).join('')}</ul>`;
 }
 // -- Kriterien mit drei Haken: Entwickler (Test grün), Tester (im laufenden System), du (Abnahme). Daten aus der Prüfliste je Ticket.
 const WTC = {};
@@ -308,28 +307,31 @@ function wOut(r) {
   if (r.active) return r.question ? 'fragt dich' : 'arbeitet';
   if (r.status !== 'fertig') return r.status;
   if (r.phase === 'plan') return r.gate === 'ok' ? 'freigegeben' : 'wartet auf Freigabe';
-  if (r.phase === 'review') { const n = wFind(r); return n ? n + ' Befunde' : 'keine Befunde'; }
+  if (r.phase === 'review') { const n = wFind(r); return n ? n + (n === 1 ? ' Befund' : ' Befunde') : 'keine Befunde'; }
   if (r.phase === 'test') { const n = wOpenAk(r); return n ? n + ' nicht bestätigt' : 'alles bestätigt'; }
   return 'fertig';
 }
 function wAblauf(e) {
   if (e.t !== 'card' || e.c.idea_id) return '';
-  const rs = wRuns(e).slice().sort((a, b) => a.id - b.id), st = WAB[e.id] || {}, on = !!st.on, nx = st.next;
-  const last = rs[rs.length - 1], devs = rs.filter(r => r.phase === 'develop' && r.status === 'fertig');
+  const rs = wRuns(e).filter(r => !r.mr).sort((a, b) => a.id - b.id), st = WAB[e.id] || {}, on = !!st.on, nx = st.next;      // Reviews eines MR gehören nicht in die Kette
+  const crew = wCrew(e), last = rs[rs.length - 1], devs = rs.filter(r => r.phase === 'develop' && r.status === 'fertig');
   const chain = rs.slice(-8).map((r, i, arr) => { const h = wHand(r, i ? arr[i - 1] : rs[rs.indexOf(r) - 1]);
-    return `${i ? `<li class="warr" aria-hidden="true">${h ? `<small>${esc(h)}</small>` : ''}→</li>` : ''}<li class="wstepr ph-${esc(r.phase)}${r.active ? ' run' : ''}"><b>${esc(W_PH[r.phase] || r.phase)}</b>
+    const same = i && r.phase === 'review' && arr[i - 1].phase === 'review';      // Reviewer derselben Runde stehen nebeneinander, nicht hintereinander
+    return `${i ? `<li class="warr" aria-hidden="true">${same ? '+' : `${h ? `<small>${esc(h)}</small>` : ''}→`}</li>` : ''}<li class="wstepr ph-${esc(r.phase)}${r.active ? ' run' : ''}"><b>${esc(W_PH[r.phase] || r.phase)}</b>
       <small>${esc(r.agent_name)} · <button type="button" class="quiet-btn" data-arun="${r.id}">Lauf ${r.id}</button></small><span>${esc(wOut(r))}</span></li>`; }).join('');
   // Übergaben von Hand (auch bei eingeschaltetem Ablauf: die Freigabe ist immer deine)
   const btn = [];
   if (last && !last.active) {
     const plan = [...rs].reverse().find(r => r.phase === 'plan' && r.status === 'fertig');
     if (last.phase === 'plan' && last.status === 'fertig' && !rs.some(r => r.phase === 'plan' && r.gate === 'ok')) btn.push(`<button type="button" class="primary" data-wgate="${plan.id}">${ic('check')} Plan freigeben</button>`);
-    if (!on && last.phase === 'review' && last.status === 'fertig' && wFind(last)) btn.push(`<button type="button" data-wback="${last.id}">Befunde an den Entwickler</button>`);
+    const lastDev = devs[devs.length - 1], rev = last.phase === 'review' ? [...new Map(rs.filter(r => r.phase === 'review' && lastDev && r.id > lastDev.id).map(r => [r.agent, r])).values()] : [];
+    if (!on && rev.length && !rev.some(r => r.active) && rev.some(r => r.status === 'fertig' && wFind(r))) { const ok = rev.filter(r => r.status === 'fertig');
+      btn.push(`<button type="button" data-wback="${ok.map(r => r.id).join(',')}">${ok.length > 1 ? `Befunde von ${ok.length} Reviewern gemeinsam an den Entwickler` : 'Befunde an den Entwickler'}</button>`); }
     if (!on && last.phase === 'test' && last.status === 'fertig' && wOpenAk(last)) btn.push(`<button type="button" data-wback="${last.id}">Nicht Bestätigtes an den Entwickler</button>`);
-    if (!on && last.phase === 'develop' && last.status === 'fertig' && String(last.ask || '').startsWith('Zurück ans Entwickeln') && rs.some(r => r.phase === 'review')) btn.push(`<button type="button" data-wagain="${last.id}">Reviewer prüft erneut</button>`);
+    if (!on && last.phase === 'develop' && last.status === 'fertig' && String(last.ask || '').startsWith('Zurück ans Entwickeln') && rs.some(r => r.phase === 'review')) btn.push(crew.review_mode === 'all' ? '<button type="button" data-wgo="review">Alle Reviewer prüfen erneut</button>' : `<button type="button" data-wagain="${last.id}">Reviewer prüft erneut</button>`);
   }
   if (on && st.stop) btn.push(`<button type="button" class="primary" data-wab="retry">Weiter</button>`);
-  const crew = wCrew(e), path = ['plan', 'develop', 'review', 'test'].filter(k => (crew[k] || []).length).map(k => W_PH[k]).join(' → ') || 'noch keine Rollen besetzt';
+  const path = ['plan', 'develop', 'review', 'test'].filter(k => (crew[k] || []).length).map(k => k === 'review' && crew.review_mode === 'all' ? `Review (${crew.review.length} gleichzeitig)` : W_PH[k]).join(' → ') || 'noch keine Rollen besetzt';
   const next = on ? (nx ? `<div class="wabnext ${nx.who === 'du' || nx.do === 'gate' || nx.do === 'stop' ? 'you' : ''}"><b>${nx.do === 'stop' ? 'Angehalten' : nx.who === 'agent' ? 'Läuft' : nx.who === 'du' || nx.do === 'gate' ? 'Du' : 'Als Nächstes'}:</b> ${esc(st.stop || nx.why)}</div>` : '')
     : `<div class="small quiet">Aus: Übergaben machst du mit den Knöpfen. Ein reicht tinyops fertige Läufe selbst weiter: ${esc(path)}, Befunde zurück ans Entwickeln, dann erneut prüfen.</div>`;
   const log = on && (st.log || []).length ? `<details class="wablog"><summary>Verlauf <small>${st.log.length}</small></summary><ol>${st.log.slice(-8).reverse().map(l => `<li><small>${esc(new Date(l.ts * 1000).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</small> ${esc(l.text)}</li>`).join('')}</ol></details>` : '';
@@ -354,7 +356,7 @@ document.addEventListener('click', ev => {
   const ab = t.closest('[data-wab]');
   if (ab) { const k = ab.dataset.wab; wAbSet(k === 'retry' ? { retry: true, reset: true } : { on: k === 'on', rounds: +($('wAbRounds') || {}).value || 0 }); return; }
   const g = t.closest('[data-wgate]'); if (g) { wHandAct('/api/agents/gate', { run: +g.dataset.wgate, gate: 'ok', note: 'in der Weiche freigegeben' }, 'Plan freigegeben'); return; }
-  const bk = t.closest('[data-wback]'); if (bk) { wHandAct('/api/agents/back', { run: +bk.dataset.wback }, x => 'Zurück an den Entwickler: Lauf ' + x.id); return; }
+  const bk = t.closest('[data-wback]'); if (bk) { const ids = bk.dataset.wback.split(',').map(Number); wHandAct('/api/agents/back', ids.length > 1 ? { runs: ids } : { run: ids[0] }, x => 'Zurück an den Entwickler: Lauf ' + x.id); return; }
   const ag = t.closest('[data-wagain]');
   if (ag) { post('/api/agents/again', { run: +ag.dataset.wagain }).then(async x => { if (x.fallback) { toast(x.why + ' Neues Review über den Dialog.'); wGo('review'); } else { toast('Reviewer prüft erneut: Lauf ' + x.id); await load(); } }).catch(err => toast(err.message)); }
 });
@@ -512,10 +514,17 @@ function wRvState(e, cached) {
 }
 function wRvSteps(e, cached) {
   const m = rvMr(e) || {}, r = e.r || {}, rs = wRvRuns(e), cur = rs.find(x => x.mr.sha && m.sha && x.mr.sha.startsWith(m.sha.slice(0, 8))) || null;
-  const st = wRvState(e, cached), drafts = st ? st.drafts : 0, man = cur ? (cur.manual || []).filter(x => x.kind === 'test') : [];
+  const st = wRvState(e, cached), drafts = st ? st.drafts : 0;
+  // 2026.53.5: alle Reviewer dieses Stands (je Agent der jüngste Lauf); vorgeprüft ist er, wenn alle fertig sind
+  const who = wCrew(e).review || [];
+  const all = cur ? [...new Map(rs.filter(x => x.mr.sha === cur.mr.sha).reverse().map(x => [x.agent, x])).values()]
+    .filter(x => x === cur || x.active || x.status === 'fertig' || who.includes(x.agent)) : [], n = all.reduce((s, x) => s + (x.findings || []).length, 0);
+  const man = all.flatMap(x => (x.manual || []).filter(y => y.kind === 'test').map(y => ({ ...y, run: x.id })));
+  const failed = all.filter(x => !x.active && x.status !== 'fertig');      // einer gescheitert: die Vorprüfung ist nicht fertig (Review vom 29.12.)
+  const pre = all.length > 0 && all.every(x => x.status === 'fertig');
   const done = {
-    pre: !!cur && cur.status === 'fertig',
-    sift: !!cur && cur.status === 'fertig' && (drafts > 0 || !(cur.findings || []).length || (cur.mr && Array.isArray(cur.mr.edited))),
+    pre,
+    sift: pre && (drafts > 0 || !n || all.some(x => x.mr && Array.isArray(x.mr.edited))),
     test: !man.length || man.every(x => x.done),
     decide: !!r.waiting,
   };
@@ -526,9 +535,9 @@ function wRvSteps(e, cached) {
   // jetzt: beim Autor, wenn er dran ist; sonst der erste Schritt, der nicht erledigt ist
   const now = r.waiting ? 'author' : (rows.find(([id]) => !done[id]) || ['author'])[0];
   const at = rows.findIndex(([id]) => id === now);
-  return rows.map(([id, label], i) => ({ id, label, cur, drafts, man,
+  return rows.map(([id, label], i) => ({ id, label, cur, drafts, man, all, n, failed,
     state: id === now ? 'now' : i < at && done[id] ? 'past' : i < at && !r.waiting ? 'past' : done[id] && id !== 'author' ? 'past' : 'next',
-    who: id === 'pre' && cur && cur.active ? 'agent' : id === 'author' ? 'other' : 'du' }));
+    who: id === 'pre' && all.some(x => x.active) ? 'agent' : id === 'author' ? 'other' : 'du' }));
 }
 function wRvTrack(e) {
   const st = wRvSteps(e), now = st.find(x => x.state === 'now') || st[st.length - 1];
@@ -540,15 +549,20 @@ function wRvDecision(e) {
   const box = (lab, h, p, btns, calm) => `<section class="wdec${calm ? ' calm' : ''}"><div class="wlab">${esc(lab)}</div><h2>${esc(h)}</h2><p>${p}</p><div class="wbtns">${btns}${det}</div></section>`;
   const gl = m.url ? `<a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">${ic('ext')} MR in GitLab</a>` : '';
   if (now.id === 'author') return box('Wartet', 'Liegt beim Autor', esc((e.r || {}).status || 'Dein Review ist abgegeben.') + '. Schiebt er nach, kommt es zurück' + (ab.on ? ' und der Reviewer prüft den neuen Stand vor.' : '.'), gl, true);
+  const live = now.all.filter(x => x.active);
+  if (now.id === 'pre' && live.length && now.all.length > 1) return box('Agenten arbeiten', `${now.all.length - live.length} von ${now.all.length} Reviewern fertig`, `${esc(live.map(x => x.agent_name).join(', '))} ${live.length > 1 ? 'lesen' : 'liest'} noch. Alle prüfen denselben Stand; die Befunde siehst du danach zusammen.`, gl, true);
   if (now.id === 'pre' && cur && cur.active) return box('Ein Agent arbeitet', 'Der Reviewer prüft vor', `${esc(cur.agent_name)} liest den MR (Lauf ${cur.id}${cur.mr && cur.mr.api ? ', ohne Repository über die API' : ''}). Inzwischen kannst du den Diff selbst ansehen.`, gl, true);
+  if (now.id === 'pre' && now.failed.length && now.all.length > 1) return box('Du bist dran', `${now.failed.map(x => x.agent_name).join(', ')} wurde nicht fertig`,
+    `${now.failed.map(x => `<button type="button" class="linkish" data-arun="${x.id}">Lauf ${x.id}</button> endete mit «${esc(x.status)}»`).join(', ')}. Starte ihn neu, oder nimm ihn unten aus der Rolle, dann zählen nur die anderen.`,
+    `<button type="button" class="primary big" data-wgo="review">${ic('play')} Neu starten</button>${gl}`);
   if (now.id === 'look' || now.id === 'pre') {
     const stale = wRvRuns(e).length && !cur;
     const p = (stale ? 'Der Autor hat nachgeschoben: die letzte Vorprüfung gilt einem älteren Stand. ' : '') + (who.length
       ? `Ein Agent liest den Diff gegen Ticket und Kriterien und hält Befunde mit Datei und Zeile fest. ${ab.on ? 'Der Ablauf startet sie von selbst.' : 'Ein Klick startet sie; mit «Ablauf» unten passiert das bei jedem neuen Stand von selbst.'}`
       : 'Zuerst unten einen Agenten auf «Reviewer» ziehen. Er liest nur, ändert nichts; wer am MR mitgebaut hat, ist keine zweite Meinung.');
-    return box('Du bist dran', stale ? 'Neuen Stand vorprüfen' : 'Vorprüfung starten', esc(p), who.length ? `<button type="button" class="primary big" data-wgo="review">${ic('play')} Vorprüfung starten</button>${gl}` : gl);
+    return box('Du bist dran', stale ? 'Neuen Stand vorprüfen' : 'Vorprüfung starten', esc(p), who.length ? `<button type="button" class="primary big" data-wgo="review">${ic('play')} ${who.length > 1 && crew.review_mode === 'all' ? who.length + ' Vorprüfungen' : 'Vorprüfung'} starten</button>${gl}` : gl);
   }
-  if (now.id === 'sift') return box('Du bist dran', `${(cur.findings || []).length} Befunde sichten`, 'Streich, was nicht stimmt, schärf den Rest und leg ihn als deine Entwürfe am MR an. Abschicken machst du in GitLab.',
+  if (now.id === 'sift') return box('Du bist dran', `${now.n} Befunde${now.all.length > 1 ? ` von ${now.all.length} Reviewern` : ''} sichten`, 'Streich, was nicht stimmt, schärf den Rest und leg ihn als deine Entwürfe am MR an. Abschicken machst du in GitLab.',
     `<button type="button" class="primary big" data-rvfx="${esc(e.id)}">${ic('list')} Befunde sichten</button>${gl}`);
   if (now.id === 'test') return box('Du bist dran', 'Von Hand testen', `Der Reviewer schlägt ${now.man.length} Schritte vor. ${uni ? 'Das Universum steht.' : 'Ein Klick legt das Universum aus dem MR an (nur dieses Repo geladen) und öffnet IntelliJ.'}`,
     uni ? uniIdeBtns(uni, 'primary big') : `<button type="button" class="primary big" data-wrvtest="${esc(e.id)}">${ic('planet')} Zum Testen vorbereiten</button>`);
@@ -559,17 +573,20 @@ function wReview(e) {
   if (!m) return `<section class="wsetup"><h3>Review</h3><div class="small quiet">Für diese Quelle gibt es noch kein Review mit Agent (nur GitLab-MRs).</div></section>`;
   const crew = wCrew(e), who = crew.review || [], names = Object.fromEntries(AG().agents.map(a => [a.id, a.name]));
   const runs = wRvRuns(e), r = e.r || {}, u = wRvUni(m), ab = WAB[e.id] || {};
-  const chips = who.map((aid, i) => `<span class="wwho${i ? ' alt' : ''}">${i ? '<i>Ersatz</i>' : ''}${esc(names[aid] || aid)}<button type="button" class="quiet-btn" data-wrm="${esc('review:' + aid)}" aria-label="entfernen">${ic('x')}</button></span>`).join('');
+  const allRv = crew.review_mode === 'all';
+  const chips = who.map((aid, i) => `<span class="wwho${i && !allRv ? ' alt' : ''}">${i && !allRv ? '<i>Ersatz</i>' : ''}${esc(names[aid] || aid)}<button type="button" class="quiet-btn" data-wrm="${esc('review:' + aid)}" aria-label="entfernen">${ic('x')}</button></span>`).join('');
   const meta = [r.author ? 'von ' + esc(r.author) : '', r.age_days != null ? `wartet seit ${r.age_days} ${r.age_days === 1 ? 'Tag' : 'Tagen'}` : '', r.pipeline && r.pipeline !== 'none' ? 'Pipeline ' + esc(r.pipeline) : '', m.sha ? `Stand <code data-copy="${esc(m.sha)}">${esc(m.sha.slice(0, 8))}</code>` : ''].filter(Boolean).join(' · ');
   const api = ab.api === true ? 'on' : ab.api === false ? 'off' : 'auto';
-  const last = runs[0], man = last ? (last.manual || []).filter(x => x.kind === 'test') : [];
+  const last = runs[0], step = wRvSteps(e, true)[0];
+  // Schritte aller Reviewer dieses Stands (wie im Schritt «Von Hand testen»), jeder mit seinem Lauf; ohne aktuellen Lauf die des letzten
+  const man = step && step.all.length ? step.man : last ? (last.manual || []).filter(x => x.kind === 'test').map(x => ({ ...x, run: last.id })) : [];
   const testBody = (u ? uniCard(u, true) : `<button type="button" class="primary" data-wrvtest="${esc(e.id)}">${ic('planet')} Zum Testen vorbereiten</button><span class="quiet">Ein Klick: Universum aus dem MR (nur dieses Repo, sonst Release), IntelliJ öffnet. Mehr einstellen: <button type="button" class="linkish" data-uni="${esc(JSON.stringify({ kind: 'mr', host: m.host || 'gitlab', project_id: m.project_id, iid: m.iid, key: '' }))}">Dialog</button></span>`)
-    + (man.length ? `<ul class="wman">${man.map(x => `<li><label><input type="checkbox" data-wman="${last.id}:${x.i}" ${x.done ? 'checked' : ''}> ${esc(x.step)}</label>${x.expect ? `<small>erwartet: ${esc(x.expect)}</small>` : ''}</li>`).join('')}</ul>` : '');
+    + (man.length ? `<ul class="wman">${man.map(x => `<li><label><input type="checkbox" data-wman="${x.run}:${x.i}" ${x.done ? 'checked' : ''}> ${esc(x.step)}</label>${x.expect ? `<small>erwartet: ${esc(x.expect)}</small>` : ''}</li>`).join('')}</ul>` : '');
   return `<section class="wsetup" aria-label="Review"><h3>Review <small>nur lesen, Befunde werden deine Entwürfe in GitLab</small></h3>
     ${wStep(1, true, 'Der MR', `<code>!${esc(m.iid)}</code> ${esc(m.title || '')}${meta ? ' · ' + meta : ''}${m.url ? ` · <a href="${esc(m.url)}" target="_blank" rel="noopener">in GitLab</a>` : ''}`)}
     ${wStep(2, who.length > 0, 'Vorprüfung durch einen Agenten', 'Agent unten auf «Reviewer» ziehen; wer am MR mitgebaut hat, ist keine zweite Meinung.')}
-    <div class="wslots one"><div class="wslot${WPICK ? ' pick' : ''}" data-wrole="review" ${WPICK ? 'role="button" tabindex="0"' : ''}><div class="wsh"><b>Reviewer</b><small>${who.length > 1 ? '+ ' + (who.length - 1) + ' Ersatz' : ''}</small></div>
-      ${chips}${who.length < 3 ? `<div class="small quiet wdrop">${WPICK ? 'Klick: hier besetzen' : who.length ? 'Ersatz hierher ziehen' : 'Agent hierher ziehen'}</div>` : ''}
+    <div class="wslots one"><div class="wslot${WPICK ? ' pick' : ''}" data-wrole="review" ${WPICK ? 'role="button" tabindex="0"' : ''}><div class="wsh"><b>Reviewer</b><small>${allRv ? who.length + ' von 3' : who.length > 1 ? '+ ' + (who.length - 1) + ' Ersatz' : ''}</small></div>
+      ${chips}${wMode(crew)}${who.length < 3 ? `<div class="small quiet wdrop">${WPICK ? 'Klick: hier besetzen' : who.length ? 'weiteren Reviewer hierher ziehen' : 'Agent hierher ziehen'}</div>` : ''}
       <label class="small quiet">Ziel (optional, geht wörtlich an den Reviewer)<input id="wGoal" maxlength="2000" placeholder="Worauf soll er achten?"></label>
       <div class="wrvopt small"><span class="quiet">Stand holen</span>${[['auto', 'automatisch'], ['off', 'ganzes Repository'], ['on', 'nur die Änderungen (API)']].map(([k, l]) => `<label><input type="radio" name="wRvApi" value="${k}" ${api === k ? 'checked' : ''}> ${l}</label>`).join('')}</div>
       <div class="wrvopt small"><label><input type="checkbox" id="wRvAb" ${ab.on ? 'checked' : ''} ${who.length ? '' : 'disabled'}> Ablauf: bei jedem neuen Stand von selbst vorprüfen</label>${ab.on && ab.next ? `<span class="quiet">${esc(ab.stop || ab.next.why)}</span>${ab.stop ? '<button type="button" class="quiet-btn" data-wab="retry">Weiter</button>' : ''}` : ''}</div>
@@ -578,14 +595,18 @@ function wReview(e) {
   </section>`;
 }
 async function wReviewStart(e) {
-  const m = rvMr(e), aid = wPickAgent(wCrew(e).review || []);
+  const m = rvMr(e), crew = wCrew(e), aid = wPickAgent(crew.review || []);
+  const step = wRvSteps(e, true)[0], bad = step && step.all.length > 1 ? step.failed.map(x => x.agent) : [];
+  const want = bad.length ? crew.review.filter(id => bad.includes(id)) : crew.review || [];      // nach einem Fehler nur die gescheiterten neu
+  const team = crew.review_mode === 'all' ? want.filter(id => wPickAgent([id])) : [];
   if (!m) return;
-  if (!aid) { toast((wCrew(e).review || []).length ? 'Alle Reviewer sind beschäftigt oder ohne Tokens. Ersatz hinzufügen oder warten.' : 'Erst einen Reviewer besetzen.'); return; }
+  if (!aid || (crew.review_mode === 'all' && !team.length)) { toast((wCrew(e).review || []).length ? 'Alle Reviewer sind beschäftigt oder ohne Tokens. Ersatz hinzufügen oder warten.' : 'Erst einen Reviewer besetzen.'); return; }
   const goal = $('wGoal') ? $('wGoal').value.trim() : '';
   try {
     const ab = WAB[e.id] || {}, api = ab.api === true ? true : ab.api === false ? false : null;
-    const r = await post('/api/review/start', { host: 'gitlab', project_id: m.project_id, iid: m.iid, agent: aid, ticket: e.t === 'card' ? (e.c.key || '') : '', goal, api });
-    toast(`${r.agent} prüft !${m.iid} (Lauf ${r.id}${r.api ? ', ohne Repository über die API' : ''}). Die Befunde erscheinen hier und im Detail-Panel.`); await load();
+    const r = await post('/api/review/start', { host: 'gitlab', project_id: m.project_id, iid: m.iid, ...(crew.review_mode === 'all' ? { agents: team } : { agent: aid }), ticket: e.t === 'card' ? (e.c.key || '') : '', goal, api });
+    const out = (r.failed || []).map(f => `${f.agent}: ${f.why}`).concat(crew.review_mode === 'all' ? want.filter(id => !team.includes(id)).map(id => `${(AG().agents.find(a => a.id === id) || { name: id }).name}: beschäftigt oder ohne Tokens`) : []).join(' · ');
+    toast(`${r.agent} ${(r.runs || []).length > 1 ? 'prüfen' : 'prüft'} !${m.iid} (${(r.runs || [r]).map(x => 'Lauf ' + x.id).join(', ')}${r.api ? ', ohne Repository über die API' : ''}). ${out ? 'Nicht gestartet: ' + out : 'Die Befunde erscheinen hier und im Detail-Panel.'}`); await load();
   } catch (err) { toast(err.message); }
 }
 

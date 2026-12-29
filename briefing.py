@@ -12,6 +12,7 @@ import re
 
 MAX_CRIT, MAX_CRIT_LEN = 20, 300
 MAX_DESC, MAX_COMMENT, MAX_COMMENTS = 4000, 600, 3
+MAX_NOTE = 9000                 # Nachricht an einen Lauf; so passen die Befunde mehrerer Reviewer ganz hinein (2026.53.5), der Prompt bleibt unter 20000
 OPEN, CLOSE = "<<<TICKET", "TICKET>>>"
 STATES = ("ok", "open", "unclear")
 STATE_LABEL = {"ok": "erfüllt", "open": "offen", "unclear": "unklar", "": "nicht gemeldet"}
@@ -196,12 +197,21 @@ def counts(rows):
     return {"total": len(rows), "ok": sum(1 for r in rows if r["state"] == "ok"), "open": sum(1 for r in rows if r["state"] != "ok")}
 
 
+PROMPT_LIMIT, PROMPT_FRAME = 20000, 8000      # agent_rules.MAX_PROMPT; Vorlage, Werkzeug-Hinweise, Leitplanken und Rolle
+MAX_AK_NOTES = 1600                            # Notizen zu offenen Kriterien zusammen; der Text der Kriterien bleibt immer ganz
+
+
+def room(run):
+    """Wie lang eine Nachricht an diesen Lauf sein darf, damit der ganze Prompt unter der Obergrenze bleibt (Review vom 29.12.)."""
+    return max(1500, min(MAX_NOTE, PROMPT_LIMIT - PROMPT_FRAME - 200 - len(followup(run))))     # 200: Überschrift der Nachricht
+
+
 def followup(run, note="", answers=None):
     """Abschnitt für einen Nachbesserungs-Lauf: was offen blieb, plus deine Anmerkung."""
     rows = run.get("criteria") or []
     todo = [r for r in rows if r["state"] != "ok"] or rows
     parts = ["Das ist eine Fortsetzung von Lauf %s (%s). Der Stand jenes Laufs liegt auf deinem Ausgangs-Branch." % (run.get("id"), run.get("agent_name") or "Agent")]
-    note = "\n".join(" ".join(ln.split()) for ln in str(note or "").splitlines()).strip()[:4000]      # 0.36: direkt eingegebener Auftrag, Zeilen bleiben
+    note = "\n".join(" ".join(ln.split()) for ln in str(note or "").splitlines()).strip()[:MAX_NOTE]      # 0.36: direkt eingegebener Auftrag, Zeilen bleiben
     if note:
         parts += ["", "## Auftrag des Menschen für diese Fortsetzung", "", note]
     ans = [(d, str((answers or {}).get(str(d["n"])) or "").strip()) for d in open_decisions(report_sections(run.get("summary") or "").get("decide"))]
@@ -211,12 +221,13 @@ def followup(run, note="", answers=None):
     old_dec = decisions(run)
     if old_dec:
         parts += ["", "Bereits entschieden (gilt weiter):"] + ["- %s → %s" % (d["q"], d["a"]) for d in old_dec]
+    each = MAX_AK_NOTES // max(1, len(todo))
     if todo:
         parts += ["", "Noch nicht erfüllt. Melde jedes mit `tinyops-ak`:"]
         for i, r in enumerate(todo, 1):
             parts.append("AK%d: %s" % (i, r["text"]))
             if r["state"]:
-                parts.append("  zuletzt gemeldet: %s%s" % (STATE_LABEL[r["state"]], ", " + r["note"] if r["note"] else ""))
+                parts.append("  zuletzt gemeldet: %s%s" % (STATE_LABEL[r["state"]], ", " + (r["note"] if len(r["note"]) <= each else r["note"][:each - 2] + " …") if r["note"] else ""))
     bad = [c for c in run.get("checks") or [] if c.get("exit") != 0]
     if bad:
         parts += ["", "Fehlgeschlagene Belege aus dem letzten Lauf:"] + ["- Exit %s: %s" % (c["exit"], c["cmd"]) for c in bad[:10]]
@@ -231,7 +242,7 @@ def resume(run, note="", answers=None):
         first, _, rest = text.partition("\n")
         return ("Fortsetzung von tinyops-Lauf %s." % run.get("id")) + ("\n" + rest if rest else "\n")
     parts = []
-    note = "\n".join(" ".join(ln.split()) for ln in str(note or "").splitlines()).strip()[:4000]
+    note = "\n".join(" ".join(ln.split()) for ln in str(note or "").splitlines()).strip()[:MAX_NOTE]
     if note:
         parts += ["## Nachricht des Menschen", "", note]
     ans = [(d, str((answers or {}).get(str(d["n"])) or "").strip()[:600]) for d in open_decisions(report_sections(run.get("summary") or "").get("decide"))]

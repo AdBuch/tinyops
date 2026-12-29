@@ -4,13 +4,16 @@ const DF = { id: null, d: null, st: null, tp: null, err: '', no: 0 };
 const dfRef = r => ({ host: r.host || 'gitlab', project_id: r.project_id, iid: r.iid });
 const dfEntry = () => focusEntries().find(e => e.id === DF.id) || DF.e;
 const dfSplit = () => LS.get('diff.split', false) && !matchMedia('(max-width: 960px)').matches;
+// 2026.53.5: alle fertigen Reviewer der Runde; ohne Runde der jüngste fertige Lauf wie bisher
+// (läuft eine Runde, zählt nur sie: Befunde eines älteren Stands stehen sonst an falschen Zeilen, Review vom 29.12.)
+const dfRuns = () => { const t = rvRound(DF.st); return t ? t.filter(r => r.status === 'fertig') : dfRun() ? [dfRun()] : []; };
 const dfRun = () => ((DF.st || {}).runs || []).find(r => r.status === 'fertig') || null;
 function dfKeep(box) {
   if (!box.querySelector('.df')) dfDraw();
   else { const h = box.querySelector('.dfhead'); if (h && !h.contains(document.activeElement)) h.outerHTML = dfHead(); }
   const live = ((DF.st || {}).runs || [])[0];
   // auch ohne bekannten Lauf nachsehen: ein eben gestartetes Review oder ein neuer Kommentar erscheint sonst nie (Review vom 28.12.)
-  if (DF.d && DF.st && Date.now() - DF.t > (live && live.active ? 8000 : 60000)) dfNotes(DF.no);
+  if (DF.d && DF.st && Date.now() - DF.t > (((DF.st || {}).runs || []).some(r => r.active) ? 8000 : 60000)) dfNotes(DF.no);
   return true;
 }
 async function dfOpen(id) {
@@ -49,6 +52,16 @@ function dfGrade() {
   const run = dfRun(), live = ((DF.st || {}).runs || [])[0], er = [DF.st && DF.st.error, DF.tp && DF.tp.error].filter(Boolean);
   const bad = er.length ? `<p class="rvpw bad">${ic('alert')} Nicht alles gelesen: ${esc(er.join(' · '))}</p>` : '';
   if (!DF.st) return '<p class="small quiet">Vorprüfung und Kommentare werden gelesen …</p>';
+  const team = rvRound(DF.st), ready = dfRuns(), busy = team ? team.filter(r => r.active) : live && live.active ? [live] : [];
+  if (team && ready.length) {
+    const ro = DF.st.round, old = DF.d && !DF.d.sha.startsWith(ro.sha.slice(0, 8));
+    return bad + `<section class="dfgrade g-${esc(ro.grade || 'open')}" aria-label="Einstufung"><div><small>${ready.length} von ${team.length} Reviewern fertig</small><strong>${esc(ro.label || 'ohne Urteil')}</strong></div>
+      <div class="dfwhy">${team.map(r => `<span><b>${esc(r.agent)}</b> ${r.active ? 'prüft gerade' : r.status === 'fertig' ? `${esc((r.grade || {}).label || '')}, ${r.findings.length} ${r.findings.length === 1 ? 'Befund' : 'Befunde'}` : esc(r.status)}</span>`).join('')}
+        <span class="quiet">${ro.agree ? 'Einig.' : 'Nicht einig: das strengste Urteil steht oben.'}</span>${old ? '<span class="warn-t">Geprüft wurde ein älterer Stand; Zeilen können verschoben sein.</span>' : ''}</div>
+      ${ready.filter(r => r.summary).map(r => `<details><summary>Bericht von ${esc(r.agent)}</summary><div class="hdtxt">${esc(r.summary)}</div></details>`).join('')}</section>`;
+  }
+  if (team && !busy.length) return bad + `<p class="small">Keiner der ${team.length} Reviewer wurde fertig: ${team.map(r => `${esc(r.agent)} ${esc(r.status)}`).join(', ')}.</p>`;
+  if (team) return bad + `<p class="small"><span class="agspin"></span> ${busy.map(r => esc(r.agent)).join(', ')} ${busy.length > 1 ? 'prüfen' : 'prüft'} gerade. Die Befunde erscheinen hier an der Zeile.</p>`;
   if (live && live.active) return bad + `<p class="small"><span class="agspin"></span> ${esc(live.agent)} prüft gerade. Die Befunde erscheinen hier an der Zeile.</p>`;
   if (!run || !run.grade) return bad + (dfEntry().r.host === 'github' ? '' : '<p class="small quiet">Noch keine Vorprüfung. «Review mit Agent» startet sie.</p>');
   const g = run.grade, q = run.quality || {}, n = (q.up || 0) + (q.down || 0), old = run.sha && DF.d && !DF.d.sha.startsWith(run.sha.slice(0, 8));
@@ -62,13 +75,13 @@ function dfGrade() {
 function dfNote(x) {
   if (x.topic) { const t = x.topic;
     return `<div class="dfn topic"><div class="dfnh"><b>${esc(t.author || '?')}</b><span class="quiet">offener Kommentar${t.outdated ? ', älterer Stand' : ''}${x.loose ? `, Zeile ${esc(t.line || '?')}` : ''}</span></div><p>${esc(t.body)}</p>${(t.replies || []).map(y => `<p class="re"><b>${esc(y.author)}</b> ${esc(y.body)}</p>`).join('')}</div>`; }
-  const f = x.f, b = (v, l) => `<button type="button" class="dfr" data-dfrate="${v}" data-dfi="${x.i}" aria-pressed="${f.rated === v}">${l}</button>`;
-  return `<div class="dfn s-${esc(f.severity)}"><div class="dfnh"><span class="chip ${f.severity === 'hoch' ? 'sq-bad' : f.severity === 'mittel' ? 'warn' : ''}">${esc(f.severity)}</span>${x.loose ? `<code>${esc(short(f.path, 60) + rvAt(f))}</code>` : ''}<span class="sp"></span>${b(1, 'Nützlich')}${b(-1, 'Daneben')}</div><p>${esc(f.text)}</p></div>`;
+  const f = x.f, b = (v, l) => `<button type="button" class="dfr" data-dfrate="${v}" data-dfi="${x.i}" data-dfrun="${x.run.id}" aria-pressed="${f.rated === v}">${l}</button>`;
+  return `<div class="dfn s-${esc(f.severity)}"><div class="dfnh"><span class="chip ${f.severity === 'hoch' ? 'sq-bad' : f.severity === 'mittel' ? 'warn' : ''}">${esc(f.severity)}</span>${x.loose ? `<code>${esc(short(f.path, 60) + rvAt(f))}</code>` : ''}${dfRuns().length > 1 ? `<span class="rvby">${esc(x.run.agent)}</span>` : ''}<span class="sp"></span>${b(1, 'Nützlich')}${b(-1, 'Daneben')}</div><p>${esc(f.text)}</p></div>`;
 }
 // Befunde und Kommentare auf Dateien und Zeilen verteilen. Was keine sichtbare Zeile trifft, steht über der Datei oder ganz oben, nie nirgends
 function dfPlace() {
-  const run = dfRun(), all = [], files = (DF.d || {}).files || [], at = files.map(() => ({ lines: {}, top: [] })), top = [];
-  ((run || {}).findings || []).forEach((f, i) => all.push({ f, i, path: f.path, line: f.end || f.line, old: f.side === 'old' }));
+  const all = [], files = (DF.d || {}).files || [], at = files.map(() => ({ lines: {}, top: [] })), top = [];
+  dfRuns().forEach(run => (run.findings || []).forEach((f, i) => all.push({ run, f, i, path: f.path, line: f.end || f.line, old: f.side === 'old' })));
   ((DF.tp || {}).topics || []).forEach(t => all.push({ topic: t, path: t.file, line: t.line, old: t.side === 'alt' }));
   all.forEach(x => {
     const n = files.findIndex(f => f.path === x.path || (x.old && f.old === x.path));
@@ -95,7 +108,7 @@ function dfBody(i, at) {
 }
 // Tests in Worten: was die Testfälle im Diff absichern, mit der Beschreibung des Reviewers, wenn es eine gibt
 function dfTests() {
-  const fs = DF.d.files.map((f, i) => [f, i]).filter(([f]) => f.group === 'test'), run = dfRun(), said = run && run.tests;
+  const fs = DF.d.files.map((f, i) => [f, i]).filter(([f]) => f.group === 'test'), run = dfRuns().find(r => r.tests), said = run && run.tests;
   if (!fs.length && !said) return '<p class="small quiet dfnot">Dieser MR ändert keine Tests.</p>';
   const all = fs.flatMap(([f]) => f.tests || []), n = s => all.filter(t => t.state === s).length;
   const sum = ['neu', 'geändert', 'entfernt'].filter(n).map(s => `${n(s)} ${s}`).join(', ');
@@ -132,7 +145,7 @@ document.addEventListener('click', async ev => {
   const sp = t.closest('[data-dfsplit]'); if (sp) { LS.set('diff.split', sp.dataset.dfsplit === '1'); dfDraw(); return; }
   const go = t.closest('[data-dfgo]'); if (go) { const x = document.querySelector(`[data-dff="${go.dataset.dfgo}"]`); x.open = true; x.scrollIntoView({ block: 'start' }); return; }
   const r = t.closest('[data-dfrate]'); if (!r) return;
-  const run = dfRun(), f = run && run.findings[+r.dataset.dfi]; if (!f) return;
+  const run = dfRuns().find(x => x.id === +r.dataset.dfrun), f = run && run.findings[+r.dataset.dfi]; if (!f) return;
   const v = f.rated === +r.dataset.dfrate ? 0 : +r.dataset.dfrate;
   r.disabled = true;
   try { await post('/api/review/rate', { run: run.id, at: f.path + rvAt(f, '-'), text: f.text, value: v }); if (RV.d) RV.t = 0; await dfNotes(DF.no); }

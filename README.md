@@ -521,6 +521,10 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 
 **Womit der Agent prüft (seit 2026.53.2):** «Nur die Änderungen» holt Diff und geänderte Dateien über die GitLab-API und gibt nur sie dem Agenten. Er kennt den Rest des Codes nicht, und es braucht keinen Klon. «Ganzes Repository» arbeitet in einem eigenen Worktree und kann bauen und testen. tinyops merkt sich deine Wahl. «Nur die Änderungen» geht auch, wenn das Projekt in tinyops nicht eingerichtet ist (seit 2026.53.4): mit lokalen Agenten direkt, mit Cloud-Agenten erst nach deinem Haken für dieses eine Review.
 
+**Mehrere Reviewer (seit 2026.53.5):** Bis zu drei Agenten prüfen denselben Commit. Bei einer **Review-Aufgabe** (Arbeit von anderen) siehst du ihre Befunde zusammen und legst sie mit einem Klick als Entwürfe in GitLab an. Bei einer **eigenen Aufgabe** wartet der Ablauf auf alle, gibt die Befunde gemeinsam an den Entwickler zurück und lässt danach wieder alle prüfen. In der Weiche wählst du beim Reviewer «Alle prüfen» oder «Einer prüft, die anderen sind Ersatz».
+
+**Wer darf was:** Der Entwickler schreibt auf seinem Branch `agent/…` in seinem Worktree. Planer und Reviewer lesen, jeder in einem eigenen Ordner; was dort entsteht, geht nicht weiter. Weitergegeben wird nur, was committet ist, und der Nächste startet auf genau diesem Branch und Commit oder gar nicht. Auf deinen Feature-Branch kommt etwas nur durch dich. «Wer arbeitet wo» in der Weiche zeigt das je Agent.
+
 **Handy (seit 2026.53.2):** Von aussen und auf einem schmalen Bildschirm startet tinyops mit «Für dich»: Fragen der Agenten zum Beantworten, offene Reviews, deine nächsten Schritte und was gerade läuft. Reviews und Diff sind dieselben wie am Rechner. Einstellungen gehen weiter nur am Rechner.
 
 **Das Handy kommt nicht durch?** Einstellungen → App und Handy zeigt je Adresse, ob tinyops dort lauscht, und ob seit dem Start schon eine Anfrage von aussen ankam. Lauscht es, und es kommt nichts an, blockiert meist die Firewall: `sudo ufw allow in on wg0 to any port 8765 proto tcp`. Nach dem Ändern der Adresse einmal neu starten.
@@ -972,6 +976,8 @@ Die Ideenbox fasst höchstens 25 Ideen, unbehandelte verfallen nach 30 Tagen. Si
     conntest_jira.py     Verbindungstests: Jira und Helpdesk
     listen.py            Auf welchen Adressen tinyops lauscht (dieser Rechner, VPN), auch wenn das VPN erst später kommt
     mrdiff.py            Diff eines MR oder PR zum Ansehen, ohne geklontes Repository
+    reviewteam.py        Mehrere Reviewer am selben Stand: Runde, gleiche Stellen, gemeinsamer Auftrag zurück
+    handover.py          Übergabe zwischen Agenten: Rechte, Arbeitsbaum, verlangter Stand
     outside.py           Review eines Projekts, das nicht eingerichtet ist (restricted, Haken je Review)
     mrgroup.py           Dateien eines MR nach Art, Testfälle in Worten
     review_level.py      Review-Art nach dem Autor, Einstufung und Bewertung der Vorprüfung

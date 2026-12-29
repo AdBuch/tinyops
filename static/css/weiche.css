@@ -72,9 +72,6 @@
   /* 2026.50.3: Ersatz, Branches und Worktrees, Kriterien mit drei Haken, Gespräch */
   .wwho.alt { background: var(--raised); color: var(--ink); font-weight: 500; }
   .wwho i { font-style: normal; font-size: 10.5px; color: var(--quiet); text-transform: uppercase; letter-spacing: .06em; }
-  .wtrees { list-style: none; margin: 6px 0 0; padding: 0; flex-basis: 100%; display: flex; flex-direction: column; gap: 3px; }
-  .wtrees li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
-  .wtrees code.ag { color: var(--focus); }
   .wcrit h3, .wchat h3 { margin: 0 0 8px; font-size: 15px; } .wcrit h3 small, .wchat h3 small { font-weight: 400; color: var(--quiet); }
   .wct { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .wch, .wcr { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px 92px; align-items: center; }

@@ -145,7 +145,7 @@ class Lane(unittest.TestCase):
     """2026.50.3: Ersatz-Agenten, Branches und Worktrees, Gespräch und Kriterien in der Weiche."""
     def test_wired(self):
         js = (ROOT / "static" / "js" / "weiche.js").read_text(encoding="utf-8")
-        for name in ("function wPickAgent", "function wTrees", "function wCriteria", "function wChat", "/api/agents/continue", "/api/agents/answer",
+        for name in ("function wPickAgent", "function wCriteria", "function wChat", "/api/agents/continue", "/api/agents/answer",
                      "/api/agents/back", "/api/test/check", "o.parent = dev.id"):
             self.assertIn(name, js)
 
