@@ -107,7 +107,7 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 | KW 53 (Endspurt A, zusätzlicher Lauf) | Siebter Teil von `e-coordinator` (2026.53.3): `tinyops-env anlegen` im Lauf (Universum der eigenen Aufgabe, nur Agenten auf deinem Rechner, einmal je Lauf). Koordinator-Rolle folgt | – |
 | KW 53 (Korrektur) | Deine Meldung vom 29.12. (2026.53.4): «Nur die Änderungen» auch für Projekte, die nicht eingerichtet sind | – |
 | KW 53 (direkt) | Dein Wunsch vom 29.12. (2026.53.5): mehrere Reviewer am selben Stand, Review-Aufgaben getrennt vom eigenen Ablauf, Übergabe nur über Commits mit geprüftem Ausgangsstand | – |
-| KW 53 | **Endspurt:** Läufe H, F, G, siehe oben | Slot 4: GitLab-Entwürfe als eigener Ablauf. AUD-05 als eigener Fix. Danach Bilanz |
+| KW 53 | **Endspurt:** Läufe H, F, G, siehe oben | Slot 4: GitLab-Entwürfe als eigener Ablauf (2026.53.7). AUD-05 als eigener Fix. Danach Bilanz |
 | 2027 KW 1 | Rest von «Änderungen je Aufgabe» (Git-Bild, Jira-Abschluss); Lern-Review und Review per Link ohne Projekt | Slot 5: Live-Ereignisse je Store |
 | 2027 KW 2 | Prompts: Verlauf und Verbesserung; «Heute» Schritt für Schritt | Slot 6: Agentenstart lokal und SSH bündeln. AUD-04 als eigener Fix |
 | 2027 KW 3 | Commits einzeln (was 0.51 und Endspurt E bringen, fällt weg) | Slot 7: Zustandsübergänge der Agentenläufe |
