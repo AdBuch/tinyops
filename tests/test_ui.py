@@ -885,6 +885,20 @@ class ReviewTeam(UiCase):
         self.assertIn("Anna", pg.locator("#rvBox h4").inner_text())
         self.assertEqual(pg.locator("#rvBox .rvpath").count(), 1)
 
+    def test_diff_shows_only_the_current_round(self):
+        pg = self.pg
+        live = dict(self.run_row(12, "Bert", "hoch", "x"), status="läuft", active=True, findings=[], grade=None, sha="bbbbbbbb")
+        old = self.run_row(9, "Anna", "hoch", "alter Befund")
+        runs = [live, dict(live, id=11, agent="Anna", agent_id="Anna"), old]
+        pg.route("**/api/review/state", lambda r: r.fulfill(json={"key": "k", "runs": runs, "round": {"sha": "bbbbbbbb", "runs": [11, 12], "active": 2, "groups": [], "grade": None, "label": "", "agree": True},
+                                                                  "drafts": 0, "token": True, "sha": "bbbbbbbb", "url": "u", "can_start": True}))
+        self.wait_js("RVP() && RVP().complete", 15000)
+        self.tab("Reviews")
+        pg.locator("#viewReviews .rvprow [data-dfopen]").first.click()
+        self.wait_js("document.querySelector('.df') && document.querySelector('.df').innerText.includes('prüfen gerade')")
+        self.assertNotIn("alter Befund", pg.locator(".df").inner_text())
+        self.assertEqual(pg.locator(".dfgrade").count(), 0)
+
     def test_own_task_and_review_task_are_named(self):
         pg = self.pg
         self.wait_js("!!(state && state.flow)", 15000)

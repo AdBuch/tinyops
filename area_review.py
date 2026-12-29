@@ -169,25 +169,18 @@ class ReviewArea:
         return outside.project(pid, it.get("project"), released) if self.agents and self.agents.project(pid) is None else None
 
     def review_start(self, b, here=True):
-        """Ein Reviewer (`agent`) oder mehrere (`agents`, 2026.53.5), alle auf demselben Commit. Startet einer nicht, laufen die anderen;
-        die Antwort sagt, wer fehlt und warum. Startet keiner, ist es ein Fehler."""
-        ids = list(dict.fromkeys(str(x) for x in b["agents"] if x)) if isinstance(b.get("agents"), list) else []
+        """Ein Reviewer (`agent`) oder mehrere (`agents`, 2026.53.5). Die Entscheide für mehrere stehen in reviewteam.start_mr."""
+        ids = [str(x) for x in b["agents"] if x] if isinstance(b.get("agents"), list) else []
         if not ids:
             return self._rv_start(b, here)
-        if len(ids) > crew.MAX["review"]:
-            raise UserError("Höchstens %d Reviewer gleichzeitig." % crew.MAX["review"])
-        runs, failed, sha = [], [], ""
-        for aid in ids:
+
+        def one(aid, sha):
             try:
-                r = self._rv_start(dict(b, agent=aid), here, sha)
-                runs.append(r)
-                sha = r["sha"]
-            except (UserError, agents.AgentError) as e:
-                name = next((a["name"] for a in (self.agents.agent_list() if self.agents else []) if a["id"] == aid), aid)
-                failed.append({"agent": name, "why": str(e)})
-        if not runs:
-            raise UserError(failed[0]["why"] if len(failed) == 1 else "; ".join("%s: %s" % (f["agent"], f["why"]) for f in failed))
-        return dict(runs[0], agent=", ".join(r["agent"] for r in runs), runs=runs, failed=failed)
+                return self._rv_start(dict(b, agent=aid), here, sha)
+            except agents.AgentError as e:
+                raise UserError(str(e))
+        names = {a["id"]: a["name"] for a in self.agents.agent_list()} if self.agents else {}
+        return reviewteam.start_mr(ids, one, lambda aid: names.get(aid, aid), crew.MAX["review"])
 
     def _rv_start(self, b, here=True, same=""):
         """▶ Review starten: gewählter Agent auf dem Head-Commit des MR, mit Ziel (dein Satz, MR-Beschreibung, Ticket).

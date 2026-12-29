@@ -7,6 +7,7 @@ Dieselben Regeln für zwei getrennte Arten von Arbeit:
 Eine Runde sind die jüngsten Läufe je Reviewer auf demselben Stand. Befunde werden nur nach dem Ort zusammengelegt (gleiche Datei und
 Fassung, Zeilen höchstens NEAR auseinander). Ob zwei Texte dasselbe meinen, behauptet tinyops nicht; beide bleiben lesbar."""
 import review_findings as rfind
+from common import UserError
 
 NEAR = 3
 SEV = {"hoch": 0, "mittel": 1, "klein": 2}
@@ -31,6 +32,36 @@ def stand(want, runs, busy=(), redo=0):
     return {"start": [a for a in missing if a not in busy], "later": [a for a in missing if a in busy],
             "active": [r for r in rows if r["active"]], "failed": [r for r in rows if not r["active"] and r["status"] != "fertig"],
             "done": [r for r in rows if r["status"] == "fertig"]}
+
+
+# -- Starten (Entscheide; wie ein einzelnes Review startet, wird hineingereicht)
+def start_mr(ids, start, name, most):
+    """Review-Aufgabe: jeden Reviewer auf demselben Commit starten. start(agent, sha) -> {id, agent, sha, …} oder UserError; der erste
+    Start legt den Commit fest. Startet einer nicht, laufen die anderen und `failed` nennt den Grund. Startet keiner, ist es ein Fehler."""
+    ids = list(dict.fromkeys(ids))
+    if len(ids) > most:
+        raise UserError("Höchstens %d Reviewer gleichzeitig." % most)
+    runs, failed = [], []
+    for aid in ids:
+        try:
+            runs.append(start(aid, runs[0]["sha"] if runs else ""))
+        except UserError as e:
+            failed.append({"agent": name(aid), "why": str(e)})
+    if not runs:
+        raise UserError(failed[0]["why"] if len(failed) == 1 else "; ".join("%s: %s" % (f["agent"], f["why"]) for f in failed))
+    return dict(runs[0], agent=", ".join(r["agent"] for r in runs), runs=runs, failed=failed)
+
+
+def start_own(ids, again, start, name):
+    """Eigene Aufgabe: jeder prüft in seiner Sitzung weiter (again(agent) -> Lauf oder None), sonst in einem neuen Lauf. Startet einer
+    nicht, hält der Ablauf an und sagt, wer schon läuft; «Weiter» holt nur die fehlenden nach."""
+    out = []
+    for aid in ids:
+        try:
+            out.append(again(aid) or start(aid))
+        except UserError as e:
+            raise UserError("%s startet nicht: %s%s" % (name(aid), e, " Schon gestartet: Lauf %s." % ", ".join(map(str, out)) if out else ""))
+    return out
 
 
 # -- Befunde mehrerer Reviewer zusammenlegen

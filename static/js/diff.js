@@ -5,7 +5,8 @@ const dfRef = r => ({ host: r.host || 'gitlab', project_id: r.project_id, iid: r
 const dfEntry = () => focusEntries().find(e => e.id === DF.id) || DF.e;
 const dfSplit = () => LS.get('diff.split', false) && !matchMedia('(max-width: 960px)').matches;
 // 2026.53.5: alle fertigen Reviewer der Runde; ohne Runde der jüngste fertige Lauf wie bisher
-const dfRuns = () => { const t = rvRound(DF.st), d = t && t.filter(r => r.status === 'fertig'); return d && d.length ? d : dfRun() ? [dfRun()] : []; };
+// (läuft eine Runde, zählt nur sie: Befunde eines älteren Stands stehen sonst an falschen Zeilen, Review vom 29.12.)
+const dfRuns = () => { const t = rvRound(DF.st); return t ? t.filter(r => r.status === 'fertig') : dfRun() ? [dfRun()] : []; };
 const dfRun = () => ((DF.st || {}).runs || []).find(r => r.status === 'fertig') || null;
 function dfKeep(box) {
   if (!box.querySelector('.df')) dfDraw();
@@ -59,7 +60,8 @@ function dfGrade() {
         <span class="quiet">${ro.agree ? 'Einig.' : 'Nicht einig: das strengste Urteil steht oben.'}</span>${old ? '<span class="warn-t">Geprüft wurde ein älterer Stand; Zeilen können verschoben sein.</span>' : ''}</div>
       ${ready.filter(r => r.summary).map(r => `<details><summary>Bericht von ${esc(r.agent)}</summary><div class="hdtxt">${esc(r.summary)}</div></details>`).join('')}</section>`;
   }
-  if (busy.length > 1) return bad + `<p class="small"><span class="agspin"></span> ${busy.map(r => esc(r.agent)).join(', ')} prüfen gerade. Die Befunde erscheinen hier an der Zeile.</p>`;
+  if (team && !busy.length) return bad + `<p class="small">Keiner der ${team.length} Reviewer wurde fertig: ${team.map(r => `${esc(r.agent)} ${esc(r.status)}`).join(', ')}.</p>`;
+  if (team) return bad + `<p class="small"><span class="agspin"></span> ${busy.map(r => esc(r.agent)).join(', ')} ${busy.length > 1 ? 'prüfen' : 'prüft'} gerade. Die Befunde erscheinen hier an der Zeile.</p>`;
   if (live && live.active) return bad + `<p class="small"><span class="agspin"></span> ${esc(live.agent)} prüft gerade. Die Befunde erscheinen hier an der Zeile.</p>`;
   if (!run || !run.grade) return bad + (dfEntry().r.host === 'github' ? '' : '<p class="small quiet">Noch keine Vorprüfung. «Review mit Agent» startet sie.</p>');
   const g = run.grade, q = run.quality || {}, n = (q.up || 0) + (q.down || 0), old = run.sha && DF.d && !DF.d.sha.startsWith(run.sha.slice(0, 8));

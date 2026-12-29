@@ -338,21 +338,19 @@ class AgentArea:
         return {r["agent"] for r in self.agents.store.agent_runs(limit=400) if r["status"] in ("zugewiesen", "läuft")}
 
     def _ablauf_reviewers(self, task, st, parent, ids):
-        """Mehrere Reviewer auf demselben Stand starten. Eigene Aufgabe: jeder, der schon geprüft hat, in seiner Sitzung, sonst neu.
-        Startet einer nicht, hält der Ablauf an und sagt, wer schon läuft; «Weiter» holt nur die fehlenden nach."""
+        """Mehrere Reviewer auf demselben Stand starten. Entscheide in reviewteam; hier nur die Anschlüsse."""
         if st.get("kind") == "review":
             r = self.review_start({"host": "gitlab", "project_id": st["project_id"], "iid": st["iid"], "agents": ids, "ticket": st.get("key") or "", "api": st.get("api")})
             if r["failed"]:
                 raise UserError("%s. Die anderen laufen." % "; ".join("%s: %s" % (f["agent"], f["why"]) for f in r["failed"]))
             return [x["id"] for x in r["runs"]]
-        out = []
-        for aid in ids:
+        def again(aid):
             try:
                 x = self._agent_again(self.agents, {"run": parent, "agent": aid})
-                out.append(self._ablauf_start(task, st, "review", parent, aid) if x.get("fallback") else x["id"])
-            except (UserError, agents.AgentError) as e:
-                raise UserError("%s startet nicht: %s%s" % (self.agents.agent(aid)["name"], e, " Schon gestartet: Lauf %s." % ", ".join(map(str, out)) if out else ""))
-        return out
+            except agents.AgentError as e:
+                raise UserError(str(e))
+            return None if x.get("fallback") else x["id"]
+        return reviewteam.start_own(ids, again, lambda aid: self._ablauf_start(task, st, "review", parent, aid), lambda aid: self.agents.agent(aid)["name"])
 
     def _ablauf_mr(self, st):
         """Der MR aus dem letzten Abgleich oder None (gemergt, geschlossen, nicht mehr zugewiesen)."""

@@ -66,6 +66,32 @@ class Merge(unittest.TestCase):
         self.assertIn("weitere Befunde stehen in den Läufen", t)
 
 
+class StartTeam(unittest.TestCase):
+    """Entscheide beim Starten, ohne App."""
+    def test_mr(self):
+        seen = []
+
+        def start(aid, sha):
+            seen.append((aid, sha))
+            if aid == "b":
+                raise UserError("darf nicht")
+            return {"id": len(seen), "agent": aid.upper(), "sha": sha or "abc"}
+        r = reviewteam.start_mr(["a", "b", "a", "c"], start, str.upper, 3)
+        self.assertEqual((seen, r["agent"], r["failed"]), ([("a", ""), ("b", "abc"), ("c", "abc")], "A, C", [{"agent": "B", "why": "darf nicht"}]))
+        for ids in (["b"], ["a", "c", "d", "e"]):
+            with self.assertRaises(UserError):
+                reviewteam.start_mr(ids, start, str.upper, 3)
+
+    def test_own(self):
+        self.assertEqual(reviewteam.start_own(["a", "b"], lambda x: 5 if x == "a" else None, lambda x: 6, str), [5, 6])
+
+        def boom(x):
+            raise UserError("kaputt.")
+        with self.assertRaises(UserError) as cm:
+            reviewteam.start_own(["a", "b"], lambda x: 5 if x == "a" else None, boom, str.upper)
+        self.assertIn("B startet nicht: kaputt. Schon gestartet: Lauf 5.", str(cm.exception))
+
+
 class DecideTeam(unittest.TestCase):
     def d(self, runs, st=None, roles=TWO, busy=()):
         return ablauf.decide(roles, runs, st or {}, busy)
