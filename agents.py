@@ -442,6 +442,8 @@ class Service(ConversationMixin):
                 self._ev("agent.assign", {"id": None, "agent": aid, "ticket": ticket, "project_id": pid}, ok=False, error=why)
                 raise AgentError(why)
         rid = self.store.agent_run_add(aid, ticket, pid, str(branch or "")[:200], str(title or "")[:300])
+        if outside_p and self.project(pid) is None:
+            self.store.kv_set(outside.key(rid), outside.dump(outside_p))
         self._ev("agent.assign", self.store.agent_run(rid), branch=str(branch or "")[:200])
         return rid
 
@@ -457,7 +459,8 @@ class Service(ConversationMixin):
             conn = self.conn_of(a)
             pid = pid if pid is not None else r["project_id"]
             # 2026.53.4: ohne eingerichtetes Projekt nur mit dem Stand über die API oder in derselben Sitzung, nie mit einem Repository
-            out_p = outside.of_run(resume or r, self.store.agent_run) if self.project(pid) is None and (files is not None or resume) else None
+            api_only = resume.get("mode") == "api" if resume else files is not None
+            out_p = outside.of_run(r, self.store.kv_get) if api_only and self.project(pid) is None else None
             ok, why = self.allowed(a, pid, out_p)
             if not ok:
                 self._ev("agent.start", dict(r, project_id=pid), ok=False, error=why)

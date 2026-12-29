@@ -220,14 +220,12 @@ class ReviewArea:
         mr = {"host": "gitlab", "project_id": pid, "iid": iid, "sha": it["sha"], "target": target,
               "url": it.get("url") or "", "ticket": brief["key"] if brief and not brief["error"] else "",
               "goal": goal[:300], "mine": mine, "api": bool(api), "files": pack["files"] if pack else None}
-        if out_p:
-            mr["outside"] = {"name": out_p["name"], "released": released}
-        svc.store.agent_run_update(rid, mr=json.dumps(mr))          # vor dem Start: er liest daraus, ob das Review ohne Projekt gehen darf
         try:
             svc.start(rid, info["prompt"], pid, it.get("branch") or "", phase="review", files=files)
         except agents.AgentError as e:
             svc.remove(rid, force=True)
             raise UserError(str(e))
+        svc.store.agent_run_update(rid, mr=json.dumps(mr))
         self.audit("review.start", key, run=rid, agent=a["id"], mr=iid, sha=it["sha"][:12], ticket=tkey, goal=bool(goal), mine=mine, api=bool(api),
                    **({"unknown_project": True, "cloud_released": released} if out_p else {}))
         return {"id": rid, "agent": a["name"], "api": bool(api)}

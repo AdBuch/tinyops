@@ -25,14 +25,14 @@ class Rules(unittest.TestCase):
         self.assertEqual(agents.data_class(outside.project(7, "x")), "restricted")
         self.assertEqual(agents.data_class(outside.project(7, "x", True)), "internal")
 
-    def test_follow_up_inherits_and_loops_end(self):
-        runs = {1: {"id": 1, "project_id": 7, "mr": json.dumps({"outside": {"name": "x", "released": True}})}, 2: {"id": 2, "resume_of": "1", "mr": ""},
-                3: {"id": 3, "resume_of": "4"}, 4: {"id": 4, "resume_of": "3", "mr": "kaputt"}, 5: {"id": 5, "mr": json.dumps({"iid": 1})}}
-        self.assertEqual(outside.of_run(runs[2], runs.get)["data_class"], "internal")
-        self.assertIsNone(outside.of_run(runs[3], runs.get))
-        self.assertIsNone(outside.of_run(runs[5], runs.get))
-        runs[1]["mr"] = json.dumps({"outside": {"released": "true"}})
-        self.assertEqual(outside.of_run(runs[1], runs.get)["data_class"], "restricted", "nur ein echtes Ja gibt frei")
+    def test_each_run_has_its_own_entry(self):
+        kv = {outside.key(1): outside.dump(outside.project(7, "x", True)), outside.key(2): "kaputt", outside.key(3): json.dumps({"id": 7, "released": "true"})}
+        self.assertEqual(outside.of_run({"id": 1, "project_id": 7}, kv.get)["data_class"], "internal")
+        self.assertIsNone(outside.of_run({"id": 1, "project_id": 8}, kv.get), "gilt nur für dieses Projekt")
+        self.assertIsNone(outside.of_run({"id": 2, "project_id": 7}, kv.get))
+        self.assertEqual(outside.of_run({"id": 3, "project_id": 7}, kv.get)["data_class"], "restricted", "nur ein echtes Ja gibt frei")
+        self.assertIsNone(outside.of_run({"id": 4, "project_id": 7, "resume_of": "1"}, kv.get), "keine Suche über frühere Läufe")
+        self.assertIsNone(outside.of_session({"id": 1, "project_id": 7, "mode": "worktree"}, kv.get))
 
 
 class Start(unittest.TestCase):
@@ -76,7 +76,8 @@ class Start(unittest.TestCase):
         self.assertEqual((wd / "files" / "a.txt").read_text(), "b\n")
         self.assertTrue((wd / "MR.diff").is_file())
         run = self.svc.store.agent_run(r["id"])
-        self.assertEqual((run["mode"], run["status"], json.loads(run["mr"])["outside"]), ("api", "läuft", {"name": "fremd", "released": False}))
+        self.assertEqual((run["mode"], run["status"], outside.of_run(run, self.svc.store.kv_get)["data_class"]), ("api", "läuft", "restricted"))
+        self.assertEqual(json.loads(run["mr"])["iid"], 9)
         self.svc.store.agent_run_update(r["id"], status="fertig")
         self.svc.remove(r["id"])
         self.assertFalse(wd.exists(), "der Ordner verschwindet auch ohne eingerichtetes Projekt")
@@ -114,18 +115,35 @@ class Start(unittest.TestCase):
         r = self.app.review_start(self.ref(agent="lokal"))                    # ohne Angabe (Weiche, Sprache): nur die Änderungen
         self.assertTrue(r["api"])
         rid = self.svc.assign("lokal", "X-2", UNKNOWN, "b", "t", outside_p=outside.project(UNKNOWN, "x"))
-        self.svc.store.agent_run_update(rid, mr=self.svc.store.agent_run(r["id"])["mr"])
         with self.assertRaises(agents.AgentError):
             self.svc.start(rid, "x", UNKNOWN, "b", phase="review")            # ohne Dateien wäre es ein Worktree
 
-    def test_follow_up_in_the_same_session(self):
-        r = self.app.review_start(self.ref(agent="lokal"))
-        old = self.svc.store.agent_run(r["id"])
-        self.svc.store.agent_run_update(r["id"], status="fertig")
+    def again(self, rid):
+        old = self.svc.store.agent_run(rid)
+        self.svc.store.agent_run_update(rid, status="fertig")
         with mock.patch.object(self.svc, "can_continue", return_value=(True, "")), mock.patch.object(self.svc, "_local_prepare", return_value=old["wt"]):
-            n = self.app.agent_action("continue", {"run": r["id"], "text": "Warum?"})
-        self.assertEqual(self.svc.store.agent_run(n["id"])["mode"], "api")
-        self.assertIsNotNone(outside.of_run(self.svc.store.agent_run(n["id"]), self.svc.store.agent_run))
+            return self.app.agent_action("continue", {"run": rid, "text": "Warum?"})["id"]
+
+    def test_follow_up_survives_removing_the_first_run(self):
+        first = self.app.review_start(self.ref(agent="wolke", cloud_ok=True))["id"]
+        second = self.again(first)
+        self.assertEqual(self.svc.store.agent_run(second)["mode"], "api")
+        self.svc.remove(first)
+        third = self.again(second)                                   # Review vom 29.12.: die Angabe steht bei jedem Lauf selbst
+        self.assertEqual(self.svc.store.agent_run(third)["mode"], "api")
+
+    def test_release_never_reaches_a_run_with_a_repository(self):
+        """Review vom 29.12.: freigegeben, später eingerichtet, neue Worktree-Sitzung, Eintrag wieder entfernt: die alte Freigabe gilt dort nicht."""
+        first = self.app.review_start(self.ref(agent="wolke", cloud_ok=True))["id"]
+        rid = self.svc.store.agent_run_add("wolke", "X-9", UNKNOWN, "b", "t")
+        self.svc.store.agent_run_update(rid, mode="worktree", resume_of=str(first), fresh="1", wt=str(self.d), session="s", status="fertig")
+        n = len(self.started)
+        with self.assertRaises(UserError):
+            self.again(rid)
+        new = self.svc.assign("wolke", "X-10", UNKNOWN, "b", "t", outside_p=outside.project(UNKNOWN, "x", True))
+        with self.assertRaises(agents.AgentError):                   # auch mit eigener Angabe nie auf einem Ordner mit Repository
+            self.svc.start(new, "x", UNKNOWN, "b", resume=self.svc.store.agent_run(rid))
+        self.assertEqual(len(self.started), n)
 
 
 if __name__ == "__main__":

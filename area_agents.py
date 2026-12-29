@@ -241,7 +241,7 @@ class AgentArea:
         if same:
             ov = svc.run_view(old)
             prompt = svc.resume_prompt(ov, briefing.resume(ov, text, answers))
-            rid = svc.assign(aid, old["ticket"], old["project_id"], old["branch"], old.get("title") or "", outside_p=outside.of_run(old, svc.store.agent_run))
+            rid = svc.assign(aid, old["ticket"], old["project_id"], old["branch"], old.get("title") or "", outside_p=outside.of_session(old, svc.store.kv_get))
             try:
                 svc.start(rid, prompt, old["project_id"], old["branch"], phase=old.get("phase") or "develop", parent=old.get("parent") or None,
                           resume=old, ask=text, sync=sync)

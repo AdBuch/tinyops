@@ -16,7 +16,7 @@ Korrektur nach deiner Meldung vom 29.12.: Bei «Nur die Änderungen» liess sich
 - Der Ordner eines solchen Reviews wird beim Entfernen des Laufs gelöscht, auch wenn das Projekt nicht (mehr) eingerichtet ist. Nachfragen in derselben Sitzung gehen.
 
 ### Intern
-- `outside.py` (Fachbereich Review): Regeln ohne App. `agents.allowed`, `assign` und `prompt_info` nehmen den Ersatz ausdrücklich entgegen; ohne ihn bleibt jede bisherige Sperre. `start` liest ihn aus dem Lauf und nimmt ihn nur mit Dateien über die API oder in derselben Sitzung, nie mit einem Repository. Keine Migration, keine neue Route.
+- `outside.py` (Fachbereich Review): Regeln ohne App. `agents.allowed`, `assign` und `prompt_info` nehmen den Ersatz ausdrücklich entgegen; ohne ihn bleibt jede bisherige Sperre. Er steht in `kv` bei genau dem Lauf, für den du ihn gegeben hast, und wird nie über frühere Läufe gesucht. `start` nimmt ihn nur mit Dateien über die API oder in einer Sitzung, die schon so begann, nie mit einem Repository. Keine Migration, keine neue Route.
 - Tests: `test_v5304`, `test_ui.ReviewUnknownProject`.
 
 ## [2026.53.3]
