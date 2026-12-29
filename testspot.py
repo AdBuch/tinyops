@@ -223,7 +223,7 @@ pre() {
     echo "Namespace, Kontext oder Stopp-Befehl haben sich geändert, und die Testumgebung mit den alten Einstellungen steht noch. Zuerst stoppen, dann neu starten." >&2; exit 6; fi
   if [ -f "$A" ] && [ "$(was 7)" != "$CTX" ]; then
     echo "Auf diesem Rechner gilt inzwischen ein anderer Kubernetes-Kontext ($CTX); die Testumgebung steht noch in $(was 7). Zuerst stoppen, dann neu starten." >&2; exit 6; fi
-  if [ -n "$EACH" ] && [ -f "$V" ] && { [ "$(was 3)" != "$(git -C "$WD" rev-parse HEAD 2>/dev/null)" ] || [ "$(was 6)" != "$(git -C "$WD" rev-parse --abbrev-ref HEAD 2>/dev/null)" ] || [ "$(was 4)" != 0 ] || [ -n "$(git -C "$WD" status --porcelain 2>/dev/null)" ]; }; then
+  if [ -n "$EACH" ] && [ -f "$V" ] && { [ "$(grep -m1 '^REPO=' "$A" 2>/dev/null)" != "$(grep -m1 '^REPO=' "$0")" ] || [ "$(was 3)" != "$(git -C "$WD" rev-parse HEAD 2>/dev/null)" ] || [ "$(was 6)" != "$(git -C "$WD" rev-parse --abbrev-ref HEAD 2>/dev/null)" ] || [ "$(was 4)" != 0 ] || [ -n "$(git -C "$WD" status --porcelain 2>/dev/null)" ]; }; then
     echo "Der Stopp-Befehl dieses Projekts gilt nur für den Stand, der gerade läuft ({sha}, {branch}, {tag} oder {image}). Zuerst stoppen, dann den neuen Stand starten." >&2; exit 6; fi
 }
 case "${1:-status}" in

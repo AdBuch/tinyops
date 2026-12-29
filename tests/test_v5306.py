@@ -325,6 +325,14 @@ class OnTheAgent(unittest.TestCase):
         git("commit", "-q", "--allow-empty", "-m", "noch einer")
         self.assertEqual(run("up").returncode, 6)
         self.assertEqual((run("down").returncode, list(d.glob("r-*"))), (0, []))
+        # Derselbe Commit, aber anderer Image-Name in den Einstellungen
+        mark = lambda image: (d / "1.testenv").write_text(testspot.script({"image": image, "up": "touch %s/r-{image}" % d, "down": "rm %s/r-{image}" % d, "logs": "", "url": ""}, {}, "T", 1))
+        mark("alt")
+        self.assertEqual(run("up").returncode, 0)
+        self.assertEqual(run("up").returncode, 0, "derselbe Stand darf neu ausgerollt werden")
+        mark("neu")
+        self.assertEqual(run("up").returncode, 6)
+        self.assertEqual((run("down").returncode, list(d.glob("r-*"))), (0, []))
 
     def test_timeout_ends_the_whole_tree(self):
         for path in (os.environ["PATH"], None):                    # mit setsid und ohne (dann über ps)
