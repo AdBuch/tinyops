@@ -179,5 +179,97 @@ class Contract(unittest.TestCase):
         self.assertEqual(self.log, [])
 
 
+class FakeStore:
+    def __init__(self, log, ids):
+        self.log, self.rows = log, {did: {"draft_id": did} for did in ids}
+
+    def drafts_of(self, pid, iid):
+        self.log.append(("store.drafts_of", pid, iid))
+        return [dict(r) for r in self.rows.values()]
+
+    def draft_forget(self, pid, iid, did):
+        self.log.append(("store.draft_forget", pid, iid, did))
+        self.rows.pop(did, None)
+
+    def draft_add(self, pid, iid, did, run, sha):
+        self.log.append(("store.draft_add", pid, iid, did, run, sha))
+        self.rows[did] = {"draft_id": did, "run": run, "sha": sha}
+
+
+class Flow(unittest.TestCase):
+    """draftflow.replace ohne App: Ports aus Ersatzclient, Ersatz-Store, Liste für die Läufe und Audit."""
+
+    def setUp(self):
+        import draftflow
+        self.df = draftflow
+        self.log, self.gitlab = [], gitlab_with_drafts()
+        self.Client = type("Client", (FakeClient,), dict(log=self.log, gitlab=self.gitlab, fail_create=None,
+                                                         versions_list=[{"id": 3, "head_commit_sha": HEAD}], next_id=600))
+        self.store, self.saved, self.audited, self.info = FakeStore(self.log, [500, 501]), [], [], []
+        log = type("L", (), {"info": lambda s, *a: self.info.append(a[0] % a[1:])})()
+        self.ports = draftflow.Ports(gitlab=self.Client(), drafts_of=self.store.drafts_of, draft_forget=self.store.draft_forget,
+                                     draft_add=self.store.draft_add, save_placed=lambda w, p: self.saved.append((w["id"], p)),
+                                     audit=lambda **d: self.audited.append(d), log=log)
+        self.mr = {"project_id": "1", "iid": "9", "sha": HEAD[:16], "url": "u/9"}
+        self.f = [dict(FINDINGS[0], run=7), dict(FINDINGS[1], run=8)]
+
+    def run_flow(self, prog=None):
+        return self.df.replace(self.mr, self.f, [{"id": 7}, {"id": 8}], "de", self.ports, prog)
+
+    def test_steps_and_result(self):
+        prog = self.df.Progress()
+        out = self.run_flow(prog)
+        self.assertEqual(prog.done, list(self.df.STEPS))
+        self.assertIsNone(prog.failed_at)
+        self.assertEqual((out["created"], out["replaced"], out["general"]), (2, 1, 1))
+        self.assertEqual([d for d in self.log if d[0] == "store.draft_add"],
+                         [("store.draft_add", 1, 9, 601, 7, HEAD[:16]), ("store.draft_add", 1, 9, 602, 8, HEAD[:16])])
+        self.assertEqual([(r, [x["at"] for x in p]) for r, p in self.saved], [(7, ["src/Foo.java:12"]), (8, ["README.md"])])
+        self.assertEqual(self.audited, [{"mr": 9, "created": 2, "positioned": 1, "general": 1, "replaced": 1,
+                                         "why": {"nicht im Diff": 1}, "lang": "de"}])
+        self.assertTrue(self.gitlab[601]["note"].startswith("**Wichtig:**"))
+        self.assertEqual(self.info, ["Review-Entwürfe an !9: 1 an der Zeile, 1 allgemein (nicht im Diff: 1)"])
+
+    def test_failure_names_step(self):
+        self.Client.fail_create, self.Client.fail_create_err = 1, HttpStatus("GitLab: HTTP 500", 500)
+        prog = self.df.Progress()
+        with self.assertRaises(HttpStatus):
+            self.run_flow(prog)
+        self.assertEqual((prog.done, prog.failed_at), (["version", "entfernen", "vergessen"], "anlegen"))
+        self.assertEqual(sorted(self.store.rows), [601])
+        self.assertEqual((self.saved, self.audited), ([], []))
+
+    def test_unreachable_before_anything(self):
+        def down(*a):
+            raise UserError("GitLab nicht erreichbar (x).")
+        self.ports.gitlab.versions = down
+        prog = self.df.Progress()
+        with self.assertRaises(UserError):
+            self.run_flow(prog)
+        self.assertEqual((prog.done, prog.failed_at), ([], "version"))
+        self.assertEqual((self.log, sorted(self.store.rows)), ([], [500, 501]))
+
+    def test_create_one_tries_range_line_general(self):
+        calls = []
+
+        class G:
+            def create(s, pid, iid, note, pos):
+                calls.append(pos)
+                if pos:
+                    raise HttpStatus("GitLab: HTTP 422", 422)
+                return {"id": 1}
+        p = {"finding": {"path": "a", "line": 1, "end": 3, "text": "t"}, "note": "n", "position": {"line_range": {}},
+             "single": {"new_line": 1}, "single_note": "s", "general": "g"}
+        d, done = self.df.create_one(G(), 1, 9, p, lambda n: n, type("L", (), {"info": lambda *a: None})())
+        self.assertEqual((d, calls), ({"id": 1}, [{"line_range": {}}, {"new_line": 1}, None]))
+        self.assertEqual((done["how"], done["why"], done["position"]), ("allgemein", "von GitLab abgelehnt", None))
+
+        class Boom:
+            def create(s, *a):
+                raise HttpStatus("GitLab: HTTP 500", 500)
+        with self.assertRaises(HttpStatus):
+            self.df.create_one(Boom(), 1, 9, p, lambda n: n, None)
+
+
 if __name__ == "__main__":
     unittest.main()
