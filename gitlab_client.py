@@ -254,8 +254,10 @@ class GitLabClient:
         ctx["commits"] = [(c.get("title") or "").strip() for c in commits if c.get("title")][:20]
         return ctx
 
-    def _pname(self, project_id):
-        return self.proj_cfg.get(project_id, {}).get("name", "Projekt %s" % project_id)
+    def _pname(self, project_id, mr=None):
+        """Name aus den Einstellungen, sonst (2026.53.4) der Pfad aus dem MR («gruppe/projekt!7»), sonst die Nummer."""
+        full = str(((mr or {}).get("references") or {}).get("full") or "").rpartition("!")[0]
+        return self.proj_cfg.get(project_id, {}).get("name") or full.split("/")[-1] or "Projekt %s" % project_id
 
     def fetch(self, sink=None, step=None):
         """Holt alles von GitLab. Ergebnisse landen schon während des Abrufs in `sink` (Liste für Liste), und `step(id, Titel, Status, Detail)`
@@ -370,7 +372,7 @@ class GitLabClient:
             rmrs = self.http.get("/merge_requests", {"state": "opened", "scope": "all",
                                                      "reviewer_username": username, "per_page": 50})
             for mr in rmrs:
-                it = self._mr_item(mr, "review", self._pname(mr["project_id"]))
+                it = self._mr_item(mr, "review", self._pname(mr["project_id"], mr))
                 it["my_review"] = self._my_review(mr, username)
                 review.append(it)
             step("gl-review", "Review-Queue", "ok", "%d MR" % len(review))
@@ -386,7 +388,7 @@ class GitLabClient:
             for mr in amrs:
                 if (mr["project_id"], mr["iid"]) in seen:
                     continue
-                assigned.append(self._mr_item(mr, "assigned", self._pname(mr["project_id"])))
+                assigned.append(self._mr_item(mr, "assigned", self._pname(mr["project_id"], mr)))
             step("gl-assigned", "Mir zugeteilte MRs", "ok", "%d MR" % len(assigned))
         except UserError as e:
             errors.append("Zugeteilte MRs: %s" % e)

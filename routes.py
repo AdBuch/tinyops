@@ -185,7 +185,7 @@ EXACT = {
     ("GET", "/api/ideas/triage-prompt"): lambda app, cfg, r: {"prompt": app.triage_prompt()},
     ("POST", "/api/prompt"): _prompt,
     ("POST", "/api/mr/env"): lambda app, cfg, r: app.mr_env(r.body()),          # 0.34: Review-Umgebung für einen MR
-    ("POST", "/api/review/start"): lambda app, cfg, r: app.review_start(r.body()),          # 0.42: ▶ Review starten (Agent auf dem MR)
+    ("POST", "/api/review/start"): lambda app, cfg, r: app.review_start(r.body(), here=not r.other_device()),          # 0.42: ▶ Review starten (Agent auf dem MR)
     ("POST", "/api/review/diff"): lambda app, cfg, r: app.review_diff(r.body()),            # 2026.53.1: Änderungen ansehen, ohne Repository
     ("POST", "/api/review/level"): lambda app, cfg, r: app.review_level(r.body()),          # Senior, Junior, Apprentice je Autor
     ("POST", "/api/review/rate"): lambda app, cfg, r: app.review_rate(r.body()),            # Befund nützlich oder daneben

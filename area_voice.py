@@ -38,7 +38,7 @@ def _norm(s):
 VOICE_LLM_SECS = 15     # 0.46: der Rückfall aufs lokale Modell bei Sprachbefehlen bricht danach ab und zeigt die Beispiele
 
 class VoiceArea:
-    USES = {"area_agents": ("agent_action",), "area_review": ("review_start",)}
+    USES = {"area_agents": ("agent_action",), "area_review": ("review_start", "_rv_outside")}
 
     # ------------------------------------------------------------ Eingebautes Whisper (0.44)
     def _kit(self):
@@ -210,8 +210,9 @@ class VoiceArea:
         if mr:
             out.update(mr={"project_id": mr["project_id"], "iid": mr["iid"], "title": mr.get("title") or "", "project": mr.get("project") or ""},
                        ticket=(mr.get("keys") or [""])[0], title="!%d %s" % (mr["iid"], mr.get("title") or ""))
-            ok, why = svc.allowed(a, mr["project_id"])
-            if ok and svc.mode(a, mr["project_id"]) != "worktree":
+            unknown = self._rv_outside(mr, mr["project_id"], False)          # 2026.53.4: nur die Änderungen, wie im Formular
+            ok, why = svc.allowed(a, mr["project_id"], unknown)
+            if ok and not unknown and svc.mode(a, mr["project_id"]) != "worktree":
                 ok, why = False, "arbeitet nicht in einem eigenen Worktree"
         else:
             items = card.get("items") or []
