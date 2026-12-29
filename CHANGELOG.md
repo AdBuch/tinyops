@@ -5,6 +5,30 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.53.6]
+
+Dein Wunsch vom 29.12.: den eigenen Platz auf dem Agenten-Rechner zum Testen benutzen, fürs Review und für die Entwicklung, mit einer Einstellung für den Kubernetes-Kontext. Erster Teil von `f-k8s`.
+
+### Neu
+- **Kubernetes je Rechner:** Kontext und Namespace stehen bei jeder Agenten-Verbindung und für diesen Rechner (Einstellungen → Coding-Agenten). «Kubernetes prüfen» zeigt Programme, Kontext und Rechte im Namespace und warnt, wenn der Zugang auch ausserhalb etwas ändern darf. Der Zugang selbst bleibt auf jenem Rechner.
+- **Testen je Projekt:** Starten, Stoppen, Logs und Adresse, vorbefüllt für Helm oder Docker Compose, oder eigene Befehle. `{helm}` und `{kubectl}` tragen Kontext und Namespace immer mit.
+- **Der Agent testet selbst:** `tinyops-env test start|status|logs|stop` startet seinen Stand auf seinem Rechner, beim Entwickeln, Testen und im Review mit ganzem Repository.
+- **Du siehst denselben Stand:** in der Weiche, im Lauf, in den Review-Befunden und im Diff. Starten, neu ausrollen, stoppen, Logs und öffnen gehen mit einem Klick, nur am Rechner. Es ist dieselbe Testumgebung wie die des Agenten; eine Fortsetzung in derselben Sitzung behält sie.
+- Mehrere Stände stehen nebeneinander, je Sitzung mit eigenem Namen `ti-<ticket>-<lauf>`.
+
+### Geändert
+- Die Kubernetes-Vorlage der Review-Umgebung nimmt Helm in deinem festen Namespace, statt je Lauf einen Namespace anzulegen und zu löschen. Schon eingetragene Befehle bleiben, wie sie sind.
+- Ein Lauf lässt sich erst entfernen, wenn seine Testumgebung gestoppt ist. Mit «Trotzdem entfernen» geht es weiterhin.
+
+### Intern
+- `testspot.py` (Fachbereich Agentenläufe): Regeln, Skript je Lauf (`<nr>.testenv`) und Ablauf mit übergebenen Ports, ohne App. `area_ide` reicht durch. Neue Routen `GET` und `POST /api/testenv`. Keine Migration.
+- Tests: `test_v5306` (mit echtem Worktree, Login-Shell und SSH-Ersatz), `test_ui.TestSpot`.
+
+### Grenzen
+- Das Image baut tinyops hier noch nicht (E32): Für Helm muss der Tag aus deinem Befehl schon in einer Registry liegen, die der Cluster erreicht. Compose baut selbst.
+- Reviews mit «Nur die Änderungen» haben kein Repository und deshalb keine Testumgebung.
+- Port-Forward und Remote Debug folgen. Testumgebungen abgeschlossener Tickets stoppst du selbst.
+
 ## [2026.53.5]
 
 Dein Wunsch vom 29.12.: Reviews mit mehreren Agenten, klar getrennt zwischen Review-Aufgaben und eigenen Aufgaben, mit klaren Rechten und Übergängen zwischen den Arbeitsbäumen.

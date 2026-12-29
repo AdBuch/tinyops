@@ -15,13 +15,13 @@ from pathlib import Path
 KINDS = {
     "compose": {"label": "Docker Compose", "up": "docker compose {compose_files} -p {name} up -d --build", "down": "docker compose {compose_files} -p {name} down -v",
                 "url": "http://localhost:{port}"},
-    "k8s": {"label": "Kubernetes", "up": "kubectl create namespace {name} --dry-run=client -o yaml | kubectl apply -f - && kubectl -n {name} apply -k deploy/review",
-            "down": "kubectl delete namespace {name} --wait=false", "url": "https://{name}.review.example"},
+    "k8s": {"label": "Kubernetes", "up": "{helm} upgrade --install {name} ./helm --wait --timeout 10m",      # 2026.53.6: dein fester Namespace
+            "down": "{helm} uninstall {name}", "url": ""},
     "custom": {"label": "Eigene Befehle", "up": "", "down": "", "url": ""},
 }
 PORT_BASE = 20000
-PLACEHOLDERS = ("name", "port", "path", "branch", "sha", "ticket", "compose_files")
-RAW = ("compose_files",)          # schon für die Shell zusammengesetzt, nicht nochmals quoten
+PLACEHOLDERS = ("name", "port", "path", "branch", "sha", "ticket", "compose_files", "helm", "kubectl", "context", "namespace")
+RAW = ("compose_files", "helm", "kubectl")          # schon für die Shell zusammengesetzt, nicht nochmals quoten
 COMPOSE_NAMES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 # Umsysteme zum Zusammenklicken. Nur Standard-Images, Zugangsdaten nur für die Review-Umgebung, Ports nicht nach aussen.
 INFRA = {

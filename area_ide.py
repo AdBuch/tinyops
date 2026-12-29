@@ -18,6 +18,7 @@ import links
 import integrate
 import reviewenv
 import reviewproc
+import testspot
 import tlog
 from common import UserError
 from secretstore import scrub
@@ -27,7 +28,51 @@ log = tlog.get("app")
 
 class IdeArea:
     # Aufrufe in andere Bereiche (tests/test_areas.py prüft, dass genau diese benutzt werden)
-    USES = {"area_agents": ("_find_mr",), "area_workspaces": ("_ws_repo_for",)}
+    USES = {"area_agents": ("_find_mr",), "area_workspaces": ("_ws_repo_for",), "area_universe": ("universe_run_files",)}
+
+    # -- 2026.53.6: Testen auf dem Agenten-Rechner. Regeln und Ablauf in testspot; hier nur Läufe, Einstellungen und Shell.
+    def _spot(self):
+        svc = self.agents
+
+        def kube(run):
+            a = svc.agent(run["agent"])
+            return (self.cfg.get("kube") if a["connection"] == "local" else (svc.conns().get(a["connection"]) or {}).get("kube")) or {}
+
+        def shell(run, sc, timeout):
+            try:
+                a = svc.agent(run["agent"])
+                return svc._sh(a, svc.conn_of(a), sc, run["id"], timeout=timeout)
+            except agents.AgentError as e:
+                raise UserError(str(e))
+        return testspot.Spot(svc.store.agent_run, svc.chain, lambda r: (svc.project(r.get("project_id")) or {}).get("agent_env"), kube, shell, self.audit, scrub)
+
+    def testenv(self, rid, do="state"):
+        try:
+            rid = int(rid)
+        except (TypeError, ValueError):
+            raise UserError("Welcher Lauf?")
+        if self.demo or not self.agents:
+            return {"ok": False, "why": "In der Demo gibt es keinen Agenten-Rechner."}
+        return self._spot().state(rid) if do == "state" else self._spot().do(rid, do)
+
+    def testenv_blocks(self, r):
+        """Vor dem Entfernen eines Laufs: steht seine Testumgebung noch, bliebe sie sonst im Namespace liegen."""
+        try:
+            left = not self.demo and self._spot().left(r)
+        except (UserError, agents.AgentError):
+            left = False
+        return "Die Testumgebung dieses Laufs steht noch. Zuerst stoppen, sonst bleibt sie auf dem Agenten-Rechner liegen." if left else ""
+
+    def lauf_dateien(self, r):
+        """Port für agents.Service.run_files: was ein Lauf beim Start mitbekommt. Fehler halten keinen Start auf."""
+        out = self.universe_run_files(r)
+        try:
+            run = self.store.agent_run(r["id"]) if r and not self.demo else None
+            if run and not testspot.why_not(run, (self.agents.project(run.get("project_id")) or {}).get("agent_env")):
+                out = dict(out, **{testspot.FILE: self._spot().text(run)})
+        except (UserError, agents.AgentError) as e:
+            log.info("Lauf %s ohne Testumgebung: %s", r.get("id"), e)
+        return out
 
     # -- IntelliJ auf dem MR-Commit (0.20)
     def _repo_of(self, host, pid):
@@ -253,7 +298,11 @@ class IdeArea:
     def _renv_vals(self, pe, key, vals, path):
         """Docker Compose: Compose-Dateien des Repos plus erzeugte Datei für Umsysteme (liegt im Datenordner, nie im Repo).
         Gibt (vals, fehler) zurück."""
-        vals = dict(vals, compose_files="")
+        kube = self.cfg.get("kube") or {}                   # 2026.53.6: Kontext und Namespace dieses Rechners, für {helm} und {kubectl}
+        vals = dict(vals, compose_files="", **({"context": kube.get("context") or "", "namespace": kube["namespace"],
+                                                **{k: v for k, v in testspot.tools(kube).items() if k in ("helm", "kubectl")}} if kube.get("namespace") else {}))
+        if not kube.get("namespace") and testspot.needs_kube(pe.get("up"), pe.get("down")):
+            return vals, "Für diesen Rechner fehlt der Kubernetes-Namespace (Einstellungen → Coding-Agenten → Testen)."
         if pe.get("kind") != "compose" or not path:
             return vals, ""
         if self.demo and not Path(path).exists():

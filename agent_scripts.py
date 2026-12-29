@@ -10,6 +10,7 @@ from pathlib import Path
 
 import branchmap
 import secretscan
+import testspot
 import unicreate
 import unienv
 from agent_cmd import _sh_path, clean_text, remote_cmdline
@@ -178,6 +179,7 @@ esac
 # tinyops-env starten [-u NAME] [-t SEK] ["Grund"]   bittet tinyops, die Umsysteme zu starten, und wartet auf die Antwort (2026.52.4)
 # tinyops-env starten --wait K [-t SEK]   wartet weiter auf die Antwort zu Bitte K. Exit 0 ok, 1 abgelehnt oder Fehler, 3 noch keine Antwort.
 # tinyops-env anlegen [-v VORLAGE] [-t SEK] ["Grund"]   bittet tinyops, das Universum dieser Aufgabe anzulegen (2026.53.3); --wait K wie oben.
+# tinyops-env test start|status|logs|stop   Testumgebung dieses Laufs auf diesem Rechner (Helm, Compose …), Befehle aus den Einstellungen (2026.53.6)
 #   Exit 0 ok (tinyops-env zeigt es dann), 1 abgelehnt oder Fehler, 3 noch keine Antwort, 4 unklar (nicht nochmals anlegen), 5 nicht hier.
 # Sonst liest es nur: stoppen, entfernen und bearbeiten macht tinyops (Universen). Es läuft mit deinen Rechten, ohne Zugangsdaten von tinyops.
 F="$R/$N.@@FILE@@"; T=$(printf '\t')
@@ -276,7 +278,13 @@ case "${1:-zeigen}" in
     fi
     answer anlegen "$K" "$to"
     ;;
-  *) echo 'Aufruf: tinyops-env [zeigen] | tinyops-env logs [-u NAME] [-n ZEILEN] [DIENST ...] | tinyops-env starten [-u NAME] ["Grund"] | tinyops-env anlegen [-v VORLAGE] ["Grund"]' >&2; exit 2;;
+  test)
+    T="$R/$N.@@TEST@@"
+    [ -s "$T" ] || { echo "tinyops-env: Für diesen Lauf ist keine Testumgebung eingerichtet (kein Arbeitsordner mit Repository, oder in tinyops fehlen Befehle oder Namespace). Schreib in den Bericht, was du deshalb nicht prüfen konntest." >&2; exit 5; }
+    case "${2:-status}" in start|starten|up) a=up;; stop|stoppen|down) a=down;; logs|log) a=logs;; status) a=status;; *) echo "Aufruf: tinyops-env test start|status|logs|stop" >&2; exit 2;; esac
+    TINYOPS_RUN_DIR="$R" exec sh "$T" "$a"
+    ;;
+  *) echo 'Aufruf: tinyops-env test start|status|logs|stop | tinyops-env [zeigen] | tinyops-env logs [-u NAME] [-n ZEILEN] [DIENST ...] | tinyops-env starten [-u NAME] ["Grund"] | tinyops-env anlegen [-v VORLAGE] ["Grund"]' >&2; exit 2;;
 esac
 ''',
     "tinyops-report": _HELPER_HEAD + r'''# tinyops-report < bericht.md   oder   tinyops-report "Text"   speichert den Ergebnisbericht (Markdown, höchstens 20 KB)
@@ -292,7 +300,7 @@ HELPERS["tinyops-branch"] = (HELPERS["tinyops-branch"].replace("@@BAD@@", branch
 HELPERS["tinyops-env"] = (HELPERS["tinyops-env"].replace("@@FILE@@", unienv.FILE).replace("@@TAIL@@", str(unienv.DEFAULT_TAIL))
                           .replace("@@MAX@@", str(unienv.MAX_TAIL)).replace("@@SVC@@", unienv.SERVICE_ERE).replace("@@NAME@@", unienv.NAME_ERE)
                           .replace("@@REQ@@", unienv.REQ).replace("@@RES@@", unienv.RES).replace("@@MAXID@@", str(unienv.MAX_ID))
-                          .replace("@@LOCAL@@", unienv.LOCAL).replace("@@VAR@@", unicreate.VARIANT_ERE))
+                          .replace("@@LOCAL@@", unienv.LOCAL).replace("@@TEST@@", testspot.FILE).replace("@@VAR@@", unicreate.VARIANT_ERE))
 
 
 # ------------------------------------------------------------------ Dateien zum Lauf (2026.52.3): was die App dem Lauf beim Start mitgibt

@@ -523,6 +523,8 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 
 **Mehrere Reviewer (seit 2026.53.5):** Bis zu drei Agenten prüfen denselben Commit. Bei einer **Review-Aufgabe** (Arbeit von anderen) siehst du ihre Befunde zusammen und legst sie mit einem Klick als Entwürfe in GitLab an. Bei einer **eigenen Aufgabe** wartet der Ablauf auf alle, gibt die Befunde gemeinsam an den Entwickler zurück und lässt danach wieder alle prüfen. In der Weiche wählst du beim Reviewer «Alle prüfen» oder «Einer prüft, die anderen sind Ersatz».
 
+**Testen auf dem Agenten-Rechner (seit 2026.53.6):** Unter Einstellungen → Coding-Agenten trägst du je Verbindung Kubernetes-Kontext und Namespace ein und unter «Testen» je Projekt die Befehle (Helm, Compose oder eigene). Der Agent startet damit seinen Stand selbst (`tinyops-env test start`), und du siehst, startest und stoppst denselben Stand in der Weiche, im Lauf und im Review. Der Zugang zum Cluster bleibt auf dem Agenten-Rechner; tinyops legt keine Namespaces an.
+
 **Wer darf was:** Der Entwickler schreibt auf seinem Branch `agent/…` in seinem Worktree. Planer und Reviewer lesen, jeder in einem eigenen Ordner; was dort entsteht, geht nicht weiter. Weitergegeben wird nur, was committet ist, und der Nächste startet auf genau diesem Branch und Commit oder gar nicht. Auf deinen Feature-Branch kommt etwas nur durch dich. «Wer arbeitet wo» in der Weiche zeigt das je Agent.
 
 **Handy (seit 2026.53.2):** Von aussen und auf einem schmalen Bildschirm startet tinyops mit «Für dich»: Fragen der Agenten zum Beantworten, offene Reviews, deine nächsten Schritte und was gerade läuft. Reviews und Diff sind dieselben wie am Rechner. Einstellungen gehen weiter nur am Rechner.
@@ -977,6 +979,7 @@ Die Ideenbox fasst höchstens 25 Ideen, unbehandelte verfallen nach 30 Tagen. Si
     listen.py            Auf welchen Adressen tinyops lauscht (dieser Rechner, VPN), auch wenn das VPN erst später kommt
     mrdiff.py            Diff eines MR oder PR zum Ansehen, ohne geklontes Repository
     reviewteam.py        Mehrere Reviewer am selben Stand: Runde, gleiche Stellen, gemeinsamer Auftrag zurück
+    testspot.py          Testen auf dem Agenten-Rechner: Kubernetes je Rechner, Befehle je Projekt, Skript je Lauf
     handover.py          Übergabe zwischen Agenten: Rechte, Arbeitsbaum, verlangter Stand
     outside.py           Review eines Projekts, das nicht eingerichtet ist (restricted, Haken je Review)
     mrgroup.py           Dateien eines MR nach Art, Testfälle in Worten

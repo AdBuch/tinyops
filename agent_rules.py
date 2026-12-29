@@ -5,6 +5,7 @@ import json
 import re
 import outside
 import review_findings
+import testspot
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,30}$")
 
@@ -144,6 +145,11 @@ def clean_connections(raw, errors):
         hk = c.get("host_key") if c.get("host_key") in ("strict", "accept-new") else "strict"
         out.append({"id": cid, "name": str(c.get("name") or cid).strip()[:40] or cid, "host": host, "user": user, "port": port,
                     "identity_file": ident, "host_key": hk})
+        kube, err = testspot.clean_kube(c.get("kube"))      # 2026.53.6: Kontext und Namespace auf diesem Rechner
+        if err:
+            errors[k + "kube"] = err
+        elif kube:
+            out[-1]["kube"] = kube
     return out
 
 

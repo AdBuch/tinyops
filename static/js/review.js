@@ -145,7 +145,7 @@ function rvInner(d) {
     : `<div class="tcfoot"><span class="small quiet">${run.status === 'fertig' ? 'Keine Befunde mit Ort erkannt. Der Bericht steht unten und im Lauf.' : esc(run.agent) + ': ' + esc(run.status)}</span><button data-rvedit="${run.id}">${ic('chat')} Befund hinzufügen</button>${src}</div>`;
   const act = f.length ? `<div class="tcfoot">${d.token ? `<button class="primary" data-rvdraft="${run.id}" ${n ? '' : 'disabled'} title="Ersetzt die Entwürfe, die tinyops an diesem MR angelegt hat; deine eigenen bleiben">${ic('chat')} ${n} als Entwürfe in GitLab</button>` : '<span class="small quiet">Für Entwürfe in GitLab: Review-Token unter Einstellungen → GitLab.</span>'}<button data-rvcopy="${run.id}">${ic('copy')} Kopieren</button><button data-rvedit="${run.id}" title="Ort, Schwere und Text ändern, Befunde löschen oder hinzufügen">Bearbeiten</button></div>` : '';
   const sum = run.summary ? `<details class="small"><summary>Bericht von ${esc(run.agent)}</summary><div class="hdtxt">${esc(run.summary)}</div></details>` : '';
-  return `${head}${f.length ? src : ''}${list}${act}${sum}`;
+  return `${head}${f.length ? src : ''}${list}${act}${sum}${teRuns([run])}`;
 }
 function rvEditHtml() {
   const L = RV.edit.list;

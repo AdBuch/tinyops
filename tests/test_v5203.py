@@ -230,7 +230,7 @@ class InApp(unittest.TestCase):
         self.app = server.App(c, False, {}, base / "config.json", watchdog=False)
 
     def test_port_is_wired(self):
-        self.assertEqual(self.app.agents.run_files, self.app.universe_run_files)
+        self.assertEqual(self.app.agents.run_files, self.app.lauf_dateien)          # seit 2026.53.6 dazu die Testumgebung
 
     def test_run_files(self):
         st = self.app.store

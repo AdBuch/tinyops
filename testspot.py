@@ -1,0 +1,305 @@
+"""Testen auf dem Agenten-Rechner (2026.53.6, Wunsch vom 29.12., E17). Fachbereich Agentenläufe, Regeln und Ablauf ohne App.
+
+Je Rechner (jede SSH-Verbindung und dieser hier) stehen Kubernetes-Kontext und Namespace in den Einstellungen, je Projekt die Befehle,
+mit denen ein Stand dort startet (Helm, Compose oder eigene). Daraus wird ein Skript je Lauf, `$R/<nr>.testenv`. Der Agent ruft es im
+Lauf mit `tinyops-env test start|status|logs|stop` auf, du mit einem Klick. Beide benutzen dieselben Befehle, denselben Namen und
+denselben Stand, also dieselbe Testumgebung. Eine Fortsetzung in derselben Sitzung behält sie (Schlüssel: erster Lauf der Sitzung).
+
+Grenzen: Es laufen nur Befehle aus deinen Einstellungen, mit den Rechten des Kontos auf jenem Rechner. tinyops gibt keine Zugangsdaten
+mit und legt keine Namespaces an. Was im Namespace erlaubt ist, setzt der Cluster (RBAC); `check` zeigt es und warnt, wenn es mehr ist.
+
+Shell, Läufe und Einstellungen werden hineingereicht (`Spot`)."""
+import re
+import shlex
+
+import reviewenv
+from common import UserError
+
+FILE = "testenv"                       # $R/<nr>.testenv
+CONTEXT_RE = re.compile(r"^[A-Za-z0-9_.][A-Za-z0-9_.:@/+-]{0,199}$")
+NS_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+KINDS = {
+    "helm": {"label": "Helm im Namespace", "up": "{helm} upgrade --install {name} ./helm --wait --timeout 10m", "down": "{helm} uninstall {name} --wait",
+             "logs": "{kubectl} logs -l app.kubernetes.io/instance={name} --all-containers --prefix --tail=200", "url": ""},
+    "compose": {"label": "Docker Compose", "up": "docker compose -p {name} up -d --build --wait", "down": "docker compose -p {name} down -v",
+                "logs": "docker compose -p {name} logs --no-color --tail 200", "url": ""},
+    "custom": {"label": "Eigene Befehle", "up": "", "down": "", "logs": "", "url": ""},
+}
+FIELDS = ("up", "down", "logs", "url")
+KUBE_WORDS = ("helm", "kubectl", "context", "namespace")
+WORDS = KUBE_WORDS + ("name", "port", "ticket", "sha", "branch")
+_WORD = re.compile(r"\{(%s)\}" % "|".join(WORDS))
+LIMIT = 1500                           # Sekunden je Befehl
+STATES = ("startet", "läuft", "stoppt", "gestoppt", "fehler", "unklar")
+
+
+# -- Einstellungen
+def clean_kube(raw):
+    """Kontext und Namespace eines Rechners: ({context, namespace} oder None, Fehler). Kontext leer: der aktuelle aus dessen kubeconfig."""
+    raw = raw if isinstance(raw, dict) else {}
+    ctx, ns = str(raw.get("context") or "").strip(), str(raw.get("namespace") or "").strip()
+    if not ctx and not ns:
+        return None, ""
+    if ctx and not CONTEXT_RE.fullmatch(ctx):
+        return None, "Kontext: Name wie in «kubectl config get-contexts», ohne Leerzeichen."
+    if not ns:
+        return None, "Zum Kontext gehört ein Namespace. tinyops arbeitet nur in diesem."
+    if not NS_RE.fullmatch(ns):
+        return None, "Namespace: Kleinbuchstaben, Ziffern und Bindestrich, höchstens 63 Zeichen."
+    return {"context": ctx, "namespace": ns}, ""
+
+
+def clean(item):
+    """Befehle eines Projekts: (Eintrag oder None, Fehler)."""
+    if not isinstance(item, dict) or not item.get("kind"):
+        return None, ""
+    if item["kind"] not in KINDS:
+        return None, "Unbekannte Art «%s»." % str(item["kind"])[:20]
+    out = {"kind": item["kind"]}
+    for k in FIELDS:
+        v = str(item.get(k) or "").strip()
+        if "\n" in v or "\r" in v or "\0" in v:
+            return None, "Befehle bitte in einer Zeile (mehrere mit && verbinden)."
+        if len(v) > 1000:
+            return None, "Höchstens 1000 Zeichen je Befehl."
+        out[k] = v
+    if not out["up"] or not out["down"]:
+        return None, "Zum Testen auf dem Agenten-Rechner braucht es Starten und Stoppen."
+    if out["url"] and not re.match(r"^https?://", out["url"]):
+        return None, "Die Adresse beginnt mit http:// oder https://."
+    return out, ""
+
+
+def tools(kube):
+    """{helm} und {kubectl} mit festem Kontext und Namespace, damit kein Befehl aus Versehen woanders landet."""
+    ctx, ns = kube.get("context") or "", shlex.quote(kube["namespace"])
+    return {"helm": "helm%s --namespace %s" % (" --kube-context " + shlex.quote(ctx) if ctx else "", ns),
+            "kubectl": "kubectl%s --namespace %s" % (" --context " + shlex.quote(ctx) if ctx else "", ns), "context": shlex.quote(ctx), "namespace": ns}
+
+
+def needs_kube(*texts):
+    return any(m.group(1) in KUBE_WORDS for t in texts for m in _WORD.finditer(t or ""))
+
+
+def fill(tmpl, vals):
+    """Platzhalter einsetzen. {sha} und {branch} kennt erst das Skript (Stand beim Starten), alles andere ist schon gequotet."""
+    return _WORD.sub(lambda m: vals.get(m.group(1), m.group(0)), tmpl or "")
+
+
+# -- Name, Port, Skript
+def key_of(root):
+    return "te%d" % int(root)
+
+
+def name_of(ticket, root):
+    """Name in Helm, Compose und Kubernetes: ti-<ticket>-<lauf>, höchstens 50 Zeichen (Helm erlaubt 53)."""
+    return ("ti-%s-%d" % (reviewenv.slug(ticket, 34), int(root)))[:50]
+
+
+def port_of(root):
+    return 18000 + int(root) % 2000
+
+
+def script(entry, kube, ticket, root):
+    """Das Skript eines Laufs. Aufruf: sh <Datei> up|down|logs|status. Erwartet R (Ordner der Läufe) und den Arbeitsordner in TE_WD
+    (oder das aktuelle Verzeichnis im Worktree). Exit 3: gerade ist ein anderer Befehl unterwegs."""
+    q = shlex.quote
+    if needs_kube(*[entry.get(k) for k in FIELDS]) and not (kube or {}).get("namespace"):
+        raise UserError("Für diesen Rechner fehlt der Kubernetes-Namespace (Einstellungen → Coding-Agenten → Verbindungen).")
+    vals = dict(tools(kube) if (kube or {}).get("namespace") else {}, name=q(name_of(ticket, root)), port=str(port_of(root)), ticket=q(str(ticket or "")))
+    run = dict(vals, sha='"$TE_SHA"', branch='"$TE_BRANCH"')
+    url = fill(entry.get("url"), {k: v.strip("'") for k, v in vals.items() if k not in ("helm", "kubectl")})
+    cmds = "".join("%s=%s\n" % (k.upper(), q(fill(entry.get(k), run))) for k in ("up", "down", "logs"))
+    return ("#!/bin/sh\n# Von tinyops: Testumgebung dieses Laufs. Befehle aus den Einstellungen des Projekts.\n" + cmds
+            + "URL=%s\nK=%s\nexport TE_NAME=%s TE_PORT=%d\n" % (q(url), key_of(root), q(name_of(ticket, root)), port_of(root)) + _BODY.replace("@@LIMIT@@", str(LIMIT)))
+
+
+_BODY = r'''R="${TINYOPS_RUN_DIR:-$HOME/.tinyops/runs}"; S="$R/$K.state"; L="$R/$K.log"; X="$R/$K.lock"
+WD="${TE_WD:-}"; [ -n "$WD" ] || WD=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+P=$("${SHELL:-/bin/sh}" -l -c 'printf "\n%s" "$PATH"' 2>/dev/null </dev/null | tail -n 1); [ -n "$P" ] && PATH="$P:$PATH"; export PATH
+busy() { p=$(cat "$X/pid" 2>/dev/null); [ -n "$p" ] || { sleep 1; p=$(cat "$X/pid" 2>/dev/null); }; [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
+put() { printf '%s\n%s\n%s\n%s\n%s\n' "$1" "$2" "$TE_SHA" "$TE_DIRTY" "$(date +%s)" > "$S.tmp" && mv "$S.tmp" "$S"; }
+state() {
+  s=$(head -n 1 "$S" 2>/dev/null)
+  case "$s" in startet|stoppt) [ -d "$X" ] && busy || s=unklar;; esac
+  echo "${s:-gestoppt}"
+}
+go() {
+  if ! mkdir "$X" 2>/dev/null; then
+    if busy; then echo "Gerade ist ein anderer Befehl für diese Testumgebung unterwegs." >&2; exit 3; fi
+    rm -rf "$X"; mkdir "$X" 2>/dev/null || exit 3
+  fi
+  echo $$ > "$X/pid"; trap 'rm -rf "$X"' EXIT; trap 'kill "$c" 2>/dev/null; exit 130' INT TERM HUP
+  if [ "$1" = startet ]; then
+    [ -d "$WD" ] || { echo "Arbeitsordner fehlt: $WD" >&2; exit 4; }
+    TE_SHA=$(git -C "$WD" rev-parse HEAD 2>/dev/null); TE_DIRTY=$(git -C "$WD" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+    TE_BRANCH=$(git -C "$WD" rev-parse --abbrev-ref HEAD 2>/dev/null)
+  else TE_SHA=$(sed -n 3p "$S" 2>/dev/null); TE_DIRTY=$(sed -n 4p "$S" 2>/dev/null); TE_BRANCH=; fi
+  export TE_SHA TE_BRANCH; put "$1" ""
+  ( cd "$WD" 2>/dev/null || cd "$HOME"; exec sh -c "$3" ) > "$L" 2>&1 </dev/null & c=$!
+  t=0; while kill -0 "$c" 2>/dev/null; do [ "$t" -ge @@LIMIT@@ ] && { kill "$c" 2>/dev/null; echo "[tinyops] nach @@LIMIT@@ s abgebrochen" >> "$L"; break; }; sleep 1; t=$((t + 1)); done
+  wait "$c"; rc=$?
+  if [ "$rc" = 0 ]; then put "$2" 0; else put fehler "$rc"; fi
+  tail -n 40 "$L"; [ "$rc" = 0 ] || echo "[tinyops] $1: Exit $rc" >&2
+  [ "$rc" = 0 ] && [ "$2" = "läuft" ] && echo "[tinyops] Testumgebung $TE_NAME läuft${URL:+: $URL}"
+  exit "$rc"
+}
+case "${1:-status}" in
+  up) go startet läuft "$UP";;
+  down) go stoppt gestoppt "$DOWN";;
+  logs) [ -n "$LOGS" ] || { echo "Für Logs ist kein Befehl eingetragen." >&2; exit 2; }; cd "$WD" 2>/dev/null || cd "$HOME"; TE_SHA=$(sed -n 3p "$S" 2>/dev/null); export TE_SHA; exec sh -c "$LOGS";;
+  status) echo "Testumgebung $TE_NAME: $(state)"; h=$(sed -n 3p "$S" 2>/dev/null | cut -c1-10); [ -z "$h" ] || echo "Stand: $h"; [ -z "$URL" ] || echo "Adresse: $URL"; echo "Port: $TE_PORT";;
+  raw) state; sed -n 2,5p "$S" 2>/dev/null; echo "@@LOG"; tail -n 60 "$L" 2>/dev/null; true;;
+  *) echo "up, down, logs oder status" >&2; exit 2;;
+esac
+'''
+
+
+def parse(out):
+    """Ausgabe von «raw»: Zustand, Exit-Code, Commit, offene Änderungen, Zeit, Ende der Ausgabe."""
+    head, _, log = str(out or "").partition("@@LOG\n")
+    rows = (head.splitlines() + [""] * 5)[:5]
+    num = lambda s: int(s) if s.strip().isdigit() else 0
+    return {"state": rows[0] if rows[0] in STATES else "gestoppt", "rc": rows[1] if rows[1].isdigit() else "", "sha": rows[2][:40] if re.fullmatch(r"[0-9a-f]{7,64}", rows[2]) else "",
+            "dirty": num(rows[3]), "ts": num(rows[4]), "log": log[-8000:]}
+
+
+# -- Ablauf für einen Lauf
+def why_not(run, entry):
+    """Warum ein Lauf keine Testumgebung auf seinem Rechner haben kann, sonst ''."""
+    if not run:
+        return "Diesen Lauf gibt es nicht (mehr)."
+    if run.get("mode") == "api":
+        return "Dieses Review hatte nur die Änderungen. Zum Testen braucht es «Ganzes Repository»."
+    if run.get("mode") not in ("worktree", "export"):
+        return "Dieser Lauf hat keinen eigenen Arbeitsordner."
+    if not entry:
+        return "Für dieses Projekt ist nicht eingetragen, wie es auf dem Agenten-Rechner startet (Einstellungen → Coding-Agenten → Testen)."
+    return ""
+
+
+class Spot:
+    """Ports: run_of(id) -> Lauf oder None; chain(run) -> Läufe derselben Sitzung (ältester zuerst); entry_of(run), kube_of(run) ->
+    Einstellungen; shell(run, script, timeout) -> (rc, stdout, stderr) auf dem Rechner des Agenten mit R und ID, UserError wenn nicht
+    erreichbar; audit(action, target, **detail); clean_text für Ausgaben."""
+
+    def __init__(self, run_of, chain, entry_of, kube_of, shell, audit, scrub):
+        self.run_of, self.chain, self.entry_of, self.kube_of, self.shell, self.audit, self.scrub = run_of, chain, entry_of, kube_of, shell, audit, scrub
+
+    def _root(self, run):
+        return self.chain(run)[0]["id"]
+
+    def text(self, run):
+        """Skript für den Start eines Laufs oder '' (nicht eingerichtet)."""
+        e = self.entry_of(run)
+        return script(e, self.kube_of(run), run.get("ticket"), self._root(run)) if e else ""
+
+    def _ready(self, rid):
+        run = self.run_of(rid)
+        why = why_not(run, self.entry_of(run) if run else None)
+        if why:
+            raise UserError(why)
+        last = self.chain(run)[-1]
+        return last if last.get("wt") else run
+
+    def _call(self, run, what, timeout=25, detach=False):
+        """Skript frisch hinschreiben (die Einstellungen können sich geändert haben) und aufrufen."""
+        body, wd = self.text(run), run.get("wt") or ""
+        d = "TINYOPS_TE_EOF"
+        f = '"$R/%d.%s"' % (int(run["id"]), FILE)
+        call = "TINYOPS_RUN_DIR=\"$R\" TE_WD=%s %ssh %s %s" % (shlex.quote(wd), "nohup " if detach else "", f, what)
+        return self.shell(run, "umask 077; cat > %s.tmp <<'%s'\n%s%s\nmv %s.tmp %s\n%s\n" % (
+            f, d, body, d, f, f, call + " >/dev/null 2>&1 </dev/null & echo gestartet" if detach else call), timeout)
+
+    def state(self, rid):
+        run = self.run_of(rid)
+        e = self.entry_of(run) if run else None
+        why = why_not(run, e)
+        if why:
+            return {"ok": False, "why": why}
+        run, root = self._ready(rid), self._root(run)
+        out = {"ok": True, "kind": KINDS[e["kind"]]["label"], "name": name_of(run["ticket"], root), "port": port_of(root), "logs": bool(e.get("logs"))}
+        kube = self.kube_of(run) or {}
+        if needs_kube(*[e.get(k) for k in FIELDS]):
+            out["kube"] = kube
+        try:
+            rc, txt, err = self._call(run, "raw")
+        except UserError as x:
+            return dict(out, ok=False, why=str(x))
+        if rc:
+            return dict(out, ok=False, why=self.scrub(err or txt)[:300] or "Exit %s" % rc)
+        st = parse(txt)
+        st["log"] = self.scrub(st["log"])
+        vals = dict(tools(kube) if kube.get("namespace") else {}, name=out["name"], port=str(out["port"]), ticket=str(run["ticket"]))
+        return dict(out, url=fill(e.get("url"), {k: v.strip("'") for k, v in vals.items() if k not in ("helm", "kubectl")}), **st)
+
+    def do(self, rid, action):
+        run = self._ready(rid)
+        if action not in ("up", "down", "logs"):
+            raise UserError("Starten, stoppen oder Logs?")
+        if action == "logs":
+            rc, out, err = self._call(run, "logs", 40)
+            return {"text": self.scrub((out + ("\n" + err if err else ""))[-60000:]).strip() or "(keine Ausgabe)"}
+        if not run.get("wt") and action == "up":
+            raise UserError("Der Arbeitsordner dieses Laufs ist nicht mehr da.")
+        self.audit("testenv." + action, run.get("ticket") or "", run=run["id"], agent=run.get("agent"), name=name_of(run["ticket"], self._root(run)))
+        rc, out, err = self._call(run, action, detach=True)
+        if rc or "gestartet" not in out:
+            raise UserError("Auf dem Agenten-Rechner liess sich nichts starten: %s" % (self.scrub(err or out)[:300] or "Exit %s" % rc))
+        return {"ok": True}
+
+    def left(self, run):
+        """Steht zu diesem Lauf noch eine Testumgebung? Für die Frage vor dem Entfernen. Nicht erreichbar heisst: keine Aussage, nichts aufhalten."""
+        if not run or not run.get("wt") or why_not(run, self.entry_of(run)):
+            return False
+        try:
+            rc, out, _ = self.shell(run, 'head -n 1 "$R/%s.state" 2>/dev/null; true' % key_of(self._root(run)), 15)
+        except UserError:
+            return False
+        return out.strip() not in ("", "gestoppt")
+
+
+# -- Prüfen eines Rechners (Einstellungen)
+def check_script(kube):
+    k = tools(kube)["kubectl"]
+    ctx = "kubectl%s" % (" --context " + kube["context_q"] if kube.get("context_q") else "")
+    can = "can() { r=$(%s --request-timeout=8s auth can-i $* 2>/dev/null | head -n 1); echo \"can:$*:${r:-?}\"; }\n" % k
+    return ('P=$("${SHELL:-/bin/sh}" -l -c \'printf "\\n%s" "$PATH"\' 2>/dev/null </dev/null | tail -n 1); [ -n "$P" ] && PATH="$P:$PATH"\n'
+            'for t in kubectl helm docker; do command -v $t >/dev/null 2>&1 && echo "tool:$t"; done\n'
+            'command -v kubectl >/dev/null 2>&1 || exit 0\n'
+            'echo "current:$(kubectl config current-context 2>/dev/null)"\nkubectl config get-contexts -o name 2>/dev/null | head -n 50 | sed "s/^/ctx:/"\n' + can
+            + 'can create deployments.apps\ncan delete deployments.apps\ncan create services\ncan get pods\ncan get pods --subresource=log\n'
+            + ('echo "other:$(%s --request-timeout=8s --namespace default auth can-i create deployments.apps 2>/dev/null | head -n 1)"\n' % ctx if kube["namespace"] != "default" else "")
+            + 'echo "all:$(%s --request-timeout=8s auth can-i \'*\' \'*\' --all-namespaces 2>/dev/null | head -n 1)"\n' % ctx)
+
+
+def check(kube, shell):
+    """Was ein Rechner kann und darf: {steps: [{name, state ok|warn|bad, text}], contexts}. shell(script) -> (rc, out, err)."""
+    kube, err = clean_kube(kube)
+    if err or not kube:
+        raise UserError(err or "Namespace eintragen.")
+    rc, out, serr = shell(check_script(dict(kube, context_q=shlex.quote(kube["context"]) if kube["context"] else "")))
+    rows = [ln.split(":", 1) for ln in out.splitlines() if ":" in ln]
+    tools_ = {v for k, v in rows if k == "tool"}
+    ctxs, cur = [v for k, v in rows if k == "ctx" and v], next((v for k, v in rows if k == "current"), "")
+    steps = [{"name": "Programme", "state": "ok" if "kubectl" in tools_ else "bad",
+              "text": "gefunden: %s" % ", ".join(sorted(tools_)) if tools_ else "weder kubectl, helm noch docker gefunden"}]
+    if "kubectl" not in tools_:
+        return {"steps": steps, "contexts": []}
+    if "helm" not in tools_:
+        steps.append({"name": "Helm", "state": "warn", "text": "helm fehlt; die Vorlage «Helm im Namespace» geht dort nicht"})
+    want = kube["context"]
+    known = want in ctxs if want else bool(cur)
+    steps.append({"name": "Kontext", "state": "ok" if known else "bad",
+                  "text": (want or "aktueller: %s" % cur) if known else "«%s» gibt es dort nicht" % want if want else "kein aktueller Kontext gesetzt"})
+    if known:
+        can = dict(v.rsplit(":", 1) for k, v in rows if k == "can" and ":" in v)
+        no = [k for k, v in can.items() if v == "no"]
+        unknown = [k for k, v in can.items() if v not in ("yes", "no")]
+        steps.append({"name": "Rechte in %s" % kube["namespace"], "state": "bad" if unknown or not can else "warn" if no else "ok",
+                      "text": "Cluster antwortet nicht oder die Anmeldung ist abgelaufen" if unknown or not can else "fehlt: %s" % ", ".join(no) if no else "darf starten, stoppen und Logs lesen"})
+        more = any(k in ("other", "all") and v == "yes" for k, v in rows)
+        if not unknown and can:
+            steps.append({"name": "Grenze", "state": "warn" if more else "ok", "text": "Dieser Zugang darf auch ausserhalb des Namespace etwas ändern. Für einen Agenten besser ein "
+                          "eigener ServiceAccount nur für %s." % kube["namespace"] if more else "keine Rechte in anderen Namespaces gefunden"})
+    return {"steps": steps, "contexts": ctxs}

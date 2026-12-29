@@ -1,0 +1,229 @@
+"""2026.53.6: Testen auf dem Agenten-Rechner: Kontext und Namespace je Rechner, Befehle je Projekt, dieselbe Testumgebung für Agent und dich."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+os.environ.setdefault("TINYOPS_HOME", tempfile.mkdtemp())
+import agent_scripts  # noqa: E402
+import agents  # noqa: E402
+import reviewenv  # noqa: E402
+import routes  # noqa: E402
+import server  # noqa: E402
+import settings  # noqa: E402
+import testspot  # noqa: E402
+from common import UserError  # noqa: E402
+from test_agents import HAVE_TMUX, Env, cfg, git_repo, service, wait_for  # noqa: E402
+
+KUBE = {"context": "dev/agent", "namespace": "dlp-agent"}
+
+
+class Rules(unittest.TestCase):
+    def test_kube_needs_a_namespace(self):
+        self.assertEqual(testspot.clean_kube({"context": " a@b ", "namespace": "ns-1"}), ({"context": "a@b", "namespace": "ns-1"}, ""))
+        self.assertEqual(testspot.clean_kube({}), (None, ""))
+        self.assertEqual(testspot.clean_kube({"namespace": "x"})[0], {"context": "", "namespace": "x"})
+        for bad in ({"context": "a"}, {"namespace": "A_b"}, {"namespace": "-x"}, {"context": "a b", "namespace": "x"}, {"context": "--all", "namespace": "x"}, {"namespace": "x;rm"}):
+            self.assertTrue(testspot.clean_kube(bad)[1], bad)
+
+    def test_commands_always_carry_context_and_namespace(self):
+        t = testspot.script(testspot.KINDS["helm"], KUBE, "DLP-1 'x", 7)
+        self.assertIn("helm --kube-context dev/agent --namespace dlp-agent upgrade --install ti-dlp-1-x-7", t)
+        self.assertIn("kubectl --context dev/agent --namespace dlp-agent logs", t)
+        self.assertNotIn("--kube-context", testspot.script(testspot.KINDS["helm"], {"context": "", "namespace": "n"}, "T", 7))
+        with self.assertRaises(UserError):
+            testspot.script(testspot.KINDS["helm"], {}, "T", 7)
+        testspot.script(testspot.KINDS["compose"], {}, "T", 7)          # ohne Kubernetes geht Compose
+        self.assertLessEqual(len(testspot.name_of("X" * 200, 123456)), 53)
+
+    def test_clean_project(self):
+        self.assertEqual(testspot.clean({"kind": ""}), (None, ""))
+        ok = dict(testspot.KINDS["compose"], kind="compose")
+        self.assertEqual(testspot.clean(ok)[0]["up"], ok["up"])
+        for bad in (dict(ok, down=""), dict(ok, up="a\nb"), dict(ok, url="ftp://x"), dict(ok, kind="x")):
+            self.assertTrue(testspot.clean(bad)[1])
+
+    def test_why_not(self):
+        e = dict(testspot.KINDS["compose"])
+        self.assertIn("nur die Änderungen", testspot.why_not({"mode": "api"}, e))
+        self.assertTrue(testspot.why_not({"mode": "shared"}, e))
+        self.assertIn("Einstellungen", testspot.why_not({"mode": "worktree"}, None))
+        self.assertEqual(testspot.why_not({"mode": "worktree"}, e), "")
+
+    def test_own_review_env_uses_the_fixed_namespace(self):
+        k = reviewenv.KINDS["k8s"]
+        self.assertNotIn("create namespace", k["up"])
+        self.assertNotIn("delete namespace", k["down"])
+        self.assertEqual(reviewenv.fill("{helm} x {name}", {"helm": "helm --namespace n", "name": "a b"}), "helm --namespace n x 'a b'")
+
+    def test_only_at_the_machine(self):
+        self.assertTrue(routes.machine_only("POST", "/api/testenv"))
+        self.assertTrue(routes.machine_only("POST", "/api/settings/test/kube"))
+        self.assertFalse(routes.machine_only("GET", "/api/testenv"))
+
+
+class Check(unittest.TestCase):
+    OUT = "tool:kubectl\ntool:helm\ncurrent:dev\nctx:dev\nctx:arn:aws:eks:x/y\ncan:create deployments.apps:yes\ncan:delete deployments.apps:yes\ncan:create services:yes\ncan:get pods:yes\ncan:get pods --subresource=log:yes\nother:%s\nall:no\n"
+
+    def view(self, out, kube=None):
+        return testspot.check(kube or {"context": "dev", "namespace": "a"}, lambda sc: (0, out, ""))
+
+    def test_states(self):
+        r = self.view(self.OUT % "no")
+        self.assertEqual({s["state"] for s in r["steps"]}, {"ok"})
+        self.assertEqual(r["contexts"], ["dev", "arn:aws:eks:x/y"])
+        self.assertEqual(self.view(self.OUT % "yes")["steps"][-1]["state"], "warn", "darf mehr als seinen Namespace")
+        self.assertEqual(self.view(self.OUT.replace("create services:yes", "create services:no") % "no")["steps"][-2]["state"], "warn")
+        self.assertEqual(self.view(self.OUT.replace("get pods:yes", "get pods:?") % "?")["steps"][-1]["state"], "bad", "keine Antwort ist nie grün")
+        self.assertEqual(self.view(self.OUT % "no", {"context": "weg", "namespace": "a"})["steps"][-1]["state"], "bad")
+        self.assertEqual(self.view("")["steps"][0]["state"], "bad")
+
+    def test_script_runs(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / "kubectl").write_text('#!/bin/sh\necho "$@" >> %s/calls\ncase "$*" in *get-contexts*) echo dev;; *current*) echo dev;; *all-namespaces*) echo no;; *"namespace default"*) echo no;; *can-i*) echo yes;; esac\n' % d)
+        (d / "kubectl").chmod(0o755)
+        env = dict(os.environ, PATH="%s:%s" % (d, os.environ["PATH"]), SHELL="/bin/false")
+
+        def sh(sc):
+            r = subprocess.run(["sh", "-c", sc], capture_output=True, text=True, env=env)
+            return r.returncode, r.stdout, r.stderr
+        r = testspot.check({"context": "dev", "namespace": "ns"}, sh)
+        self.assertEqual([s["state"] for s in r["steps"] if s["name"].startswith(("Rechte", "Grenze", "Kontext"))], ["ok"] * 3, r)
+        self.assertIn("--context dev --namespace ns --request-timeout=8s auth can-i get pods --subresource=log", (d / "calls").read_text())
+
+
+class OnTheAgent(unittest.TestCase):
+    """Echtes Skript, echter Worktree: der Agent und du steuern dieselbe Testumgebung."""
+    def setUp(self):
+        self.d = d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        git_repo(d / "ws" / "core", {"code.txt": "alt\n"})
+        up = 'echo "hoch {name} $TE_PORT" && cat code.txt && echo {sha} > %s/up && test ! -f kaputt' % d
+        env = {"kind": "custom", "up": up, "down": "rm -f %s/up" % d, "logs": "echo log von {name}", "url": "http://localhost:{port}/{name}"}
+        c = server.load_config(None)
+        c.update(data_dir=str(d / "data"), projects=[{"id": 7, "name": "core", "data_class": "restricted", "agent_dir": "core", "agent_env": env}], connections=[],
+                 agents=[{"id": "dev", "name": "Dev", "kind": "custom", "connection": "local", "workspace_root": str(d / "ws"), "cloud": False, "command": "sh %s/agent.sh" % d}])
+        (d / "agent.sh").write_text("tinyops-env test start > %s/said 2>&1; echo $? >> %s/said; echo neu > code.txt; git add -A; git -c user.name=T -c user.email=t@x commit -qm x\n" % (d, d))
+        self.app = server.App(c, False, {}, d / "config.json", watchdog=False)
+        self.svc = self.app.agents
+        self.rid = self.svc.assign("dev", "T-1", 7, "main", "Titel")
+        self.svc.start(self.rid, "los", 7, "main")
+        self.wait(lambda: self.svc.poll(force=True) or self.svc.store.agent_run(self.rid)["status"] == "fertig")
+        self.wt = Path(self.svc.store.agent_run(self.rid)["wt"])
+
+    def wait(self, fn):
+        end = time.time() + 25
+        while time.time() < end:
+            if fn():
+                return
+            time.sleep(0.2)
+        self.fail("Zeit um")
+
+    def state(self, *want):
+        self.wait(lambda: self.app.testenv(self.rid)["state"] in want)
+        return self.app.testenv(self.rid)
+
+    def test_agent_and_you_share_it(self):
+        said = (self.d / "said").read_text()
+        name = "ti-t-1-%d" % self.rid
+        self.assertIn("hoch " + name, said)
+        self.assertIn("alt", said)
+        self.assertTrue(said.strip().endswith("0"))
+        st = self.app.testenv(self.rid)
+        self.assertEqual((st["state"], st["name"], st["url"]), ("läuft", name, "http://localhost:%d/%s" % (testspot.port_of(self.rid), name)), "was der Agent startet, siehst du")
+        old = st["sha"]
+        self.assertEqual((self.d / "up").read_text().strip(), old)
+        self.app.testenv(self.rid, "up")                       # du rollst den Endstand aus
+        self.wait(lambda: self.app.testenv(self.rid)["sha"] != old and self.app.testenv(self.rid)["state"] == "läuft")
+        self.assertIn("neu", self.app.testenv(self.rid)["log"])
+        self.assertIn("log von " + name, self.app.testenv(self.rid, "logs")["text"])
+        with self.assertRaises(agents.AgentError) as cm:
+            self.svc.remove(self.rid)
+        self.assertIn("steht noch", str(cm.exception))
+        self.app.testenv(self.rid, "down")
+        self.state("gestoppt")
+        self.assertFalse((self.d / "up").exists())
+        self.svc.remove(self.rid)
+
+    def test_failure_is_shown_and_can_be_cleaned(self):
+        (self.wt / "kaputt").write_text("")
+        self.app.testenv(self.rid, "up")
+        st = self.state("fehler")
+        self.assertEqual((st["rc"], st["dirty"]), ("1", 1))
+        self.app.testenv(self.rid, "down")
+        self.state("gestoppt")
+
+    def test_one_command_at_a_time_and_broken_ones_show(self):
+        p = self.svc.run_dir / ("te%d.lock" % self.rid)
+        p.mkdir()
+        (p / "pid").write_text(str(os.getpid()))
+        f = self.svc.run_dir / ("%d.testenv" % self.rid)
+        r = subprocess.run(["sh", str(f), "up"], capture_output=True, text=True, env=dict(os.environ, TINYOPS_RUN_DIR=str(self.svc.run_dir), TE_WD=str(self.wt)))
+        self.assertEqual(r.returncode, 3)
+        s = self.svc.run_dir / ("te%d.state" % self.rid)
+        s.write_text("startet\n\n\n\n\n")
+        self.assertEqual(self.app.testenv(self.rid)["state"], "startet")
+        (p / "pid").write_text("999999")
+        self.assertEqual(self.app.testenv(self.rid)["state"], "unklar", "abgebrochen heisst nie «läuft»")
+
+    def test_without_setup_nothing_breaks(self):
+        r = subprocess.run(["sh", "-c", agent_scripts.HELPERS["tinyops-env"], "tinyops-env", "test", "start"], capture_output=True, text=True,
+                           env=dict(os.environ, TINYOPS_RUN_DIR=str(self.d), TINYOPS_RUN_ID="5"))
+        self.assertEqual(r.returncode, 5)
+        self.app.cfg["projects"][0].pop("agent_env")
+        self.assertFalse(self.app.testenv(self.rid)["ok"])
+        with self.assertRaises(UserError):
+            self.app.testenv(self.rid, "up")
+        self.svc.remove(self.rid)
+
+
+@unittest.skipUnless(HAVE_TMUX, "tmux fehlt")
+class OverSsh(unittest.TestCase):
+    """Agenten-Rechner über SSH: das Programm (hier helm) liegt nur im PATH der Login-Shell dort, der Kontext kommt aus der Verbindung."""
+    def test_helm_on_the_agent_machine(self):
+        env = Env(self)
+        env.fake("helm", 'echo "helm $@" >> "$HOME/helm.log"; echo ok\n')
+        c = cfg(env, command="tinyops-env test start; tinyops-env test status")
+        c["connections"][0]["kube"] = KUBE
+        svc = service(env, c)
+        entry = dict(testspot.KINDS["helm"], kind="helm")
+        spot = testspot.Spot(svc.store.agent_run, svc.chain, lambda r: entry, lambda r: svc.conns()[svc.agent(r["agent"])["connection"]].get("kube"),
+                             lambda r, sc, t: svc._sh(svc.agent(r["agent"]), svc.conn_of(svc.agent(r["agent"])), sc, r["id"], timeout=t), lambda *a, **k: None, str)
+        svc.run_files = lambda r: {testspot.FILE: spot.text(svc.store.agent_run(r["id"]))}
+        rid = svc.assign("a1", "T-1", 7, "", "t")
+        svc.start(rid, "x")
+        self.assertTrue(wait_for(lambda: (svc.poll(force=True), svc.store.agent_run(rid)["status"] != "läuft")[1]))
+        log = env.remote / "helm.log"
+        self.assertIn("helm --kube-context dev/agent --namespace dlp-agent upgrade --install ti-t-1-%d ./helm" % rid, log.read_text(), svc.tail(rid))
+        self.assertIn("läuft", svc.tail(rid))
+        self.assertEqual(spot.state(rid)["state"], "läuft")
+        self.assertTrue(spot.left(svc.store.agent_run(rid)))
+        spot.do(rid, "down")
+        self.assertTrue(wait_for(lambda: spot.state(rid)["state"] == "gestoppt"))
+        self.assertIn("uninstall ti-t-1-%d" % rid, log.read_text())
+
+
+class Settings(unittest.TestCase):
+    def test_roundtrip(self):
+        cur = {"gitlab_url": "https://g", "projects": [{"id": 1, "name": "p"}]}
+        form = {"gitlab": {"url": "https://g"}, "projects": [{"id": 1, "name": "p", "agent_env": dict(testspot.KINDS["helm"], kind="helm")}], "kube": {"context": "me", "namespace": "ich"},
+                "connections": [{"name": "vm", "host": "h", "kube": KUBE}]}
+        new, err = settings.build_config(cur, form)
+        self.assertEqual({k: v for k, v in err.items() if "kube" in k or k == "projects"}, {})
+        self.assertEqual((new["kube"], new["connections"][0]["kube"], new["projects"][0]["agent_env"]["kind"]), ({"context": "me", "namespace": "ich"}, KUBE, "helm"))
+        v = settings.view(new, None)
+        self.assertEqual((v["kube"]["namespace"], v["projects"][0]["agent_env"]["kind"]), ("ich", "helm"))
+        self.assertTrue(json.dumps(v["test_kinds"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

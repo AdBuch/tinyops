@@ -935,6 +935,40 @@ class ReviewTeam(UiCase):
         self.assertEqual(sent[0]["agents"], ["bert"])
 
 
+class TestSpot(UiCase):
+    """2026.53.6: Testen auf dem Agenten-Rechner: Einstellungen und Kasten zum Lauf."""
+    def test_settings(self):
+        pg, sent = self.pg, []
+        pg.route("**/api/settings/test/kube", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"ok": True, "contexts": ["dev"], "steps": [{"id": "k", "title": "Grenze", "status": "warn", "detail": "<b>mehr</b>", "hint": ""}]})))
+        self.tab("Einstellungen")
+        self.wait_js("!!document.querySelector('#te-setup [data-kube]')")
+        pg.evaluate("document.querySelector('#te-setup').closest('details') && (document.querySelector('#te-setup').closest('details').open = true)")
+        pg.locator("#te-setup [data-kube=local][data-kf=context]").fill("dev")
+        pg.locator("#te-setup [data-kube=local][data-kf=namespace]").fill("ich")
+        pg.locator("#te-setup [data-kubetest=local]").click()
+        self.wait_js("document.querySelector('#kube-res-local').innerText.includes('Grenze')")
+        self.assertEqual(sent[0]["kube"], {"context": "dev", "namespace": "ich"})
+        self.assertEqual(pg.locator("#kube-res-local b", has_text="mehr").count(), 0)
+        self.assertEqual(pg.evaluate("collect().kube.namespace"), "ich")
+        pg.evaluate("P.length || (P.push({ id: 1, name: 'core' }), renderTestSetup())")
+        pg.locator("[data-tek='0']").select_option("helm")
+        pg.locator("[data-tef='0:up']").fill("{helm} upgrade x")
+        self.assertEqual(pg.evaluate("collect().projects[0].agent_env.up"), "{helm} upgrade x")
+
+    def test_box_follows_the_state(self):
+        pg, sent, st = self.pg, [], {"ok": True, "kind": "Helm", "name": "ti-x-1", "port": 18001, "logs": True, "url": "http://localhost:18001", "state": "gestoppt", "rc": "", "sha": "", "dirty": 0, "ts": 0, "log": "", "kube": {"context": "", "namespace": "ns"}}
+        pg.route("**/api/testenv**", lambda r: r.fulfill(json=dict(st)) if r.request.method == "GET" else (sent.append(r.request.post_data_json), st.update(state="läuft", sha="abcdef123456", log="<i>x</i>"), r.fulfill(json={"ok": True})))
+        self.wait_js("!!(state && state.flow)", 15000)
+        pg.evaluate("setView('dashboard' in window ? 'dashboard' : 'reviews'); document.querySelector('main, body').insertAdjacentHTML('afterbegin', teBox(1))")
+        self.wait_js("document.querySelector('[data-te=\"1\"]').innerText.includes('nicht gestartet')")
+        self.assertEqual(pg.locator("[data-te='1'] [data-tedo=down]").count(), 0)
+        pg.locator("[data-te='1'] [data-tedo=up]").click()
+        self.wait_js("document.querySelector('[data-te=\"1\"]').innerText.includes('abcdef12')")
+        self.assertEqual(sent, [{"run": 1, "do": "up"}])
+        self.assertEqual(pg.locator("[data-te='1'] pre i").count(), 0)
+        self.assertEqual(pg.locator("[data-te='1'] [data-tedo=down]").count(), 1)
+
+
 class PhoneOutside(UiCase):
     """2026.53.2: von aussen mit dem Handy: eigene Startansicht, Einstellungen fehlen, Antworten überleben den Abgleich."""
     width, height = 390, 844

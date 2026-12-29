@@ -85,7 +85,7 @@ function wSetup(e) {
   const mr = c.items.find(x => x.iid && x.ide);
   const src = mr ? { kind: 'mr', host: mr.host || 'gitlab', project_id: mr.project_id, iid: mr.iid, key } : { kind: 'key', key };
   const s2 = u ? uniCard(u, true) : key ? `Noch keine. <button type="button" ${brs.length ? 'class="primary"' : ''} data-uni="${esc(JSON.stringify(src))}">${ic('planet')} Universum anlegen</button>
-      <span class="quiet">Worktree, IntelliJ mit Run-Configs, Umsysteme, eigene Ports. Kubernetes kommt mit Universen II.</span>` : '<span class="quiet">Braucht zuerst ein Ticket.</span>';
+      <span class="quiet">Worktree, IntelliJ mit Run-Configs, Umsysteme, eigene Ports.</span>` : '<span class="quiet">Braucht zuerst ein Ticket.</span>';
   const crew = wCrew(e), runs = wRuns(e), names = Object.fromEntries(AG().agents.map(a => [a.id, a.name]));
   const slots = W_ROLES.map(([id, lab, most, what]) => {
     const who = crew[id] || [], sub = id !== 'plan' && !(id === 'review' && crew.review_mode === 'all');      // 2026.53.5: alle prüfen, kein Ersatz
@@ -99,7 +99,7 @@ function wSetup(e) {
   }).join('');
   const ready = key && brs.length, env = !!u;
   return `<section class="wsetup wauf" aria-label="Aufstellung"><h3>Aufstellung <small>erst die Umgebung, dann die Agenten</small></h3>
-    ${wStep(1, ready, 'Ticket und Branch', s1)}${wStep(2, env, 'Testumgebung', s2)}
+    ${wStep(1, ready, 'Ticket und Branch', s1)}${wStep(2, env, 'Testumgebung', s2 + teOwn(e))}
     ${wStep(3, Object.keys(crew).length > 0, 'Rollen', AG().agents.length ? 'Agenten unten auf eine Rolle ziehen (oder anklicken, dann die Rolle).' : 'Noch kein Agent eingerichtet: Einstellungen → Coding-Agenten.')}
     <div class="wslots">${slots}</div>${!env && Object.keys(crew).length ? '<div class="small warn-t">Ohne Testumgebung testen Agenten und du nicht gegen dasselbe. Besser zuerst das Universum.</div>' : ''}</section>`;
 }
@@ -591,7 +591,7 @@ function wReview(e) {
       <div class="wrvopt small"><span class="quiet">Stand holen</span>${[['auto', 'automatisch'], ['off', 'ganzes Repository'], ['on', 'nur die Änderungen (API)']].map(([k, l]) => `<label><input type="radio" name="wRvApi" value="${k}" ${api === k ? 'checked' : ''}> ${l}</label>`).join('')}</div>
       <div class="wrvopt small"><label><input type="checkbox" id="wRvAb" ${ab.on ? 'checked' : ''} ${who.length ? '' : 'disabled'}> Ablauf: bei jedem neuen Stand von selbst vorprüfen</label>${ab.on && ab.next ? `<span class="quiet">${esc(ab.stop || ab.next.why)}</span>${ab.stop ? '<button type="button" class="quiet-btn" data-wab="retry">Weiter</button>' : ''}` : ''}</div>
       ${last ? `<div class="small">Letzte Vorprüfung: Lauf ${last.id}, ${esc(last.status)}${last.mr && last.mr.api ? ' (über die API)' : ''}${(last.findings || []).length ? ` · ${last.findings.length} Befunde` : ''} · <button type="button" class="linkish" data-rvfx="${esc(e.id)}">Befunde ansehen</button></div>` : ''}</div></div>
-    ${wStep(3, !!u, 'Von Hand testen (wenn du es laufen sehen willst)', testBody)}
+    ${wStep(3, !!u, 'Von Hand testen (wenn du es laufen sehen willst)', testBody + teReview(e))}
   </section>`;
 }
 async function wReviewStart(e) {
