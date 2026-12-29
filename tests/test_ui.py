@@ -920,6 +920,10 @@ class ReviewTeam(UiCase):
         t = pg.locator("#wMain").inner_text()
         self.assertIn("Review-Aufgabe", t)
         self.assertEqual(pg.locator("#wMain .wwhere, #wMain .wablauf").count(), 0)
+        # Der ältere Reviewer schlägt einen Schritt von Hand vor, der jüngste keinen: er steht trotzdem da, mit seinem Lauf
+        pg.evaluate("""id => { const m = rvMr(fEntry(id)); m.sha = m.sha || 'abcdef1234'; const run = (i, a, manual) => ({ id: i, ticket: 'x', phase: 'review', agent: a, agent_name: a, status: 'fertig', active: false, findings: [], criteria: [], manual, mr: { iid: m.iid, project_id: m.project_id, sha: m.sha } });
+          AG().runs = [run(21, 'anna', [{ i: 0, kind: 'test', step: 'Kunde speichern', done: false }]), run(22, 'bert', [])]; renderWeiche(); }""", ids[1])
+        self.assertEqual(pg.locator("#wMain [data-wman]").get_attribute("data-wman"), "21:0")
 
 
 class PhoneOutside(UiCase):

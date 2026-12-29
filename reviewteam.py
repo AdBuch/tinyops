@@ -104,7 +104,26 @@ def round_view(rows):
             "agree": len({g["grade"] for g in grades}) <= 1}
 
 
-# -- Auftrag an den Entwickler
+# -- Zurück an den Entwickler
+def returns_to(rows, dev_of):
+    """Welcher Entwickeln-Lauf bekommt die Befunde dieser Läufe? dev_of(Lauf) -> jüngster Lauf des Entwicklers dazu. UserError, wenn
+    etwas nicht zusammengehört: ein MR-Review geht nie an einen Entwickler, mehrere Läufe nur als Reviews derselben Aufgabe."""
+    open_ = ("zugewiesen", "läuft")
+    if not rows or any(not x or x["status"] in open_ for x in rows):
+        raise UserError("Zurückgeben geht erst, wenn der Lauf beendet ist.")
+    if any(x.get("mr") for x in rows):
+        raise UserError("Das ist das Review eines MR. Befunde gehen dort als Entwürfe nach GitLab, nicht an einen Entwickler.")
+    if len(rows) > 1 and (len({x["ticket"] for x in rows}) > 1 or any(x.get("phase") != "review" for x in rows)):
+        raise UserError("Gemeinsam zurück gehen nur Reviews derselben Aufgabe.")
+    devs = {d["id"]: d for d in map(dev_of, rows)}
+    if len(devs) > 1:
+        raise UserError("Diese Reviews gelten verschiedenen Entwicklern.")
+    dev = next(iter(devs.values()))
+    if dev["status"] in open_:
+        raise UserError("Der Entwickler arbeitet gerade (Lauf %d). Erst wenn er fertig ist." % dev["id"])
+    return dev
+
+
 def back_text(views, note=""):
     """Befunde aller Reviewer einer Runde als ein Auftrag. Grenzen halten ihn unter der Obergrenze für Prompts; was wegfällt, steht da."""
     name = {v["id"]: v.get("agent_name") or "Agent" for v in views}

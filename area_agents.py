@@ -407,19 +407,8 @@ class AgentArea:
         """Zurück ans Entwickeln: aus einem Review- oder Test-Lauf geht der Befund (mit deiner Notiz) an den Entwickler,
         aus einem Entwickeln-Lauf deine Notiz. Wenn möglich in seiner Sitzung, ohne Kopieren und ohne Dialog."""
         rows = [svc.store.agent_run(self._rid({"run": x})) for x in (b["runs"][:10] if isinstance(b.get("runs"), list) and b["runs"] else [b.get("run")])]
-        if any(not x or x["status"] in ("zugewiesen", "läuft") for x in rows):
-            raise UserError("Zurückgeben geht erst, wenn der Lauf beendet ist.")
-        r = rows[-1]
-        if any(x.get("mr") for x in rows):           # 2026.53.5: Review-Aufgabe und eigener Ablauf bleiben getrennt
-            raise UserError("Das ist das Review eines MR. Befunde gehen dort als Entwürfe nach GitLab, nicht an einen Entwickler.")
-        if len(rows) > 1 and (len({x["ticket"] for x in rows}) > 1 or any(x.get("phase") != "review" for x in rows)):
-            raise UserError("Gemeinsam zurück gehen nur Reviews derselben Aufgabe.")
+        dev, r = reviewteam.returns_to(rows, lambda x: self._dev_of(svc, x)), rows[-1]
         note = str(b.get("note") or "").strip()
-        dev = self._dev_of(svc, r)
-        if any(self._dev_of(svc, x)["id"] != dev["id"] for x in rows[:-1]):
-            raise UserError("Diese Reviews gelten verschiedenen Entwicklern.")
-        if dev["status"] in ("zugewiesen", "läuft"):
-            raise UserError("Der Entwickler arbeitet gerade (Lauf %d). Erst wenn er fertig ist." % dev["id"])
         if (r.get("phase") or "develop") == "develop":
             if not note:
                 raise UserError("Was soll anders werden? Ein Satz reicht.")

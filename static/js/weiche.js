@@ -571,9 +571,11 @@ function wReview(e) {
   const chips = who.map((aid, i) => `<span class="wwho${i && !allRv ? ' alt' : ''}">${i && !allRv ? '<i>Ersatz</i>' : ''}${esc(names[aid] || aid)}<button type="button" class="quiet-btn" data-wrm="${esc('review:' + aid)}" aria-label="entfernen">${ic('x')}</button></span>`).join('');
   const meta = [r.author ? 'von ' + esc(r.author) : '', r.age_days != null ? `wartet seit ${r.age_days} ${r.age_days === 1 ? 'Tag' : 'Tagen'}` : '', r.pipeline && r.pipeline !== 'none' ? 'Pipeline ' + esc(r.pipeline) : '', m.sha ? `Stand <code data-copy="${esc(m.sha)}">${esc(m.sha.slice(0, 8))}</code>` : ''].filter(Boolean).join(' · ');
   const api = ab.api === true ? 'on' : ab.api === false ? 'off' : 'auto';
-  const last = runs[0], man = last ? (last.manual || []).filter(x => x.kind === 'test') : [];
+  const last = runs[0], step = wRvSteps(e, true)[0];
+  // Schritte aller Reviewer dieses Stands (wie im Schritt «Von Hand testen»), jeder mit seinem Lauf; ohne aktuellen Lauf die des letzten
+  const man = step && step.all.length ? step.man : last ? (last.manual || []).filter(x => x.kind === 'test').map(x => ({ ...x, run: last.id })) : [];
   const testBody = (u ? uniCard(u, true) : `<button type="button" class="primary" data-wrvtest="${esc(e.id)}">${ic('planet')} Zum Testen vorbereiten</button><span class="quiet">Ein Klick: Universum aus dem MR (nur dieses Repo, sonst Release), IntelliJ öffnet. Mehr einstellen: <button type="button" class="linkish" data-uni="${esc(JSON.stringify({ kind: 'mr', host: m.host || 'gitlab', project_id: m.project_id, iid: m.iid, key: '' }))}">Dialog</button></span>`)
-    + (man.length ? `<ul class="wman">${man.map(x => `<li><label><input type="checkbox" data-wman="${last.id}:${x.i}" ${x.done ? 'checked' : ''}> ${esc(x.step)}</label>${x.expect ? `<small>erwartet: ${esc(x.expect)}</small>` : ''}</li>`).join('')}</ul>` : '');
+    + (man.length ? `<ul class="wman">${man.map(x => `<li><label><input type="checkbox" data-wman="${x.run}:${x.i}" ${x.done ? 'checked' : ''}> ${esc(x.step)}</label>${x.expect ? `<small>erwartet: ${esc(x.expect)}</small>` : ''}</li>`).join('')}</ul>` : '');
   return `<section class="wsetup" aria-label="Review"><h3>Review <small>nur lesen, Befunde werden deine Entwürfe in GitLab</small></h3>
     ${wStep(1, true, 'Der MR', `<code>!${esc(m.iid)}</code> ${esc(m.title || '')}${meta ? ' · ' + meta : ''}${m.url ? ` · <a href="${esc(m.url)}" target="_blank" rel="noopener">in GitLab</a>` : ''}`)}
     ${wStep(2, who.length > 0, 'Vorprüfung durch einen Agenten', 'Agent unten auf «Reviewer» ziehen; wer am MR mitgebaut hat, ist keine zweite Meinung.')}

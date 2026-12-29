@@ -92,6 +92,19 @@ class StartTeam(unittest.TestCase):
         self.assertIn("B startet nicht: kaputt. Schon gestartet: Lauf 5.", str(cm.exception))
 
 
+class ReturnsTo(unittest.TestCase):
+    def test_rules(self):
+        row = lambda i, **kw: dict({"id": i, "status": "fertig", "ticket": "T", "phase": "review", "mr": "", "dev": 1}, **kw)
+        dev = lambda x: {"id": x["dev"], "status": "fertig"}
+        self.assertEqual(reviewteam.returns_to([row(2), row(3)], dev)["id"], 1)
+        self.assertEqual(reviewteam.returns_to([row(2, phase="test")], dev)["id"], 1, "einzeln wie bisher")
+        for bad in ([], [None], [row(2, status="läuft")], [row(2), row(3, mr="{}")], [row(2), row(3, ticket="U")], [row(2), row(3, phase="test")], [row(2), row(3, dev=9)]):
+            with self.assertRaises(UserError):
+                reviewteam.returns_to(bad, dev)
+        with self.assertRaises(UserError):
+            reviewteam.returns_to([row(2)], lambda x: {"id": 1, "status": "läuft"})
+
+
 class DecideTeam(unittest.TestCase):
     def d(self, runs, st=None, roles=TWO, busy=()):
         return ablauf.decide(roles, runs, st or {}, busy)
