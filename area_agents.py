@@ -419,7 +419,7 @@ class AgentArea:
                 raise UserError("Was soll anders werden? Ein Satz reicht.")
             text = note
         elif len(rows) > 1:
-            text = reviewteam.back_text([svc.run_view(x) for x in rows], note)
+            text = reviewteam.back_text([svc.run_view(x) for x in rows], note, briefing.room(svc.run_view(dev)))
         else:
             pick = rfind.clean_list(b["pick"]) if isinstance(b.get("pick"), list) else None      # 0.47: gewählte Review-Punkte
             rest = rfind.clean_list(b["rest"]) if isinstance(b.get("rest"), list) else None

@@ -924,6 +924,15 @@ class ReviewTeam(UiCase):
         pg.evaluate("""id => { const m = rvMr(fEntry(id)); m.sha = m.sha || 'abcdef1234'; const run = (i, a, manual) => ({ id: i, ticket: 'x', phase: 'review', agent: a, agent_name: a, status: 'fertig', active: false, findings: [], criteria: [], manual, mr: { iid: m.iid, project_id: m.project_id, sha: m.sha } });
           AG().runs = [run(21, 'anna', [{ i: 0, kind: 'test', step: 'Kunde speichern', done: false }]), run(22, 'bert', [])]; renderWeiche(); }""", ids[1])
         self.assertEqual(pg.locator("#wMain [data-wman]").get_attribute("data-wman"), "21:0")
+        # Einer gescheitert: nicht «in GitLab entscheiden», sondern neu starten, und nur ihn (Runde 6)
+        pg.evaluate("""id => { AG().agents = ['anna', 'bert'].map(i => ({ id: i, name: i, cloud: false, roles: {} })); AG().runs[0].manual = []; AG().runs[1].status = 'fehlgeschlagen';
+          CREW = { [id]: { review: ['anna', 'bert'], review_mode: 'all' } }; renderWeiche(); }""", ids[1])
+        self.assertIn("bert wurde nicht fertig", pg.locator("#wMain .wdec").inner_text())
+        sent = []
+        pg.route("**/api/review/start", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"id": 9, "agent": "bert", "api": True, "runs": [{"id": 9}], "failed": []})))
+        pg.locator("#wMain .wdec [data-wgo]").click()
+        pg.wait_for_timeout(400)
+        self.assertEqual(sent[0]["agents"], ["bert"])
 
 
 class PhoneOutside(UiCase):

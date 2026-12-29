@@ -153,18 +153,18 @@ def _cut(text, n):
     return text if len(text) <= n else text[:n - 2].rstrip() + " …"
 
 
-def back_text(views, note=""):
-    """Befunde aller Reviewer einer Runde als ein Auftrag, zusammen höchstens BUDGET Zeichen: zuerst jeder Befund (schwerste zuoberst),
+def back_text(views, note="", budget=BUDGET):
+    """Befunde aller Reviewer einer Runde als ein Auftrag, zusammen höchstens `budget` Zeichen (briefing.room): zuerst jeder Befund (schwerste zuoberst),
     was dann noch Platz hat, sind Auszüge der Berichte. Was nicht hineinpasst, steht mit Zahl und Lauf da; der Schluss geht nie verloren."""
     name = {v["id"]: v.get("agent_name") or "Agent" for v in views}
     who = ", ".join("%s (Lauf %s)" % (name[v["id"]], v["id"]) for v in views)
     out = ["Zurück ans Entwickeln nach dem Review von %d Agenten: %s. Alle haben denselben Stand geprüft." % (len(views), who)]
-    note = _cut(" ".join(str(note or "").split()), 1200)
+    note = _cut(" ".join(str(note or "").split()), min(1200, budget // 5))
     if note:
         out += ["", "## Was der Mensch dazu sagt", "", note]
     end = ["", "Bessere nach, was zutrifft. Widersprechen sich zwei Reviewer, entscheide am Code und begründe es im Bericht. Was du anders siehst, "
            "steht dort unter «Bewusst nicht gemacht». Committe am Ende alles: die Reviewer sehen nur, was committet ist."]
-    room = BUDGET - sum(len(x) + 1 for x in out + end) - 200          # Rest für die Zeile «weitere Befunde» und die Überschrift
+    room = min(BUDGET, budget) - sum(len(x) + 1 for x in out + end) - 200          # Rest für die Zeile «weitere Befunde» und die Überschrift
     groups, left = merge([(v["id"], v.get("findings") or []) for v in views]), []
     if groups:
         out += ["", "## Befunde aller Reviewer", ""]

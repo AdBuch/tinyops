@@ -516,9 +516,12 @@ function wRvSteps(e, cached) {
   const m = rvMr(e) || {}, r = e.r || {}, rs = wRvRuns(e), cur = rs.find(x => x.mr.sha && m.sha && x.mr.sha.startsWith(m.sha.slice(0, 8))) || null;
   const st = wRvState(e, cached), drafts = st ? st.drafts : 0;
   // 2026.53.5: alle Reviewer dieses Stands (je Agent der jüngste Lauf); vorgeprüft ist er, wenn alle fertig sind
-  const all = cur ? [...new Map(rs.filter(x => x.mr.sha === cur.mr.sha).reverse().map(x => [x.agent, x])).values()] : [], n = all.reduce((s, x) => s + (x.findings || []).length, 0);
+  const who = wCrew(e).review || [];
+  const all = cur ? [...new Map(rs.filter(x => x.mr.sha === cur.mr.sha).reverse().map(x => [x.agent, x])).values()]
+    .filter(x => x === cur || x.active || x.status === 'fertig' || who.includes(x.agent)) : [], n = all.reduce((s, x) => s + (x.findings || []).length, 0);
   const man = all.flatMap(x => (x.manual || []).filter(y => y.kind === 'test').map(y => ({ ...y, run: x.id })));
-  const pre = all.length > 0 && all.every(x => !x.active) && all.some(x => x.status === 'fertig');
+  const failed = all.filter(x => !x.active && x.status !== 'fertig');      // einer gescheitert: die Vorprüfung ist nicht fertig (Review vom 29.12.)
+  const pre = all.length > 0 && all.every(x => x.status === 'fertig');
   const done = {
     pre,
     sift: pre && (drafts > 0 || !n || all.some(x => x.mr && Array.isArray(x.mr.edited))),
@@ -532,7 +535,7 @@ function wRvSteps(e, cached) {
   // jetzt: beim Autor, wenn er dran ist; sonst der erste Schritt, der nicht erledigt ist
   const now = r.waiting ? 'author' : (rows.find(([id]) => !done[id]) || ['author'])[0];
   const at = rows.findIndex(([id]) => id === now);
-  return rows.map(([id, label], i) => ({ id, label, cur, drafts, man, all, n,
+  return rows.map(([id, label], i) => ({ id, label, cur, drafts, man, all, n, failed,
     state: id === now ? 'now' : i < at && done[id] ? 'past' : i < at && !r.waiting ? 'past' : done[id] && id !== 'author' ? 'past' : 'next',
     who: id === 'pre' && all.some(x => x.active) ? 'agent' : id === 'author' ? 'other' : 'du' }));
 }
@@ -549,6 +552,9 @@ function wRvDecision(e) {
   const live = now.all.filter(x => x.active);
   if (now.id === 'pre' && live.length && now.all.length > 1) return box('Agenten arbeiten', `${now.all.length - live.length} von ${now.all.length} Reviewern fertig`, `${esc(live.map(x => x.agent_name).join(', '))} ${live.length > 1 ? 'lesen' : 'liest'} noch. Alle prüfen denselben Stand; die Befunde siehst du danach zusammen.`, gl, true);
   if (now.id === 'pre' && cur && cur.active) return box('Ein Agent arbeitet', 'Der Reviewer prüft vor', `${esc(cur.agent_name)} liest den MR (Lauf ${cur.id}${cur.mr && cur.mr.api ? ', ohne Repository über die API' : ''}). Inzwischen kannst du den Diff selbst ansehen.`, gl, true);
+  if (now.id === 'pre' && now.failed.length && now.all.length > 1) return box('Du bist dran', `${now.failed.map(x => x.agent_name).join(', ')} wurde nicht fertig`,
+    `${now.failed.map(x => `<button type="button" class="linkish" data-arun="${x.id}">Lauf ${x.id}</button> endete mit «${esc(x.status)}»`).join(', ')}. Starte ihn neu, oder nimm ihn unten aus der Rolle, dann zählen nur die anderen.`,
+    `<button type="button" class="primary big" data-wgo="review">${ic('play')} Neu starten</button>${gl}`);
   if (now.id === 'look' || now.id === 'pre') {
     const stale = wRvRuns(e).length && !cur;
     const p = (stale ? 'Der Autor hat nachgeschoben: die letzte Vorprüfung gilt einem älteren Stand. ' : '') + (who.length
@@ -590,14 +596,16 @@ function wReview(e) {
 }
 async function wReviewStart(e) {
   const m = rvMr(e), crew = wCrew(e), aid = wPickAgent(crew.review || []);
-  const team = crew.review_mode === 'all' ? crew.review.filter(id => wPickAgent([id])) : [];
+  const step = wRvSteps(e, true)[0], bad = step && step.all.length > 1 ? step.failed.map(x => x.agent) : [];
+  const want = bad.length ? crew.review.filter(id => bad.includes(id)) : crew.review || [];      // nach einem Fehler nur die gescheiterten neu
+  const team = crew.review_mode === 'all' ? want.filter(id => wPickAgent([id])) : [];
   if (!m) return;
-  if (!aid) { toast((wCrew(e).review || []).length ? 'Alle Reviewer sind beschäftigt oder ohne Tokens. Ersatz hinzufügen oder warten.' : 'Erst einen Reviewer besetzen.'); return; }
+  if (!aid || (crew.review_mode === 'all' && !team.length)) { toast((wCrew(e).review || []).length ? 'Alle Reviewer sind beschäftigt oder ohne Tokens. Ersatz hinzufügen oder warten.' : 'Erst einen Reviewer besetzen.'); return; }
   const goal = $('wGoal') ? $('wGoal').value.trim() : '';
   try {
     const ab = WAB[e.id] || {}, api = ab.api === true ? true : ab.api === false ? false : null;
-    const r = await post('/api/review/start', { host: 'gitlab', project_id: m.project_id, iid: m.iid, ...(team.length > 1 ? { agents: team } : { agent: aid }), ticket: e.t === 'card' ? (e.c.key || '') : '', goal, api });
-    const out = (r.failed || []).map(f => `${f.agent}: ${f.why}`).concat(crew.review_mode === 'all' ? crew.review.filter(id => !team.includes(id)).map(id => `${(AG().agents.find(a => a.id === id) || { name: id }).name}: beschäftigt oder ohne Tokens`) : []).join(' · ');
+    const r = await post('/api/review/start', { host: 'gitlab', project_id: m.project_id, iid: m.iid, ...(crew.review_mode === 'all' ? { agents: team } : { agent: aid }), ticket: e.t === 'card' ? (e.c.key || '') : '', goal, api });
+    const out = (r.failed || []).map(f => `${f.agent}: ${f.why}`).concat(crew.review_mode === 'all' ? want.filter(id => !team.includes(id)).map(id => `${(AG().agents.find(a => a.id === id) || { name: id }).name}: beschäftigt oder ohne Tokens`) : []).join(' · ');
     toast(`${r.agent} ${(r.runs || []).length > 1 ? 'prüfen' : 'prüft'} !${m.iid} (${(r.runs || [r]).map(x => 'Lauf ' + x.id).join(', ')}${r.api ? ', ohne Repository über die API' : ''}). ${out ? 'Nicht gestartet: ' + out : 'Die Befunde erscheinen hier und im Detail-Panel.'}`); await load();
   } catch (err) { toast(err.message); }
 }

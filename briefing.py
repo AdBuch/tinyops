@@ -197,6 +197,15 @@ def counts(rows):
     return {"total": len(rows), "ok": sum(1 for r in rows if r["state"] == "ok"), "open": sum(1 for r in rows if r["state"] != "ok")}
 
 
+PROMPT_LIMIT, PROMPT_FRAME = 20000, 8000      # agent_rules.MAX_PROMPT; Vorlage, Werkzeug-Hinweise, Leitplanken und Rolle
+MAX_AK_NOTES = 1600                            # Notizen zu offenen Kriterien zusammen; der Text der Kriterien bleibt immer ganz
+
+
+def room(run):
+    """Wie lang eine Nachricht an diesen Lauf sein darf, damit der ganze Prompt unter der Obergrenze bleibt (Review vom 29.12.)."""
+    return max(1500, min(MAX_NOTE, PROMPT_LIMIT - PROMPT_FRAME - 200 - len(followup(run))))     # 200: Überschrift der Nachricht
+
+
 def followup(run, note="", answers=None):
     """Abschnitt für einen Nachbesserungs-Lauf: was offen blieb, plus deine Anmerkung."""
     rows = run.get("criteria") or []
@@ -212,12 +221,13 @@ def followup(run, note="", answers=None):
     old_dec = decisions(run)
     if old_dec:
         parts += ["", "Bereits entschieden (gilt weiter):"] + ["- %s → %s" % (d["q"], d["a"]) for d in old_dec]
+    each = MAX_AK_NOTES // max(1, len(todo))
     if todo:
         parts += ["", "Noch nicht erfüllt. Melde jedes mit `tinyops-ak`:"]
         for i, r in enumerate(todo, 1):
             parts.append("AK%d: %s" % (i, r["text"]))
             if r["state"]:
-                parts.append("  zuletzt gemeldet: %s%s" % (STATE_LABEL[r["state"]], ", " + r["note"] if r["note"] else ""))
+                parts.append("  zuletzt gemeldet: %s%s" % (STATE_LABEL[r["state"]], ", " + (r["note"] if len(r["note"]) <= each else r["note"][:each - 2] + " …") if r["note"] else ""))
     bad = [c for c in run.get("checks") or [] if c.get("exit") != 0]
     if bad:
         parts += ["", "Fehlgeschlagene Belege aus dem letzten Lauf:"] + ["- Exit %s: %s" % (c["exit"], c["cmd"]) for c in bad[:10]]
