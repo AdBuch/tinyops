@@ -69,6 +69,16 @@ def fill(tmpl, vals, quote=True):
     return re.sub(r"\{(%s)\}" % "|".join(PLACEHOLDERS), rep, tmpl or "")
 
 
+def target_changed(prev, target):
+    """Läuft die Umgebung noch woanders (Namespace oder Kontext seither geändert)? Dann zuerst stoppen. prev: gemerkter Zustand."""
+    return bool(prev) and prev.get("state") not in (None, "", "gestoppt") and "target" in prev and prev["target"] != target
+
+
+def down_of(prev, cmd):
+    """Befehl zum Stoppen: der beim Starten festgehaltene, solange die Umgebung nicht gestoppt ist (Review vom 29.12.)."""
+    return prev["down"] if prev and prev.get("down") and prev.get("state") != "gestoppt" else cmd
+
+
 def clean(item):
     """Review-Umgebung eines Projekts prüfen. Gibt (eintrag oder None, fehler) zurück."""
     if not isinstance(item, dict) or not item.get("kind"):

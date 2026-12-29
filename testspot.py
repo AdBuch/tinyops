@@ -74,8 +74,15 @@ def clean(item):
 def tools(kube):
     """{helm} und {kubectl} mit festem Kontext und Namespace, damit kein Befehl aus Versehen woanders landet."""
     ctx, ns = kube.get("context") or "", shlex.quote(kube["namespace"])
-    return {"helm": "helm%s --namespace %s" % (" --kube-context " + shlex.quote(ctx) if ctx else "", ns),
-            "kubectl": "kubectl%s --namespace %s" % (" --context " + shlex.quote(ctx) if ctx else "", ns), "context": shlex.quote(ctx), "namespace": ns}
+    # Kontext leer: das Skript stellt beim Starten fest, welcher gerade gilt (TE_CTX), und bleibt bis zum Stoppen dabei
+    flag = lambda name: "%s %s" % (name, shlex.quote(ctx)) if ctx else '${TE_CTX:+%s "$TE_CTX"}' % name
+    return {"helm": "helm %s --namespace %s" % (flag("--kube-context"), ns), "kubectl": "kubectl %s --namespace %s" % (flag("--context"), ns),
+            "context": shlex.quote(ctx) if ctx else '"$TE_CTX"', "namespace": ns}
+
+
+def target_of(kube):
+    """Namespace und Kontext als eine Zeile, zum Vergleichen und Anzeigen."""
+    return " ".join(x for x in ((kube or {}).get("namespace"), (kube or {}).get("context")) if x)
 
 
 def needs_kube(*texts):
@@ -112,7 +119,7 @@ def script(entry, kube, ticket, root, limit=LIMIT):
     url = fill(entry.get("url"), {k: v.strip("'") for k, v in vals.items() if k not in ("helm", "kubectl")})
     cmds = "".join("%s=%s\n" % (k.upper(), q(fill(entry.get(k), run))) for k in ("up", "down", "logs"))
     return ("#!/bin/sh\n# Von tinyops: Testumgebung dieses Laufs. Befehle aus den Einstellungen des Projekts.\n" + cmds
-            + "TARGET=%s\n" % q(" ".join(x for x in ((kube or {}).get("namespace"), (kube or {}).get("context")) if x) if needs_kube(*[entry.get(k) for k in FIELDS]) else "")
+            + "TARGET=%s\n" % q(target_of(kube) if needs_kube(*[entry.get(k) for k in FIELDS]) else "")
             + "URL=%s\nK=%s\nexport TE_NAME=%s TE_PORT=%d\n" % (q(url), key_of(root), q(name_of(ticket, root)), port_of(root)) + _BODY.replace("@@LIMIT@@", str(limit)))
 
 
@@ -123,9 +130,9 @@ if [ "$0" != "$A" ] && [ -f "$A" ] && [ "${1:-status}" != up ] && [ "${1:-status
 WD="${TE_WD:-}"; [ -n "$WD" ] || WD=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 P=$("${SHELL:-/bin/sh}" -l -c 'printf "\n%s" "$PATH"' 2>/dev/null </dev/null | tail -n 1); [ -n "$P" ] && PATH="$P:$PATH"; export PATH
 busy() { p=$(cat "$X/pid" 2>/dev/null); [ -n "$p" ] || { sleep 1; p=$(cat "$X/pid" 2>/dev/null); }; [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
-put() { printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$1" "$2" "$TE_SHA" "$TE_DIRTY" "$(date +%s)" "$TE_BRANCH" > "$S.tmp" && mv "$S.tmp" "$S"; }
+put() { printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n' "$1" "$2" "$TE_SHA" "$TE_DIRTY" "$(date +%s)" "$TE_BRANCH" "$TE_CTX" > "$S.tmp" && mv "$S.tmp" "$S"; }
 # Stand vom Starten: {sha} und {branch} heissen beim Stoppen und in den Logs dasselbe wie damals
-back() { TE_SHA=$(sed -n 3p "$S" 2>/dev/null); TE_DIRTY=$(sed -n 4p "$S" 2>/dev/null); TE_BRANCH=$(sed -n 6p "$S" 2>/dev/null); export TE_SHA TE_BRANCH; }
+back() { TE_SHA=$(sed -n 3p "$S" 2>/dev/null); TE_DIRTY=$(sed -n 4p "$S" 2>/dev/null); TE_BRANCH=$(sed -n 6p "$S" 2>/dev/null); TE_CTX=$(sed -n 7p "$S" 2>/dev/null); export TE_SHA TE_BRANCH TE_CTX; }
 state() {
   s=$(head -n 1 "$S" 2>/dev/null)
   case "$s" in startet|stoppt) [ -d "$X" ] && busy || s=unklar;; esac
@@ -153,9 +160,9 @@ go() {
   if [ "$1" = startet ]; then
     [ -d "$WD" ] || { echo "Arbeitsordner fehlt: $WD" >&2; exit 4; }
     TE_SHA=$(git -C "$WD" rev-parse HEAD 2>/dev/null); TE_DIRTY=$(git -C "$WD" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-    TE_BRANCH=$(git -C "$WD" rev-parse --abbrev-ref HEAD 2>/dev/null)
+    TE_BRANCH=$(git -C "$WD" rev-parse --abbrev-ref HEAD 2>/dev/null); TE_CTX=$CTX
   else back; fi
-  export TE_SHA TE_BRANCH; put "$1" ""
+  export TE_SHA TE_BRANCH TE_CTX; put "$1" ""
   ( cd "$WD" 2>/dev/null || cd "$HOME"; exec $G sh -c "$3" ) > "$L" 2>&1 </dev/null & c=$!; gone=1
   t=0; while kill -0 "$c" 2>/dev/null; do [ "$t" -ge @@LIMIT@@ ] && { stopall "$c" || gone=; echo "[tinyops] nach @@LIMIT@@ s abgebrochen" >> "$L"; break; }; sleep 1; t=$((t + 1)); done
   if [ -n "$gone" ]; then wait "$c"; rc=$?; else echo "[tinyops] Prozesse des Befehls liessen sich nicht beenden." >> "$L"; put unklar 124; tail -n 40 "$L"; exit 124; fi
@@ -164,12 +171,16 @@ go() {
   [ "$rc" = 0 ] && [ "$2" = "läuft" ] && echo "[tinyops] Testumgebung $TE_NAME läuft${URL:+: $URL}"
   exit "$rc"
 }
+# Welcher Kontext gilt gerade, wenn keiner eingestellt ist? Leer bei einem ServiceAccount ohne kubeconfig, dann gibt es nur einen Cluster
+CTX=; case "$TARGET" in ""|*" "*) ;; *) case "${1:-}" in up|pre) CTX=$(kubectl config current-context 2>/dev/null);; esac;; esac
 # Darf jetzt gestartet werden? 3: Befehl unterwegs, 4: Ordner fehlt, 6: es läuft noch etwas mit anderem Ziel
 pre() {
   if [ -d "$X" ] && busy; then echo "Gerade ist ein anderer Befehl für diese Testumgebung unterwegs." >&2; exit 3; fi
   [ -d "$WD" ] || { echo "Arbeitsordner fehlt: $WD" >&2; exit 4; }
   if [ -f "$A" ] && [ "$(grep -m1 '^DOWN=' "$A"; grep -m1 '^TARGET=' "$A")" != "$(grep -m1 '^DOWN=' "$0"; grep -m1 '^TARGET=' "$0")" ]; then
     echo "Namespace, Kontext oder Stopp-Befehl haben sich geändert, und die Testumgebung mit den alten Einstellungen steht noch. Zuerst stoppen, dann neu starten." >&2; exit 6; fi
+  if [ -f "$A" ] && [ "$(sed -n 7p "$S" 2>/dev/null)" != "$CTX" ]; then
+    echo "Auf diesem Rechner gilt inzwischen ein anderer Kubernetes-Kontext ($CTX); die Testumgebung steht noch in $(sed -n 7p "$S"). Zuerst stoppen, dann neu starten." >&2; exit 6; fi
 }
 case "${1:-status}" in
   pre) pre;;
@@ -177,7 +188,7 @@ case "${1:-status}" in
   down) go stoppt gestoppt "$DOWN";;
   logs) [ -n "$LOGS" ] || { echo "Für Logs ist kein Befehl eingetragen." >&2; exit 2; }; cd "$WD" 2>/dev/null || cd "$HOME"; back; exec sh -c "$LOGS";;
   status) echo "Testumgebung $TE_NAME: $(state)"; h=$(sed -n 3p "$S" 2>/dev/null | cut -c1-10); [ -z "$h" ] || echo "Stand: $h"; [ -z "$URL" ] || echo "Adresse: $URL"; echo "Port: $TE_PORT";;
-  raw) echo "$TE_NAME"; echo "$TE_PORT"; echo "$URL"; echo "$TARGET"; state; sed -n 2,5p "$S" 2>/dev/null; echo "@@LOG"; tail -n 60 "$L" 2>/dev/null; true;;
+  raw) echo "$TE_NAME"; echo "$TE_PORT"; echo "$URL"; echo "$TARGET"; state; for i in 2 3 4 5 7; do echo "$(sed -n ${i}p "$S" 2>/dev/null)"; done; echo "@@LOG"; tail -n 60 "$L" 2>/dev/null; true;;
   *) echo "up, down, logs oder status" >&2; exit 2;;
 esac
 '''
@@ -186,8 +197,9 @@ esac
 def parse(out):
     """Ausgabe von «raw»: Name, Port, Adresse, Ziel (wie beim Starten), Zustand, Exit-Code, Commit, offene Änderungen, Zeit, Ende der Ausgabe."""
     head, _, log = str(out or "").partition("@@LOG\n")
-    rows = (head.split("\n") + [""] * 9)[:9]
+    rows = (head.split("\n") + [""] * 10)[:10]
     (name, port, url, target), rows = rows[:4], rows[4:]
+    target += " " + rows.pop() if rows[-1] and " " not in target and target else ""        # Kontext war leer: der beim Starten festgestellte
     num = lambda s: int(s) if s.strip().isdigit() else 0
     return {"name": name[:60], "port": num(port), "url": url[:400] if re.match(r"^https?://", url) else "", "target": target[:300], "state": rows[0] if rows[0] in STATES else "gestoppt", "rc": rows[1] if rows[1].isdigit() else "", "sha": rows[2][:40] if re.fullmatch(r"[0-9a-f]{7,64}", rows[2]) else "",
             "dirty": num(rows[3]), "ts": num(rows[4]), "log": log[-8000:]}

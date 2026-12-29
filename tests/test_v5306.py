@@ -39,7 +39,7 @@ class Rules(unittest.TestCase):
         t = testspot.script(testspot.KINDS["helm"], KUBE, "DLP-1 'x", 7)
         self.assertIn("helm --kube-context dev/agent --namespace dlp-agent upgrade --install ti-dlp-1-x-7", t)
         self.assertIn("kubectl --context dev/agent --namespace dlp-agent logs", t)
-        self.assertNotIn("--kube-context", testspot.script(testspot.KINDS["helm"], {"context": "", "namespace": "n"}, "T", 7))
+        self.assertIn('${TE_CTX:+--kube-context "$TE_CTX"}', testspot.script(testspot.KINDS["helm"], {"context": "", "namespace": "n"}, "T", 7))
         with self.assertRaises(UserError):
             testspot.script(testspot.KINDS["helm"], {}, "T", 7)
         testspot.script(testspot.KINDS["compose"], {}, "T", 7)          # ohne Kubernetes geht Compose
@@ -64,6 +64,12 @@ class Rules(unittest.TestCase):
         self.assertNotIn("create namespace", k["up"])
         self.assertNotIn("delete namespace", k["down"])
         self.assertEqual(reviewenv.fill("{helm} x {name}", {"helm": "helm --namespace n", "name": "a b"}), "helm --namespace n x 'a b'")
+
+    def test_review_env_stops_where_it_was_started(self):
+        prev = {"state": "läuft", "down": "helm x alt", "target": "alt"}
+        self.assertEqual((reviewenv.down_of(prev, "neu"), reviewenv.down_of(dict(prev, state="gestoppt"), "neu"), reviewenv.down_of({}, "neu")), ("helm x alt", "neu", "neu"))
+        self.assertTrue(reviewenv.target_changed(prev, "neu"))
+        self.assertFalse(reviewenv.target_changed(prev, "alt") or reviewenv.target_changed({"state": "läuft"}, "neu") or reviewenv.target_changed(dict(prev, state="gestoppt"), "neu"))
 
     def test_only_at_the_machine(self):
         self.assertTrue(routes.machine_only("POST", "/api/testenv"))
@@ -216,6 +222,39 @@ class OnTheAgent(unittest.TestCase):
         self.app.testenv(self.rid, "down")
         self.state("gestoppt")
         self.assertEqual([x for x in (d / "r").rglob("*%s" % sha)], [])
+
+    def test_empty_context_is_fixed_when_started(self):
+        """Kein Kontext eingestellt, und jemand wechselt ihn zwischen Starten und Stoppen (Review vom 29.12.)."""
+        d = Path(tempfile.mkdtemp(dir=self.d))
+        (d / "kubectl").write_text('#!/bin/sh\ncase "$1" in config) cat %s/now;; *) echo "$@" >> %s/calls;; esac\n' % (d, d))
+        (d / "kubectl").chmod(0o755)
+        (d / "now").write_text("eins\n")
+        entry = {"up": "{kubectl} apply x", "down": "{kubectl} delete x", "logs": "", "url": ""}
+        (d / "1.testenv").write_text(testspot.script(entry, {"context": "", "namespace": "ns"}, "T", 1))
+        run = lambda a: subprocess.run(["sh", str(d / "1.testenv"), a], capture_output=True, text=True,
+                                       env=dict(os.environ, TINYOPS_RUN_DIR=str(d), TE_WD=str(d), SHELL="/bin/false", PATH="%s:%s" % (d, os.environ["PATH"])))
+        self.assertEqual(run("up").returncode, 0)
+        self.assertEqual(testspot.parse(run("raw").stdout)["target"], "ns eins")
+        (d / "now").write_text("zwei\n")
+        self.assertEqual(run("up").returncode, 6)
+        self.assertEqual(run("down").returncode, 0)
+        self.assertEqual((d / "calls").read_text().splitlines(), ["--context eins --namespace ns apply x", "--context eins --namespace ns delete x"])
+
+    def test_own_review_env_keeps_its_target(self):
+        d, app = self.d, self.app
+        pe = {"kind": "custom", "up": "touch %s/rv-{namespace}" % d, "down": "rm %s/rv-{namespace}" % d, "url": ""}
+        vals = {"name": "n", "port": "1", "path": str(d), "sha": "", "branch": "", "ticket": "T"}
+        go = lambda a: app._renv_start("k", "T", pe, str(d), dict(vals), a)
+        done = lambda s: self.wait(lambda: app._renv_state("k").get("state") == s and "k" not in app._renv_live)
+        app.cfg["kube"] = {"context": "c", "namespace": "alt"}
+        go("up"), done("läuft")
+        app.cfg["kube"] = {"context": "c", "namespace": "neu"}
+        with self.assertRaises(UserError):
+            go("up")
+        go("down"), done("gestoppt")
+        self.assertFalse((d / "rv-alt").exists())
+        go("up"), done("läuft")
+        self.assertTrue((d / "rv-neu").exists())
 
     def test_timeout_ends_the_whole_tree(self):
         for path in (os.environ["PATH"], None):                    # mit setsid und ohne (dann über ps)
