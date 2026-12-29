@@ -16,6 +16,7 @@ import links
 import mrdiff
 import mrfiles
 import mrgroup
+import outside
 import review_findings as rfind
 import review_level as rlevel
 import secretstore as store
@@ -52,17 +53,18 @@ class ReviewArea:
     def _rv_key(self, pid, it):
         return links.ref_of(pid, it.get("branch") or "")
 
-    def _rv_agents(self, svc, pid, built=()):
+    def _rv_agents(self, svc, pid, built=(), out_p=None):
         """Alle Agenten mit «darf» und Grund. Vorgewählt ist der erste, der darf: Reviewer (Rolle review) zuerst, wer am MR
         mitgebaut hat (0.45.1, eigene MRs) zuletzt, damit ein anderer Agent die zweite Meinung gibt."""
         rows = []
         for a in svc.agent_list():
-            ok, why = svc.allowed(a, pid)
+            ok, why = svc.allowed(a, pid, out_p)
             # 2026.51.4: ohne eigenen Worktree (oder ohne Repository) prüft der Agent den Stand, den tinyops über die API holt
-            api = ok and svc.mode(a, pid) != "worktree"
+            api = ok and (out_p is not None or svc.mode(a, pid) != "worktree")
             if api and not hasattr(self.client, "mr_changes"):
-                ok, why, api = False, "arbeitet nicht in einem eigenen Worktree", False
-            rows.append({"id": a["id"], "ok": ok, "why": "" if ok else why, "reviewer": "review" in (a.get("roles") or {}), "built": a["id"] in built, "api": api})
+                ok, why, api = False, "Projekt nicht eingerichtet, und der GitLab-Zugang fehlt" if out_p else "arbeitet nicht in einem eigenen Worktree", False
+            rows.append({"id": a["id"], "ok": ok, "why": "" if ok else why, "reviewer": "review" in (a.get("roles") or {}), "built": a["id"] in built, "api": api,
+                         "release": not ok and why == outside.WHY})             # 2026.53.4: mit deinem Haken für dieses Review wählbar
         rows.sort(key=lambda r: (not r["ok"], r["built"], not r["reviewer"]))
         return rows
 
@@ -122,7 +124,8 @@ class ReviewArea:
             tk = {"key": brief["key"], "title": brief["title"], "status": brief["status"], "kind": brief["kind"], "criteria": len(brief["criteria"]),
                   "desc": len(brief["description"]), "error": brief["error"], "url": brief["url"], "source": brief["source"]}
         built = self._rv_built(self.agents, keys, it) if self.agents else set()
-        return {"agents": self._rv_agents(self.agents, pid, built) if self.agents else [], "keys": keys, "ticket": tk,
+        out_p = self._rv_outside(it, pid, False)
+        return {"agents": self._rv_agents(self.agents, pid, built, out_p) if self.agents else [], "known": out_p is None, "keys": keys, "ticket": tk,
                 "mr_desc": len((d.get("description") or "").strip()), "target": d.get("target_branch") or it.get("target_branch") or "",
                 "mine": self._rv_mine(pid, iid), "draft": bool(it.get("draft")), "can_changes": hasattr(self.client, "mr_changes"), "level": self._rv_level(it), "author": it.get("author") or ""}
 
@@ -159,8 +162,13 @@ class ReviewArea:
         out += ["## Sprache der Befunde", "", LANG_HINT.get(lang, LANG_HINT["en"]), ""]
         return "\n".join(out)
 
-    def review_start(self, b):
-        """▶ Review starten: gewählter Agent auf dem Head-Commit des MR, mit Ziel (dein Satz, MR-Beschreibung, Ticket)."""
+    def _rv_outside(self, it, pid, released):
+        """Ersatz für ein nicht eingerichtetes Projekt (outside.py), sonst None."""
+        return outside.project(pid, it.get("project"), released) if self.agents and self.agents.project(pid) is None else None
+
+    def review_start(self, b, here=True):
+        """▶ Review starten: gewählter Agent auf dem Head-Commit des MR, mit Ziel (dein Satz, MR-Beschreibung, Ticket).
+        here: am Rechner selbst. Nur dort gilt der Haken, der ein unbekanntes Projekt für Cloud-Agenten freigibt (E36)."""
         svc = self.agents
         if self.demo:
             raise UserError("In der Demo startet kein Agent.")
@@ -168,7 +176,11 @@ class ReviewArea:
         if not it.get("sha"):
             raise UserError("Der MR hat noch keinen Commit.")
         d = self._rv_detail(pid, iid)
-        rows = self._rv_agents(svc, pid, self._rv_built(svc, self._rv_keys(it, d), it))
+        released = b.get("cloud_ok") is True
+        if released and not here:
+            raise UserError("Ein unbekanntes Projekt für Cloud-Agenten freigeben geht nur am Rechner selbst.")
+        out_p = self._rv_outside(it, pid, released)
+        rows = self._rv_agents(svc, pid, self._rv_built(svc, self._rv_keys(it, d), it), out_p)
         if not rows:
             raise UserError("Noch kein Agent eingerichtet (Einstellungen → Agenten).")
         aid = str(b.get("agent") or "") or rows[0]["id"]
@@ -188,7 +200,9 @@ class ReviewArea:
         extra = {"source": it.get("branch") or "", "target": target, "sha": it["sha"], "mr_ref": "refs/merge-requests/%d/head" % iid, "context": ctx}
         key = self._rv_key(pid, it)
         title = "!%d %s" % (iid, it.get("title") or "")
-        api, files, pack = self._rv_api(svc, a, pid, iid, it, b), None, None
+        if out_p and b.get("api") in (False, 0, "0", "false"):
+            raise UserError("Dieses Projekt ist in tinyops nicht eingerichtet. Ohne Eintrag geht nur «Nur die Änderungen».")
+        api, files, pack = bool(out_p) or self._rv_api(svc, a, pid, iid, it, b), None, None
         if not api and svc.mode(a, pid) != "worktree":     # Review vom 18.12.: mit Repo nur im eigenen Worktree, nie im gemeinsamen Ordner
             raise UserError("%s arbeitet nicht in einem eigenen Worktree. Mit Repo geht ein Review nur dort; wähle «nur über die API»." % a["name"])
         if api:                                     # 2026.51.4: ohne Repository beim Agenten, Stand über die GitLab-API
@@ -199,20 +213,21 @@ class ReviewArea:
                          files_note="%d von %d geänderten Dateien liegen unter files/.%s" % (
                              pack["files"], pack["changed"], " Was fehlt, steht mit Grund in CHANGES.txt." if pack["skipped"] or pack["hidden"] else ""))
         info = svc.prompt_info(a["id"], key, pid, it.get("branch") or "", title, key, it.get("url") or "",
-                               template="agent-mr-review-api" if api else "agent-mr-review", extra=extra)
+                               template="agent-mr-review-api" if api else "agent-mr-review", extra=extra, outside_p=out_p)
         if not info["allowed"]:
             raise UserError(info["reason"])
-        rid = svc.assign(a["id"], key, pid, it.get("branch") or "", title[:300])
+        rid = svc.assign(a["id"], key, pid, it.get("branch") or "", title[:300], outside_p=out_p)
+        mr = {"host": "gitlab", "project_id": pid, "iid": iid, "sha": it["sha"], "target": target,
+              "url": it.get("url") or "", "ticket": brief["key"] if brief and not brief["error"] else "",
+              "goal": goal[:300], "mine": mine, "api": bool(api), "files": pack["files"] if pack else None}
         try:
             svc.start(rid, info["prompt"], pid, it.get("branch") or "", phase="review", files=files)
         except agents.AgentError as e:
             svc.remove(rid, force=True)
             raise UserError(str(e))
-        svc.store.agent_run_update(rid, mr=json.dumps({"host": "gitlab", "project_id": pid, "iid": iid, "sha": it["sha"], "target": target,
-                                                       "url": it.get("url") or "", "ticket": brief["key"] if brief and not brief["error"] else "",
-                                                       "goal": goal[:300], "mine": mine, "api": bool(api),
-                                                       "files": pack["files"] if pack else None}))
-        self.audit("review.start", key, run=rid, agent=a["id"], mr=iid, sha=it["sha"][:12], ticket=tkey, goal=bool(goal), mine=mine, api=bool(api))
+        svc.store.agent_run_update(rid, mr=json.dumps(mr))
+        self.audit("review.start", key, run=rid, agent=a["id"], mr=iid, sha=it["sha"][:12], ticket=tkey, goal=bool(goal), mine=mine, api=bool(api),
+                   **({"unknown_project": True, "cloud_released": released} if out_p else {}))
         return {"id": rid, "agent": a["name"], "api": bool(api)}
 
     def _rv_api(self, svc, a, pid, iid, it, b):

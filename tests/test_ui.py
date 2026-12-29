@@ -796,6 +796,49 @@ class ReviewScope(UiCase):
         self.assertIs(sent[0]["api"], True)
 
 
+class ReviewUnknownProject(UiCase):
+    """2026.53.4: Projekt nicht eingerichtet: lokaler Agent wählbar, Cloud erst mit dem Haken, der nur für dieses Review gilt."""
+    def open(self, local):
+        pg, self.sent = self.pg, []
+        ags = [{"id": "wolke", "ok": False, "why": "x", "reviewer": True, "built": False, "api": False, "release": True}]
+        if local:
+            ags.insert(0, {"id": "lokal", "ok": True, "why": "", "reviewer": True, "built": False, "api": True, "release": False})
+        opts = {"agents": ags, "known": False, "keys": [], "ticket": None, "mr_desc": 0, "target": "main", "mine": False, "draft": False, "can_changes": True, "level": "", "author": "k"}
+        pg.route("**/api/review/options", lambda r: r.fulfill(json=opts))
+        pg.route("**/api/review/state", lambda r: r.fulfill(json={"key": "k", "runs": [], "drafts": 0, "token": False, "sha": "a1b2c3d4", "url": "u", "can_start": True}))
+        pg.route("**/api/review/start", lambda r: (self.sent.append(r.request.post_data_json), r.fulfill(json={"id": 1, "agent": "A", "api": True})))
+        self.wait_js("RVP() && RVP().complete", 15000)
+        pg.evaluate("localStorage.setItem('tinyops.rvScope', JSON.stringify('repo'))")      # frühere Wahl darf hier nicht sperren
+        self.tab("Reviews")
+        self.form()
+
+    def form(self, n=0):
+        self.pg.locator("#viewReviews .rvprow").nth(n).locator("[data-rvfx]").click()
+        self.wait_js("!!document.querySelector('#rvAgent')")
+
+    def test_local_agent_is_ready(self):
+        self.open(True)
+        self.assertEqual(self.pg.locator("#rvAgent").input_value(), "lokal")
+        self.assertTrue(self.pg.locator("[name=rvScope][value=changes]").is_checked())
+        self.assertTrue(self.pg.locator("[name=rvScope][value=repo]").is_disabled())
+        self.pg.locator("[data-rvrun]").click()
+        self.pg.wait_for_timeout(400)
+        self.assertEqual((self.sent[0]["agent"], self.sent[0]["api"], "cloud_ok" in self.sent[0]), ("lokal", True, False))
+
+    def test_cloud_with_tick_only_for_this_review(self):
+        self.open(False)
+        self.assertFalse(self.pg.locator("[data-rvrun]").is_enabled())
+        self.pg.locator("#rvCloudOk").check()
+        self.assertEqual(self.pg.locator("#rvAgent").input_value(), "wolke")
+        self.pg.locator("#fx [data-fxclose], #fx .fxx").first.click() if self.pg.locator("#fx [data-fxclose], #fx .fxx").count() else self.pg.keyboard.press("Escape")
+        self.form(1)
+        self.assertFalse(self.pg.locator("#rvCloudOk").is_checked(), "der Haken geht nicht auf den nächsten MR über")
+        self.pg.locator("#rvCloudOk").check()
+        self.pg.locator("[data-rvrun]").click()
+        self.pg.wait_for_timeout(400)
+        self.assertIs(self.sent[0]["cloud_ok"], True)
+
+
 class PhoneOutside(UiCase):
     """2026.53.2: von aussen mit dem Handy: eigene Startansicht, Einstellungen fehlen, Antworten überleben den Abgleich."""
     width, height = 390, 844

@@ -102,6 +102,11 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.53.4
+
+- [ ] `r5304-01` Projekt nicht eingerichtet: lokaler Agent wählbar, Cloud erst mit dem Haken, der nur für dieses Review gilt [auto: test_ui.ReviewUnknownProject]
+- [ ] `r5304-02` Start ohne Projekt: eigener Ordner, aufgeräumt, nie ein Repository, Haken nur am Rechner und nie bei eingerichteten Projekten [auto: test_v5304.Start]
+
 ## 2026.53.3
 
 Endspurt A, siebter Teil: `tinyops-env anlegen` im Lauf (E27). `r5204-01` geht in `r5303-01` auf.

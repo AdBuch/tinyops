@@ -17,13 +17,21 @@ function rvMr(e) { const l = rvMrs(e), p = RV_PICK[e && e.id]; return l.find(x =
 // kein Klon nötig. «repo»: eigener Worktree im ganzen Repository, kann bauen und testen.
 function rvScope(v) {
   const a = ((RV.form || {}).o || { agents: [] }).agents.find(x => x.id === v.agent), can = ((RV.form || {}).o || {}).can_changes !== false;
-  return a && a.api ? 'changes' : !can ? 'repo' : v.scope || LS.get('rvScope', 'changes');
+  return (a && a.api) || ((RV.form || {}).o || {}).known === false ? 'changes' : !can ? 'repo' : v.scope || LS.get('rvScope', 'changes');
 }
 function rvScopeHtml(v) {
   const o = RV.form.o, a = o.agents.find(x => x.id === v.agent) || {}, cur = rvScope(v);
   const opt = (k, l, d, off) => `<label class="${cur === k ? 'on' : ''}"><input type="radio" name="rvScope" value="${k}" ${cur === k ? 'checked' : ''} ${off ? 'disabled' : ''}><span><b>${l}</b><small>${off || d}</small></span></label>`;
   return `<fieldset class="rvscope"><legend>Womit prüfen</legend>${opt('changes', 'Nur die Änderungen', 'Diff und geänderte Dateien über die API. Der Agent kennt den Rest des Codes nicht. Kein Klon nötig.', o.can_changes === false ? 'Braucht den GitLab-Zugang.' : '')}
-    ${opt('repo', 'Ganzes Repository', 'Eigener Worktree beim Agenten. Er sieht Zusammenhänge und kann bauen und testen.', a.api ? 'Dieser Agent arbeitet nicht in einem eigenen Worktree.' : '')}</fieldset>`;
+    ${opt('repo', 'Ganzes Repository', 'Eigener Worktree beim Agenten. Er sieht Zusammenhänge und kann bauen und testen.', o.known === false ? 'Das Projekt ist in tinyops nicht eingerichtet (Einstellungen → Projekte).' : a.api ? 'Dieser Agent arbeitet nicht in einem eigenen Worktree.' : '')}</fieldset>`;
+}
+// 2026.53.4: Projekt nicht eingerichtet: lokale Agenten gehen, Cloud-Agenten erst mit deinem Haken für genau dieses Review (Entscheid vom 01.12.)
+const rvMay = (a, v) => a.ok || (!!a.release && !!v.cloud_ok);
+function rvReleaseHtml(v) {
+  const o = RV.form.o; if (o.known !== false) return '';
+  const cloud = o.agents.filter(a => a.release), local = o.agents.some(a => a.ok);
+  return `<div class="small rvinfo rvout">Dieses Projekt ist in tinyops nicht eingerichtet und gilt deshalb als restricted. ${local ? 'Lokale Agenten können es prüfen.' : 'Du hast keinen lokalen Agenten, der es prüfen könnte.'}
+    ${!cloud.length ? '' : state.remote ? 'Für Cloud-Agenten freigeben geht nur am Rechner.' : `<label class="ok"><input type="checkbox" id="rvCloudOk" ${v.cloud_ok ? 'checked' : ''}> Dieses eine Review für Cloud-Agenten freigeben. Diff, geänderte Dateien, Beschreibung und Ticket gehen dann an deren Anbieter.</label>`}</div>`;
 }
 const RV_LAST = 'tinyops.rvAgent';
 function rvLastAgent() { try { return localStorage.getItem(RV_LAST) || ''; } catch (e) { return ''; } }
@@ -80,7 +88,7 @@ function rvFormHtml() {
   if (f.error) return `<div class="rvform"><div class="banner bad">${esc(f.error)}</div><button data-rvcancel="1">Abbrechen</button></div>`;
   const o = f.o, v = f.v, byId = Object.fromEntries((AG().agents || []).map(a => [a.id, a]));
   const opts = o.agents.map(a => { const ag = byId[a.id] || { name: a.id };
-    return `<option value="${esc(a.id)}" ${a.ok ? '' : 'disabled'} ${a.id === v.agent ? 'selected' : ''}>${esc(agOptLabel(ag, 'review'))}${a.built ? ' · hat mitgebaut' : ''}${a.ok ? '' : ' · ' + esc(a.why)}</option>`; }).join('');
+    return `<option value="${esc(a.id)}" ${rvMay(a, v) ? '' : 'disabled'} ${a.id === v.agent ? 'selected' : ''}>${esc(agOptLabel(ag, 'review'))}${a.built ? ' · hat mitgebaut' : ''}${rvMay(a, v) ? '' : ' · ' + esc(a.release ? 'Cloud, für dieses Projekt nicht freigegeben' : a.why)}</option>`; }).join('');
   const sel = o.agents.find(a => a.id === v.agent);
   const self = sel && sel.built ? '<div class="small rvinfo warn-t">Dieser Agent hat am MR mitgebaut. Für eine echte zweite Meinung nimm einen anderen.</div>' : '';
   const tk = o.ticket, tkInfo = !v.ticket ? 'Kein Ticket: der Reviewer leitet das Ziel aus Beschreibung, Titel und Commits ab.'
@@ -88,7 +96,7 @@ function rvFormHtml() {
     : `${esc(tk.title || '')}${tk.status ? ' · ' + esc(tk.status) : ''} · ${tk.criteria ? tk.criteria + ' Akzeptanzkriterien, je eines wird geprüft' : 'keine Akzeptanzkriterien'}${tk.desc ? ' · Beschreibung geht mit' : ''}`;
   const keys = o.keys.length > 1 ? `<span class="small">Im MR erkannt: ${o.keys.map(k => `<button class="linkish" data-rvkey="${esc(k)}">${esc(k)}</button>`).join(' ')}</span>` : '';
   return `<div class="rvform">
-    <label class="rvrow"><span>Agent</span><select id="rvAgent">${opts || '<option value="">Kein Agent eingerichtet</option>'}</select></label>${self}${rvScopeHtml(v)}${rvScope(v) === 'repo' ? rvRepoHtml(v) : ''}
+    <label class="rvrow"><span>Agent</span><select id="rvAgent">${v.agent ? '' : '<option value="" selected>Agent wählen …</option>'}${opts || '<option value="">Kein Agent eingerichtet</option>'}</select></label>${rvReleaseHtml(v)}${self}${rvScopeHtml(v)}${rvScope(v) === 'repo' ? rvRepoHtml(v) : ''}
     ${o.mine ? '' : `<div class="small rvinfo">Review-Art: <b>${esc(LEVEL_L[o.level] || 'nicht gesetzt')}</b> <span class="quiet">nach ${esc(o.author || 'dem Autor')}; ändern im Reiter «Reviews»</span></div>`}
     <label class="rvrow"><span>Ticket</span><input id="rvTicket" value="${esc(v.ticket || '')}" placeholder="z. B. DLP-123, leer für keins" autocomplete="off" spellcheck="false"></label>
     <div class="small quiet rvinfo">${tkInfo} ${keys}</div>
@@ -186,7 +194,7 @@ document.addEventListener('click', async ev => {
   if (go && e && RV.form && RV.form.v) {
     const v = RV.form.v; go.disabled = true;
     try {
-      const r = await post('/api/review/start', { ...rvRef(rvMr(e)), agent: v.agent, ticket: v.ticket || '', goal: v.goal || '', api: rvScope(v) === 'changes' });
+      const r = await post('/api/review/start', { ...rvRef(rvMr(e)), agent: v.agent, ticket: v.ticket || '', goal: v.goal || '', api: rvScope(v) === 'changes', ...(RV.form.o.known === false && v.cloud_ok ? { cloud_ok: true } : {}) });
       try { localStorage.setItem(RV_LAST, v.agent); } catch (x) { /* nur Komfort */ }
       toast(`${r.agent} prüft${r.api ? ' nur die Änderungen' : ''} (Lauf ${r.id}). Die Befunde erscheinen hier.`); RV.form = null; RV.t = 0; DF.t = 0; await load();
     } catch (err) { toast(err.message); go.disabled = false; }
@@ -249,6 +257,11 @@ document.addEventListener('input', ev => {
   else if (id === 'rvAgent') { RV.form.v.agent = ev.target.value; rvDraw(); }   // 0.45.1: neu zeichnen, damit «hat mitgebaut» erscheint
 });
 document.addEventListener('change', ev => {
+  if (ev.target && ev.target.id === 'rvCloudOk' && RV.form && RV.form.v) {
+    const v = RV.form.v, l = RV.form.o.agents; v.cloud_ok = ev.target.checked;
+    const cur = l.find(a => a.id === v.agent); if (!cur || !rvMay(cur, v)) v.agent = (l.find(a => rvMay(a, v)) || {}).id || '';
+    rvDraw(); const c = $('rvCloudOk'); if (c) c.focus(); return;
+  }
   if (ev.target && ev.target.name === 'rvScope' && RV.form && RV.form.v) { RV.form.v.scope = ev.target.value; LS.set('rvScope', ev.target.value); rvDraw(); }
 });
 document.addEventListener('change', ev => {          // anderes Ticket eingetragen: Titel und Kriterien neu lesen

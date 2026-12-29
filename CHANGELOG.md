@@ -5,6 +5,20 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.53.4]
+
+Korrektur nach deiner Meldung vom 29.12.: Bei «Nur die Änderungen» liess sich kein Agent wählen, wenn das Projekt in tinyops nicht eingerichtet ist. Genau dafür war es gedacht.
+
+### Behoben
+- **Review ohne eingerichtetes Projekt:** Lokale Agenten sind direkt wählbar. Die Sperre «Projekt fehlt.» galt bisher für jeden Agenten, auch wenn er gar kein Repository braucht. «Ganzes Repository» bleibt dort aus, bis das Projekt eingerichtet ist.
+- **Cloud-Agenten mit deinem Haken:** Ein unbekanntes Projekt gilt weiter als restricted (Entscheid vom 01.12.). «Dieses eine Review für Cloud-Agenten freigeben» gilt nur für dieses Review, nur am Rechner, und steht im Verlauf. Bei eingerichteten Projekten zählt immer deren Datenklasse.
+- **Name statt Nummer:** Ein MR aus einem unbekannten Projekt heisst nach dem Projekt in GitLab statt «Projekt 123».
+- Der Ordner eines solchen Reviews wird beim Entfernen des Laufs gelöscht, auch wenn das Projekt nicht (mehr) eingerichtet ist. Nachfragen in derselben Sitzung gehen.
+
+### Intern
+- `outside.py` (Fachbereich Review): Regeln ohne App. `agents.allowed`, `assign` und `prompt_info` nehmen den Ersatz ausdrücklich entgegen; ohne ihn bleibt jede bisherige Sperre. Er steht in `kv` bei genau dem Lauf, für den du ihn gegeben hast, und wird nie über frühere Läufe gesucht. `start` nimmt ihn nur mit Dateien über die API oder in einer Sitzung, die schon so begann, nie mit einem Repository. Keine Migration, keine neue Route.
+- Tests: `test_v5304`, `test_ui.ReviewUnknownProject`.
+
 ## [2026.53.3]
 
 **Endspurt A, siebter Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im zusätzlichen Feature-Lauf vom 28.12. Im Endspurt baut jeder Feature-Lauf nach den Korrekturen das oberste offene Stück `e-…`; das ist weiter `e-coordinator`. Es gab keine offene Korrektur und keinen offenen PR; das private Repo mit dem Wochenbericht war für diesen Lauf nicht freigegeben (der Bericht 2026-52 ist seit dem Sonntagslauf eingearbeitet). Dieser Teil bringt **`tinyops-env anlegen`**: Ein Agent kann das Universum seiner Aufgabe anlegen lassen, statt dich mit `tinyops-ask` darum zu bitten. Zusammen mit `tinyops-env starten` richtet ein Lauf sein Universum ohne Handarbeit ein, das braucht der Koordinator.

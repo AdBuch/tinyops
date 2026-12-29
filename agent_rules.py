@@ -3,6 +3,7 @@
 0.40 aus agents.py gelöst; agents.py gibt alle Namen weiter."""
 import json
 import re
+import outside
 import review_findings
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,30}$")
@@ -405,6 +406,24 @@ def data_class(p):
     if c in CLASSES:
         return c
     return "internal" if (p or {}).get("allow_cloud_agents") else "restricted"
+
+
+def may(agent, p, kind):
+    """(erlaubt, Grund). Datenklasse restricted: nur Agenten ohne Cloud. internal und public: auch Cloud-Agenten. Ohne Projekt: niemand."""
+    if p is None:
+        return False, "Projekt fehlt."
+    cls = data_class(p)
+    if p.get("outside") and cls == "restricted" and (agent.get("cloud", True) or looks_cloud(agent.get("model", ""))):
+        return False, outside.WHY
+    if agent.get("cloud", True) and cls == "restricted":
+        prov = kind["provider"]
+        return False, ("Projekt «%s» ist restricted: nur lokale Agenten. %s sendet Prompt und Code an %s. "
+                       "Ändern unter Einstellungen → Projekte → Datenklasse (internal oder public)." % (p.get("name"), kind["label"], prov))
+    if cls == "restricted" and looks_cloud(agent.get("model", "")):
+        return False, ("Projekt «%s» ist restricted, und das Modell «%s» sieht nach einem Cloud-Modell aus, obwohl der Agent als lokal eingetragen ist. "
+                       "Laufen alle Modelle über denselben Proxy, erkennt tinyops den Unterschied nur am Eintrag: Für ein wirklich lokales Modell dem "
+                       "Proxy-Alias einen eindeutigen Namen geben (z. B. qwen-lokal)." % (p.get("name"), agent.get("model")))
+    return True, ""
 
 
 def clean_paths(raw):

@@ -25,6 +25,7 @@ from pathlib import Path
 import branchmap
 import briefing
 import changes
+import outside
 import prompt_log
 import relay
 import review_findings
@@ -41,7 +42,7 @@ from agent_rules import (  # noqa: F401  (0.40: aus agents.py gelöst, hier weit
     QUOTA_DEFAULT, ROLE_CMD_RE, ROLE_DEFAULTS, ROLE_PHASES, STATUS_ACTIVE, STATUS_ALL,
     USER_RE, _COMMENT, agent_roles, clean_agents, clean_connections, clean_paths,
     clone_hint, data_class, diff_counts, guard_warnings, guards_cfg, guards_text,
-    looks_cloud, parse_findings, parse_manual, parse_roles, path_allowed, review_items, slug,
+    looks_cloud, may, parse_findings, parse_manual, parse_roles, path_allowed, review_items, slug,
     valid_agent_dir)
 from agent_cmd import (  # noqa: F401  (0.40: aus agents.py gelöst, hier weiter erreichbar)
     ANSI, KINDS, MODEL, PROMPT, PROMPT_FILE, PROVIDER,
@@ -132,21 +133,10 @@ class Service(ConversationMixin):
         root = agent["workspace_root"].rstrip("/\\") if agent["connection"] != "local" else agent["workspace_root"]
         return (root + "/" + sub) if agent["connection"] != "local" else os.path.join(os.path.expanduser(root), *sub.split("/"))
 
-    def allowed(self, agent, pid):
-        """(erlaubt, Grund). Datenklasse restricted: nur Agenten ohne Cloud. internal und public: auch Cloud-Agenten."""
-        p = self.project(pid)
-        if p is None:
-            return False, "Projekt fehlt."
-        cls = data_class(p)
-        if agent.get("cloud", True) and cls == "restricted":
-            prov = KINDS[agent["kind"]]["provider"]
-            return False, ("Projekt «%s» ist restricted: nur lokale Agenten. %s sendet Prompt und Code an %s. "
-                           "Ändern unter Einstellungen → Projekte → Datenklasse (internal oder public)." % (p.get("name"), KINDS[agent["kind"]]["label"], prov))
-        if cls == "restricted" and looks_cloud(agent.get("model", "")):
-            return False, ("Projekt «%s» ist restricted, und das Modell «%s» sieht nach einem Cloud-Modell aus, obwohl der Agent als lokal eingetragen ist. "
-                           "Laufen alle Modelle über denselben Proxy, erkennt tinyops den Unterschied nur am Eintrag: Für ein wirklich lokales Modell dem "
-                           "Proxy-Alias einen eindeutigen Namen geben (z. B. qwen-lokal)." % (p.get("name"), agent.get("model")))
-        return True, ""
+    def allowed(self, agent, pid, outside_p=None):
+        """(erlaubt, Grund) nach der Datenklasse. outside_p: Ersatz aus `outside.project` für ein Review ohne eingerichtetes Projekt;
+        ein Eintrag in tinyops geht immer vor."""
+        return may(agent, self.project(pid) or outside_p, KINDS[agent["kind"]])
 
     def mode(self, agent, pid):
         """Wie der Agent arbeitet: export (nur freigegebene Pfade, eigenes Git), worktree (eigener Branch) oder shared (alter gemeinsamer Ordner)."""
@@ -234,10 +224,10 @@ class Service(ConversationMixin):
 
     def _paths(self, agent, pid):
         """(Repo, Wurzel) als Shell-Ausdruck bzw. Pfad, je nach Ziel."""
-        wd = self.workdir(agent, pid)
-        if agent["connection"] == "local":
-            return wd, os.path.expanduser(agent["workspace_root"])
-        return wd, agent["workspace_root"].rstrip("/") or "/"
+        return self.workdir(agent, pid), self._root(agent)
+
+    def _root(self, agent):
+        return os.path.expanduser(agent["workspace_root"]) if agent["connection"] == "local" else agent["workspace_root"].rstrip("/") or "/"
 
     def _sh(self, agent, conn, script, rid, timeout=60, stdin=None):
         """Ein Shell-Skript mit R und ID im Run-Ordner ausführen: remote per SSH, lokal mit sh (unter Windows aus Git for Windows).
@@ -343,15 +333,16 @@ class Service(ConversationMixin):
         role = ((agent or {}).get("roles") or {}).get(phase)
         return ("%s\n\n%s" % (role, out)) if role else out      # 0.36: Rolle als erster Befehl (z. B. /developer)
 
-    def prompt_info(self, aid, ticket, pid, branch, title, key, url="", template="agent-task", extra=None):
+    def prompt_info(self, aid, ticket, pid, branch, title, key, url="", template="agent-task", extra=None, outside_p=None):
         a = self.agent(aid)
         conn = self.conn_of(a)
-        ok, why = self.allowed(a, pid)
+        outside_p = None if self.project(pid) else outside_p
+        ok, why = self.allowed(a, pid, outside_p)
         try:
-            wd = self.workdir(a, pid)
+            wd = self._root(a) if outside_p else self.workdir(a, pid)
         except AgentError as e:
             wd, ok, why = "", False, str(e)
-        p = self.project(pid) or {}
+        p = self.project(pid) or outside_p or {}
         mode = self.mode(a, pid) if p else "shared"
         hints = []
         spec = KINDS[a["kind"]]
@@ -437,7 +428,7 @@ class Service(ConversationMixin):
         return {"enabled": bool(agents), "agents": agents, "projects": projects, "runs": [self.run_view(r) for r in self.store.agent_runs(limit=200)]}
 
     # -- Zuweisen, Starten, Stoppen
-    def assign(self, aid, ticket, pid, branch, title):
+    def assign(self, aid, ticket, pid, branch, title, outside_p=None):
         self.agent(aid)
         ticket = str(ticket or "").strip()
         if not ticket or len(ticket) > 120:
@@ -446,11 +437,13 @@ class Service(ConversationMixin):
             if r["agent"] == aid and r["status"] in ("zugewiesen", "läuft"):
                 raise AgentError("Dieser Agent ist dem Ticket schon zugewiesen.")
         if pid is not None:
-            ok, why = self.allowed(self.agent(aid), pid)
+            ok, why = self.allowed(self.agent(aid), pid, outside_p)
             if not ok:
                 self._ev("agent.assign", {"id": None, "agent": aid, "ticket": ticket, "project_id": pid}, ok=False, error=why)
                 raise AgentError(why)
         rid = self.store.agent_run_add(aid, ticket, pid, str(branch or "")[:200], str(title or "")[:300])
+        if outside_p and self.project(pid) is None:
+            self.store.kv_set(outside.key(rid), outside.dump(outside_p))
         self._ev("agent.assign", self.store.agent_run(rid), branch=str(branch or "")[:200])
         return rid
 
@@ -465,7 +458,10 @@ class Service(ConversationMixin):
             a = self.agent(r["agent"])
             conn = self.conn_of(a)
             pid = pid if pid is not None else r["project_id"]
-            ok, why = self.allowed(a, pid)
+            # 2026.53.4: ohne eingerichtetes Projekt nur mit dem Stand über die API oder in derselben Sitzung, nie mit einem Repository
+            api_only = resume.get("mode") == "api" if resume else files is not None
+            out_p = outside.of_run(r, self.store.kv_get) if api_only and self.project(pid) is None else None
+            ok, why = self.allowed(a, pid, out_p)
             if not ok:
                 self._ev("agent.start", dict(r, project_id=pid), ok=False, error=why)
                 raise AgentError(why)
@@ -473,7 +469,7 @@ class Service(ConversationMixin):
             if not prompt or len(prompt) > MAX_PROMPT or "\0" in prompt:
                 raise AgentError("Der Prompt fehlt oder ist länger als %d Zeichen." % MAX_PROMPT)
             prompt_log.apply(self, r, prompt)
-            wd = self.workdir(a, pid)
+            wd = self._root(a) if out_p else self.workdir(a, pid)
             mode = self.mode(a, pid) if not resume else (resume.get("mode") or "shared")
             data = (files.encode("ascii") if isinstance(files, str) else bytes(files)) if files is not None and not resume else None
             mode = "api" if data is not None else mode          # 2026.51.4: Review nur über die API, Stand kommt über stdin
@@ -483,7 +479,7 @@ class Service(ConversationMixin):
                         raise AgentError("Auf diesem Agenten läuft in %s schon eine Aufgabe (%s). Erst beenden." % (wd, o["ticket"]))
             branch = str(branch if branch is not None else r["branch"])[:200]
             outb = self.out_branch(r["ticket"], run_id) if mode not in ("shared", "api") else ""
-            repo, root = self._paths(a, pid)
+            repo, root = (wd, wd) if out_p else self._paths(a, pid)
             if resume:
                 outb = resume.get("out_branch") or ""
                 prep = resume_prep_script(self._q(a, resume.get("wt") or resume.get("workdir") or wd), resume["id"], sync)
@@ -539,7 +535,7 @@ class Service(ConversationMixin):
     def _local_prepare(self, a, rid, prep, stdin=None):
         rc, out, err = self._sh(a, None, prep + 'echo "WD=$WD"\n', rid, stdin=stdin)
         if rc in ISO_ERR:
-            raise AgentError(ISO_ERR[rc] % self.workdir(a, self.store.agent_run(rid)["project_id"]))
+            raise AgentError(ISO_ERR[rc] % (self.store.agent_run(rid).get("workdir") or self._root(a)))
         if rc != 0:
             raise AgentError("Vorbereitung fehlgeschlagen (Exit %d): %s" % (rc, clean_text(err or out, 300).strip()))
         line = [x for x in out.splitlines() if x.startswith("WD=")]
@@ -915,7 +911,7 @@ class Service(ConversationMixin):
                 a = self.agent(r["agent"])
                 conn = self.conn_of(a)
                 if r.get("mode") in ("worktree", "export", "api") and r.get("wt"):
-                    repo, _root = self._paths(a, r["project_id"])
+                    repo = self._root(a) if r["mode"] == "api" else self._paths(a, r["project_id"])[0]       # api: eigener Ordner, kein Repository
                     rc, _o, err = self._sh(a, conn, cleanup_script(r["mode"], self._q(a, repo), r["wt"], run_id), run_id)
                     if "WT-LEFT" in (_o or "") or rc:          # 0.46: nicht mehr still schlucken
                         left = (err or _o or "").replace("WT-LEFT", "").strip()[:200] or "Worktree blieb liegen"

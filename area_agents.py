@@ -12,6 +12,7 @@ import crew
 import relay
 import briefing
 import github
+import outside
 import review
 import review_findings as rfind
 import reviewenv
@@ -240,7 +241,7 @@ class AgentArea:
         if same:
             ov = svc.run_view(old)
             prompt = svc.resume_prompt(ov, briefing.resume(ov, text, answers))
-            rid = svc.assign(aid, old["ticket"], old["project_id"], old["branch"], old.get("title") or "")
+            rid = svc.assign(aid, old["ticket"], old["project_id"], old["branch"], old.get("title") or "", outside_p=outside.of_session(old, svc.store.kv_get))
             try:
                 svc.start(rid, prompt, old["project_id"], old["branch"], phase=old.get("phase") or "develop", parent=old.get("parent") or None,
                           resume=old, ask=text, sync=sync)
