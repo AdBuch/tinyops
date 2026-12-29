@@ -158,7 +158,7 @@ def decide(roles, runs, st, busy=()):
         return _not_committed(dev, st, used, most) or _step("reviewers", "Entwickelt: %d Reviewer prüfen den Stand aus Lauf %d." % (len(t["start"]), dev["id"]),
                                                             agents=t["start"], role="review", parent=dev["id"], after=last["id"])
     if any(r["active"] for r in runs):
-        return _team_wait(team[1]) if team else _step("wait", "Ein Agent arbeitet.", who="agent")
+        return (team and _team_wait(team[1])) or _step("wait", "Ein Agent arbeitet.", who="agent")      # auch einer, der nicht mehr besetzt ist
     if st.get("acted") and int(st["acted"]) >= last["id"]:
         return _step("stop", st["stop"], who="du", run=last["id"]) if st.get("stop") else _step("wait", "Erledigt bis Lauf %d." % last["id"], who="du")
     if team:

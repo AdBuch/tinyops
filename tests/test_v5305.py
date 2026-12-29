@@ -127,6 +127,14 @@ class DecideTeam(unittest.TestCase):
         self.assertEqual((s["do"], s["run"]), ("stop", 3))
         self.assertEqual(self.d(runs, {"redo": 3})["agents"], ["r2"])
 
+    def test_removed_reviewer_still_running(self):
+        runs = [R(1, "develop"), R(2, "review", "r1"), R(3, "review", "r2"), R(4, "review", "weg", "läuft")]
+        self.assertEqual(self.d(runs, {"acted": 1})["do"], "wait")
+        runs[3] = R(4, "review", "weg", findings=3)
+        self.assertEqual(self.d(runs, {"acted": 1})["do"], "start", "seine Befunde zählen nicht mehr")
+        runs = [R(1, "review", "r1", sha="abcdef12"), R(2, "review", "r2", sha="abcdef12"), R(3, "review", "weg", "läuft", sha="abcdef12")]
+        self.assertEqual(ablauf.decide_review(TWO, runs, {}, {"sha": "abcdef12"})["do"], "wait")
+
     def test_not_committed_is_not_handed_over(self):
         for roles in (TWO, {"develop": ["d"], "review": ["r1"]}, {"develop": ["d"], "test": ["t"]}):
             s = self.d([R(1, "develop", dirty=2)], roles=roles)
