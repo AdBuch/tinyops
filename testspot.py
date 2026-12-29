@@ -5,6 +5,10 @@ mit denen ein Stand dort startet (Helm, Compose oder eigene). Daraus wird ein Sk
 Lauf mit `tinyops-env test start|status|logs|stop` auf, du mit einem Klick. Beide benutzen dieselben Befehle, denselben Namen und
 denselben Stand, also dieselbe Testumgebung. Eine Fortsetzung in derselben Sitzung behält sie (Schlüssel: erster Lauf der Sitzung).
 
+Images (E37): Ist je Projekt ein Image-Name eingetragen, baut das Skript auf dem Agenten-Rechner aus dem Worktree und pusht es, bevor es
+startet. Der Tag kommt immer von hier (`ti-<ticket>-<lauf>-<commit>`), nie `latest` und nie eine Version; ein Release lässt sich so nicht
+überschreiben. Angemeldet ist jener Rechner selbst (`docker login`), tinyops kennt das Passwort nicht.
+
 Grenzen: Es laufen nur Befehle aus deinen Einstellungen, mit den Rechten des Kontos auf jenem Rechner. tinyops gibt keine Zugangsdaten
 mit und legt keine Namespaces an. Was im Namespace erlaubt ist, setzt der Cluster (RBAC); `check` zeigt es und warnt, wenn es mehr ist.
 
@@ -20,17 +24,22 @@ KEEP = "te[0-9]*.*"                    # Zustand und Stopp-Befehl: die Aufbewahr
 CONTEXT_RE = re.compile(r"^[A-Za-z0-9_.][A-Za-z0-9_.:@/+-]{0,199}$")
 NS_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 KINDS = {
-    "helm": {"label": "Helm im Namespace", "up": "{helm} upgrade --install {name} ./helm --wait --timeout 10m", "down": "{helm} uninstall {name} --wait",
+    "helm": {"label": "Helm im Namespace", "image": "", "build": "docker build -t {image} .", "push": "docker push {image}",
+             "up": "{helm} upgrade --install {name} ./helm --set image.repository={repo} --set image.tag={tag} --wait --timeout 10m", "down": "{helm} uninstall {name} --wait",
              "logs": "{kubectl} logs -l app.kubernetes.io/instance={name} --all-containers --prefix --tail=200", "url": ""},
     "compose": {"label": "Docker Compose", "up": "docker compose -p {name} up -d --build --wait", "down": "docker compose -p {name} down -v",
                 "logs": "docker compose -p {name} logs --no-color --tail 200", "url": ""},
     "custom": {"label": "Eigene Befehle", "up": "", "down": "", "logs": "", "url": ""},
 }
 FIELDS = ("up", "down", "logs", "url")
+IMAGE_FIELDS = ("image", "build", "push")
+IMAGE_WORDS = ("image", "repo", "tag")
+# Name ohne Tag. Zum Pushen gehört die Registry dazu: «team/app» ginge sonst ohne Hinweis an Docker Hub
+IMAGE_RE = re.compile(r"^[a-z0-9]+([._-][a-z0-9]+)*(:[0-9]{1,5})?(/[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*)*$")
 KUBE_WORDS = ("helm", "kubectl", "context", "namespace")
-WORDS = KUBE_WORDS + ("name", "port", "ticket", "sha", "branch")
+WORDS = KUBE_WORDS + ("name", "port", "ticket", "sha", "branch") + IMAGE_WORDS
 _WORD = re.compile(r"\{(%s)\}" % "|".join(WORDS))
-LIMIT = 1500                           # Sekunden je Befehl
+LIMIT = 2700                           # Sekunden je Befehl
 STATES = ("startet", "läuft", "stoppt", "gestoppt", "fehler", "unklar")
 
 
@@ -57,7 +66,7 @@ def clean(item):
     if item["kind"] not in KINDS:
         return None, "Unbekannte Art «%s»." % str(item["kind"])[:20]
     out = {"kind": item["kind"]}
-    for k in FIELDS:
+    for k in FIELDS + IMAGE_FIELDS:
         v = str(item.get(k) or "").strip()
         if "\n" in v or "\r" in v or "\0" in v:
             return None, "Befehle bitte in einer Zeile (mehrere mit && verbinden)."
@@ -68,7 +77,26 @@ def clean(item):
         return None, "Zum Testen auf dem Agenten-Rechner braucht es Starten und Stoppen."
     if out["url"] and not re.match(r"^https?://", out["url"]):
         return None, "Die Adresse beginnt mit http:// oder https://."
+    img = out["image"]
+    if img and (len(img) > 180 or not IMAGE_RE.fullmatch(img)):
+        return None, "Image: Name ohne Tag, klein geschrieben, z. B. registry.example.ch/team/app. Den Tag setzt tinyops."
+    if not img and uses_image(*[out[k] for k in FIELDS + IMAGE_FIELDS]):
+        return None, "Der Name des Images fehlt. Oder «Bauen» und «Pushen» leeren und {image}, {repo} und {tag} aus den Befehlen nehmen."
+    for k, label in (("build", "Bauen"), ("push", "Pushen")):
+        if out[k] and "{image}" not in out[k]:
+            return None, "«%s» braucht {image}: so trägt das Image immer den Tag dieses Stands." % label
+    if out["push"] and not has_registry(img):
+        return None, "Zum Pushen gehört die Registry in den Namen, z. B. registry.example.ch/team/app (für Docker Hub: docker.io/team/app)."
     return out, ""
+
+
+def uses_image(*texts):
+    return any(m.group(1) in IMAGE_WORDS for t in texts for m in _WORD.finditer(t or ""))
+
+
+def has_registry(image):
+    head, slash, _ = str(image or "").partition("/")
+    return bool(slash) and ("." in head or ":" in head or head == "localhost")
 
 
 def tools(kube):
@@ -115,9 +143,13 @@ def script(entry, kube, ticket, root, limit=LIMIT):
     if needs_kube(*[entry.get(k) for k in FIELDS]) and not (kube or {}).get("namespace"):
         raise UserError("Für diesen Rechner fehlt der Kubernetes-Namespace (Einstellungen → Coding-Agenten → Verbindungen).")
     vals = dict(tools(kube) if (kube or {}).get("namespace") else {}, name=q(name_of(ticket, root)), port=str(port_of(root)), ticket=q(str(ticket or "")))
-    run = dict(vals, sha='"$TE_SHA"', branch='"$TE_BRANCH"')
+    run = dict(vals, sha='"$TE_SHA"', branch='"$TE_BRANCH"', image='"$TE_IMAGE"', tag='"$TE_TAG"', repo=q(entry.get("image") or ""))
     url = fill(entry.get("url"), {k: v.strip("'") for k, v in vals.items() if k not in ("helm", "kubectl")})
-    cmds = "".join("%s=%s\n" % (k.upper(), q(fill(entry.get(k), run))) for k in ("up", "down", "logs"))
+    todo = {k: fill(entry.get(k), run) for k in ("build", "push", "up", "down", "logs")}
+    steps = ['echo "[tinyops] %s $TE_IMAGE"\n(\n%s\n) || { e=$?; echo "[tinyops] %s fehlgeschlagen.%s"; exit $e; }\n' % (say, todo[k], word, hint)
+             for k, say, word, hint in (("build", "baue", "Bauen", ""), ("push", "pushe", "Pushen", " Ist dieser Rechner bei der Registry angemeldet (docker login)?")) if todo[k]]
+    cmds = "".join("%s=%s\n" % (k, q(v)) for k, v in (("UP", "".join(steps) + todo["up"]), ("DOWN", todo["down"]), ("LOGS", todo["logs"]),
+                                                      ("REPO", entry.get("image") or ""), ("DOCKER", "1" if re.search(r"(^|[ ;&|(])docker ", todo["build"] + " ; " + todo["push"]) else "")))
     return ("#!/bin/sh\n# Von tinyops: Testumgebung dieses Laufs. Befehle aus den Einstellungen des Projekts.\n" + cmds
             + "TARGET=%s\n" % q(target_of(kube) if needs_kube(*[entry.get(k) for k in FIELDS]) else "")
             + "URL=%s\nK=%s\nexport TE_NAME=%s TE_PORT=%d\n" % (q(url), key_of(root), q(name_of(ticket, root)), port_of(root)) + _BODY.replace("@@LIMIT@@", str(limit)))
@@ -130,9 +162,9 @@ if [ "$0" != "$A" ] && [ -f "$A" ] && [ "${1:-status}" != up ] && [ "${1:-status
 WD="${TE_WD:-}"; [ -n "$WD" ] || WD=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 P=$("${SHELL:-/bin/sh}" -l -c 'printf "\n%s" "$PATH"' 2>/dev/null </dev/null | tail -n 1); [ -n "$P" ] && PATH="$P:$PATH"; export PATH
 busy() { p=$(cat "$X/pid" 2>/dev/null); [ -n "$p" ] || { sleep 1; p=$(cat "$X/pid" 2>/dev/null); }; [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
-put() { printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n' "$1" "$2" "$TE_SHA" "$TE_DIRTY" "$(date +%s)" "$TE_BRANCH" "$TE_CTX" > "$S.tmp" && mv "$S.tmp" "$S"; }
+put() { printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n' "$1" "$2" "$TE_SHA" "$TE_DIRTY" "$(date +%s)" "$TE_BRANCH" "$TE_CTX" "$TE_TAG" > "$S.tmp" && mv "$S.tmp" "$S"; }
 # Stand vom Starten: {sha} und {branch} heissen beim Stoppen und in den Logs dasselbe wie damals
-back() { TE_SHA=$(sed -n 3p "$S" 2>/dev/null); TE_DIRTY=$(sed -n 4p "$S" 2>/dev/null); TE_BRANCH=$(sed -n 6p "$S" 2>/dev/null); TE_CTX=$(sed -n 7p "$S" 2>/dev/null); export TE_SHA TE_BRANCH TE_CTX; }
+back() { TE_SHA=$(sed -n 3p "$S" 2>/dev/null); TE_DIRTY=$(sed -n 4p "$S" 2>/dev/null); TE_BRANCH=$(sed -n 6p "$S" 2>/dev/null); TE_CTX=$(sed -n 7p "$S" 2>/dev/null); TE_TAG=$(sed -n 8p "$S" 2>/dev/null); TE_IMAGE="${REPO:+$REPO:$TE_TAG}"; export TE_SHA TE_BRANCH TE_CTX TE_TAG TE_IMAGE; }
 state() {
   s=$(head -n 1 "$S" 2>/dev/null)
   case "$s" in startet|stoppt) [ -d "$X" ] && busy || s=unklar;; esac
@@ -150,6 +182,8 @@ stopall() {
   done
   return 1
 }
+# Nach dem Stoppen die lokal gebauten Images weg. In der Registry löscht tinyops nichts
+images() { [ -f "$R/$K.images" ] || return 0; sort -u "$R/$K.images" | while read -r i; do docker image rm "$i" >/dev/null 2>&1 </dev/null; done; rm -f "$R/$K.images"; }
 go() {
   if ! mkdir "$X" 2>/dev/null; then
     if busy; then echo "Gerade ist ein anderer Befehl für diese Testumgebung unterwegs." >&2; exit 3; fi
@@ -161,12 +195,15 @@ go() {
     [ -d "$WD" ] || { echo "Arbeitsordner fehlt: $WD" >&2; exit 4; }
     TE_SHA=$(git -C "$WD" rev-parse HEAD 2>/dev/null); TE_DIRTY=$(git -C "$WD" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
     TE_BRANCH=$(git -C "$WD" rev-parse --abbrev-ref HEAD 2>/dev/null); TE_CTX=$CTX
+    # Tag je Stand: Commit, bei nicht Committetem dazu die Zeit, damit nie zwei Inhalte denselben Tag tragen
+    TE_TAG="$TE_NAME-$(printf '%.12s' "${TE_SHA:-0}")"; [ "${TE_DIRTY:-0}" = 0 ] && [ -n "$TE_SHA" ] || TE_TAG="$TE_TAG-$(date +%s)"
+    TE_IMAGE="${REPO:+$REPO:$TE_TAG}"; [ -z "$REPO" ] || [ -z "$DOCKER" ] || echo "$TE_IMAGE" >> "$R/$K.images"
   else back; fi
-  export TE_SHA TE_BRANCH TE_CTX; put "$1" ""
+  export TE_SHA TE_BRANCH TE_CTX TE_TAG TE_IMAGE; put "$1" ""
   ( cd "$WD" 2>/dev/null || cd "$HOME"; exec $G sh -c "$3" ) > "$L" 2>&1 </dev/null & c=$!; gone=1
   t=0; while kill -0 "$c" 2>/dev/null; do [ "$t" -ge @@LIMIT@@ ] && { stopall "$c" || gone=; echo "[tinyops] nach @@LIMIT@@ s abgebrochen" >> "$L"; break; }; sleep 1; t=$((t + 1)); done
   if [ -n "$gone" ]; then wait "$c"; rc=$?; else echo "[tinyops] Prozesse des Befehls liessen sich nicht beenden." >> "$L"; put unklar 124; tail -n 40 "$L"; exit 124; fi
-  if [ "$rc" = 0 ]; then put "$2" 0; [ "$2" != gestoppt ] || rm -f "$A"; else put fehler "$rc"; fi
+  if [ "$rc" = 0 ]; then put "$2" 0; [ "$2" != gestoppt ] || { rm -f "$A"; images; }; else put fehler "$rc"; fi
   tail -n 40 "$L"; [ "$rc" = 0 ] || echo "[tinyops] $1: Exit $rc" >&2
   [ "$rc" = 0 ] && [ "$2" = "läuft" ] && echo "[tinyops] Testumgebung $TE_NAME läuft${URL:+: $URL}"
   exit "$rc"
@@ -177,6 +214,7 @@ CTX=; case "$TARGET" in ""|*" "*) ;; *) case "${1:-}" in up|pre) CTX=$(kubectl c
 pre() {
   if [ -d "$X" ] && busy; then echo "Gerade ist ein anderer Befehl für diese Testumgebung unterwegs." >&2; exit 3; fi
   [ -d "$WD" ] || { echo "Arbeitsordner fehlt: $WD" >&2; exit 4; }
+  if [ -n "$DOCKER" ] && ! command -v docker >/dev/null 2>&1; then echo "Zum Bauen und Pushen fehlt docker auf diesem Rechner." >&2; exit 5; fi
   if [ -f "$A" ] && [ "$(grep -m1 '^DOWN=' "$A"; grep -m1 '^TARGET=' "$A")" != "$(grep -m1 '^DOWN=' "$0"; grep -m1 '^TARGET=' "$0")" ]; then
     echo "Namespace, Kontext oder Stopp-Befehl haben sich geändert, und die Testumgebung mit den alten Einstellungen steht noch. Zuerst stoppen, dann neu starten." >&2; exit 6; fi
   if [ -f "$A" ] && [ "$(sed -n 7p "$S" 2>/dev/null)" != "$CTX" ]; then
@@ -188,20 +226,21 @@ case "${1:-status}" in
   down) go stoppt gestoppt "$DOWN";;
   logs) [ -n "$LOGS" ] || { echo "Für Logs ist kein Befehl eingetragen." >&2; exit 2; }; cd "$WD" 2>/dev/null || cd "$HOME"; back; exec sh -c "$LOGS";;
   status) echo "Testumgebung $TE_NAME: $(state)"; h=$(sed -n 3p "$S" 2>/dev/null | cut -c1-10); [ -z "$h" ] || echo "Stand: $h"; [ -z "$URL" ] || echo "Adresse: $URL"; echo "Port: $TE_PORT";;
-  raw) echo "$TE_NAME"; echo "$TE_PORT"; echo "$URL"; echo "$TARGET"; state; for i in 2 3 4 5 7; do echo "$(sed -n ${i}p "$S" 2>/dev/null)"; done; echo "@@LOG"; tail -n 60 "$L" 2>/dev/null; true;;
+  raw) echo "$TE_NAME"; echo "$TE_PORT"; echo "$URL"; echo "$TARGET"; state; for i in 2 3 4 5 7 8; do echo "$(sed -n ${i}p "$S" 2>/dev/null)"; done; echo "@@LOG"; tail -n 60 "$L" 2>/dev/null; true;;
   *) echo "up, down, logs oder status" >&2; exit 2;;
 esac
 '''
 
 
 def parse(out):
-    """Ausgabe von «raw»: Name, Port, Adresse, Ziel (wie beim Starten), Zustand, Exit-Code, Commit, offene Änderungen, Zeit, Ende der Ausgabe."""
+    """Ausgabe von «raw»: Name, Port, Adresse, Ziel (wie beim Starten), Zustand, Exit-Code, Commit, offene Änderungen, Zeit, Tag des Images, Ende der Ausgabe."""
     head, _, log = str(out or "").partition("@@LOG\n")
-    rows = (head.split("\n") + [""] * 10)[:10]
+    rows = (head.split("\n") + [""] * 11)[:11]
     (name, port, url, target), rows = rows[:4], rows[4:]
-    target += " " + rows.pop() if rows[-1] and " " not in target and target else ""        # Kontext war leer: der beim Starten festgestellte
+    tag, ctx = rows.pop(), rows.pop()
+    target += " " + ctx if ctx and " " not in target and target else ""        # Kontext war leer: der beim Starten festgestellte
     num = lambda s: int(s) if s.strip().isdigit() else 0
-    return {"name": name[:60], "port": num(port), "url": url[:400] if re.match(r"^https?://", url) else "", "target": target[:300], "state": rows[0] if rows[0] in STATES else "gestoppt", "rc": rows[1] if rows[1].isdigit() else "", "sha": rows[2][:40] if re.fullmatch(r"[0-9a-f]{7,64}", rows[2]) else "",
+    return {"name": name[:60], "port": num(port), "url": url[:400] if re.match(r"^https?://", url) else "", "target": target[:300], "tag": tag[:128] if re.fullmatch(r"[\w][\w.-]*", tag) else "", "state": rows[0] if rows[0] in STATES else "gestoppt", "rc": rows[1] if rows[1].isdigit() else "", "sha": rows[2][:40] if re.fullmatch(r"[0-9a-f]{7,64}", rows[2]) else "",
             "dirty": num(rows[3]), "ts": num(rows[4]), "log": log[-8000:]}
 
 
@@ -282,6 +321,8 @@ class Spot:
             return {"ok": False, "why": why}
         run = self._ready(rid)
         out = {"ok": True, "kind": KINDS[e["kind"]]["label"] if e else "Frühere Einstellung", "logs": bool(e.get("logs")) if e else True}
+        if e and (e.get("build") or e.get("push")):
+            out.update(repo=e.get("image") or "", build=bool(e.get("build")), push=bool(e.get("push")))
         try:
             rc, txt, err = self._call(run, "raw")
         except UserError as x:

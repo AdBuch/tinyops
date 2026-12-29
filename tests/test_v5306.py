@@ -36,7 +36,7 @@ class Rules(unittest.TestCase):
             self.assertTrue(testspot.clean_kube(bad)[1], bad)
 
     def test_commands_always_carry_context_and_namespace(self):
-        t = testspot.script(testspot.KINDS["helm"], KUBE, "DLP-1 'x", 7)
+        t = testspot.script(dict(testspot.KINDS["helm"], image="reg.ch/app"), KUBE, "DLP-1 'x", 7)
         self.assertIn("helm --kube-context dev/agent --namespace dlp-agent upgrade --install ti-dlp-1-x-7", t)
         self.assertIn("kubectl --context dev/agent --namespace dlp-agent logs", t)
         self.assertIn('${TE_CTX:+--kube-context "$TE_CTX"}', testspot.script(testspot.KINDS["helm"], {"context": "", "namespace": "n"}, "T", 7))
@@ -51,6 +51,12 @@ class Rules(unittest.TestCase):
         self.assertEqual(testspot.clean(ok)[0]["up"], ok["up"])
         for bad in (dict(ok, down=""), dict(ok, up="a\nb"), dict(ok, url="ftp://x"), dict(ok, kind="x")):
             self.assertTrue(testspot.clean(bad)[1])
+        helm = dict(testspot.KINDS["helm"], kind="helm", image="reg.ch:5000/team/app")
+        self.assertEqual(testspot.clean(helm)[1], "")
+        self.assertEqual(testspot.clean(dict(helm, image="app", push=""))[1], "", "nur lokal bauen braucht keine Registry")
+        for bad in (dict(helm, image=""), dict(helm, image="reg.ch/app:latest"), dict(helm, image="team/app"), dict(helm, image="reg.ch/App"), dict(helm, image="reg.ch/a;rm"),
+                    dict(helm, push="docker push reg.ch/app:1.0"), dict(helm, build="docker build ."), dict(helm, image="", build="", push="")):
+            self.assertTrue(testspot.clean(bad)[1], bad)
 
     def test_why_not(self):
         e = dict(testspot.KINDS["compose"])
@@ -256,6 +262,38 @@ class OnTheAgent(unittest.TestCase):
         go("up"), done("läuft")
         self.assertTrue((d / "rv-neu").exists())
 
+    def test_build_and_push_before_start(self):
+        """Reihenfolge, Tag je Stand, Abbruch beim ersten Fehler, lokale Images weg nach dem Stoppen."""
+        d = Path(tempfile.mkdtemp(dir=self.d))
+        wt = git_repo(d / "wt")
+        for n in ("docker", "helm"):
+            (d / n).write_text('#!/bin/sh\necho "%s $@" >> %s/calls\n[ "$1" = push ] && [ -f %s/zu ] && { echo denied; exit 9; }\ntrue\n' % (n, d, d))
+            (d / n).chmod(0o755)
+        entry = dict(testspot.KINDS["helm"], image="reg.ch/app")
+        (d / "1.testenv").write_text(testspot.script(entry, KUBE, "T", 1))
+        env = dict(os.environ, TINYOPS_RUN_DIR=str(d), TE_WD=str(wt), SHELL="/bin/false", PATH="%s:%s" % (d, os.environ["PATH"]))
+        run = lambda a: subprocess.run(["sh", str(d / "1.testenv"), a], capture_output=True, text=True, env=env)
+        calls = lambda: (d / "calls").read_text().splitlines()
+        (d / "zu").write_text("")
+        r = run("up")
+        self.assertEqual(r.returncode, 9)
+        self.assertIn("docker login", r.stdout)
+        self.assertEqual([c.split()[1] for c in calls()], ["build", "push"], "ohne Push kein Start")
+        (d / "zu").unlink()
+        self.assertEqual(run("up").returncode, 0)
+        sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=wt, capture_output=True, text=True).stdout[:12]
+        tag = "ti-t-1-" + sha
+        self.assertEqual(testspot.parse(run("raw").stdout)["tag"], tag)
+        self.assertEqual(calls()[-3:-1], ["docker build -t reg.ch/app:%s ." % tag, "docker push reg.ch/app:%s" % tag])
+        self.assertIn("--set image.repository=reg.ch/app --set image.tag=%s" % tag, calls()[-1])
+        (wt / "neu").write_text("x")
+        run("up")
+        dirty = testspot.parse(run("raw").stdout)["tag"]
+        self.assertRegex(dirty, "^%s-[0-9]+$" % tag, "nicht Committetes bekommt einen eigenen Tag")
+        self.assertEqual(run("down").returncode, 0)
+        self.assertEqual(sorted(c for c in calls() if " image rm " in c), sorted("docker image rm reg.ch/app:" + t for t in (tag, dirty)))
+        self.assertFalse((d / "te1.images").exists())
+
     def test_timeout_ends_the_whole_tree(self):
         for path in (os.environ["PATH"], None):                    # mit setsid und ohne (dann über ps)
             d = Path(tempfile.mkdtemp(dir=self.d))
@@ -324,7 +362,8 @@ class OverSsh(unittest.TestCase):
         c = cfg(env, command="tinyops-env test start; tinyops-env test status")
         c["connections"][0]["kube"] = KUBE
         svc = service(env, c)
-        entry = dict(testspot.KINDS["helm"], kind="helm")
+        env.fake("docker", 'echo "docker $@" >> "$HOME/helm.log"\n')
+        entry = dict(testspot.KINDS["helm"], kind="helm", image="reg.ch/app")
         spot = testspot.Spot(svc.store.agent_run, svc.chain, lambda r: entry, lambda r: svc.conns()[svc.agent(r["agent"])["connection"]].get("kube"),
                              lambda r, sc, t: svc._sh(svc.agent(r["agent"]), svc.conn_of(svc.agent(r["agent"])), sc, r["id"], timeout=t), lambda *a, **k: None, str, svc.store.kv_get, svc.store.kv_set)
         svc.run_files = lambda r: {testspot.FILE: spot.text(svc.store.agent_run(r["id"]))}
@@ -344,7 +383,7 @@ class OverSsh(unittest.TestCase):
 class Settings(unittest.TestCase):
     def test_roundtrip(self):
         cur = {"gitlab_url": "https://g", "projects": [{"id": 1, "name": "p"}]}
-        form = {"gitlab": {"url": "https://g"}, "projects": [{"id": 1, "name": "p", "agent_env": dict(testspot.KINDS["helm"], kind="helm")}], "kube": {"context": "me", "namespace": "ich"},
+        form = {"gitlab": {"url": "https://g"}, "projects": [{"id": 1, "name": "p", "agent_env": dict(testspot.KINDS["helm"], kind="helm", image="reg.ch/app")}], "kube": {"context": "me", "namespace": "ich"},
                 "connections": [{"name": "vm", "host": "h", "kube": KUBE}]}
         new, err = settings.build_config(cur, form)
         self.assertEqual({k: v for k, v in err.items() if "kube" in k or k == "projects"}, {})

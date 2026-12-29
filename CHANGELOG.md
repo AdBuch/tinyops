@@ -12,6 +12,7 @@ Dein Wunsch vom 29.12.: den eigenen Platz auf dem Agenten-Rechner zum Testen ben
 ### Neu
 - **Kubernetes je Rechner:** Kontext und Namespace stehen bei jeder Agenten-Verbindung und für diesen Rechner (Einstellungen → Coding-Agenten). «Kubernetes prüfen» zeigt Programme, Kontext und Rechte im Namespace und warnt, wenn der Zugang auch ausserhalb etwas ändern darf. Der Zugang selbst bleibt auf jenem Rechner.
 - **Testen je Projekt:** Starten, Stoppen, Logs und Adresse, vorbefüllt für Helm oder Docker Compose, oder eigene Befehle. `{helm}` und `{kubectl}` tragen Kontext und Namespace immer mit.
+- **Image bauen und pushen** (E37): Trägst du je Projekt einen Image-Namen ein, baut der Agenten-Rechner das Image aus dem Worktree, pusht es in eure Registry und startet es dann. Den Tag setzt tinyops je Stand (`ti-<ticket>-<lauf>-<commit>`), `latest` und Versionen bleiben unberührt. Angemeldet ist der Agenten-Rechner selbst (`docker login`). Ohne Registry im Namen wird nicht gepusht, damit nichts aus Versehen auf Docker Hub landet. Nach dem Stoppen verschwinden die lokalen Images.
 - **Der Agent testet selbst:** `tinyops-env test start|status|logs|stop` startet seinen Stand auf seinem Rechner, beim Entwickeln, Testen und im Review mit ganzem Repository.
 - **Du siehst denselben Stand:** in der Weiche, im Lauf, in den Review-Befunden und im Diff. Starten, neu ausrollen, stoppen, Logs und öffnen gehen mit einem Klick, nur am Rechner. Es ist dieselbe Testumgebung wie die des Agenten; eine Fortsetzung in derselben Sitzung behält sie.
 - Mehrere Stände stehen nebeneinander, je Sitzung mit eigenem Namen `ti-<ticket>-<lauf>`.
@@ -25,7 +26,8 @@ Dein Wunsch vom 29.12.: den eigenen Platz auf dem Agenten-Rechner zum Testen ben
 - Tests: `test_v5306` (mit echtem Worktree, Login-Shell und SSH-Ersatz), `test_ui.TestSpot`.
 
 ### Grenzen
-- Das Image baut tinyops hier noch nicht (E32): Für Helm muss der Tag aus deinem Befehl schon in einer Registry liegen, die der Cluster erreicht. Compose baut selbst.
+- In der Registry löscht tinyops nichts. Eine Aufräumregel für Tags `ti-*` hält sie klein.
+- Der Cluster muss im Namespace auf die Registry zugreifen dürfen (Pull-Secret); das richtet tinyops nicht ein.
 - Reviews mit «Nur die Änderungen» haben kein Repository und deshalb keine Testumgebung.
 - Port-Forward und Remote Debug folgen. Testumgebungen abgeschlossener Tickets stoppst du selbst.
 

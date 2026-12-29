@@ -103,7 +103,7 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 
 ## 2026.53.6
 
-- [ ] `r5306-01` Einstellungen → Agent «Testen» prüft Verbindung, tmux, Arbeitsordner und Programm (bisher `b-40`); bei der Verbindung Kontext und Namespace eintragen, «Kubernetes prüfen» ist grün, ein falscher Kontext rot. Projekt mit Helm einrichten → der Agent startet seinen Stand, du siehst, öffnest und stoppst ihn, im Namespace bleibt nichts liegen
+- [ ] `r5306-01` Einstellungen → Agent «Testen» prüft Verbindung, tmux, Arbeitsordner und Programm (bisher `b-40`); bei der Verbindung Kontext und Namespace eintragen, «Kubernetes prüfen» ist grün, ein falscher Kontext rot. Projekt mit Helm und Image-Namen einrichten, dort einmal `docker login` → der Agent baut, pusht (Tag `ti-…`) und startet seinen Stand, du siehst, öffnest und stoppst ihn, im Namespace bleibt nichts liegen
 - [ ] `r5306-03` Agent und tinyops steuern dieselbe Testumgebung, Fehler und Abbrüche sind sichtbar [auto: test_v5306.OnTheAgent]
 
 ## 2026.53.5

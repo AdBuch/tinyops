@@ -16,9 +16,9 @@ function teInner(run) {
   if (!d.ok) return `<span class="small quiet">${esc(d.why)}</span>${/Einstellungen/.test(d.why) ? ' <button type="button" class="linkish small" data-tesetup="1">Einstellen</button>' : ''}`;
   const on = d.state === 'läuft', busy = teBusy(d), any = on || d.state === 'fehler' || d.state === 'unklar';
   return `<div class="terow"><span class="chip ${on ? 'sq-ok' : d.state === 'fehler' ? 'sq-bad' : any ? 'warn' : ''}">${busy ? '<span class="agspin"></span> ' : ''}${esc(TE_L[d.state] || d.state)}</span>
-      ${state.remote ? '<span class="small quiet">Starten und stoppen geht nur am Rechner.</span>' : `<button type="button" class="${any || busy ? '' : 'primary'}" data-tedo="up" data-terun="${run}" ${busy ? 'disabled' : ''}>${ic('play')} ${on ? 'Neu ausrollen' : 'Starten'}</button>${any ? `<button type="button" data-tedo="down" data-terun="${run}" ${busy ? 'disabled' : ''}>Stoppen</button>` : ''}${d.logs && any ? `<button type="button" data-tedo="logs" data-terun="${run}">Logs</button>` : ''}`}
+      ${state.remote ? '<span class="small quiet">Starten und stoppen geht nur am Rechner.</span>' : `<button type="button" class="${any || busy ? '' : 'primary'}" data-tedo="up" data-terun="${run}" ${busy ? 'disabled' : ''}>${ic('play')} ${(d.build && d.push ? 'Bauen, pushen und ' : d.build ? 'Bauen und ' : d.push ? 'Pushen und ' : '') + (on ? 'neu ausrollen' : 'starten')}</button>${any ? `<button type="button" data-tedo="down" data-terun="${run}" ${busy ? 'disabled' : ''}>Stoppen</button>` : ''}${d.logs && any ? `<button type="button" data-tedo="logs" data-terun="${run}">Logs</button>` : ''}`}
       ${on && d.url ? `<a class="ibtn" href="${esc(d.url)}" target="_blank" rel="noopener">${ic('ext')} Öffnen</a>` : ''}</div>
-    <div class="small quiet">${esc(d.kind)} · <code data-copy="${esc(d.name)}">${esc(d.name)}</code>${d.kube && d.kube.namespace ? ` im Namespace <code>${esc(d.kube.namespace)}</code>${d.kube.context ? ' (' + esc(d.kube.context) + ')' : ''}` : ''}${d.sha ? ` · Stand <code>${esc(d.sha.slice(0, 8))}</code>${d.dirty ? `, dazu ${d.dirty} nicht committete Dateien` : ''}` : ''}</div>
+    <div class="small quiet">${esc(d.kind)} · <code data-copy="${esc(d.name)}">${esc(d.name)}</code>${d.kube && d.kube.namespace ? ` im Namespace <code>${esc(d.kube.namespace)}</code>${d.kube.context ? ' (' + esc(d.kube.context) + ')' : ''}` : ''}${d.sha ? ` · Stand <code>${esc(d.sha.slice(0, 8))}</code>${d.dirty ? `, dazu ${d.dirty} nicht committete Dateien` : ''}` : ''}${d.repo ? `<br>Image <code data-copy="${esc(d.repo + (d.tag ? ':' + d.tag : ''))}">${esc(d.repo + (d.tag ? ':' + d.tag : ''))}</code>` : ''}</div>
     ${d.state === 'fehler' && d.log ? `<details class="small" open><summary>Ausgabe${d.rc ? ' (Exit ' + esc(d.rc) + ')' : ''}</summary><pre class="log">${esc(d.log)}</pre></details>` : d.log && any ? `<details class="small"><summary>Ausgabe</summary><pre class="log">${esc(d.log)}</pre></details>` : ''}
     ${c.logs !== undefined ? `<details class="small" open><summary>Logs</summary><pre class="log">${esc(c.logs)}</pre></details>` : ''}`;
 }
@@ -62,13 +62,13 @@ function kubeFields(i) {
 }
 function renderTestSetup() {
   const box = $('te-setup'); if (!box) return;
-  const K = S.test_kinds || [], L = { up: 'Starten', down: 'Stoppen', logs: 'Logs', url: 'Adresse zum Öffnen' };
+  const K = S.test_kinds || [], L = { image: 'Image ohne Tag', build: 'Bauen', push: 'Pushen', up: 'Starten', down: 'Stoppen', logs: 'Logs', url: 'Adresse zum Öffnen' };
   box.innerHTML = `<div class="agbox"><b>Dieser Rechner</b> <span class="quiet small">für dich und für lokale Agenten</span>${kubeFields('local')}</div>
     <div class="small quiet">Für Agenten-Rechner stehen Kontext und Namespace oben bei der Verbindung. Der Zugang selbst (kubeconfig, ServiceAccount) bleibt auf jenem Rechner; tinyops gibt nichts weiter und legt keine Namespaces an.</div>
     ${P.length ? P.map((p, i) => { const e = p.agent_env || {};
       return `<div class="renv"><div class="row" style="gap:8px"><b>${esc(p.name || '#' + p.id)}</b><select data-tek="${i}" aria-label="Wie ${esc(p.name)} auf dem Agenten-Rechner startet"><option value="">nicht eingerichtet</option>${K.map(k => `<option value="${k.id}" ${e.kind === k.id ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select></div>
-        ${e.kind ? `<div class="grid2" style="margin-top:6px">${Object.keys(L).map(f => `<label class="sm">${L[f]}<input type="text" data-tef="${i}:${f}" value="${esc(e[f] || '')}" spellcheck="false" style="font-family:var(--mono);font-size:12.5px"></label>`).join('')}</div>` : ''}</div>`; }).join('') : '<div class="empty">Erst Projekte unter GitLab wählen.</div>'}
-    <div class="small quiet">Platzhalter: <code>{helm}</code> und <code>{kubectl}</code> (mit Kontext und Namespace), <code>{name}</code>, <code>{port}</code>, <code>{sha}</code>, <code>{branch}</code>, <code>{ticket}</code>, <code>{namespace}</code>. Die Befehle laufen im Worktree des Laufs. Pfad zum Chart und Image-Tag anpassen, z. B. <code>--set image.tag={sha}</code>.</div>`;
+        ${e.kind ? `<div class="grid2" style="margin-top:6px">${Object.keys(L).map(f => `<label class="sm">${L[f]}<input type="text" data-tef="${i}:${f}" value="${esc(e[f] || '')}" ${f === 'image' ? 'placeholder="registry.example.ch/team/app"' : f === 'build' || f === 'push' ? 'placeholder="leer = nicht"' : ''} spellcheck="false" style="font-family:var(--mono);font-size:12.5px"></label>`).join('')}</div>` : ''}</div>`; }).join('') : '<div class="empty">Erst Projekte unter GitLab wählen.</div>'}
+    <div class="small quiet">Platzhalter: <code>{helm}</code> und <code>{kubectl}</code> (mit Kontext und Namespace), <code>{name}</code>, <code>{port}</code>, <code>{sha}</code>, <code>{branch}</code>, <code>{ticket}</code>, <code>{namespace}</code>. <code>{image}</code> (Name mit Tag), <code>{repo}</code>, <code>{tag}</code>. Die Befehle laufen im Worktree des Laufs, nacheinander: Bauen, Pushen, Starten.<br>Den Tag setzt tinyops je Stand (<code>ti-…</code>), Releases bleiben unberührt. Auf dem Agenten-Rechner einmal <code>docker login</code> ausführen; der Cluster braucht im Namespace Zugriff auf die Registry. In der Registry löscht tinyops nichts: am besten dort eine Aufräumregel für <code>ti-*</code> setzen.</div>`;
 }
 document.addEventListener('input', ev => {
   const d = ev.target.dataset || {};
@@ -78,7 +78,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const d = ev.target.dataset || {}; if (d.tek === undefined) return;
   const k = (S.test_kinds || []).find(x => x.id === ev.target.value);
-  P[+d.tek].agent_env = k ? { kind: k.id, up: k.up, down: k.down, logs: k.logs, url: k.url } : null; renderTestSetup();
+  P[+d.tek].agent_env = k ? { kind: k.id, image: k.image || '', build: k.build || '', push: k.push || '', up: k.up, down: k.down, logs: k.logs, url: k.url } : null; renderTestSetup();
 });
 document.addEventListener('click', ev => {
   const b = ev.target.closest && ev.target.closest('[data-kubetest]'); if (!b) return;
