@@ -187,13 +187,21 @@ stopall() {
 }
 # Nach dem Stoppen die lokal gebauten Images weg. In der Registry löscht tinyops nichts
 images() { [ -f "$R/$K.images" ] || return 0; sort -u "$R/$K.images" | while read -r i; do docker image rm "$i" >/dev/null 2>&1 </dev/null; done; rm -f "$R/$K.images"; }
-go() {
+nope() { echo "Gerade ist ein anderer Befehl für diese Testumgebung unterwegs." >&2; exit 3; }
+# Die Sperre gilt ab hier bis zum Ende: Prüfen, Festhalten des Stopp-Befehls und Ausführen gehören zu genau einem Aufruf
+lock() {
   if ! mkdir "$X" 2>/dev/null; then
-    if busy; then echo "Gerade ist ein anderer Befehl für diese Testumgebung unterwegs." >&2; exit 3; fi
-    rm -rf "$X"; mkdir "$X" 2>/dev/null || exit 3
+    ! busy || nope
+    mkdir "$X.alt" 2>/dev/null || nope           # verwaiste Sperre: nur einer räumt sie weg
+    if [ -d "$X" ] && busy; then rmdir "$X.alt"; nope; fi
+    rm -rf "$X"; mkdir "$X" 2>/dev/null || { rmdir "$X.alt"; nope; }
+    echo $$ > "$X/pid"; rmdir "$X.alt"
   fi
+  echo $$ > "$X/pid"; trap 'rm -rf "$X"' EXIT
+}
+go() {
   c=; G=$(command -v setsid 2>/dev/null)
-  echo $$ > "$X/pid"; trap 'rm -rf "$X"' EXIT; trap 'if stopall "$c"; then put fehler 130; else put unklar 130; fi; exit 130' INT TERM HUP
+  trap 'if stopall "$c"; then put fehler 130; else put unklar 130; fi; exit 130' INT TERM HUP
   if [ "$1" = startet ]; then
     [ -d "$WD" ] || { echo "Arbeitsordner fehlt: $WD" >&2; exit 4; }
     TE_SHA=$(git -C "$WD" rev-parse HEAD 2>/dev/null); TE_DIRTY=$(git -C "$WD" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
@@ -216,7 +224,7 @@ go() {
 CTX=; case "$TARGET" in ""|*" "*) ;; *) case "${1:-}" in up|pre) CTX=$(kubectl config current-context 2>/dev/null);; esac;; esac
 # Darf jetzt gestartet werden? 3: Befehl unterwegs, 4: Ordner fehlt, 6: es läuft noch etwas mit anderem Ziel
 pre() {
-  if [ -d "$X" ] && busy; then echo "Gerade ist ein anderer Befehl für diese Testumgebung unterwegs." >&2; exit 3; fi
+  if [ -d "$X" ] && busy && [ "$p" != $$ ]; then nope; fi
   [ -d "$WD" ] || { echo "Arbeitsordner fehlt: $WD" >&2; exit 4; }
   if [ -n "$DOCKER" ] && ! command -v docker >/dev/null 2>&1; then echo "Zum Bauen und Pushen fehlt docker auf diesem Rechner." >&2; exit 5; fi
   if [ -f "$A" ] && [ "$(grep -m1 '^DOWN=' "$A"; grep -m1 '^TARGET=' "$A")" != "$(grep -m1 '^DOWN=' "$0"; grep -m1 '^TARGET=' "$0")" ]; then
@@ -228,9 +236,9 @@ pre() {
 }
 case "${1:-status}" in
   pre) pre;;
-  down) [ -f "$V" ] || { [ -d "$X" ] && busy && { echo "Gerade ist ein anderer Befehl unterwegs." >&2; exit 3; }; DOWN=true; }      # nie ausgerollt (z. B. Bau fehlgeschlagen): nichts zu stoppen
+  down) lock; [ -f "$V" ] || DOWN=true      # nie ausgerollt (z. B. Bau fehlgeschlagen): nichts zu stoppen
     go stoppt gestoppt "$DOWN";;
-  up) pre; cp "$0" "$A.tmp" && mv "$A.tmp" "$A" || exit 5; go startet läuft "$UP";;
+  up) lock; pre; cp "$0" "$A.tmp" && mv "$A.tmp" "$A" || exit 5; go startet läuft "$UP";;
   logs) [ -n "$LOGS" ] || { echo "Für Logs ist kein Befehl eingetragen." >&2; exit 2; }; cd "$WD" 2>/dev/null || cd "$HOME"; back; exec sh -c "$LOGS";;
   status) echo "Testumgebung $TE_NAME: $(state)"; h=$(was 3 | cut -c1-10); [ -z "$h" ] || echo "Stand: $h"; [ -z "$URL" ] || echo "Adresse: $URL"; echo "Port: $TE_PORT";;
   raw) echo "$TE_NAME"; echo "$TE_PORT"; echo "$URL"; echo "$TARGET"; state; sed -n 2p "$S" 2>/dev/null | grep . || echo; for i in 3 4 5 7 8; do echo "$(was $i)"; done; echo "@@LOG"; tail -n 60 "$L" 2>/dev/null; true;;

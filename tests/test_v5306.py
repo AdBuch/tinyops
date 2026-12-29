@@ -334,6 +334,23 @@ class OnTheAgent(unittest.TestCase):
         self.assertEqual(run("up").returncode, 6)
         self.assertEqual((run("down").returncode, list(d.glob("r-*"))), (0, []))
 
+    def test_parallel_starts_never_mix(self):
+        """Agent und Oberfläche starten gleichzeitig mit verschiedenen Einstellungen: gestoppt wird, was wirklich lief (Review vom 29.12.)."""
+        for n in range(6):
+            d = Path(tempfile.mkdtemp(dir=self.d))
+            env = dict(os.environ, TINYOPS_RUN_DIR=str(d), TE_WD=str(d), SHELL="/bin/false")
+            if n % 2:                                  # dazu eine verwaiste Sperre
+                (d / "te1.lock").mkdir()
+                (d / "te1.lock" / "pid").write_text("999999")
+            for w in "abc":
+                (d / ("%s.testenv" % w)).write_text(testspot.script({"up": "touch %s/r-%s" % (d, w), "down": "rm %s/r-%s" % (d, w), "logs": "", "url": ""}, {}, "T", 1))
+            ps = [subprocess.Popen(["sh", str(d / ("%s.testenv" % w)), "up"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for w in "abc"]
+            rcs = [x.wait(30) for x in ps]
+            self.assertEqual(rcs.count(0), 1, rcs)
+            self.assertEqual(len(list(d.glob("r-*"))), 1)
+            self.assertEqual(subprocess.run(["sh", str(d / "a.testenv"), "down"], env=env, capture_output=True).returncode, 0)
+            self.assertEqual(list(d.glob("r-*")), [])
+
     def test_timeout_ends_the_whole_tree(self):
         for path in (os.environ["PATH"], None):                    # mit setsid und ohne (dann über ps)
             d = Path(tempfile.mkdtemp(dir=self.d))
