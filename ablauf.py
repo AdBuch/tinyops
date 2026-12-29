@@ -14,11 +14,18 @@ Auftrag); danach kommen Projekt und Branch aus den Läufen.
 
 Hier stehen Regeln und Ablauf. Gespeichert wird über `kv_get`/`kv_set` (Schlüssel `ablauf`), gestartet, zurückgegeben und erneut
 geprüft über hineingereichte Funktionen, damit sich alles ohne App, SSH und Agenten prüfen lässt.
+
+2026.53.5: Prüfen mehrere Reviewer («alle prüfen»), startet der Ablauf sie auf demselben Stand, wartet auf alle und gibt ihre Befunde
+gemeinsam zurück. Weiter geht nur, was committet ist (handover.py). Review-Aufgaben (fremde MRs) laufen getrennt davon: sie gehen
+nie ans Entwickeln, und Reviews eines MR zählen nie als Schritt einer eigenen Aufgabe.
 """
 import json
 import threading
 import time
 
+import crew as crew_rules
+import handover
+import reviewteam
 from common import UserError
 
 KEY = "ablauf"
@@ -74,6 +81,8 @@ def set_on(store, body, audit):
         except (TypeError, ValueError):
             raise UserError("Runden: eine Zahl von 0 bis 5.")
     if b.get("retry"):                   # nach einem Halt: den letzten Lauf noch einmal ansehen
+        if st.get("stop"):               # 2026.53.5: Reviewer, die bis hier nicht fertig wurden, starten neu
+            st["redo"] = int(st.get("acted") or 0)
         st.pop("acted", None), st.pop("stop", None)
         if b.get("reset"):
             st["rounds_used"] = 0
@@ -89,7 +98,7 @@ def norm(v):
     """Was der Ablauf von einem Lauf braucht (aus run_view)."""
     crit = v.get("criteria") or []
     return {"id": v["id"], "agent": v.get("agent"), "phase": v.get("phase") or "develop", "status": v.get("status"), "active": bool(v.get("active")),
-            "gate": v.get("gate") or "", "parent": str(v.get("parent") or ""),
+            "mode": v.get("mode") or "", "dirty": int((v.get("result") or {}).get("dirty") or 0), "gate": v.get("gate") or "", "parent": str(v.get("parent") or ""),
             "findings": sum(1 for f in (v.get("findings") or []) if f.get("severity") in ("hoch", "mittel")),
             "open": [c for c in crit if c.get("state") in ("open", "unclear")], "sha": ((v.get("mr") or {}).get("sha") or "")}
 
@@ -98,19 +107,76 @@ def _step(do, why, **kw):
     return dict(kw, do=do, why=why)
 
 
-def decide(roles, runs, st):
-    """Nächster Schritt für eine Aufgabe. roles: Besetzung (Rolle → Agenten), runs: norm() aller Läufe der Aufgabe, st: Stand des Ablaufs.
-    do: start (role, parent), back (run, note), again (run = Entwickeln-Lauf), gate (du gibst den Plan frei), wait, stop, done."""
+def _team_wait(t):
+    n = len(t["done"]) + len(t["active"]) + len(t["later"]) + len(t["failed"])
+    if t["active"]:
+        return _step("wait", "%d von %d Reviewern fertig." % (len(t["done"]), n), who="agent")
+    if t["later"]:
+        return _step("wait", "%d von %d Reviewern fertig. Es wartet: %s (arbeitet gerade an etwas anderem)." % (len(t["done"]), n, ", ".join(t["later"])), who="agent")
+    return None
+
+
+def _team_failed(t):
+    bad = t["failed"]
+    return _step("stop", "%s. Sieh nach; «Weiter» startet %s neu. Oder nimm den Reviewer aus der Rolle." % (
+        "; ".join("Lauf %d endete mit «%s»" % (r["id"], r["status"]) for r in bad), "ihn" if len(bad) == 1 else "sie"), who="du", run=max(r["id"] for r in bad))
+
+
+def _team(roles, runs, st, busy):
+    """Stand der Reviewer, wenn alle prüfen sollen und gerade das Review dran ist: (Entwickeln-Lauf, reviewteam.stand), sonst None."""
+    want, dev = crew_rules.panel(roles), next((r for r in reversed(runs) if r["phase"] == "develop"), None)
+    if not want or not dev or dev["status"] != "fertig" or st.get("from") == "test":
+        return None
+    after = [r for r in runs if r["id"] > dev["id"]]
+    if any(r["phase"] != "review" for r in after):
+        return None
+    return dev, reviewteam.stand(want, after, busy, st.get("redo"))
+
+
+def _not_committed(dev, st, used, most):
+    """Der Entwickler hat etwas nicht committet: einmal zurück damit, statt einen unvollständigen Stand prüfen zu lassen."""
+    why = handover.unready(dev)
+    if not why:
+        return None
+    if used >= most:
+        return _step("stop", "Lauf %d: %s. Reviewer und Tester sähen es nicht. Committen lassen oder selbst committen, dann «Weiter»." % (dev["id"], why), who="du", run=dev["id"])
+    return _step("back", "%s: zurück ans Entwickeln zum Committen (Runde %d von %d)." % (why, used + 1, most), run=dev["id"],
+                 src=st.get("from") or "commit", note=handover.COMMIT_NOTE, after=dev["id"])
+
+
+def decide(roles, runs, st, busy=()):
+    """Nächster Schritt für eine Aufgabe. roles: Besetzung (Rolle → Agenten), runs: norm() aller Läufe der Aufgabe, st: Stand des Ablaufs,
+    busy: Agenten, die gerade arbeiten. do: start (role, parent), reviewers (agents, parent), back (run oder runs, note), again (run = Entwickeln-Lauf), gate (du gibst den Plan frei), wait, stop, done."""
     roles = roles or {}
     runs = sorted(runs, key=lambda r: r["id"])
     if not runs:
         return _step("wait", "Starte den ersten Schritt im Dialog; danach reicht der Ablauf weiter.", who="du")
+    last, used, most = runs[-1], int(st.get("rounds_used") or 0), int(st.get("rounds", ROUNDS))
+    team = _team(roles, runs, st, busy)
+    if team and team[1]["start"] and not st.get("stop"):
+        dev, t = team
+        return _not_committed(dev, st, used, most) or _step("reviewers", "Entwickelt: %d Reviewer prüfen den Stand aus Lauf %d." % (len(t["start"]), dev["id"]),
+                                                            agents=t["start"], role="review", parent=dev["id"], after=last["id"])
     if any(r["active"] for r in runs):
-        return _step("wait", "Ein Agent arbeitet.", who="agent")
-    last = runs[-1]
+        return _team_wait(team[1]) if team else _step("wait", "Ein Agent arbeitet.", who="agent")
     if st.get("acted") and int(st["acted"]) >= last["id"]:
         return _step("stop", st["stop"], who="du", run=last["id"]) if st.get("stop") else _step("wait", "Erledigt bis Lauf %d." % last["id"], who="du")
-    ph, used, most = last["phase"], int(st.get("rounds_used") or 0), int(st.get("rounds", ROUNDS))
+    if team:
+        dev, t = team
+        if t["failed"]:
+            return _team_failed(t)
+        if t["later"]:
+            return _team_wait(t)
+        n = sum(r["findings"] for r in t["done"])
+        if n and used >= most:
+            return _step("stop", "Nach %d %s noch %d Befunde von %d Reviewern: du entscheidest." % (used, "Runde" if used == 1 else "Runden", n, len(t["done"])), who="du", run=last["id"])
+        if n:
+            return _step("back", "%d Befunde von %d Reviewern gemeinsam zurück ans Entwickeln (Runde %d von %d)." % (n, len(t["done"]), used + 1, most),
+                         run=last["id"], runs=[r["id"] for r in t["done"]], src="review", after=last["id"])
+        if roles.get("test"):
+            return _step("start", "Alle %d Reviewer ohne Befunde: Test des Stands aus Lauf %d." % (len(t["done"]), dev["id"]), role="test", parent=dev["id"], after=last["id"])
+        return _step("done", "Alle %d Reviewer ohne wichtige Befunde. Du nimmst ab." % len(t["done"]), who="du", after=last["id"])
+    ph = last["phase"]
     if last["status"] != "fertig":
         return _step("stop", "Lauf %d (%s) endete mit «%s». Sieh ihn dir an, dann «Weiter»." % (last["id"], LABEL[ph], last["status"]), who="du", run=last["id"])
     dev = next((r for r in reversed(runs) if r["phase"] == "develop" and r["status"] == "fertig"), None)
@@ -122,6 +188,8 @@ def decide(roles, runs, st):
             return _step("gate", "Plan freigeben: dann entwickelt %s mit diesem Plan." % "der Entwickler", who="du", run=last["id"])
         return _step("start", "Plan freigegeben: Entwickeln mit dem Plan aus Lauf %d." % ok[-1]["id"], role="develop", parent=ok[-1]["id"], after=last["id"])
     if ph == "develop":
+        if (roles.get("review") or roles.get("test")) and (s := _not_committed(last, st, used, most)):
+            return s
         came = st.get("from")
         if came == "review" and roles.get("review"):
             return _step("again", "Nachgebessert: der Reviewer prüft erneut.", run=last["id"], after=last["id"])
@@ -151,8 +219,7 @@ def decide(roles, runs, st):
     return _step("stop", "Unbekannte Phase.", who="du", run=last["id"])
 
 
-def _same_sha(a, b):
-    return bool(a and b) and (a.startswith(b) or b.startswith(a))
+_same_sha = reviewteam.same_sha
 
 
 WITH_AUTHOR = ("requested_changes", "reviewed", "approved")    # dein Review ist abgegeben: der MR liegt beim Autor
@@ -166,14 +233,15 @@ def review_now(mr):
     return {"sha": mr.get("sha") or "", "waiting": bool(mr.get("draft")) or (mr.get("my_review") or "") in WITH_AUTHOR}
 
 
-def decide_review(roles, runs, st, now):
+def decide_review(roles, runs, st, now, busy=()):
     """Review-Aufgabe (fremder MR, 2026.51.4): die Vorprüfung startet von selbst auf dem aktuellen Stand des MR; schiebt der Autor
     nach, gibt es eine neue. Danach bist du dran: Befunde sichten, entscheiden. Liegt der MR beim Autor, wartet der Ablauf.
     now: {"sha": aktueller Stand, "waiting": liegt beim Autor}. runs: norm() der Review-Läufe zu diesem MR (mit "sha")."""
     if not (roles or {}).get("review"):
         return _step("wait", "Reviewer besetzen, dann prüft er von selbst vor.", who="du")
     runs = sorted(runs, key=lambda r: r["id"])
-    if any(r["active"] for r in runs):
+    want = crew_rules.panel(roles)
+    if not want and any(r["active"] for r in runs):
         return _step("wait", "Der Reviewer prüft vor.", who="agent")
     if (now or {}).get("gone"):
         return _step("wait", "Der MR ist nicht mehr in deinen Listen (gemergt, geschlossen oder nicht mehr zugewiesen).", who="other")
@@ -181,6 +249,14 @@ def decide_review(roles, runs, st, now):
         return _step("wait", "Der MR liegt beim Autor. Schiebt er nach, prüft der Reviewer den neuen Stand.", who="other")
     sha = (now or {}).get("sha") or ""
     mine = [r for r in runs if _same_sha(r.get("sha") or "", sha)]
+    if want:                                         # 2026.53.5: alle prüfen denselben Stand; laufende zählen mit, auch wenn die Liste hinterherhinkt
+        t = reviewteam.stand(want, mine + [r for r in runs if r["active"] and r not in mine], busy, st.get("redo"))
+        if t["start"] and not st.get("stop"):
+            return _step("reviewers", "%d Reviewer prüfen den Stand %s vor." % (len(t["start"]), sha[:8]), agents=t["start"], role="review", after=runs[-1]["id"] if runs else 0)
+        if s := _team_wait(t):
+            return s
+        return _team_failed(t) if t["failed"] else _step(
+            "wait", "Alle %d Vorprüfungen fertig: Befunde sichten, als Entwürfe anlegen, in GitLab entscheiden." % len(t["done"]), who="du", run=runs[-1]["id"] if runs else 0)
     if not mine:
         return _step("start", ("Neuer Stand %s: der Reviewer prüft erneut vor." if runs else "Der Reviewer prüft den Stand %s vor.") % sha[:8],
                      role="review", after=runs[-1]["id"] if runs else 0)
@@ -191,9 +267,10 @@ def decide_review(roles, runs, st, now):
 
 
 # -- Ablauf
-def tick(store, crew, runs_of, ops, audit, only=None, now_of=None):
+def tick(store, crew, runs_of, ops, audit, only=None, now_of=None, busy_of=None):
     """Für jede Aufgabe mit eingeschaltetem Ablauf den nächsten Schritt ausführen. runs_of(task) -> [norm], ops: start(task, st, role,
-    parent) -> neuer Lauf, back(run, note) -> neuer Lauf, again(run) -> neuer Lauf oder None (dann neues Review). Gibt die
+    parent) -> neuer Lauf, back(run, note) -> neuer Lauf, again(run) -> neuer Lauf oder None (dann neues Review),
+    reviewers(task, st, parent, agents) -> neue Läufe, back_all(runs) -> neuer Lauf. busy_of() -> Agenten, die gerade arbeiten. Gibt die
     ausgeführten Schritte zurück. Ein Fehler hält nur diese Aufgabe an (Grund im Stand), nie die anderen."""
     if not _LOCK.acquire(blocking=False):
         return []
@@ -203,20 +280,23 @@ def tick(store, crew, runs_of, ops, audit, only=None, now_of=None):
             if not st.get("on") or (only and task != only) or st.get("stop"):     # angehalten: erst «Weiter»
                 continue
             try:
-                s = _decide(task, st, crew, runs_of, now_of)
+                s = _decide(task, st, crew, runs_of, now_of, busy_of)
             except UserError as e:                   # Review vom 18.12.: ein Fehler beim Entscheiden hält nur diese Aufgabe an
                 s = _step("stop", "Angehalten: %s" % str(e)[:300], who="du")
-            if s["do"] not in ("start", "back", "again", "done", "stop") or (s["do"] == "stop" and st.get("stop") == s["why"]):
+            if s["do"] not in ("start", "reviewers", "back", "again", "done", "stop") or (s["do"] == "stop" and st.get("stop") == s["why"]):
                 continue
             st["acted"] = s.get("after") or s.get("run")
             try:
-                if s["do"] == "start" and st.get("kind") == "review":
+                if s["do"] == "reviewers":
+                    new = ops["reviewers"](task, st, s.get("parent"), s["agents"])
+                    st.pop("from", None)
+                elif s["do"] == "start" and st.get("kind") == "review":
                     new = ops["review"](task, st)
                 elif s["do"] == "start":
                     new = ops["start"](task, st, s["role"], s["parent"])
                     st.pop("from", None)
                 elif s["do"] == "back":
-                    new = ops["back"](s["run"], s.get("note", ""))
+                    new = ops["back_all"](s["runs"]) if s.get("runs") else ops["back"](s["run"], s.get("note", ""))
                     st["from"], st["rounds_used"] = s["src"], int(st.get("rounds_used") or 0) + 1
                 elif s["do"] == "again":
                     new = ops["again"](s["run"]) or ops["start"](task, st, "review", s["run"])
@@ -228,7 +308,8 @@ def tick(store, crew, runs_of, ops, audit, only=None, now_of=None):
                     else:
                         st["rounds_used"] = 0
                 st.pop("stop", None) if s["do"] != "stop" else None
-                _note(st, s["why"] + (" → Lauf %d" % new if new else ""))
+                new = ", ".join(map(str, new)) if isinstance(new, list) else new
+                _note(st, s["why"] + (" → Lauf %s" % new if new else ""))
                 did.append(dict(s, task=task, new_run=new))
                 audit("ablauf.step", task, do=s["do"], run=st["acted"], new_run=new or "")
             except UserError as e:
@@ -242,20 +323,21 @@ def tick(store, crew, runs_of, ops, audit, only=None, now_of=None):
         _LOCK.release()
 
 
-def _decide(task, st, crew, runs_of, now_of):
+def _decide(task, st, crew, runs_of, now_of, busy_of=None):
+    busy = busy_of() if busy_of else ()
     if st.get("kind") == "review":
-        return decide_review(crew.get(task) or {}, runs_of(task), st, now_of(task, st) if now_of else {})
-    return decide(crew.get(task) or {}, runs_of(task), st)
+        return decide_review(crew.get(task) or {}, runs_of(task), st, now_of(task, st) if now_of else {}, busy)
+    return decide(crew.get(task) or {}, runs_of(task), st, busy)
 
 
-def view(store, crew, runs_of, now_of=None):
+def view(store, crew, runs_of, now_of=None, busy_of=None):
     """Stand und nächster Schritt je Aufgabe mit eingeschaltetem Ablauf, für die Weiche."""
     out = {}
     for task, st in load(store).items():
         nxt = None
         if st.get("on"):
             try:
-                nxt = _decide(task, st, crew, runs_of, now_of)
+                nxt = _decide(task, st, crew, runs_of, now_of, busy_of)
             except UserError as e:
                 nxt = _step("stop", str(e), who="du")
         out[task] = dict(st, rounds=st.get("rounds", ROUNDS), next=nxt)

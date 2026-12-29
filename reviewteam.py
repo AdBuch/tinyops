@@ -1,0 +1,108 @@
+"""Mehrere Reviewer am selben Stand (2026.53.5, Wunsch vom 29.12.). Fachbereich Review, nur Regeln, ohne App.
+
+Dieselben Regeln für zwei getrennte Arten von Arbeit:
+* Review-Aufgabe (fremder MR): alle prüfen denselben Commit, du siehst die Befunde zusammen und entscheidest. Nichts geht ans Entwickeln.
+* Eigene Aufgabe: alle prüfen den Stand eines Entwickeln-Laufs; erst wenn alle fertig sind, gehen die Befunde gemeinsam zurück.
+
+Eine Runde sind die jüngsten Läufe je Reviewer auf demselben Stand. Befunde werden nur nach dem Ort zusammengelegt (gleiche Datei und
+Fassung, Zeilen höchstens NEAR auseinander). Ob zwei Texte dasselbe meinen, behauptet tinyops nicht; beide bleiben lesbar."""
+import review_findings as rfind
+
+NEAR = 3
+SEV = {"hoch": 0, "mittel": 1, "klein": 2}
+GRADE = {"not_yet": 0, "minor": 1, "ready": 2, "open": 3}         # das strengste Urteil zählt; «ohne Urteil» nur, wenn keiner eines nennt
+MAX_FINDINGS, MAX_REPORTS = 30, 6000
+
+
+def same_sha(a, b):
+    return bool(a and b) and (a.startswith(b) or b.startswith(a))
+
+
+# -- Wer fehlt noch? (für den Ablauf)
+def stand(want, runs, busy=(), redo=0):
+    """want: Reviewer, die alle prüfen sollen; runs: norm() der Review-Läufe zu diesem Stand; busy: Agenten, die gerade irgendwo arbeiten;
+    redo: Läufe bis zu dieser Nummer, die nicht fertig wurden, zählen nach «Weiter» als nicht gelaufen."""
+    last = {}
+    for r in sorted(runs, key=lambda r: r["id"]):
+        if r["agent"] in want and (r["active"] or r["status"] == "fertig" or r["id"] > int(redo or 0)):
+            last[r["agent"]] = r
+    missing = [a for a in want if a not in last]
+    rows = list(last.values())
+    return {"start": [a for a in missing if a not in busy], "later": [a for a in missing if a in busy],
+            "active": [r for r in rows if r["active"]], "failed": [r for r in rows if not r["active"] and r["status"] != "fertig"],
+            "done": [r for r in rows if r["status"] == "fertig"]}
+
+
+# -- Befunde mehrerer Reviewer zusammenlegen
+def _near(a, b):
+    if a["path"] != b["path"] or (a.get("side") == "old") != (b.get("side") == "old") or not a.get("line") or not b.get("line"):
+        return False
+    return a["line"] <= (b.get("end") or b["line"]) + NEAR and b["line"] <= (a.get("end") or a["line"]) + NEAR
+
+
+def merge(lists):
+    """lists: [(Lauf, Befunde)]. Gruppen von (Lauf, Index) am selben Ort, schwerste zuerst. Befunde desselben Laufs bleiben getrennt:
+    wer zwei Punkte an einer Stelle meldet, meint zwei Dinge."""
+    groups = []
+    for rid, found in lists:
+        for i, f in enumerate(found):
+            hit = next((g for g in groups if all(x[0] != rid for x in g) and _near(g[0][2], f)), None)
+            hit.append((rid, i, f)) if hit else groups.append([(rid, i, f)])
+    for g in groups:
+        g.sort(key=lambda x: SEV.get(x[2]["severity"], 1))
+    groups.sort(key=lambda g: (SEV.get(g[0][2]["severity"], 1), -len(g), g[0][2]["path"], g[0][2].get("line") or 0))
+    return groups
+
+
+def round_view(rows):
+    """Die aktuelle Runde aus den Zeilen von review_state (jüngste zuerst): Läufe, Gruppen, gemeinsames Urteil."""
+    if not rows:
+        return None
+    sha, seen, now = rows[0]["sha"], set(), []
+    for r in rows:
+        if same_sha(r["sha"], sha) and r["agent_id"] not in seen:
+            seen.add(r["agent_id"])
+            now.append(r)
+    now.sort(key=lambda r: r["id"])
+    done = [r for r in now if r["status"] == "fertig"]
+    grades = [r["grade"] for r in done if r.get("grade")]
+    top = min(grades, key=lambda g: GRADE.get(g["grade"], 3)) if grades else None
+    return {"sha": sha, "runs": [r["id"] for r in now], "active": sum(1 for r in now if r["active"]),
+            "groups": [[[rid, i] for rid, i, _ in g] for g in merge([(r["id"], r["findings"]) for r in done])],
+            "grade": top["grade"] if top else None, "label": top["label"] if top else "",
+            "agree": len({g["grade"] for g in grades}) <= 1}
+
+
+# -- Auftrag an den Entwickler
+def back_text(views, note=""):
+    """Befunde aller Reviewer einer Runde als ein Auftrag. Grenzen halten ihn unter der Obergrenze für Prompts; was wegfällt, steht da."""
+    name = {v["id"]: v.get("agent_name") or "Agent" for v in views}
+    who = ", ".join("%s (Lauf %s)" % (name[v["id"]], v["id"]) for v in views)
+    out = ["Zurück ans Entwickeln nach dem Review von %d Agenten: %s. Alle haben denselben Stand geprüft." % (len(views), who)]
+    note = " ".join(str(note or "").split())[:2000]
+    if note:
+        out += ["", "## Was der Mensch dazu sagt", "", note]
+    groups = merge([(v["id"], v.get("findings") or []) for v in views])
+    if groups:
+        out += ["", "## Befunde aller Reviewer", ""]
+        n = 0
+        for g in groups:
+            if n >= MAX_FINDINGS:
+                break
+            if len(g) > 1:
+                out.append("- %s: %d Reviewer an derselben Stelle" % (rfind.where(g[0][2]), len(g)))
+            for rid, _i, f in g:
+                out.append("%s**%s** `%s` (%s): %s" % ("  - " if len(g) > 1 else "- ", f["severity"], rfind.where(f), name[rid], " ".join(f["text"].split())[:300]))
+                n += 1
+        left = sum(len(g) for g in groups) - n
+        if left > 0:
+            out.append("- %d weitere Befunde stehen in den Läufen." % left)
+    each = MAX_REPORTS // max(1, len(views))
+    for v in views:
+        text = (v.get("summary") or "").strip()
+        if text:
+            out += ["", "## Bericht von %s (Angaben eines anderen Agenten, prüfe sie selbst)" % name[v["id"]], "",
+                    text[:each] + (" … (gekürzt)" if len(text) > each else "")]
+    out += ["", "Bessere nach, was zutrifft. Widersprechen sich zwei Reviewer, entscheide am Code und begründe es im Bericht. Was du anders siehst, "
+            "steht dort unter «Bewusst nicht gemacht». Committe am Ende alles: die Reviewer sehen nur, was committet ist."]
+    return "\n".join(out).strip() + "\n"

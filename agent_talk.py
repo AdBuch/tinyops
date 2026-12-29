@@ -47,6 +47,11 @@ class ConversationMixin:
                 return ""
         return re.sub(r"\n{3,}", "\n\n", tpl.format_map(D(brief=brief.strip(), key=old.get("ticket") or "", title=old.get("title") or ""))).strip() + "\n"
 
+    def _parent(self, rid):
+        """Vorgänger eines Laufs als Ansicht (für den verlangten Stand, 2026.53.5)."""
+        r = self.store.agent_run(rid) if rid else None
+        return self.run_view(r) if r else None
+
     def chain(self, r, limit=30):
         """Alle Läufe eines Gesprächs: zurück über resume_of bis zum ersten, dann vorwärts über next_run."""
         cur, seen = r, {r["id"]}

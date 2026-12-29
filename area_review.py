@@ -10,6 +10,7 @@ import shlex
 
 import agents
 import briefing
+import crew
 import github
 import gitlab_review
 import links
@@ -19,6 +20,7 @@ import mrgroup
 import outside
 import review_findings as rfind
 import review_level as rlevel
+import reviewteam
 import secretstore as store
 import tlog
 from common import HttpStatus, UserError, extract_keys
@@ -167,8 +169,29 @@ class ReviewArea:
         return outside.project(pid, it.get("project"), released) if self.agents and self.agents.project(pid) is None else None
 
     def review_start(self, b, here=True):
+        """Ein Reviewer (`agent`) oder mehrere (`agents`, 2026.53.5), alle auf demselben Commit. Startet einer nicht, laufen die anderen;
+        die Antwort sagt, wer fehlt und warum. Startet keiner, ist es ein Fehler."""
+        ids = list(dict.fromkeys(str(x) for x in b["agents"] if x)) if isinstance(b.get("agents"), list) else []
+        if not ids:
+            return self._rv_start(b, here)
+        if len(ids) > crew.MAX["review"]:
+            raise UserError("Höchstens %d Reviewer gleichzeitig." % crew.MAX["review"])
+        runs, failed, sha = [], [], ""
+        for aid in ids:
+            try:
+                r = self._rv_start(dict(b, agent=aid), here, sha)
+                runs.append(r)
+                sha = r["sha"]
+            except (UserError, agents.AgentError) as e:
+                name = next((a["name"] for a in (self.agents.agent_list() if self.agents else []) if a["id"] == aid), aid)
+                failed.append({"agent": name, "why": str(e)})
+        if not runs:
+            raise UserError(failed[0]["why"] if len(failed) == 1 else "; ".join("%s: %s" % (f["agent"], f["why"]) for f in failed))
+        return dict(runs[0], agent=", ".join(r["agent"] for r in runs), runs=runs, failed=failed)
+
+    def _rv_start(self, b, here=True, same=""):
         """▶ Review starten: gewählter Agent auf dem Head-Commit des MR, mit Ziel (dein Satz, MR-Beschreibung, Ticket).
-        here: am Rechner selbst. Nur dort gilt der Haken, der ein unbekanntes Projekt für Cloud-Agenten freigibt (E36)."""
+        same: Commit, den die anderen Reviewer dieser Runde prüfen. here: am Rechner selbst. Nur dort gilt der Haken, der ein unbekanntes Projekt für Cloud-Agenten freigibt (E36)."""
         svc = self.agents
         if self.demo:
             raise UserError("In der Demo startet kein Agent.")
@@ -212,6 +235,8 @@ class ReviewArea:
             extra.update(workspace_line="Dein Ordner enthält nur den Stand des MR, ohne Git; tinyops löscht ihn nach dem Lauf.",
                          files_note="%d von %d geänderten Dateien liegen unter files/.%s" % (
                              pack["files"], pack["changed"], " Was fehlt, steht mit Grund in CHANGES.txt." if pack["skipped"] or pack["hidden"] else ""))
+        if same and not reviewteam.same_sha(same, it["sha"]):
+            raise UserError("Der MR hat inzwischen neue Commits. Die anderen prüfen %s; starte die Runde neu, wenn alle den neuen Stand prüfen sollen." % same[:8])
         info = svc.prompt_info(a["id"], key, pid, it.get("branch") or "", title, key, it.get("url") or "",
                                template="agent-mr-review-api" if api else "agent-mr-review", extra=extra, outside_p=out_p)
         if not info["allowed"]:
@@ -221,14 +246,15 @@ class ReviewArea:
               "url": it.get("url") or "", "ticket": brief["key"] if brief and not brief["error"] else "",
               "goal": goal[:300], "mine": mine, "api": bool(api), "files": pack["files"] if pack else None}
         try:
-            svc.start(rid, info["prompt"], pid, it.get("branch") or "", phase="review", files=files)
+            svc.start(rid, info["prompt"], pid, it.get("branch") or "", phase="review", files=files,
+                      need=None if api else {"sha": it["sha"], "ref": extra["mr_ref"]})
         except agents.AgentError as e:
             svc.remove(rid, force=True)
             raise UserError(str(e))
         svc.store.agent_run_update(rid, mr=json.dumps(mr))
         self.audit("review.start", key, run=rid, agent=a["id"], mr=iid, sha=it["sha"][:12], ticket=tkey, goal=bool(goal), mine=mine, api=bool(api),
                    **({"unknown_project": True, "cloud_released": released} if out_p else {}))
-        return {"id": rid, "agent": a["name"], "api": bool(api)}
+        return {"id": rid, "agent": a["name"], "api": bool(api), "sha": it["sha"]}
 
     def _rv_api(self, svc, a, pid, iid, it, b):
         """Nur über die API? Wenn du es willst (api: true), wenn der Agent nicht in einem eigenen Worktree arbeitet oder wenn das
@@ -334,15 +360,15 @@ class ReviewArea:
         runs = []
         if self.agents:
             rated_runs = self.agents.store.agent_runs(limit=500)
-            for r in sorted(self.agents.store.agent_runs(ticket=key), key=lambda r: -r["id"])[:5]:
+            for r in sorted(self.agents.store.agent_runs(ticket=key), key=lambda r: -r["id"])[:9]:
                 v = self.agents.run_view(r)
                 found = self._rv_findings(v)
-                runs.append({"id": v["id"], "status": v["status"], "agent": v["agent_name"], "findings": found, "only_changes": bool((v.get("mr") or {}).get("api")),
+                runs.append({"id": v["id"], "status": v["status"], "agent": v["agent_name"], "agent_id": r["agent"], "findings": found, "only_changes": bool((v.get("mr") or {}).get("api")),
                              "grade": rlevel.grade(v.get("summary"), found) if v["status"] == "fertig" else None, "quality": rlevel.quality(rated_runs, r["agent"]), "tests": mrgroup.from_report(v.get("summary")), "sha": ((v.get("mr") or {}).get("sha") or "")[:8],
                              "edited": isinstance((v.get("mr") or {}).get("edited"), list),
                              "summary": (v.get("summary") or "")[:1500], "active": v["active"],
                              "ticket": (v.get("mr") or {}).get("ticket") or "", "goal": (v.get("mr") or {}).get("goal") or ""})
-        return {"key": key, "runs": runs, "drafts": len(self.store.drafts_of(pid, iid)), "token": bool(self._rv_token()), "sha": (it.get("sha") or "")[:8],
+        return {"key": key, "runs": runs, "round": reviewteam.round_view(runs), "drafts": len(self.store.drafts_of(pid, iid)), "token": bool(self._rv_token()), "sha": (it.get("sha") or "")[:8],
                 "url": it.get("url") or "", "can_start": bool(self.agents and self.agents.agent_list())}
 
     def _rv_token(self):
@@ -364,6 +390,20 @@ class ReviewArea:
             keep = {int(i) for i in b.get("only") or [] if str(i).isdigit()}
             f = [x for i, x in enumerate(f) if i in keep]
         return v, f
+
+    def _rv_picks(self, b):
+        """Auswahl aus einem Lauf ({run, only}) oder aus mehreren derselben Runde ({picks: [{run, only}]}): [(Lauf, Befunde)]."""
+        if not isinstance(b.get("picks"), list):
+            return [self._rv_run(b)]
+        out = [self._rv_run(p) for p in b["picks"][:9] if isinstance(p, dict)]
+        if not out:
+            raise UserError("Kein Review ausgewählt.")
+        one = out[0][0]["mr"]
+        for v, _ in out[1:]:
+            mr = v["mr"]
+            if (mr.get("project_id"), mr.get("iid")) != (one.get("project_id"), one.get("iid")) or not reviewteam.same_sha(mr.get("sha") or "", one.get("sha") or ""):
+                raise UserError("Diese Reviews gelten nicht demselben Stand desselben MR.")
+        return out
 
     @staticmethod
     def _rv_findings(v):
@@ -401,13 +441,14 @@ class ReviewArea:
         return {"count": n, "reset": bool(b.get("reset"))}
 
     def review_copy(self, b):
-        v, f = self._rv_run(b)
+        f = [x for _, found in self._rv_picks(b) for x in found]
         lines = ["- **%s** `%s`: %s" % (x["severity"], rfind.where(x), x["text"]) for x in f]
         return {"text": "\n".join(lines) + "\n" if lines else "Keine Befunde.\n", "count": len(f)}
 
     def review_drafts(self, b):
         """Entwürfe in GitLab anlegen. Ersetzt nur die Entwürfe, die tinyops an diesem MR selbst angelegt hat. Schickt nie ab."""
-        v, f = self._rv_run(b)
+        picks = self._rv_picks(b)
+        v, f = picks[0][0], [dict(x, run=w["id"]) for w, found in picks for x in found]
         if not f:
             raise UserError("Keine Befunde ausgewählt.")
         mr = v["mr"]
@@ -438,14 +479,15 @@ class ReviewArea:
         for p in planned:
             d, p = self._rv_create(gl, pid, iid, p, fix)
             if d.get("id"):
-                self.store.draft_add(pid, iid, int(d["id"]), v["id"], sha)
+                self.store.draft_add(pid, iid, int(d["id"]), p["finding"]["run"], sha)
                 made += 1
-                placed.append({"at": rfind.where(p["finding"]), "text": p["finding"]["text"][:80], "how": p["how"], "why": p.get("why") or p.get("why_end") or ""})
+                placed.append({"run": p["finding"]["run"], "at": rfind.where(p["finding"]), "text": p["finding"]["text"][:80], "how": p["how"], "why": p.get("why") or p.get("why_end") or ""})
                 if not p["position"]:
                     general += 1
                     why[p.get("why") or "?"] = why.get(p.get("why") or "?", 0) + 1
         # 2026.51.5: wo jeder Befund gelandet ist (an der Zeile, als Bereich, alte Fassung, allgemein mit Grund), für die Liste in tinyops
-        self.agents.store.agent_run_update(v["id"], mr=json.dumps(dict(mr, placed=placed), ensure_ascii=False))
+        for w, _ in picks:
+            self.agents.store.agent_run_update(w["id"], mr=json.dumps(dict(w["mr"], placed=[x for x in placed if x["run"] == w["id"]]), ensure_ascii=False))
         if general:
             rlog.info("Review-Entwürfe an !%s: %d an der Zeile, %d allgemein (%s)", iid, made - general, general,
                       ", ".join("%s: %d" % kv for kv in sorted(why.items())))

@@ -25,6 +25,7 @@ from pathlib import Path
 import branchmap
 import briefing
 import changes
+import handover
 import outside
 import prompt_log
 import relay
@@ -250,11 +251,7 @@ class Service(ConversationMixin):
     def _q(self, agent, path):
         return shlex.quote(path) if agent["connection"] == "local" else _sh_path(path)
 
-    WORKSPACE_LINES = {
-        "worktree": "Du arbeitest in einem eigenen Worktree auf dem Branch agent/<key>-<nr> (abgezweigt von {branch}). Committe dort; {pusher}.",
-        "export": "Du siehst nur einen Ausschnitt des Repositorys: {paths}. Ändere nur Dateien darin. tinyops übernimmt die Änderungen nach Prüfung als Branch.",
-        "shared": "Arbeite im aktuellen Repository. Lege den Branch an, falls er fehlt (vom Hauptbranch aus), und arbeite nur dort.",
-    }
+    WORKSPACE_LINES = handover.WORKSPACE_LINES
 
     PUSH_LINES = {
         False: "- Kein Merge, kein Push, kein Force-Push, keine Änderungen an CI-Zugangsdaten oder Secrets.",
@@ -318,10 +315,10 @@ class Service(ConversationMixin):
         class D(dict):
             def __missing__(self, k):
                 return ""
-        push = bool((agent or {}).get("push"))
-        ws = (self.WORKSPACE_LINES.get(mode, self.WORKSPACE_LINES["shared"]).replace("{branch}", branch or "dem Hauptbranch").replace("{paths}", ", ".join(paths) or "-")
-              .replace("{pusher}", "am Ende pushst du diesen Branch" if push else "den Branch pusht der Mensch"))
         phase = {v: k for k, v in PHASE_TEMPLATE.items()}.get(template, "review" if template in ("agent-prereview", "agent-mr-review", "agent-mr-review-api") else "develop")
+        push = bool((agent or {}).get("push")) and phase not in handover.READ       # wer nur liest, pusht nicht
+        ws = (self.WORKSPACE_LINES.get("read" if mode == "worktree" and phase in handover.READ else mode, self.WORKSPACE_LINES["shared"]).replace("{branch}", branch or "dem Hauptbranch").replace("{paths}", ", ".join(paths) or "-")
+              .replace("{pusher}", "am Ende pushst du diesen Branch" if push else "den Branch pusht der Mensch"))
         vals = D(key=key or "(ohne Key)", title=title or "", project=project or "", branch=branch or "(noch keiner)",
                  url_line=("Link: %s\n" % url) if url else "", workspace_line=ws, push_line=self.PUSH_LINES[push],
                  guards=guards_text(guards_cfg(self.cfg), phase))
@@ -402,7 +399,7 @@ class Service(ConversationMixin):
         v["manual_done"] = sum(1 for x in items if x["done"])
         v["gate"], v["gate_note"] = r.get("gate") or "", r.get("gate_note") or ""
         v["guard_warnings"] = guard_warnings(v.get("result"), guards_cfg(self.cfg)) if v["phase"] in ("develop", "test") else []
-        v["ack"] = bool(r.get("ack"))
+        v["ack"], v["tree"] = bool(r.get("ack")), handover.tree(v)                                     # 2026.53.5: wer arbeitet wo, mit welchem Recht
         v["review_brief"] = briefing.review_brief(v) if v["phase"] != "plan" and v.get("result") and r["status"] not in ("zugewiesen", "läuft") else None
         v["changes"] = changes.view(v["criteria"], v["result"].get("commits"), v["review_brief"]["without_reason"]) if v["review_brief"] and v["phase"] == "develop" else None  # 2026.50.4
         v["checks_ok"] = all(c["exit"] == 0 for c in v["checks"]) if v["checks"] else None
@@ -447,8 +444,8 @@ class Service(ConversationMixin):
         self._ev("agent.assign", self.store.agent_run(rid), branch=str(branch or "")[:200])
         return rid
 
-    def start(self, run_id, prompt, pid=None, branch=None, phase="develop", parent=None, resume=None, ask="", sync="", files=None):
-        """resume: alter Lauf, dessen Sitzung weitergeht (0.40): derselbe Arbeitsordner, derselbe Branch, der Agent behält den Kontext."""
+    def start(self, run_id, prompt, pid=None, branch=None, phase="develop", parent=None, resume=None, ask="", sync="", files=None, need=None):
+        """need: Stand, der am Ort liegen muss (handover.need). resume: alter Lauf, dessen Sitzung weitergeht (0.40): derselbe Arbeitsordner, derselbe Branch, der Agent behält den Kontext."""
         with self.lock:
             r = self.store.agent_run(run_id)
             if not r:
@@ -490,7 +487,8 @@ class Service(ConversationMixin):
                 sid = new_session(a, run_id) if can_resume(a) else ""
                 sess = {"id": sid, "resume": False} if sid else None
             else:
-                prep = prepare_script(mode, self._q(a, repo), self._q(a, root), run_id, outb, branch, (self.project(pid) or {}).get("cloud_paths") or [])
+                prep = prepare_script(mode, self._q(a, repo), self._q(a, root), run_id, outb, branch, (self.project(pid) or {}).get("cloud_paths") or [],
+                                      need or handover.need(self._parent(parent), phase, branch))
                 sid = new_session(a, run_id) if can_resume(a) else ""
                 sess = {"id": sid, "resume": False} if sid else None
             crit = briefing.parse_prompt(prompt)

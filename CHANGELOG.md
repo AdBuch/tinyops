@@ -5,6 +5,33 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.53.5]
+
+Dein Wunsch vom 29.12.: Reviews mit mehreren Agenten, klar getrennt zwischen Review-Aufgaben und eigenen Aufgaben, mit klaren Rechten und Übergängen zwischen den Arbeitsbäumen.
+
+### Neu
+- **Mehrere Reviewer:** Bei «Review mit Agent» wählst du bis zu drei Agenten. Alle prüfen denselben Commit, jeder in seinem Ordner. Startet einer nicht, laufen die anderen, und tinyops sagt warum. Die Befunde stehen zusammen; was am selben Ort liegt, steht beieinander, und davon ist nur einer für GitLab angehakt. Ein Klick legt die Entwürfe aus allen Reviews an. Im Diff steht je Befund, von wem er ist.
+- **In der Weiche** steht beim Reviewer «Alle prüfen» oder «Einer prüft, die anderen sind Ersatz». Der zweite Reviewer, den du dazuziehst, prüft mit; bestehende Besetzungen bleiben beim Ersatz.
+- **Eigene Aufgabe:** Der Ablauf startet alle Reviewer auf demselben Stand, wartet auf alle, gibt die Befunde gemeinsam an den Entwickler zurück und lässt danach wieder alle prüfen. Arbeitet ein Reviewer gerade woanders, folgt er später. Endet einer mit Fehler, hält der Ablauf an; «Weiter» startet nur ihn neu. Ohne Ablauf gibt es dieselben Schritte als Knöpfe.
+- **Review-Aufgabe** (Arbeit von anderen) und **eigene Aufgabe** sind oben in der Weiche benannt. Befunde aus einem MR-Review gehen nie an einen Entwickler.
+- **Wer arbeitet wo:** je Agent, ob er liest oder schreibt, sein Arbeitsbaum, der Ausgangsstand, das Ergebnis und Hinweise. Ersetzt die kurze Liste der Worktrees unter «Ticket und Branch».
+
+### Behoben
+- **Co-Review im falschen Ablauf:** Das Review deines eigenen MR konnte als Schritt der Aufgabe zählen, wenn beide am selben Schlüssel hängen.
+- **Falscher Stand:** Fand der Reviewer oder Tester den Branch des Entwicklers nicht (z. B. auf einem anderen Rechner), prüfte er still den HEAD des Ordners. Jetzt holt tinyops den Branch einmal vom Remote; fehlt er oder der Commit weiter, startet nichts, mit Grund.
+- **Nicht Committetes:** Lässt der Entwickler etwas offen, geht es im Ablauf zuerst zum Committen zurück (zählt als Runde). Vorher prüften Reviewer und Tester einen unvollständigen Stand.
+- **Widerspruch im Auftrag:** Planer und Reviewer mit Push-Recht lasen «committe dort, am Ende pushst du». Sie bekommen jetzt einen Arbeitsbaum «nur zum Lesen».
+- Beim MR-Review mit ganzem Repository steht der Worktree schon beim Start auf dem Commit des MR, wenn er sich holen lässt.
+
+### Intern
+- `reviewteam.py` (Fachbereich Review) und `handover.py` (Fachbereich Agentenläufe): Regeln ohne App. `ablauf.decide` bekommt die beschäftigten Agenten übergeben und kennt den Schritt `reviewers`. `prepare_script(need=…)` verlangt den Stand (Exit 50), das Holen ist auf 40 Sekunden begrenzt.
+- `/api/review/start` nimmt `agents`, `/api/review/drafts` und `copy` nehmen `picks`; `agent` und `run` gelten weiter. Keine Migration, keine neue Route.
+- Tests: `test_v5305` (mit einem ganzen Durchlauf auf echtem Git), `test_ui.ReviewTeam`.
+
+### Grenzen
+- «Nur lesen» ist ein Auftrag mit eigenem Ordner, keine technische Sperre: Der Agent hat die Rechte seines Kontos. Was er trotzdem ändert, übernimmt der Ablauf nicht und steht als Hinweis da.
+- Mehrere Reviewer kosten entsprechend mehr Tokens.
+
 ## [2026.53.4]
 
 Korrektur nach deiner Meldung vom 29.12.: Bei «Nur die Änderungen» liess sich kein Agent wählen, wenn das Projekt in tinyops nicht eingerichtet ist. Genau dafür war es gedacht.

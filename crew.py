@@ -6,6 +6,7 @@ weiter der Auftragsdialog mit allen Sperren (restricted, Kontingent, ein Lauf je
 
 Je Rolle eine Liste von Agenten-IDs in Reihenfolge: bei Planern alle gleichberechtigt (höchstens 3), bei Entwickler, Reviewer und
 Tester der erste als Haupt-Agent und bis zu zwei als Ersatz.
+2026.53.5: Bei Reviewern steht mit `review_mode: "all"` jeder für sich: alle prüfen denselben Stand. Ohne die Angabe bleibt es beim Ersatz.
 """
 import json
 
@@ -41,6 +42,8 @@ def parse(body, known):
             raise UserError("%s: höchstens %d." % (LABEL[k], most))
         if ids:
             out[k] = ids
+    if roles.get("review_mode") == "all" and len(out.get("review") or []) > 1:
+        out["review_mode"] = "all"
     return task, out
 
 
@@ -53,7 +56,13 @@ def merged(crew, task, roles):
 
 
 def summary(roles):
-    return " · ".join("%s: %s" % (LABEL[k], ", ".join(v)) for k, v in roles.items()) or "leer"
+    return " · ".join("%s: %s%s" % (LABEL[k], ", ".join(roles[k]), " (alle prüfen)" if k == "review" and panel(roles) else "") for k in MAX if roles.get(k)) or "leer"
+
+
+def panel(roles):
+    """Reviewer, die alle prüfen sollen; [] beim bisherigen Weg (einer prüft, die anderen sind Ersatz)."""
+    ids = (roles or {}).get("review") or []
+    return list(ids) if (roles or {}).get("review_mode") == "all" and len(ids) > 1 else []
 
 
 def load(store):

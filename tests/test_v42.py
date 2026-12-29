@@ -382,7 +382,7 @@ class ReviewStart(unittest.TestCase):
 
     def test_ui(self):
         js = ui.source(ROOT)
-        for s in ("/api/review/options", "id=\"rvAgent\"", "id=\"rvTicket\"", "id=\"rvGoal\"", "data-rvrun"):
+        for s in ("/api/review/options", "data-rvag=", "id=\"rvTicket\"", "id=\"rvGoal\"", "data-rvrun"):
             self.assertIn(s, js)
 
 

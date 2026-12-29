@@ -12,10 +12,12 @@ import crew
 import relay
 import briefing
 import github
+import handover
 import outside
 import review
 import review_findings as rfind
 import reviewenv
+import reviewteam
 import timeline
 import timesheet
 import tlog
@@ -159,6 +161,17 @@ class AgentArea:
                 return relay.handle(svc.store, b, lambda aid: svc.agent(aid)["name"], lambda rid, text: self._relay_send(svc, rid, text), self.audit)
             if action == "back":             # 0.40: Befund aus Review/Test (oder deine Notiz) zurück in die Sitzung des Entwicklers
                 return self._agent_back(svc, b)
+            if action == "reviewers":        # 2026.53.5: alle besetzten Reviewer auf einen Entwickeln-Lauf, ohne Dialog
+                dev = svc.store.agent_run(self._rid(b))
+                if not dev or (dev.get("phase") or "develop") != "develop" or dev["status"] != "fertig":
+                    raise UserError("Review braucht einen fertigen Entwickeln-Lauf.")
+                if why := handover.unready(ablauf.norm(svc.run_view(dev))):
+                    raise UserError("Lauf %d: %s. Die Reviewer sähen es nicht." % (dev["id"], why))
+                busy, st = self._ablauf_busy(), {"key": b.get("key"), "title": b.get("title"), "url": b.get("url")}
+                ids = [x for x in crew.panel(crew.load(self.store).get(dev["ticket"])) if x not in busy]
+                if not ids:
+                    raise UserError("Kein freier Reviewer: alle arbeiten gerade.")
+                return {"ids": self._ablauf_reviewers(dev["ticket"], st, dev["id"], ids)}
             if action == "again":            # 0.40: derselbe Reviewer prüft den nachgebesserten Stand in seiner Sitzung
                 return self._agent_again(svc, b)
             if action == "gate":             # deine Freigabe am Ende einer Phase
@@ -293,7 +306,7 @@ class AgentArea:
     def ablauf_view(self):
         if not self.agents:
             return {"ablauf": {}}
-        return {"ablauf": ablauf.view(self.store, crew.load(self.store), self._ablauf_runs, self._ablauf_now)}
+        return {"ablauf": ablauf.view(self.store, crew.load(self.store), self._ablauf_runs, self._ablauf_now, self._ablauf_busy)}
 
     def ablauf_set(self, b):
         ablauf.set_on(self.store, b, self.audit)
@@ -304,8 +317,9 @@ class AgentArea:
         if not self.agents:
             return []
         ops = {"start": self._ablauf_start, "back": lambda run, note: self._agent_back(self.agents, {"run": run, "note": note})["id"],
-               "again": self._ablauf_again, "review": self._ablauf_review}
-        return ablauf.tick(self.store, crew.load(self.store), self._ablauf_runs, ops, self.audit, only=only, now_of=self._ablauf_now)
+               "again": self._ablauf_again, "review": self._ablauf_review,
+               "reviewers": self._ablauf_reviewers, "back_all": lambda runs: self._agent_back(self.agents, {"runs": runs})["id"]}
+        return ablauf.tick(self.store, crew.load(self.store), self._ablauf_runs, ops, self.audit, only=only, now_of=self._ablauf_now, busy_of=self._ablauf_busy)
 
     def _ablauf_runs(self, task):
         svc = self.agents
@@ -317,7 +331,28 @@ class AgentArea:
             key = self._rv_key(st["project_id"], it)
             return [ablauf.norm(v) for v in (svc.run_view(r) for r in svc.store.agent_runs(ticket=key))
                     if v.get("phase") == "review" and (v.get("mr") or {}).get("iid") == st["iid"]]
-        return [ablauf.norm(svc.run_view(r)) for r in svc.store.agent_runs(ticket=task)]
+        # 2026.53.5: Reviews eines MR (auch das Co-Review deines eigenen) hängen am selben Schlüssel, gehören aber nicht in den eigenen Ablauf
+        return [ablauf.norm(svc.run_view(r)) for r in svc.store.agent_runs(ticket=task) if not r.get("mr")]
+
+    def _ablauf_busy(self):
+        return {r["agent"] for r in self.agents.store.agent_runs(limit=400) if r["status"] in ("zugewiesen", "läuft")}
+
+    def _ablauf_reviewers(self, task, st, parent, ids):
+        """Mehrere Reviewer auf demselben Stand starten. Eigene Aufgabe: jeder, der schon geprüft hat, in seiner Sitzung, sonst neu.
+        Startet einer nicht, hält der Ablauf an und sagt, wer schon läuft; «Weiter» holt nur die fehlenden nach."""
+        if st.get("kind") == "review":
+            r = self.review_start({"host": "gitlab", "project_id": st["project_id"], "iid": st["iid"], "agents": ids, "ticket": st.get("key") or "", "api": st.get("api")})
+            if r["failed"]:
+                raise UserError("%s. Die anderen laufen." % "; ".join("%s: %s" % (f["agent"], f["why"]) for f in r["failed"]))
+            return [x["id"] for x in r["runs"]]
+        out = []
+        for aid in ids:
+            try:
+                x = self._agent_again(self.agents, {"run": parent, "agent": aid})
+                out.append(self._ablauf_start(task, st, "review", parent, aid) if x.get("fallback") else x["id"])
+            except (UserError, agents.AgentError) as e:
+                raise UserError("%s startet nicht: %s%s" % (self.agents.agent(aid)["name"], e, " Schon gestartet: Lauf %s." % ", ".join(map(str, out)) if out else ""))
+        return out
 
     def _ablauf_mr(self, st):
         """Der MR aus dem letzten Abgleich oder None (gemergt, geschlossen, nicht mehr zugewiesen)."""
@@ -328,8 +363,7 @@ class AgentArea:
         return ablauf.review_now(self._ablauf_mr(st))
 
     def _ablauf_review(self, task, st):
-        busy = {r["agent"] for r in self.agents.store.agent_runs(limit=400) if r["status"] in ("zugewiesen", "läuft")}
-        aid = ablauf.pick((crew.load(self.store).get(task) or {}).get("review"), busy)
+        aid = ablauf.pick((crew.load(self.store).get(task) or {}).get("review"), self._ablauf_busy())
         if not aid:
             raise UserError("Kein freier Reviewer (alle arbeiten oder keiner besetzt).")
         return self.review_start({"host": "gitlab", "project_id": st["project_id"], "iid": st["iid"], "agent": aid,
@@ -339,17 +373,19 @@ class AgentArea:
         x = self._agent_again(self.agents, {"run": dev_id})
         return None if x.get("fallback") else x["id"]
 
-    def _ablauf_start(self, task, st, role, parent):
+    def _ablauf_start(self, task, st, role, parent, aid=None):
         """Wie «Zuweisen & starten» im Dialog, ohne Dialog: derselbe Auftrag (mit Plan, Bericht, Kriterien des Vorgängers), dieselben
         Sperren (restricted, ein Lauf je Ordner). Projekt und Branch kommen vom Vorgänger-Lauf."""
         svc = self.agents
-        busy = {r["agent"] for r in svc.store.agent_runs(limit=400) if r["status"] in ("zugewiesen", "läuft")}
-        aid = ablauf.pick((crew.load(self.store).get(task) or {}).get(role), busy)
+        team = aid is not None
+        aid = aid or ablauf.pick((crew.load(self.store).get(task) or {}).get(role), self._ablauf_busy())
         if not aid:
             raise UserError("Kein freier Agent als %s (alle arbeiten oder keiner besetzt)." % crew.LABEL[role])
         par = svc.store.agent_run(int(parent))
         if not par:
             raise UserError("Der Vorgänger-Lauf %s ist nicht mehr da." % parent)
+        if team and svc.mode(svc.agent(aid), par.get("project_id")) == "shared":
+            raise UserError("arbeitet im gemeinsamen Ordner. Mehrere Reviewer brauchen je einen eigenen Worktree (Einstellungen → Agenten).")
         b = {"agent": aid, "phase": role, "parent": par["id"], "ticket": task, "key": st.get("key") or task, "title": st.get("title") or par.get("title") or "",
              "url": st.get("url") or "", "project_id": par.get("project_id"), "branch": par.get("branch") or ""}
         info = self.agent_action("prompt", b)
@@ -372,27 +408,37 @@ class AgentArea:
     def _agent_back(self, svc, b):
         """Zurück ans Entwickeln: aus einem Review- oder Test-Lauf geht der Befund (mit deiner Notiz) an den Entwickler,
         aus einem Entwickeln-Lauf deine Notiz. Wenn möglich in seiner Sitzung, ohne Kopieren und ohne Dialog."""
-        r = svc.store.agent_run(self._rid(b))
-        if not r or r["status"] in ("zugewiesen", "läuft"):
+        rows = [svc.store.agent_run(self._rid({"run": x})) for x in (b["runs"][:10] if isinstance(b.get("runs"), list) and b["runs"] else [b.get("run")])]
+        if any(not x or x["status"] in ("zugewiesen", "läuft") for x in rows):
             raise UserError("Zurückgeben geht erst, wenn der Lauf beendet ist.")
+        r = rows[-1]
+        if any(x.get("mr") for x in rows):           # 2026.53.5: Review-Aufgabe und eigener Ablauf bleiben getrennt
+            raise UserError("Das ist das Review eines MR. Befunde gehen dort als Entwürfe nach GitLab, nicht an einen Entwickler.")
+        if len(rows) > 1 and (len({x["ticket"] for x in rows}) > 1 or any(x.get("phase") != "review" for x in rows)):
+            raise UserError("Gemeinsam zurück gehen nur Reviews derselben Aufgabe.")
         note = str(b.get("note") or "").strip()
         dev = self._dev_of(svc, r)
+        if any(self._dev_of(svc, x)["id"] != dev["id"] for x in rows[:-1]):
+            raise UserError("Diese Reviews gelten verschiedenen Entwicklern.")
         if dev["status"] in ("zugewiesen", "läuft"):
             raise UserError("Der Entwickler arbeitet gerade (Lauf %d). Erst wenn er fertig ist." % dev["id"])
         if (r.get("phase") or "develop") == "develop":
             if not note:
                 raise UserError("Was soll anders werden? Ein Satz reicht.")
             text = note
+        elif len(rows) > 1:
+            text = reviewteam.back_text([svc.run_view(x) for x in rows], note)
         else:
             pick = rfind.clean_list(b["pick"]) if isinstance(b.get("pick"), list) else None      # 0.47: gewählte Review-Punkte
             rest = rfind.clean_list(b["rest"]) if isinstance(b.get("rest"), list) else None
             if isinstance(b.get("pick"), list) and not pick:
                 raise UserError("Kein gültiger Review-Punkt gewählt.")
             text = briefing.back_to_dev(svc.run_view(r), note, pick, rest)
-        try:
-            svc.gate(r["id"], "back", note or "Befund ans Entwickeln")
-        except agents.AgentError:
-            pass
+        for x in rows:
+            try:
+                svc.gate(x["id"], "back", note or "Befund ans Entwickeln")
+            except agents.AgentError:
+                pass
         out = self._agent_continue(svc, {"run": dev["id"], "text": text})
         self.audit("agent.back", r["ticket"], run=r["id"], dev=dev["id"], new_run=out["id"], phase=r.get("phase") or "develop")
         return dict(out, dev=dev["id"])
@@ -404,11 +450,13 @@ class AgentArea:
         if not dev or (dev.get("phase") or "develop") != "develop":
             raise UserError("Erneut prüfen geht von einem Entwickeln-Lauf aus.")
         ids = {str(x["id"]) for x in svc.chain(dev)}
-        reviews = [x for x in svc.store.agent_runs(ticket=dev["ticket"]) if (x.get("phase") == "review") and str(x.get("parent") or "") in ids]
+        reviews = [x for x in svc.store.agent_runs(ticket=dev["ticket"]) if (x.get("phase") == "review") and str(x.get("parent") or "") in ids and b.get("agent") in (None, "", x["agent"])]
         reviews = [svc.chain(x)[-1] for x in reviews]
         rv = max(reviews, key=lambda x: x["id"]) if reviews else None
         if not rv or rv.get("mode") != "worktree" or not dev.get("out_branch"):
             return {"fallback": True, "why": "Kein Review in einem eigenen Worktree, das weitergehen könnte."}
+        if b.get("agent") and rv["status"] != "fertig":
+            return {"fallback": True, "why": "Sein letztes Review wurde nicht fertig."}
         ok, why = svc.can_continue(rv)
         if not ok:
             return {"fallback": True, "why": why}
