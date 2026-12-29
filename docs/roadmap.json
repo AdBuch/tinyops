@@ -331,7 +331,7 @@
    "lane": "refactoring",
    "title": "Slot 4: GitLab-Entwürfe als eigener Ablauf",
    "plan": "KW 53",
-   "status": "running",
+   "status": "done",
    "summary": "Bestehende Schritte für Diff, GitLab, Store und Audit isoliert testen. Ein anderes Ersatzverfahren ist der separate Fix AUD-05.",
    "ref": "docs/MAINTENANCE-ROADMAP.md#slot-4--gitlab-entwürfe-als-eigenen-ablauf-ausdrücken"
   },
