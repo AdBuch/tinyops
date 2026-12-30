@@ -977,6 +977,9 @@ class ReviewTeam(UiCase):
         pg.wait_for_timeout(300)
         self.assertEqual((sent[0]["run"], sent[0]["note"].count("\n- ")), (1, n - 1))
         self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
+        # Am Branch nennt Sonar auch Altlasten: nichts vorgewählt, und der Auftrag behauptet nicht, es sei neuer Code
+        f = "{ rule: 'r', path: 'p', line: 1, text: 't', severity: 'MAJOR' }"
+        self.assertEqual(pg.evaluate(f"[xPicked('1:41:', {f}), xPicked('1::zweig', {f}), xSonarNote([{f}], false).text.includes('neuen Code')]"), [True, False, False])
 
     def test_branch_row_shows_the_latest_run(self):
         """Fortsetzung auf demselben Branch: der laufende Lauf steht da, der alte Hinweis nicht mehr."""

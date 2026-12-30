@@ -1,7 +1,7 @@
 // 2026.53.9: Was ausserhalb der Agentenläufe zu einer eigenen Aufgabe gehört (Wunsch vom 30.12.): Branches und Worktrees in jeder Ansicht,
 // dazu im Review die Kommentare von Kollegen am MR und die Sonar-Findings. Alles wird nur gelesen, beim Öffnen der Aufgabe und danach
 // höchstens alle paar Minuten; weiter geht es über die vorhandenen Wege (Dialog «Offene Punkte», «Zurück ans Entwickeln»).
-const XT = {}, XS = {}, XALL = new Set(), XPICK = {};      // Kommentare je MR, Sonar je MR oder Branch, aufgeklappte Listen, abgewählte Findings
+const XT = {}, XS = {}, XALL = new Set(), XPICK = {};      // Kommentare je MR, Sonar je MR oder Branch, aufgeklappte Listen, umgeschaltete Findings
 const X_TTL = 5 * 60000;
 function xGet(store, key, call) {
   const h = store[key] || (store[key] = { t: 0 });
@@ -55,6 +55,8 @@ function xReviews(e) {
 const xSk = x => `${x.project_id}:${x.iid || ''}:${x.iid ? '' : x.branch}`;
 const xSonarOf = x => xGet(XS, xSk(x), () => api('GET', `/api/sonar/report?project_id=${encodeURIComponent(x.project_id)}&iid=${encodeURIComponent(x.iid ?? '')}&branch=${encodeURIComponent(x.branch || '')}`));
 const X_SEV = { BLOCKER: 'sq-bad', CRITICAL: 'sq-bad', HIGH: 'sq-bad', MAJOR: 'warn', MEDIUM: 'warn', HOTSPOT: 'warn' };
+// Am MR nennt Sonar nur neuen Code: alles vorgewählt. Am Branch stehen auch Altlasten in unberührten Dateien: nichts vorgewählt
+const xPicked = (k, f) => !!k.split(':')[1] !== (XPICK[k] || new Set()).has(xFid(f));
 const xFid = f => `${f.rule}|${f.path}|${f.line ?? ''}|${f.text}`;
 // Der Entwickler dieses Projekts: eine Aufgabe kann mehrere Repos haben, und «Zurück» setzt Repo, Branch und Sitzung seines Laufs fort
 const xDev = (e, pid) => stRuns(e, 'develop').filter(r => r.status === 'fertig' && String(r.project_id) === String(pid)).pop();
@@ -62,17 +64,17 @@ function xSonar(e) {
   const xs = e.c.items.filter(x => SQ[x.sonar]);
   if (!xs.length) return '';
   const live = stRuns(e).some(r => r.active);
-  return `<section class="strs xsq" aria-label="Sonar"><h3>Sonar <small>Findings im neuen Code, nur gelesen</small></h3>${xs.map(x => {
-    const dev = xDev(e, x.project_id), has = SQ_HAS[x.sonar], h = has ? xSonarOf(x) : {}, fs = (h.d || {}).findings || [], k = xSk(x), off = XPICK[k] || new Set(), all = XALL.has(k), sel = fs.filter(f => !off.has(xFid(f)));
+  return `<section class="strs xsq" aria-label="Sonar"><h3>Sonar <small>nur gelesen</small></h3>${xs.map(x => {
+    const dev = xDev(e, x.project_id), has = SQ_HAS[x.sonar], h = has ? xSonarOf(x) : {}, fs = (h.d || {}).findings || [], k = xSk(x), all = XALL.has(k), sel = fs.filter(f => xPicked(k, f));
     const list = !has ? `<div class="small quiet">${esc(x.sonar_detail || 'Noch keine Analyse für diesen Branch.')}</div>` : !h.d ? `<div class="small quiet">${h.err ? esc(h.err) : 'Lese die Findings …'}</div>`
-      : fs.length ? `<ul class="xfind">${(all ? fs : fs.slice(0, 8)).map(f => `<li><label><input type="checkbox" data-xpick="${esc(k)}" value="${esc(xFid(f))}" ${off.has(xFid(f)) ? '' : 'checked'}><span class="chip ${X_SEV[f.severity] || ''}">${esc(f.severity.toLowerCase())}</span><span>${esc(f.text)}<small><code>${esc(f.path)}${f.line ? ':' + f.line : ''}</code> ${esc(f.rule)}</small></span></label></li>`).join('')}</ul>
+      : fs.length ? `<div class="small quiet">${x.iid ? 'Neu mit diesem MR.' : 'Alle offenen Findings des Branches, auch ältere. Wähle, was zu dieser Aufgabe gehört.'}</div><ul class="xfind">${(all ? fs : fs.slice(0, 8)).map(f => `<li><label><input type="checkbox" data-xpick="${esc(k)}" value="${esc(xFid(f))}" ${xPicked(k, f) ? 'checked' : ''}><span class="chip ${X_SEV[f.severity] || ''}">${esc(f.severity.toLowerCase())}</span><span>${esc(f.text)}<small><code>${esc(f.path)}${f.line ? ':' + f.line : ''}</code> ${esc(f.rule)}</small></span></label></li>`).join('')}</ul>
         ${fs.length > 8 ? `<button type="button" class="linkish" data-xall="${esc(k)}">${all ? 'Weniger zeigen' : `Alle ${fs.length} zeigen`}</button>` : ''}${h.d.truncated ? `<div class="small quiet">Sonar meldet insgesamt ${h.d.total}.</div>` : ''}` : '<div class="small quiet">Keine offenen Findings.</div>';
     return `<div class="xmr"><div class="strh"><b>${x.iid ? 'MR ' + esc(xNo(x)) : `<code>${esc(short(x.branch, 40))}</code>`}</b><small>${esc(x.project)}</small>${xBadge(x)}${trendBadge(x)}${x.sonar_detail && has ? `<span class="small quiet">${esc(x.sonar_detail)}</span>` : ''}</div>${list}
       <div class="wbtns">${fs.length && dev ? `<button type="button" data-xsend="${esc(k)}" ${sel.length && !live ? '' : 'disabled'} title="${live ? 'Es arbeitet gerade ein Agent an dieser Aufgabe' : 'Neue Runde beim Entwickler, in seiner Sitzung'}">${sel.length} ${sel.length === 1 ? 'Finding' : 'Findings'} an den Entwickler</button>` : ''}${has ? `<button type="button" class="quiet-btn" ${sqRepAttrs(x)}>${ic('copy')} Report kopieren</button><button type="button" class="quiet-btn" data-xfresh="s:${esc(k)}">Neu lesen</button>` : ''}${/^https?:/.test(x.sonar_issues_url || x.sonar_url || '') ? `<a class="small" href="${esc(x.sonar_issues_url || x.sonar_url)}" target="_blank" rel="noopener noreferrer">in Sonar öffnen</a>` : ''}</div></div>`; }).join('')}</section>`;
 }
 // Auftrag aus den gewählten Findings: Datei, Zeile, Meldung, Regel; passt in eine Nachricht (briefing.MAX_NOTE)
-function xSonarNote(fs) {
-  const out = ['Sonar meldet diese Findings im neuen Code. Behebe sie, ohne anderes umzubauen. Hältst du eines für falsch, begründe es im Bericht, statt es zu unterdrücken.', '']; let len = out[0].length, n = 0;
+function xSonarNote(fs, mr) {
+  const out = [(mr ? 'Sonar meldet diese Findings im neuen Code.' : 'Sonar meldet diese offenen Findings auf dem Branch; ausgewählt für diese Aufgabe.') + ' Behebe sie, ohne anderes umzubauen. Hältst du eines für falsch, begründe es im Bericht, statt es zu unterdrücken.', '']; let len = out[0].length, n = 0;
   for (const f of fs) { const l = `- ${f.severity} ${f.path}${f.line ? ':' + f.line : ''}: ${f.text} (${f.rule})`; if (len + l.length > 7500) break; out.push(l); len += l.length + 1; n++; }
   return { text: out.join('\n'), n };
 }
@@ -126,7 +128,7 @@ function xBranches(e) {
 document.addEventListener('toggle', ev => { const d = ev.target; if (d && d.dataset && d.dataset.xbr) LS.set('weiche.branches', d.open); }, true);
 document.addEventListener('change', ev => {
   const c = ev.target; if (!c.dataset || !c.dataset.xpick) return;
-  const s = XPICK[c.dataset.xpick] || (XPICK[c.dataset.xpick] = new Set()); if (c.checked) s.delete(c.value); else s.add(c.value); renderWeiche();
+  const s = XPICK[c.dataset.xpick] || (XPICK[c.dataset.xpick] = new Set()); if (!s.delete(c.value)) s.add(c.value); renderWeiche();
 });
 document.addEventListener('click', async ev => {
   const t = ev.target; if (!t.closest || !t.closest('#viewWeiche')) return;
@@ -139,7 +141,7 @@ document.addEventListener('click', async ev => {
   }
   if (se) {
     const e = fEntry(WSEL), k = se.dataset.xsend, dev = e && xDev(e, k.split(':')[0]); if (!dev) return;
-    const n = xSonarNote((((XS[k] || {}).d || {}).findings || []).filter(f => !(XPICK[k] || new Set()).has(xFid(f)))); if (!n.n) return;
+    const n = xSonarNote((((XS[k] || {}).d || {}).findings || []).filter(f => xPicked(k, f)), !!k.split(':')[1]); if (!n.n) return;
     se.disabled = true;
     try { const x = await post('/api/agents/back', { run: dev.id, note: n.text }); toast(`${n.n} Findings an ${dev.agent_name}: Lauf ${x.id}`); await load(); } catch (err) { toast(err.message); se.disabled = false; }
   }
