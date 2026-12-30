@@ -62,7 +62,9 @@ function wIsStep(r) {
   if (ph === 'plan') return !!r.summary && r.summary !== (p || {}).summary && (r.says || []).some(m => m.end);
   if (ph === 'review') return ((p || {}).findings || []).length > 0 && (r.says || []).some(m => m.end);      // einem Einwand zugestimmt: Befunde zurückgezogen
   if (ph === 'test' && (r.criteria || []).some(c => c.state && c.state !== (wMarks(p).find(x => x.n === c.n) || {}).state)) return true;
-  return ['develop', 'test'].includes(ph) && sha(r) !== sha(p) || ph === 'develop' && dirty(r) !== dirty(p);
+  const files = x => JSON.stringify(((x || {}).result || {}).files || []);
+  if (ph === 'coordinate' && files(r) !== files(p)) return true;
+  return ['develop', 'test', 'coordinate'].includes(ph) && sha(r) !== sha(p) || ['develop', 'coordinate'].includes(ph) && dirty(r) !== dirty(p);
 }
 // Der Lauf, dessen Ergebnis vor einer Antwort galt: Antworten ohne Änderung zählen nicht
 function wBefore(r) { const p = AG().runs.find(x => String(x.id) === String(r.resume_of)); return p && p.talk && !wIsStep(p) ? wBefore(p) : p; }

@@ -318,6 +318,16 @@ class Talks(unittest.TestCase):
         for x, n in (({}, [2]), ({"active": True}, [2, 3]), ({"commits": 1}, [2, 3])):
             self.assertEqual([r["id"] for r in coordinator.steering([dict(co, dirty=1), dev, dict(co, id=3, **x)])], n, x)
 
+    def test_answer_on_another_tree_still_stops(self):
+        import ablauf
+        import handover
+        import talk
+        clean = self.run_(1, "coordinate", result={"git": True, "commits": [], "files": [], "dirty": 0})
+        ans = self.run_(2, "coordinate", ask=talk.HEAD_ONLY + "x", resume_of="1", result={"git": True, "commits": [], "files": [{"st": "M", "path": "A.java"}], "dirty": 0})
+        go = lambda *rs: ablauf.decide(self.ROLES, [self.n(r) for r in talk.steps(list(rs), handover.newest)], {})["do"]
+        self.assertEqual(go(clean, ans), "stop")
+        self.assertEqual(go(clean, dict(ans, result=clean["result"])), "start")
+
     def test_plans_are_compared_after_the_coordinator(self):
         import talk
         self.assertEqual([r["id"] for r in talk.to_compare([self.run_(1, "coordinate"), self.run_(2, "plan"), self.run_(3, "plan", agent="q")])], [3, 2])

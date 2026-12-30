@@ -73,6 +73,9 @@ def _changed(r, prev, head_of):
         return bool(prev.get("findings")) and agreed
     if phase == "test" and any(_marks(prev).get(n) != st for n, st in _marks(r).items()):
         return True
+    files = lambda x: (x.get("result") or {}).get("files") or []
+    if phase == "coordinate" and files(r) != files(prev):      # auch ein älterer Commit ohne neuen: ob das geht, entscheidet coordinator.decide
+        return True
     dirty = lambda x: (x.get("result") or {}).get("dirty") or 0
     return phase in ("develop", "test", "coordinate") and head_of(r) != head_of(prev) or phase in ("develop", "coordinate") and dirty(r) != dirty(prev)
 
