@@ -323,6 +323,10 @@ class Talks(unittest.TestCase):
         runs = [dict(co, id=1), dev, dict(co, id=3, dirty=1)]
         self.assertEqual([r["id"] for r in coordinator.steering(runs)], [2, 3])
         self.assertEqual([r["id"] for r in coordinator.steering(runs + [dict(co, id=4)])], [2])
+        # ein neuer Lauf in einem anderen Ordner räumt den alten nicht auf; «Weiter» liest beide neu ein
+        runs = [dict(co, id=1, wt="/w/a"), dev, dict(co, id=3, wt="/w/a", dirty=1), dict(co, id=4, wt="/w/b")]
+        self.assertEqual([r["id"] for r in coordinator.steering(runs)], [2, 3])
+        self.assertEqual([r["id"] for r in ablauf.recollect(runs)], [2, 3, 4])
 
     def test_answer_on_another_tree_still_stops(self):
         import ablauf

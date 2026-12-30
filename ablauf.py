@@ -101,13 +101,14 @@ RECOLLECT = ("develop", coordinator.PHASE)      # nach «Weiter» liest tinyops 
 
 
 def recollect(rows):
-    """Je Phase aus RECOLLECT der jüngste der übergebenen Läufe (fertig, mit Worktree): diese liest «Weiter» neu ein."""
+    """Der jüngste Entwickeln-Lauf und je Arbeitsordner der jüngste Lauf des Koordinators (fertig, mit Worktree): diese liest «Weiter» neu ein."""
     out = {}
     for r in rows:
         ph = r.get("phase") or "develop"
-        if ph in RECOLLECT and (ph not in out or r["id"] > out[ph]["id"]):
-            out[ph] = r
-    return [out[p] for p in RECOLLECT if p in out]
+        k = (RECOLLECT.index(ph), coordinator.place(r) if ph == coordinator.PHASE else "") if ph in RECOLLECT else None
+        if k and (k not in out or r["id"] > out[k]["id"]):
+            out[k] = r
+    return [out[k] for k in sorted(out)]
 
 
 def norm(v):
