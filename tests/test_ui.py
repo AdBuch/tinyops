@@ -980,6 +980,9 @@ class ReviewTeam(UiCase):
         self.assertEqual(pg.evaluate("""() => { const o = AG().runs, r = (says, id, x) => Object.assign({}, o[1], { id, says, findings: [] }, x);
           const f = says => { AG().runs = [o[0], r([], 2, { findings: [{ severity: 'hoch' }] }), r(says, 3, { talk: true, resume_of: '2' })]; return wIsStep(AG().runs[2]); };
           const out = [f([{ end: false }]), f([{ end: true }])]; AG().runs = o; return out; }"""), [False, True], "zurückgezogen nur mit Zustimmung")
+        self.assertEqual(pg.evaluate("""() => { const o = AG().runs, ak = (...s) => s.map((state, i) => ({ n: i + 1, text: '', state })), r = (id, criteria, x) => Object.assign({}, o[1], { id, phase: 'test', findings: [], criteria }, x);
+          AG().runs = [r(1, ak('open', 'open', 'open')), r(2, ak('', 'ok', ''), { talk: true, resume_of: '1' }), r(3, ak('', '', 'ok'), { talk: true, resume_of: '2' })];
+          const n = wOpenAk(AG().runs[2]); AG().runs = o; return n; }"""), 1, "nicht erneut Gemeldetes bleibt offen")
         pg.evaluate("ts => { wAbLoad = () => {}; WTALK = { [WSEL]: ts }; WAB = {}; renderWeiche(); }", ts)
         self.assertIn("brauchen deinen Entscheid", pg.locator("#wMain .wdec").first.inner_text())
         self.assertIn("in der Runde ansehen", pg.evaluate("(WCHAT[WSEL] = 'anna', renderWeiche(), document.querySelector('.wchat').innerText)"))

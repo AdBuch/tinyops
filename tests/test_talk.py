@@ -202,6 +202,12 @@ class Rules(unittest.TestCase):
         self.assertEqual(len(talk.steps([t1, t2], lambda r: "")), 1, "gleich beurteilt")
         got = talk.steps([t1, dict(t2, criteria=ak("unclear", "", ""))], lambda r: "")
         self.assertEqual({c["n"]: c["state"] for c in got[1]["criteria"]}, {1: "unclear", 2: "open", 3: "ok"}, "was er nicht neu meldet, gilt weiter")
+        # mehrere Antworten hintereinander: verglichen wird mit dem, was gilt, nicht mit dem Rohstand der letzten Antwort
+        t1 = dict(t1, criteria=ak("open", "open", "open"))
+        got = talk.steps([t1, dict(t2, criteria=ak("", "ok", "")), dict(t2, id=3, resume_of="2", criteria=ak("", "", "ok"))], lambda r: "")
+        self.assertEqual({c["n"]: c["state"] for c in got[-1]["criteria"]}, {1: "open", 2: "ok", 3: "ok"})
+        late = dict(ans, id=3, resume_of="2", says=[S("all", "stimmt", end=True)])
+        self.assertEqual([r["id"] for r in talk.steps([rev, ans, late], lambda r: "")], [1, 3], "erst abgelehnt, dann zugestimmt")
 
     def test_one_text_answers_the_whole_bundle(self):
         self.st.add("test", [S("develop", "Port?", kind="frage")])

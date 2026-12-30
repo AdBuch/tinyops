@@ -57,11 +57,17 @@ function wRuns(e) { return AG().runs.filter(r => r.ticket === e.id); }
 function wIsStep(r) {
   if (r.mr) return false;
   if (!r.talk || r.active || (r.findings || []).length) return true;
-  const p = AG().runs.find(x => String(x.id) === String(r.resume_of)), sha = x => ((x || {}).tree || {}).sha || '';
-  if (r.phase === 'review') return ((p || {}).findings || []).length > 0 && (r.says || []).some(m => m.end);      // einem Einwand zugestimmt: Befunde zurückgezogen
-  const mark = (x, n) => (((x || {}).criteria || []).find(c => c.n === n) || {}).state || '', dirty = x => ((x || {}).result || {}).dirty || 0;
-  if (r.phase === 'test' && (r.criteria || []).some(c => c.state && c.state !== mark(p, c.n))) return true;
-  return ['develop', 'test'].includes(r.phase || 'develop') && sha(r) !== sha(p) || (r.phase || 'develop') === 'develop' && dirty(r) !== dirty(p);
+  const p = wBefore(r), sha = x => ((x || {}).tree || {}).sha || '', dirty = x => ((x || {}).result || {}).dirty || 0, ph = r.phase || 'develop';
+  if (ph === 'review') return ((p || {}).findings || []).length > 0 && (r.says || []).some(m => m.end);      // einem Einwand zugestimmt: Befunde zurückgezogen
+  if (ph === 'test' && (r.criteria || []).some(c => c.state && c.state !== (wMarks(p).find(x => x.n === c.n) || {}).state)) return true;
+  return ['develop', 'test'].includes(ph) && sha(r) !== sha(p) || ph === 'develop' && dirty(r) !== dirty(p);
+}
+// Der Lauf, dessen Ergebnis vor einer Antwort galt: Antworten ohne Änderung zählen nicht
+function wBefore(r) { const p = AG().runs.find(x => String(x.id) === String(r.resume_of)); return p && p.talk && !wIsStep(p) ? wBefore(p) : p; }
+// Kriterien nach einem Lauf: in einer Antwort meldet der Tester nur, was sich ändert, der Rest gilt weiter
+function wMarks(r) {
+  const own = (r || {}).criteria || []; if (!r || !r.talk || r.phase !== 'test') return own;
+  const set = own.filter(c => c.state); return set.concat(wMarks(wBefore(r)).filter(c => !set.some(x => x.n === c.n)));
 }
 // -- Mitte oben: die eine Entscheidung (oder ausdrücklich: nichts für dich). IntelliJ, Universum und Ausprobieren stehen hier
 // bewusst nicht: sie gehören zur Testumgebung in der Aufstellung (Funktionskarte: ein Platz je Funktion).
@@ -307,7 +313,7 @@ let WAB = {}, WAB_SIG = '';
 function wAbLoad() { api('GET', '/api/ablauf').then(r => { WAB = r.ablauf || {}; WTALK = r.talks || {}; if (view === 'weiche') renderWeiche(); }).catch(() => {}); }
 const W_PH = { plan: 'Plan', develop: 'Entwickeln', review: 'Review', test: 'Test' };
 const wFind = r => (r.findings || []).filter(f => f.severity === 'hoch' || f.severity === 'mittel').length;
-const wOpenAk = r => (r.criteria || []).filter(c => c.state === 'open' || c.state === 'unclear').length;
+const wOpenAk = r => wMarks(r).filter(c => c.state === 'open' || c.state === 'unclear').length;
 function wHand(r, prev) {
   // was dieser Lauf vom vorigen bekommen hat
   const a = String(r.ask || '');

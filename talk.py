@@ -157,20 +157,20 @@ def next_step(runs, roles, busy=(), room=lambda agent: True, limit=MAX_DELIVER):
 
 
 def steps(runs, head_of):
-    """Läufe, die als Schritt des Ablaufs zählen. head_of(run) -> jüngster Commit. Reine Antworten fallen weg, ausser sie laufen noch,
-    ändern Code oder Offenes, oder melden Befunde."""
-    by = {str(r["id"]): r for r in runs}
-    def counts(r):
-        if not only_talk(r.get("ask")) or r.get("status") in relay.BUSY:
-            return True
-        return _changed(r, by.get(str(r.get("resume_of") or "")), head_of)
-    def whole(r):                                 # der Tester meldet in einer Antwort nur, was sich ändert: der Rest gilt weiter
-        old = by.get(str(r.get("resume_of") or "")) or {}
-        if not only_talk(r.get("ask")) or r.get("phase") != "test" or r.get("status") in relay.BUSY:
-            return r
-        new = _marks(r)
-        return dict(r, criteria=[c for c in r.get("criteria") or [] if c.get("state")] + [c for c in old.get("criteria") or [] if c.get("n") not in new])
-    return [whole(r) for r in runs if counts(r)]
+    """Läufe, die als Schritt des Ablaufs zählen. head_of(run) -> jüngster Commit. Reine Antworten fallen weg, ausser sie laufen noch oder
+    ändern den Stand ihrer Rolle (_changed). Verglichen wird mit dem, was bis dahin galt, auch über mehrere Antworten hintereinander."""
+    out, now = {}, {}                             # now: Lauf → was nach ihm gilt (bei einer Antwort ohne Änderung der Lauf davor)
+    for r in sorted(runs, key=lambda r: r["id"]):
+        prev = now.get(str(r.get("resume_of") or "")) or {}
+        if only_talk(r.get("ask")) and r.get("status") not in relay.BUSY:
+            if not _changed(r, prev, head_of):
+                now[str(r["id"])] = prev
+                continue
+            if r.get("phase") == "test":          # der Tester meldet in einer Antwort nur, was sich ändert: der Rest gilt weiter
+                new = _marks(r)
+                r = dict(r, criteria=[c for c in r.get("criteria") or [] if c.get("state")] + [c for c in prev.get("criteria") or [] if c.get("n") not in new])
+        now[str(r["id"])] = out[r["id"]] = r
+    return [out[r["id"]] for r in runs if r["id"] in out]
 
 
 def to_compare(runs, done=()):
