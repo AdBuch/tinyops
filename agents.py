@@ -25,6 +25,7 @@ from pathlib import Path
 import branchmap
 import briefing
 import changes
+import coordinator
 import handover
 import outside
 import prompt_log
@@ -263,7 +264,7 @@ class Service(ConversationMixin):
 
     # 0.47: die Vorlagen der Phasen direkt bearbeiten (Wunsch: «klarer Zugriff direkt auf alle 4 default prompts»).
     # Deine Fassung liegt im Datenordner (prompts/<name>.md) und gilt für alle Tickets; ohne sie gilt die mitgelieferte.
-    TEMPLATES = (("plan", "agent-plan", "Planen"), ("develop", "agent-task", "Entwickeln"), ("review", "agent-prereview", "Review"),
+    TEMPLATES = ((coordinator.PHASE, coordinator.TEMPLATE, coordinator.LABEL), ("plan", "agent-plan", "Planen"), ("develop", "agent-task", "Entwickeln"), ("review", "agent-prereview", "Review"),
                  ("test", "agent-test", "Test"), ("mr-review", "agent-mr-review", "Review eines MR"),
                  ("mr-review-api", "agent-mr-review-api", "Review eines MR ohne Repository"))
 
@@ -402,7 +403,7 @@ class Service(ConversationMixin):
         v["gate"], v["gate_note"] = r.get("gate") or "", r.get("gate_note") or ""
         v["guard_warnings"] = guard_warnings(v.get("result"), guards_cfg(self.cfg)) if v["phase"] in ("develop", "test") else []
         v["ack"], v["tree"] = bool(r.get("ack")), handover.tree(v)                                     # 2026.53.5: wer arbeitet wo, mit welchem Recht
-        v["review_brief"] = briefing.review_brief(v) if v["phase"] != "plan" and v.get("result") and r["status"] not in ("zugewiesen", "läuft") else None
+        v["review_brief"] = briefing.review_brief(v) if v["phase"] not in ("plan", coordinator.PHASE) and v.get("result") and r["status"] not in ("zugewiesen", "läuft") else None
         v["changes"] = changes.view(v["criteria"], v["result"].get("commits"), v["review_brief"]["without_reason"]) if v["review_brief"] and v["phase"] == "develop" else None  # 2026.50.4
         v["checks_ok"] = all(c["exit"] == 0 for c in v["checks"]) if v["checks"] else None
         v["decisions"] = briefing.decisions(v)                                                       # 0.36: mit tinyops-ask -d entschieden

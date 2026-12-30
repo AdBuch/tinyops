@@ -3,6 +3,7 @@
 0.40 aus agents.py gelöst; agents.py gibt alle Namen weiter."""
 import json
 import re
+import coordinator
 import outside
 import review_findings
 import testspot
@@ -52,10 +53,10 @@ ISOLATION = ("worktree", "shared")
 
 
 # 0.36: Rollen je Phase als Befehl, mit dem der Prompt beginnt (z. B. eigene Slash-Befehle /planner auf dem Agenten-Rechner)
-ROLE_PHASES = ("plan", "develop", "review", "test")
+ROLE_PHASES = (coordinator.PHASE, "plan", "develop", "review", "test")      # 2026.53.10: Koordinator zuerst (E27)
 
 
-ROLE_DEFAULTS = {"plan": "/planner", "develop": "/developer", "review": "/reviewer", "test": "/tester"}
+ROLE_DEFAULTS = {coordinator.PHASE: coordinator.CMD, "plan": "/planner", "develop": "/developer", "review": "/reviewer", "test": "/tester"}
 
 
 ROLE_CMD_RE = re.compile(r"^/[A-Za-z0-9][A-Za-z0-9:_-]{0,39}$")
@@ -76,9 +77,9 @@ def parse_roles(raw):
     out = {}
     for k, v in items:
         k, v = str(k).strip().lower(), str(v).strip()
-        k = {"planner": "plan", "developer": "develop", "reviewer": "review", "tester": "test"}.get(k, k)
+        k = dict({"planner": "plan", "developer": "develop", "reviewer": "review", "tester": "test"}, **{w: coordinator.PHASE for w in coordinator.WORDS}).get(k, k)
         if k not in ROLE_PHASES:
-            return {}, "Rollen: plan, develop, review, test (z. B. plan=/planner)."
+            return {}, "Rollen: coordinate, plan, develop, review, test (z. B. plan=/planner)."
         v = v or ROLE_DEFAULTS[k]
         if not ROLE_CMD_RE.fullmatch(v):
             return {}, "Befehl je Rolle wie /planner: Schrägstrich, dann Buchstaben, Ziffern, - _ :"
@@ -247,13 +248,13 @@ CLONE_URL_RE = re.compile(r"^(?:https://[A-Za-z0-9.-]+(?::\d+)?/|ssh://(?:[A-Za-
 
 
 # -- Zyklus (0.31): Planen → Umsetzen → Review → Test, jede Phase endet mit deiner Freigabe
-PHASES = ("plan", "develop", "review", "test")
+PHASES = (coordinator.PHASE, "plan", "develop", "review", "test")      # 2026.53.10: Koordinieren vor dem ersten Schritt (E27)
 
 
-PHASE_LABEL = {"plan": "Planen", "develop": "Entwickeln", "review": "Review", "test": "Test"}      # 0.40: «Umsetzen» heisst «Entwickeln», wie die Rolle
+PHASE_LABEL = {coordinator.PHASE: coordinator.LABEL, "plan": "Planen", "develop": "Entwickeln", "review": "Review", "test": "Test"}      # 0.40: «Umsetzen» heisst «Entwickeln», wie die Rolle
 
 
-PHASE_TEMPLATE = {"plan": "agent-plan", "develop": "agent-task", "review": "agent-prereview", "test": "agent-test"}
+PHASE_TEMPLATE = {coordinator.PHASE: coordinator.TEMPLATE, "plan": "agent-plan", "develop": "agent-task", "review": "agent-prereview", "test": "agent-test"}
 
 
 GATES = ("ok", "back")
@@ -278,7 +279,7 @@ def guards_text(g, phase="develop"):
              "- **Kleine Commits** mit einer Absicht je Commit und einer Nachricht, die sie nennt.",
              "- **Begründen im Bericht, nicht im Code:** Jede geänderte Datei bekommt im Bericht eine Zeile «Datei – was – warum». Keine Kommentare, die nur dem Review dienen, keine auskommentierten Zeilen, keine TODOs ohne Ticket. Kommentare im Code nur, wo sie auch in einem Jahr noch helfen.",
              "- **Für das Review schreiben:** Im Bericht zuerst, was ein Reviewer ansehen soll, und was du bewusst nicht gemacht hast."]
-    if phase in ("plan", "review"):
+    if phase in ("plan", "review", coordinator.PHASE):
         lines[1:3] = ["- **Nichts ändern:** In dieser Phase liest du nur. Keine Dateien bearbeiten, nichts committen.",
                       "- **Am Ziel messen:** Eine gute Änderung bleibt unter %d Dateien und etwa %d Zeilen. Ist mehr nötig, schlag eine Aufteilung vor." % (g["max_files"], g["max_lines"])]
     extra = " ".join(str(g.get("extra") or "").split())[:600]

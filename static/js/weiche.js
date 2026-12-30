@@ -5,7 +5,8 @@
 // Besetzung der Rollen je Aufgabe (/api/crew). Gestartet wird weiter über den Auftragsdialog, mit allen Sperren.
 let WSEL = LS.get('weiche.sel', null), WPICK = null, CREW = null, WUNI = false;
 // 2026.50.3: Entwickler, Reviewer und Tester mit bis zu zwei Ersatz-Agenten (der erste ist der Haupt-Agent)
-const W_ROLES = [['plan', 'Planer', 3, 'Liest nur und plant. Mehrere planen unabhängig; Streitpunkte entscheidest du.'],
+const W_ROLES = [['coordinate', 'Koordinator', 3, 'Richtet die Aufgabe ein: Branch-Karte, Universum anlegen und starten. Ändert keinen Code; danach startet der Ablauf Planen oder Entwickeln.'],
+  ['plan', 'Planer', 3, 'Liest nur und plant. Mehrere planen unabhängig; Streitpunkte entscheidest du.'],
   ['develop', 'Entwickler', 3, 'Schreibt Code und Unit-Tests. Hakt ein Kriterium ab, sobald ein Test es grün zeigt.'],
   ['review', 'Reviewer', 3, 'Liest den Diff gegen Ticket und Kriterien. Ändert nichts; Befunde mit Datei und Zeile.'],
   ['test', 'Tester', 3, 'Prüft jedes Kriterium im laufenden Universum gegen und widerspricht, wo es nicht stimmt.']];
@@ -290,7 +291,7 @@ async function wTcBack() {
 // dieselben Übergaben als Knöpfe.
 let WAB = {}, WAB_SIG = '';
 function wAbLoad() { api('GET', '/api/ablauf').then(r => { WAB = r.ablauf || {}; if (view === 'weiche') renderWeiche(); }).catch(() => {}); }
-const W_PH = { plan: 'Plan', develop: 'Entwickeln', review: 'Review', test: 'Test' };
+const W_PH = { coordinate: 'Koordinieren', plan: 'Plan', develop: 'Entwickeln', review: 'Review', test: 'Test' };
 const wFind = r => (r.findings || []).filter(f => f.severity === 'hoch' || f.severity === 'mittel').length;
 const wOpenAk = r => (r.criteria || []).filter(c => c.state === 'open' || c.state === 'unclear').length;
 function wHand(r, prev) {
@@ -331,7 +332,7 @@ function wAblauf(e) {
     if (!on && last.phase === 'develop' && last.status === 'fertig' && String(last.ask || '').startsWith('Zurück ans Entwickeln') && rs.some(r => r.phase === 'review')) btn.push(crew.review_mode === 'all' ? '<button type="button" data-wgo="review">Alle Reviewer prüfen erneut</button>' : `<button type="button" data-wagain="${last.id}">Reviewer prüft erneut</button>`);
   }
   if (on && st.stop) btn.push(`<button type="button" class="primary" data-wab="retry">Weiter</button>`);
-  const path = ['plan', 'develop', 'review', 'test'].filter(k => (crew[k] || []).length).map(k => k === 'review' && crew.review_mode === 'all' ? `Review (${crew.review.length} gleichzeitig)` : W_PH[k]).join(' → ') || 'noch keine Rollen besetzt';
+  const path = ['coordinate', 'plan', 'develop', 'review', 'test'].filter(k => (crew[k] || []).length).map(k => k === 'review' && crew.review_mode === 'all' ? `Review (${crew.review.length} gleichzeitig)` : W_PH[k]).join(' → ') || 'noch keine Rollen besetzt';
   const next = on ? (nx ? `<div class="wabnext ${nx.who === 'du' || nx.do === 'gate' || nx.do === 'stop' ? 'you' : ''}"><b>${nx.do === 'stop' ? 'Angehalten' : nx.who === 'agent' ? 'Läuft' : nx.who === 'du' || nx.do === 'gate' ? 'Du' : 'Als Nächstes'}:</b> ${esc(st.stop || nx.why)}</div>` : '')
     : `<div class="small quiet">Aus: Übergaben machst du mit den Knöpfen. Ein reicht tinyops fertige Läufe selbst weiter: ${esc(path)}, Befunde zurück ans Entwickeln, dann erneut prüfen.</div>`;
   const log = on && (st.log || []).length ? `<details class="wablog"><summary>Verlauf <small>${st.log.length}</small></summary><ol>${st.log.slice(-8).reverse().map(l => `<li><small>${esc(new Date(l.ts * 1000).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</small> ${esc(l.text)}</li>`).join('')}</ol></details>` : '';
@@ -391,7 +392,7 @@ document.addEventListener('click', ev => { const b = ev.target.closest && ev.tar
 // -- Gespräch (2026.51.2, Wunsch vom 16.12.): je Agent ein eigener Reiter, nichts vermischt. Dazu die «Runde»: was Agenten einander
 // über tinyops schreiben (tinyops-say) und deine Nachrichten an alle. Zugestellt wird auf deinen Klick, in die Sitzung des Empfängers.
 const WCHAT = {};
-const W_ROLE = { plan: 'Planer', develop: 'Entwickler', review: 'Reviewer', test: 'Tester', all: 'alle' };
+const W_ROLE = { coordinate: 'Koordinator', plan: 'Planer', develop: 'Entwickler', review: 'Reviewer', test: 'Tester', all: 'alle' };
 function wChatData(e) {
   const rs = wRuns(e).slice().sort((a, b) => a.id - b.id), by = Object.fromEntries(rs.map(r => [r.id, r])), seen = new Set(), msgs = [];
   rs.forEach(r => (r.thread || []).forEach(m => { const k = m.run + '|' + m.who + '|' + (m.say ?? '') + '|' + m.text; if (!seen.has(k)) { seen.add(k); msgs.push(m); } }));

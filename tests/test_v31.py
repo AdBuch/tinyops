@@ -69,14 +69,14 @@ class Templates(unittest.TestCase):
                               "connections": [], "projects": [{"id": 1, "name": "p", "data_class": "internal"}]},
                              __import__("links").Store(d / "t.db"), d / "runs", ROOT)
         brief = "**Akzeptanzkriterien.**\n\nAK1: Spalte da\nAK2: Export geht\n"
-        heads = {"plan": "# Planen: K-1", "develop": "# Umsetzen: K-1", "review": "# Review: K-1", "test": "# Test: K-1"}
+        heads = {"coordinate": "# Koordinieren: K-1", "plan": "# Planen: K-1", "develop": "# Umsetzen: K-1", "review": "# Review: K-1", "test": "# Test: K-1"}
         for ph, tpl in agents.PHASE_TEMPLATE.items():
             p = svc.default_prompt("a1", "K-1", 1, "main", "Titel", "K-1", template=tpl, extra={"brief": brief})
             self.assertTrue(p.startswith(heads[ph]), p[:60])
             self.assertIn("## Leitplanken", p)
             self.assertIn("tinyops-manual", p)
             self.assertEqual([c["n"] for c in briefing.parse_prompt(p)], [1, 2], ph)
-            self.assertEqual("Nichts ändern" in p, ph in ("plan", "review"), ph)
+            self.assertEqual("Nichts ändern" in p, ph in ("plan", "review", "coordinate"), ph)      # 2026.53.10: der Koordinator auch
             self.assertNotIn("{guards}", p)
 
 
