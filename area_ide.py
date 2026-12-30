@@ -18,6 +18,7 @@ import links
 import integrate
 import reviewenv
 import reviewproc
+import buildplan
 import testspot
 import tlog
 from common import UserError
@@ -46,14 +47,22 @@ class IdeArea:
                 raise UserError(str(e))
         return testspot.Spot(svc.store.agent_run, svc.chain, lambda r: (svc.project(r.get("project_id")) or {}).get("agent_env"), kube, shell, self.audit, scrub, self.store.kv_get, self.store.kv_set)
 
-    def testenv(self, rid, do="state"):
+    def testenv(self, rid, do="state", target=""):
         try:
             rid = int(rid)
         except (TypeError, ValueError):
             raise UserError("Welcher Lauf?")
         if self.demo or not self.agents:
             return {"ok": False, "why": "In der Demo gibt es keinen Agenten-Rechner."}
-        return self._spot().state(rid) if do == "state" else self._spot().do(rid, do)
+        return self._spot().state(rid) if do == "state" else self._spot().do(rid, do, target)
+
+    def testplan(self, text=None):
+        """Bauplan (buildplan.py): ohne Text der Prompt für die Analyse, mit Text die geprüfte Antwort als Vorschau."""
+        if text is None:
+            names = [str(p.get("path") or p.get("name") or p.get("id")) for p in self.agents.projects()] if self.agents else []
+            return {"prompt": (self.base / "prompts" / "build-analysis.md").read_text(encoding="utf-8").replace("{projects}", "\n".join("- " + n for n in names) or "- (alle Repos im Ordner)")}
+        got = buildplan.read_answer(text)
+        return dict(got, projects=[dict(p, summary=buildplan.summary(p["plan"]) if p["plan"] else []) for p in got["projects"]])
 
     def testenv_blocks(self, r):
         """Vor dem Entfernen eines Laufs: steht seine Testumgebung noch, bliebe sie sonst im Namespace liegen."""
@@ -69,7 +78,7 @@ class IdeArea:
         try:
             run = self.store.agent_run(r["id"]) if r and not self.demo else None
             if run and not testspot.why_not(run, (self.agents.project(run.get("project_id")) or {}).get("agent_env")):
-                out = dict(out, **{testspot.FILE: self._spot().text(run)})
+                out = dict(out, **self._spot().files(run))
         except (UserError, agents.AgentError) as e:
             log.info("Lauf %s ohne Testumgebung: %s", r.get("id"), e)
         return out

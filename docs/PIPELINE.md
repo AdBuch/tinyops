@@ -69,7 +69,7 @@ Installiert wird weiter nur auf deinen Klick in tinyops (mit Selbsttest und Rüc
   - GitLab nur lesend, ausser deinen Entwürfen (E14).
   - Agenten sehen keine Tokens und erben keine `TINYOPS_*`-Zugangsdaten.
   - tinyops pusht keinen Code. Agenten pushen nur ihren Lauf-Branch, wenn eingeschaltet. Ausnahmen: der Wochenbericht (E19) und ein neu aus dem Ticket angelegter Branch, wenn du beim Anlegen den Haken setzt (E33, ohne --force, nie geschützte Branches).
-  - Images baut und pusht tinyops nur zum Testen auf dem Agenten-Rechner (E37): nur in die beim Projekt eingetragene Registry, nur mit eigenem Tag `ti-…`, nie `latest` oder eine Version, ohne Zugangsdaten zu kennen.
+  - Images baut und pusht tinyops nur zum Testen auf dem Agenten-Rechner (E37): nur in die beim Projekt eingetragene Registry, nur mit eigenem Tag (`<Ticket>-SNAPSHOT` oder `ti-…`), nie `latest` oder eine Version, ohne Zugangsdaten zu kennen.
   - Jira schreibt nur mit `allow_create` und Bestätigung. Der Helpdesk bleibt nur lesend.
   - Modelle und Sprache nur im eigenen Netz, ausser `allow_remote`; restricted nur an lokale Agenten.
   - Nie Browser-Cookies. Jeder Aufruf nach aussen über `apicalls.record`.

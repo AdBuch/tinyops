@@ -5,7 +5,10 @@ mit denen ein Stand dort startet (Helm, Compose oder eigene). Daraus wird ein Sk
 Lauf mit `tinyops-env test start|status|logs|stop` auf, du mit einem Klick. Beide benutzen dieselben Befehle, denselben Namen und
 denselben Stand, also dieselbe Testumgebung. Eine Fortsetzung in derselben Sitzung behält sie (Schlüssel: erster Lauf der Sitzung).
 
-Images (E37): Ist je Projekt ein Image-Name eingetragen, baut das Skript auf dem Agenten-Rechner aus dem Worktree und pusht es, bevor es
+Der Weg für Maven-Projekte ist der Bauplan (buildplan.py, 2026.53.8): Er kommt aus der Analyse eines Agenten und kennt zwei Ziele, Harbor mit
+Kubernetes oder Compose ohne Pushen. Images dort heissen `<Ticket>-SNAPSHOT`.
+
+Images (E37) bei eigenen Befehlen: Ist je Projekt ein Image-Name eingetragen, baut das Skript auf dem Agenten-Rechner aus dem Worktree und pusht es, bevor es
 startet. Der Tag kommt immer von hier (`ti-<ticket>-<lauf>-<commit>`), nie `latest` und nie eine Version; ein Release lässt sich so nicht
 überschreiben. Angemeldet ist jener Rechner selbst (`docker login`), tinyops kennt das Passwort nicht.
 
@@ -16,14 +19,17 @@ Shell, Läufe und Einstellungen werden hineingereicht (`Spot`)."""
 import re
 import shlex
 
+import buildplan
 import reviewenv
 from common import UserError
 
+FILES = {"cluster": "testcluster", "compose": "testcompose"}      # Bauplan: je Ziel ein Skript, $R/<nr>.testenv ist das Standard-Ziel
 FILE = "testenv"                       # $R/<nr>.testenv
 KEEP = "te[0-9]*.*"                    # Zustand und Stopp-Befehl: die Aufbewahrung der Logs löscht sie nie (Review vom 29.12.)
 CONTEXT_RE = re.compile(r"^[A-Za-z0-9_.][A-Za-z0-9_.:@/+-]{0,199}$")
 NS_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 KINDS = {
+    "plan": {"label": "Maven, Docker, Harbor (Bauplan)"},
     "helm": {"label": "Helm im Namespace", "image": "", "build": "docker build -t {image} .", "push": "docker push {image}",
              "up": "{helm} upgrade --install {name} ./helm --set image.repository={repo} --set image.tag={tag} --wait --timeout 10m", "down": "{helm} uninstall {name} --wait",
              "logs": "{kubectl} logs -l app.kubernetes.io/instance={name} --all-containers --prefix --tail=200", "url": ""},
@@ -39,6 +45,7 @@ IMAGE_RE = re.compile(r"^[a-z0-9]+([._-][a-z0-9]+)*(:[0-9]{1,5})?(/[a-z0-9]+(([.
 KUBE_WORDS = ("helm", "kubectl", "context", "namespace")
 WORDS = KUBE_WORDS + ("name", "port", "ticket", "sha", "branch") + IMAGE_WORDS
 _WORD = re.compile(r"\{(%s)\}" % "|".join(WORDS))
+MAX_SCRIPT = 36000                    # beide Skripte gehen mit dem Start als ein Argument über SSH (Grenze von Linux: 128 KB)
 LIMIT = 2700                           # Sekunden je Befehl
 STATES = ("startet", "läuft", "stoppt", "gestoppt", "fehler", "unklar")
 
@@ -65,6 +72,12 @@ def clean(item):
         return None, ""
     if item["kind"] not in KINDS:
         return None, "Unbekannte Art «%s»." % str(item["kind"])[:20]
+    if item["kind"] == "plan":
+        plan, err = buildplan.clean(item.get("plan"))
+        e = {"kind": "plan", "plan": plan}
+        if plan and any(len(shlex.quote(script(e, {"context": "k" * 60, "namespace": "n" * 60}, "T" * 30 + "-1", 10 ** 6, target=t))) > MAX_SCRIPT for t in targets(e)):
+            return None, "Der Bauplan ist zu gross für einen Lauf. Weniger Images oder Releases, oder Werte in eine Werte-Datei verschieben."
+        return (e, "") if plan else (None, err)
     out = {"kind": item["kind"]}
     for k in FIELDS + IMAGE_FIELDS:
         v = str(item.get(k) or "").strip()
@@ -136,12 +149,42 @@ def port_of(root):
     return 18000 + int(root) % 2000
 
 
-def script(entry, kube, ticket, root, limit=LIMIT):
+def targets(entry):
+    """Ziele eines Bauplans, das Standard-Ziel zuerst; [] bei eigenen Befehlen."""
+    p = (entry or {}).get("plan") or {}
+    have = [t for t, k in (("cluster", "k8s"), ("compose", "compose")) if p.get(k)]
+    return sorted(have, key=lambda t: t != p.get("default"))
+
+
+def _plan_script(entry, kube, ticket, root, limit, target):
+    q, kube = shlex.quote, kube or {}
+    target = target or (targets(entry) or [""])[0]
+    if target == "cluster" and not kube.get("namespace"):
+        raise UserError(NO_NAMESPACE)
+    c = buildplan.commands(entry["plan"], target, tools(kube) if target == "cluster" else {}, kube.get("namespace") or "", ticket, root, _LIVE)
+    head = (("UP", c["up"]), ("LOGS", c["logs"]), ("REPO", ""), ("EACH", ""), ("DOCKER", "1" if c["images"] or target == "compose" else ""), ("TAG0", c["tag"] if c["images"] else ""))
+    # DOWN steht einzeilig für den Vergleich in pre(); mehrzeilige Befehle verbindet darum ;
+    return _HEADER + "# Ziel: %s\n" % target + "DOWN=%s\n" % q(" && ".join("{ %s; }" % x for x in c["down"].split("\n"))) + "".join("%s=%s\n" % (k, q(v)) for k, v in head) + _tail(
+        target_of(kube) if target == "cluster" else "", c["url"], ticket, root, limit)
+
+
+def _tail(target, url, ticket, root, limit):
+    return "TARGET=%s\nURL=%s\nK=%s\nexport TE_NAME=%s TE_PORT=%d\n" % (
+        shlex.quote(target), shlex.quote(url), key_of(root), shlex.quote(name_of(ticket, root)), port_of(root)) + _BODY.replace("@@LIMIT@@", str(limit))
+
+
+_HEADER = "#!/bin/sh\n# Von tinyops: Testumgebung dieses Laufs. Befehle aus den Einstellungen des Projekts.\n"
+NO_NAMESPACE = "Für diesen Rechner fehlt der Kubernetes-Namespace (Einstellungen → Coding-Agenten → Verbindungen)."
+
+
+def script(entry, kube, ticket, root, limit=LIMIT, target=""):
     """Das Skript eines Laufs. Aufruf: sh <Datei> up|down|logs|status. Erwartet R (Ordner der Läufe) und den Arbeitsordner in TE_WD
     (oder das aktuelle Verzeichnis im Worktree). Exit 3: gerade ist ein anderer Befehl unterwegs."""
+    if entry.get("kind") == "plan":
+        return _plan_script(entry, kube, ticket, root, limit, target)
     q = shlex.quote
     if needs_kube(*[entry.get(k) for k in FIELDS]) and not (kube or {}).get("namespace"):
-        raise UserError("Für diesen Rechner fehlt der Kubernetes-Namespace (Einstellungen → Coding-Agenten → Verbindungen).")
+        raise UserError(NO_NAMESPACE)
     vals = dict(tools(kube) if (kube or {}).get("namespace") else {}, name=q(name_of(ticket, root)), port=str(port_of(root)), ticket=q(str(ticket or "")))
     run = dict(vals, sha='"$TE_SHA"', branch='"$TE_BRANCH"', image='"$TE_IMAGE"', tag='"$TE_TAG"', repo=q(entry.get("image") or ""))
     url = fill(entry.get("url"), {k: v.strip("'") for k, v in vals.items() if k not in ("helm", "kubectl")})
@@ -150,16 +193,14 @@ def script(entry, kube, ticket, root, limit=LIMIT):
              for k, say, word, hint in (("build", "baue", "Bauen", ""), ("push", "pushe", "Pushen", " Ist dieser Rechner bei der Registry angemeldet (docker login)?")) if todo[k]]
     cmds = "".join("%s=%s\n" % (k, q(v)) for k, v in (("UP", "".join(steps) + _LIVE + todo["up"]), ("DOWN", todo["down"]), ("LOGS", todo["logs"]),
                                                       ("REPO", entry.get("image") or ""), ("EACH", "1" if re.search(r"\$TE_(SHA|BRANCH|TAG|IMAGE)", todo["down"]) else ""), ("DOCKER", "1" if re.search(r"(^|[ ;&|(])docker ", todo["build"] + " ; " + todo["push"]) else "")))
-    return ("#!/bin/sh\n# Von tinyops: Testumgebung dieses Laufs. Befehle aus den Einstellungen des Projekts.\n" + cmds
-            + "TARGET=%s\n" % q(target_of(kube) if needs_kube(*[entry.get(k) for k in FIELDS]) else "")
-            + "URL=%s\nK=%s\nexport TE_NAME=%s TE_PORT=%d\n" % (q(url), key_of(root), q(name_of(ticket, root)), port_of(root)) + _BODY.replace("@@LIMIT@@", str(limit)))
+    return _HEADER + cmds + "TAG0=\n" + _tail(target_of(kube) if needs_kube(*[entry.get(k) for k in FIELDS]) else "", url, ticket, root, limit)
 
 
 # Erst wenn Bauen und Pushen geklappt haben, wechselt der festgehaltene Stand ($K.live); bis dahin gilt für Stoppen und Logs der bisherige
 _LIVE = 'cp "$TE_STATE" "$TE_LIVE" || exit 1\n'
 # Beim Starten legt das Skript sich selbst als $K.sh ab. Bis zum Stoppen gilt diese Fassung: Wer inzwischen Namespace oder Befehle ändert,
 # stoppt trotzdem das, was wirklich läuft (Review vom 29.12.).
-_BODY = r'''R="${TINYOPS_RUN_DIR:-$HOME/.tinyops/runs}"; S="$R/$K.state"; L="$R/$K.log"; X="$R/$K.lock"; A="$R/$K.sh"; V="$R/$K.live"
+_BODY = r'''R="${TINYOPS_RUN_DIR:-$HOME/.tinyops/runs}"; S="$R/$K.state"; L="$R/$K.log"; X="$R/$K.lock"; A="$R/$K.sh"; V="$R/$K.live"; TE_FILES="$R/$K"; export TE_FILES
 if [ "$0" != "$A" ] && [ -f "$A" ] && [ "${1:-status}" != up ] && [ "${1:-status}" != pre ]; then exec sh "$A" "$@"; fi
 WD="${TE_WD:-}"; [ -n "$WD" ] || WD=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 P=$("${SHELL:-/bin/sh}" -l -c 'printf "\n%s" "$PATH"' 2>/dev/null </dev/null | tail -n 1); [ -n "$P" ] && PATH="$P:$PATH"; export PATH
@@ -185,8 +226,12 @@ stopall() {
   done
   return 1
 }
-# Nach dem Stoppen die lokal gebauten Images weg. In der Registry löscht tinyops nichts
-images() { [ -f "$R/$K.images" ] || return 0; sort -u "$R/$K.images" | while read -r i; do docker image rm "$i" >/dev/null 2>&1 </dev/null; done; rm -f "$R/$K.images"; }
+# Nach dem Stoppen weg: lokal gebaute Images, bereitgestellte Repos daneben und das eigene Maven-Repository. In der Registry löscht tinyops nichts
+images() {
+  for w in "$TE_FILES.src"/*; do [ ! -e "$w/.git" ] || git -C "$w" worktree remove --force "$w" >/dev/null 2>&1; done
+  rm -rf "$TE_FILES.src" "$TE_FILES.m2" "$TE_FILES.compose.yml"
+  [ -f "$R/$K.images" ] || return 0; sort -u "$R/$K.images" | while read -r i; do docker image rm "$i" >/dev/null 2>&1 </dev/null; done; rm -f "$R/$K.images"
+}
 nope() { echo "Gerade ist ein anderer Befehl für diese Testumgebung unterwegs." >&2; exit 3; }
 # Die Sperre gilt ab hier bis zum Ende: Prüfen, Festhalten des Stopp-Befehls und Ausführen gehören zu genau einem Aufruf
 lock() {
@@ -208,6 +253,7 @@ go() {
     TE_BRANCH=$(git -C "$WD" rev-parse --abbrev-ref HEAD 2>/dev/null); TE_CTX=$CTX
     # Tag je Stand: Commit, bei nicht Committetem dazu die Zeit, damit nie zwei Inhalte denselben Tag tragen
     TE_TAG="$TE_NAME-$(printf '%.12s' "${TE_SHA:-0}")"; [ "${TE_DIRTY:-0}" = 0 ] && [ -n "$TE_SHA" ] || TE_TAG="$TE_TAG-$(date +%s)"
+    [ -z "$TAG0" ] || TE_TAG=$TAG0
     TE_IMAGE="${REPO:+$REPO:$TE_TAG}"; [ -z "$REPO" ] || [ -z "$DOCKER" ] || echo "$TE_IMAGE" >> "$R/$K.images"
   else back; fi
   TE_STATE="$S"; TE_LIVE="$V"; TE_OLD=; [ ! -f "$V" ] || TE_OLD=1
@@ -294,10 +340,21 @@ class Spot:
             self.put("testenv.key.%d" % int(run["id"]), str(k))
         return k
 
-    def text(self, run):
+    def text(self, run, target=""):
         """Skript für den Start eines Laufs oder '' (nicht eingerichtet)."""
         e = self.entry_of(run)
-        return script(e, self.kube_of(run), run.get("ticket"), self._root(run)) if e else ""
+        return script(e, self.kube_of(run), run.get("ticket"), self._root(run), target=target) if e else ""
+
+    def files(self, run):
+        """Dateien, die ein Lauf beim Start bekommt: {Name: Skript}. Ein Ziel, das hier nicht geht (kein Namespace), fehlt einfach."""
+        out, e = {}, self.entry_of(run)
+        for t in targets(e) or ([""] if e else []):
+            try:
+                body = self.text(run, t)
+            except UserError:
+                continue
+            out[FILES[t] if FILE in out else FILE] = body        # das Standard-Ziel steht nur in FILE; tinyops-env erkennt es an «# Ziel:»
+        return out
 
     def _ready(self, rid):
         run = self.run_of(rid)
@@ -307,10 +364,10 @@ class Spot:
         last = self.chain(run)[-1]
         return last if last.get("wt") else run
 
-    def _call(self, run, what, timeout=25, detach=False):
+    def _call(self, run, what, timeout=25, detach=False, target=""):
         """Skript frisch hinschreiben (die Einstellungen können sich geändert haben) und aufrufen."""
         try:
-            body = self.text(run)
+            body = self.text(run, target)
         except UserError:                  # Namespace inzwischen weg: für alles ausser Starten gilt die Fassung vom Start
             if what in ("pre", "up"):
                 raise
@@ -323,7 +380,7 @@ class Spot:
             sc = "[ -f %s ] || exit 7\nTINYOPS_RUN_DIR=\"$R\" TE_WD=%s %ssh %s %s" % (a, shlex.quote(wd), "nohup " if detach else "", a, what)
             return self.shell(run, sc + (" >/dev/null 2>&1 </dev/null & echo gestartet\n" if detach else "\n"), timeout)
         d = "TINYOPS_TE_EOF"
-        f = '"$R/%d.%s"' % (int(run["id"]), FILE)
+        f = '"$R/%d.%s"' % (int(run["id"]), FILES.get(target, FILE))
         call = "TINYOPS_RUN_DIR=\"$R\" TE_WD=%s %ssh %s %s" % (shlex.quote(wd), "nohup " if detach else "", f, what)
         return self.shell(run, "umask 077; cat > %s.tmp <<'%s'\n%s%s\nmv %s.tmp %s\n%s\n" % (
             f, d, body, d, f, f, call + " >/dev/null 2>&1 </dev/null & echo gestartet" if detach else call), timeout)
@@ -336,6 +393,8 @@ class Spot:
             return {"ok": False, "why": why}
         run = self._ready(rid)
         out = {"ok": True, "kind": KINDS[e["kind"]]["label"] if e else "Frühere Einstellung", "logs": bool(e.get("logs")) if e else True}
+        if e and e["kind"] == "plan":
+            out.update(targets=[{"id": t, "label": buildplan.TARGETS[t]} for t in targets(e)], images=[i["image"] for i in e["plan"]["images"]], logs=True)
         if e and (e.get("build") or e.get("push")):
             out.update(repo=e.get("image") or "", build=bool(e.get("build")), push=bool(e.get("push")))
         try:
@@ -354,21 +413,23 @@ class Spot:
         ns, _, ctx = st.pop("target").partition(" ")
         return dict(out, **st, **({"kube": {"namespace": ns, "context": ctx}} if ns else {}))
 
-    def do(self, rid, action):
+    def do(self, rid, action, target=""):
         run = self._ready(rid)
         if action not in ("up", "down", "logs"):
             raise UserError("Starten, stoppen oder Logs?")
+        if target and target not in targets(self.entry_of(run)):
+            raise UserError("Dieses Ziel ist für das Projekt nicht eingerichtet.")
         if action == "logs":
             rc, out, err = self._call(run, "logs", 40)
             return {"text": self.scrub((out + ("\n" + err if err else ""))[-60000:]).strip() or "(keine Ausgabe)"}
         if not run.get("wt") and action == "up":
             raise UserError("Der Arbeitsordner dieses Laufs ist nicht mehr da.")
         if action == "up":                 # Gründe, die dagegen sprechen, sofort sagen; danach läuft es losgelöst
-            rc, out, err = self._call(run, "pre")
+            rc, out, err = self._call(run, "pre", target=target)
             if rc:
                 raise UserError(self.scrub(err or out).strip()[:400] or "Starten geht gerade nicht (Exit %s)." % rc)
-        self.audit("testenv." + action, run.get("ticket") or "", run=run["id"], agent=run.get("agent"), name=name_of(run["ticket"], self._root(run)))
-        rc, out, err = self._call(run, action, detach=True)
+        self.audit("testenv." + action, run.get("ticket") or "", run=run["id"], agent=run.get("agent"), name=name_of(run["ticket"], self._root(run)), **({"target": target} if target else {}))
+        rc, out, err = self._call(run, action, detach=True, target=target)
         if rc or "gestartet" not in out:
             raise UserError("Auf dem Agenten-Rechner liess sich nichts starten: %s" % (self.scrub(err or out)[:300] or "Exit %s" % rc))
         return {"ok": True}

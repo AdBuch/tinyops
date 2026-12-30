@@ -68,3 +68,4 @@
 /* 2026.53.8: Testen auf dem Agenten-Rechner */
 .tebox { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); flex-basis: 100%; } .tebox [data-te] { margin-top: 6px; } .terow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 4px; }
 .tebox pre.log { max-height: 28vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; } .tekube { margin-top: 8px; }
+.tesum { margin: 6px 0; padding-left: 18px; } #te-plan summary { cursor: pointer; }

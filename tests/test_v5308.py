@@ -397,6 +397,36 @@ class OnTheAgent(unittest.TestCase):
             self.wait(lambda: (self.d / "env").exists() and self.app.testenv(self.rid)["state"] == "läuft")
         self.assertNotIn("geheim", (self.d / "env").read_text())
 
+    def test_plan_offers_both_targets(self):
+        """Bauplan: Standard-Ziel und das andere als eigene Datei; tinyops-env wählt, die App lehnt ein fremdes Ziel ab."""
+        import test_buildplan
+        p = self.app.cfg["projects"][0]
+        p["agent_env"] = testspot.clean({"kind": "plan", "plan": test_buildplan.PLAN})[0]
+        run = self.app._spot().run_of(self.rid)
+        self.assertEqual([(k, "# Ziel: compose" in v) for k, v in self.app._spot().files(run).items()], [("testenv", True)], "ohne Namespace bleibt Compose")
+        self.app.cfg["kube"] = KUBE
+        files = self.app._spot().files(run)
+        self.assertEqual(sorted(files), ["testcompose", "testenv"])
+        self.assertTrue(all(agent_scripts.RUN_FILE_RE.fullmatch(k) and len(v) < 40000 for k, v in files.items()))
+        self.assertEqual([t["id"] for t in self.app.testenv(self.rid)["targets"]], ["cluster", "compose"])
+        p["agent_env"]["plan"].pop("compose")
+        with self.assertRaises(UserError):
+            self.app.testenv(self.rid, "up", "compose")
+        got = self.app.testplan((ROOT / "prompts" / "build-analysis.md").read_text(encoding="utf-8"))
+        self.assertTrue(got["projects"][0]["summary"])
+        self.assertIn("- core", self.app.testplan()["prompt"])
+        self.assertTrue(routes.machine_only("POST", "/api/testenv/plan"))
+
+    def test_helper_picks_the_target(self):
+        r = self.d / "runs"
+        (r / "5.testenv").write_text("#!/bin/sh\n# Ziel: cluster\necho standard $1\n")
+        (r / "5.testcompose").write_text("#!/bin/sh\n# Ziel: compose\necho anderes $1\n")
+        (r / "envtool").write_text(agent_scripts.HELPERS["tinyops-env"])
+        go = lambda *a: subprocess.run(["sh", str(r / "envtool"), "test", *a], capture_output=True, text=True, env=dict(os.environ, TINYOPS_RUN="5", TINYOPS_RUN_ID="5", TINYOPS_RUN_DIR=str(r)))
+        self.assertEqual([go("start", *z).stdout.strip() for z in ((), ("k8s",), ("compose",))], ["standard up", "standard up", "anderes up"])
+        (r / "5.testcompose").unlink()
+        self.assertEqual((go("start", "compose").returncode, go("start", "x").returncode), (5, 2))
+
     def test_without_setup_nothing_breaks(self):
         r = subprocess.run(["sh", "-c", agent_scripts.HELPERS["tinyops-env"], "tinyops-env", "test", "start"], capture_output=True, text=True,
                            env=dict(os.environ, TINYOPS_RUN_DIR=str(self.d), TINYOPS_RUN_ID="5"))

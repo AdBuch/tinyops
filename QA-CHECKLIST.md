@@ -103,8 +103,9 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 
 ## 2026.53.8
 
-- [ ] `r5308-01` Einstellungen → Agent «Testen» prüft Verbindung, tmux, Arbeitsordner und Programm (bisher `b-40`); bei der Verbindung Kontext und Namespace eintragen, «Kubernetes prüfen» ist grün, ein falscher Kontext rot. Projekt mit Helm und Image-Namen einrichten, dort einmal `docker login` → der Agent baut, pusht (Tag `ti-…`) und startet seinen Stand, du siehst, öffnest und stoppst ihn, im Namespace bleibt nichts liegen
+- [ ] `r5308-01` Einstellungen → Agent «Testen» prüft Verbindung, tmux, Arbeitsordner und Programm (bisher `b-40`); bei der Verbindung Kontext und Namespace eintragen, «Kubernetes prüfen» ist grün, ein falscher Kontext rot. Analyse-Prompt laufen lassen, Bauplan übernehmen, dort einmal `docker login` → der Agent baut mit Maven, pusht (Tag `<Ticket>-SNAPSHOT`) und startet seinen Stand, du siehst, öffnest und stoppst ihn, im Namespace bleibt nichts liegen
 - [ ] `r5308-03` Agent und tinyops steuern dieselbe Testumgebung, Fehler und Abbrüche sind sichtbar [auto: test_v5308.OnTheAgent]
+- [ ] `r5308-04` Bauplan: Reihenfolge, Tag, Digest, Compose ohne Pushen, Fehler lassen den alten Stand laufen [auto: test_buildplan.Runs]
 
 ## 2026.53.7
 
