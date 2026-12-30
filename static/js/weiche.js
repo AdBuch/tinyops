@@ -56,10 +56,12 @@ function wRuns(e) { return AG().runs.filter(r => r.ticket === e.id); }
 // 2026.53.11: ein Lauf, der einem anderen Agenten nur geantwortet hat, ist kein Schritt; ändert er Code oder Befunde, schon (talk.steps)
 function wIsStep(r) {
   if (r.mr) return false;
-  if (!r.talk || r.active || (r.findings || []).length || (r.result || {}).dirty) return true;
+  if (!r.talk || r.active || (r.findings || []).length) return true;
   const p = AG().runs.find(x => String(x.id) === String(r.resume_of)), sha = x => ((x || {}).tree || {}).sha || '';
-  if (r.phase === 'review' && ((p || {}).findings || []).length && (r.says || []).some(m => m.end)) return true;      // einem Einwand zugestimmt: Befunde zurückgezogen
-  return ['develop', 'test'].includes(r.phase || 'develop') && sha(r) !== sha(p);
+  if (r.phase === 'review') return ((p || {}).findings || []).length > 0 && (r.says || []).some(m => m.end);      // einem Einwand zugestimmt: Befunde zurückgezogen
+  const mark = (x, n) => (((x || {}).criteria || []).find(c => c.n === n) || {}).state || '', dirty = x => ((x || {}).result || {}).dirty || 0;
+  if (r.phase === 'test' && (r.criteria || []).some(c => c.state && c.state !== mark(p, c.n))) return true;
+  return ['develop', 'test'].includes(r.phase || 'develop') && sha(r) !== sha(p) || (r.phase || 'develop') === 'develop' && dirty(r) !== dirty(p);
 }
 // -- Mitte oben: die eine Entscheidung (oder ausdrücklich: nichts für dich). IntelliJ, Universum und Ausprobieren stehen hier
 // bewusst nicht: sie gehören zur Testumgebung in der Aufstellung (Funktionskarte: ein Platz je Funktion).

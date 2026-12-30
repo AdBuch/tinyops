@@ -42,12 +42,25 @@ def _items(runs):
                    "sent": [int(x) for x in m.get("sent") or []], "ts": m.get("ts") or 0, "du": m.get("du") or None, "closed": bool(m.get("closed")), "auto": bool(m.get("auto"))}
 
 
+def _marks(r):
+    """Gemeldeter Stand je Kriterium: {Nr.: Stand}."""
+    return {c.get("n"): c["state"] for c in (r or {}).get("criteria") or [] if isinstance(c, dict) and c.get("state")}
+
+
 def _changed(r, prev, head_of):
-    """Hat eine reine Antwort am Stand etwas geändert? Ein Reviewer, der einem Einwand zustimmt (`--einig`), zieht zurück, was er nicht erneut
-    meldet, auch den letzten Befund. Ohne Zustimmung bleiben seine früheren Befunde gültig."""
-    if (r.get("phase") or "develop") == "review" and (prev or {}).get("findings") and any(m.get("end") for m in (r["says"] if isinstance(r.get("says"), list) else relay.load(r.get("says")))):
+    """Hat eine reine Antwort am Stand ihrer Rolle etwas geändert? Entwickler: neuer Commit oder anderes Offenes. Reviewer: neue Befunde, oder
+    er stimmt einem Einwand zu (`--einig`) und zieht zurück, was er nicht erneut meldet; sonst bleiben seine Befunde gültig, egal was in
+    seinem Ordner liegt. Tester: neuer Commit oder ein Kriterium anders beurteilt."""
+    phase, prev = r.get("phase") or "develop", prev or {}
+    if r.get("findings"):
         return True
-    return bool(r.get("findings")) or bool((r.get("result") or {}).get("dirty")) or ((r.get("phase") or "develop") in ("develop", "test") and head_of(r) != head_of(prev or {}))
+    if phase == "review":
+        says = r["says"] if isinstance(r.get("says"), list) else relay.load(r.get("says"))
+        return bool(prev.get("findings")) and any(m.get("end") for m in says)
+    if phase == "test" and any(_marks(prev).get(n) != st for n, st in _marks(r).items()):
+        return True
+    dirty = lambda x: (x.get("result") or {}).get("dirty") or 0
+    return phase in ("develop", "test") and head_of(r) != head_of(prev) or phase == "develop" and dirty(r) != dirty(prev)
 
 
 def threads(runs):
@@ -151,7 +164,13 @@ def steps(runs, head_of):
         if not only_talk(r.get("ask")) or r.get("status") in relay.BUSY:
             return True
         return _changed(r, by.get(str(r.get("resume_of") or "")), head_of)
-    return [r for r in runs if counts(r)]
+    def whole(r):                                 # der Tester meldet in einer Antwort nur, was sich ändert: der Rest gilt weiter
+        old = by.get(str(r.get("resume_of") or "")) or {}
+        if not only_talk(r.get("ask")) or r.get("phase") != "test" or r.get("status") in relay.BUSY:
+            return r
+        new = _marks(r)
+        return dict(r, criteria=[c for c in r.get("criteria") or [] if c.get("state")] + [c for c in old.get("criteria") or [] if c.get("n") not in new])
+    return [whole(r) for r in runs if counts(r)]
 
 
 def to_compare(runs, done=()):
@@ -199,7 +218,8 @@ def compose(ts, name_of, back):
            if back else
            "Antworte auf jede Nummer, kurz und mit Fundstelle: `tinyops-say --antwort NR \"…\"`. Bei einem Einwand: `tinyops-say --einig NR \"…\"`, wenn er stimmt, sonst `--antwort` mit dem Grund. "
            "Mach sonst keine neue Arbeit. Als Entwickler änderst und committest du nur, was aus einem Einwand folgt, dem du zustimmst. Als Reviewer bleiben deine Befunde gültig; "
-           "stimmst du einem Einwand zu, melde alle, die noch gelten, erneut mit `tinyops-finding`: was du nicht meldest, ist zurückgezogen.")
+           "stimmst du einem Einwand zu, melde alle, die noch gelten, erneut mit `tinyops-finding`: was du nicht meldest, ist zurückgezogen. "
+           "Als Tester melde ein Kriterium, das du jetzt anders beurteilst, mit `tinyops-ak`.")
     return (HEAD_BACK if back else HEAD_ONLY) + "\n\n".join(out) + "\n\n" + how, [t["id"] for t in ts[:len(out)]]
 
 

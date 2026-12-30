@@ -192,6 +192,17 @@ class Rules(unittest.TestCase):
         self.assertEqual(len(talk.steps([rev, ans], lambda r: "")), 2)
         self.assertEqual(len(talk.steps([dict(rev, findings=[]), ans], lambda r: "")), 1)
 
+    def test_dirt_of_a_reviewer_is_no_result_and_corrected_criteria_are(self):
+        rev = {"id": 1, "phase": "review", "status": "fertig", "findings": [{"severity": "hoch"}]}
+        ans = {"id": 2, "phase": "review", "status": "fertig", "findings": [], "result": {"dirty": 3}, "ask": talk.HEAD_ONLY + "x", "resume_of": "1", "says": []}
+        self.assertEqual([r["id"] for r in talk.steps([rev, ans], lambda r: "")], [1])
+        ak = lambda *st: [{"n": n, "text": "", "state": s} for n, s in enumerate(st, 1)]
+        t1 = {"id": 1, "phase": "test", "status": "fertig", "criteria": ak("ok", "open", "ok")}
+        t2 = {"id": 2, "phase": "test", "status": "fertig", "ask": talk.HEAD_ONLY + "x", "resume_of": "1", "criteria": ak("ok", "", "")}
+        self.assertEqual(len(talk.steps([t1, t2], lambda r: "")), 1, "gleich beurteilt")
+        got = talk.steps([t1, dict(t2, criteria=ak("unclear", "", ""))], lambda r: "")
+        self.assertEqual({c["n"]: c["state"] for c in got[1]["criteria"]}, {1: "unclear", 2: "open", 3: "ok"}, "was er nicht neu meldet, gilt weiter")
+
     def test_one_text_answers_the_whole_bundle(self):
         self.st.add("test", [S("develop", "Port?", kind="frage")])
         n = self.deliver(self.step())
