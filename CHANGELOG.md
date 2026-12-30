@@ -32,7 +32,7 @@ Dein Wunsch vom 29.12.: den eigenen Platz auf dem Agenten-Rechner zum Testen ben
 
 ### Grenzen
 - In der Registry löscht tinyops nichts. Eine Aufräumregel für Tags `*-SNAPSHOT` und `ti-*` hält sie klein.
-- Zwei Läufe desselben Tickets teilen sich den Tag `<Ticket>-SNAPSHOT`. Im Cluster trennt sie der Digest.
+- Zwei Läufe desselben Tickets teilen sich den Tag `<Ticket>-SNAPSHOT`. Sie bauen darum nacheinander, und im Cluster trennt sie der Digest.
 - Abhängigkeiten mit eigenem Ticket-Branch brauchen Maven 3.9, Compose braucht 2.24.4. Mit echtem Harbor und Cluster ist das noch nicht geprüft.
 - Der Cluster muss im Namespace auf die Registry zugreifen dürfen (Pull-Secret); das richtet tinyops nicht ein.
 - Reviews mit «Nur die Änderungen» haben kein Repository und deshalb keine Testumgebung.

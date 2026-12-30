@@ -283,6 +283,18 @@ say() { echo "[tinyops] $*"; }
 # Ein Export hat ein eigenes Git; welches Repo dahinter steht, hat der Start vermerkt (tinyops.repo)
 WT=$(pwd); O=$(git config --local tinyops.repo 2>/dev/null); [ -n "$O" ] || O="$(git rev-parse --git-common-dir 2>/dev/null)/.."
 SIB=$(cd "$O/.." 2>/dev/null && pwd); mkdir -p "$TE_FILES.src"; OWN=
+# Läufe desselben Tickets teilen sich auf einem Rechner den Tag. Vom Bauen bis zum Digest (Compose: bis zum Start) ist darum nur einer dran
+hold() {
+  B="${TE_FILES%/*}/$1.bau"; n=
+  while ! mkdir "$B" 2>/dev/null; do
+    p=$(cat "$B/pid" 2>/dev/null); [ -n "$p" ] || { sleep 1; p=$(cat "$B/pid" 2>/dev/null); }
+    if { [ -z "$p" ] || ! kill -0 "$p" 2>/dev/null; } && mkdir "$B.alt" 2>/dev/null; then
+      [ "$(cat "$B/pid" 2>/dev/null)" != "$p" ] || rm -rf "$B"; rmdir "$B.alt"; continue; fi
+    [ -n "$n" ] || say "warte: ein anderer Lauf baut gerade dieselben Images"; n=1; sleep 1
+  done
+  echo $$ > "$B/pid"; trap 'rm -rf "$B"' EXIT
+}
+free() { rm -rf "$B"; trap - EXIT; }
 # Repo daneben als eigener Worktree: Branch des Tickets, sonst Standard-Branch. Setzt D (Ordner) und T (gehört zum Ticket)
 src() {
   o="$SIB/$1"; [ -n "$SIB" ] && git -C "$o" rev-parse HEAD >/dev/null 2>&1 || fail "Repo $1 finden" "Erwartet neben dem Projekt auf diesem Rechner: $o"
@@ -354,6 +366,8 @@ def commands(plan, target, kube_tools, namespace, ticket, root, live):
             seen.pop(d[3:], None)              # dient dasselbe Repo später auch als Quelle, wird es dann ganz bereitgestellt
             up.append('if [ -n "$T" ]; then OWN=1; say %s; mv_ %s -DskipTests install || fail %s; fi' % (q("baue zuerst " + d[3:]), p, q("Maven in " + d[3:])))
         up.append("say Maven; mv_ %s %s || fail Maven" % (place(m["dir"]), " ".join(q(x) for x in m["args"] + (["-pl", ",".join(m["modules"]), "-am"] if m["modules"] else []) + m["goals"])))
+    if refs:
+        up.append("hold %s" % q("%s-%s" % (plan["project"], tag)))
     for i, ref in zip(plan["images"], refs):
         opts = (["--platform", i["platform"]] if i["platform"] else []) + [x for k, v in i["args"].items() for x in ("--build-arg", "%s=%s" % (k, _word(v)))]
         up.append("say %s; echo %s >> \"$TE_FILES.images\"; docker build %s -f %s -t %s --label %s %s || fail %s" % (
@@ -374,6 +388,7 @@ def _cluster(plan, up, place, refs, t, namespace, ticket, root, live, tag):
         up.append("DIG=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' %s | grep -F %s | head -n 1); [ -n \"$DIG\" ] || fail %s; PIN%d=%s\"@${DIG##*@}\"" % (
             q(ref), q(i["image"] + "@"), q("Digest von %s lesen" % i["name"]), n, q(tag)))
         vals["repo:" + i["name"]], vals["pin:" + i["name"]] = q(i["image"]), '"$PIN%d"' % n
+    up += ["free"] if refs else []
     steps, down, logs = [], [], []
     for n, r in enumerate(plan["k8s"]["releases"], 1):
         rel = release_of(ticket, root, r["name"])

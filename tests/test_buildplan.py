@@ -111,7 +111,8 @@ echo "mvn [$(basename "$PWD")] $*" >> "$CALLS"; [ -z "$FAIL_MVN" ]''',
     "docker": '''echo "docker $*" >> "$CALLS"
 case "$*" in
   *"config --services"*) printf 'web\\ndb\\n';;
-  "image inspect"*) for a; do l=$a; done; echo "other.example.ch/x@sha256:0"; echo "${l%:*}@sha256:abc";;
+  build*) for a; do [ "$v" = -t ] && r=$a; v=$a; done; k=$(echo "$r" | tr /: __); echo "${WHO:-abc}" > "$CALLS.$k"; [ -z "$WHO" ] || sleep 1;;
+  "image inspect"*) for a; do l=$a; done; echo "other.example.ch/x@sha256:0"; echo "${l%:*}@sha256:$(cat "$CALLS.$(echo "$l" | tr /: __)")";;
   push*) [ -z "$FAIL_PUSH" ];;
 esac''',
     "helm": '''echo "helm $*" >> "$CALLS"
@@ -156,9 +157,13 @@ class Runs(unittest.TestCase):
         if branch:
             self.git(name, "branch", branch)
 
+    def write(self, root, target="cluster"):
+        f = self.t / "runs" / ("%d.%s" % (root, testspot.FILES[target]))
+        f.write_text(testspot.script(self.entry, KUBE, "DLP-12", root, target=target))
+        return f
+
     def do(self, what, target="cluster", **env):
-        f = self.t / "runs" / ("7." + testspot.FILES[target])
-        f.write_text(testspot.script(self.entry, KUBE, "DLP-12", 7, target=target))
+        f = self.write(7, target)
         c = self.t / "calls"
         c.write_text("")
         r = subprocess.run(["sh", str(f), what], env=dict(self.env, **env), capture_output=True, text=True, timeout=60)
@@ -193,6 +198,23 @@ class Runs(unittest.TestCase):
         self.assertEqual([p.name for p in (self.t / "runs").iterdir() if p.name.startswith("te7.") and p.suffix not in (".state", ".log")], [])
         wts = subprocess.run(["git", "-C", str(self.t / "ws/env"), "worktree", "list"], capture_output=True, text=True).stdout
         self.assertEqual(len(wts.splitlines()), 1, wts)
+
+    def test_two_runs_of_a_ticket_keep_their_images(self):
+        """Gleicher Tag, gleicher Rechner: jeder rollt sein eigenes Image aus, und Stoppen nimmt dem anderen nichts weg."""
+        calls = self.t / "calls"
+        (self.t / "runs" / "app-DLP-12-SNAPSHOT.bau").mkdir()
+        (self.t / "runs" / "app-DLP-12-SNAPSHOT.bau" / "pid").write_text("999999999")       # verwaist: hält niemanden auf
+        ps = [subprocess.Popen(["sh", str(self.write(n)), "up"], env=dict(self.env, WHO="von%d" % n), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in (7, 8)]
+        outs = [p.communicate(timeout=90)[0] for p in ps]
+        self.assertEqual([p.returncode for p in ps], [0, 0], outs)
+        text = calls.read_text()
+        for n in (7, 8):
+            self.assertRegex(text, r"--install ti-dlp-12-%d-web .*image.tag=DLP-12-SNAPSHOT@sha256:von%d " % (n, n))
+        self.assertEqual(list((self.t / "runs").glob("*.bau*")), [])
+        self.assertNotIn("docker image rm", self.do("down")[2])
+        calls.write_text("")
+        subprocess.run(["sh", str(self.write(8)), "down"], env=self.env, check=True, capture_output=True)
+        self.assertIn("docker image rm reg.example.ch/t/web:DLP-12-SNAPSHOT", calls.read_text())
 
     def test_failures_keep_what_runs(self):
         self.assertEqual(self.do("up")[0], 0)

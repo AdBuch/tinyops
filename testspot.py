@@ -230,7 +230,9 @@ stopall() {
 images() {
   for w in "$TE_FILES.src"/*; do [ ! -e "$w/.git" ] || git -C "$w" worktree remove --force "$w" >/dev/null 2>&1; done
   rm -rf "$TE_FILES.src" "$TE_FILES.m2" "$TE_FILES.compose.yml"
-  [ -f "$R/$K.images" ] || return 0; sort -u "$R/$K.images" | while read -r i; do docker image rm "$i" >/dev/null 2>&1 </dev/null; done; rm -f "$R/$K.images"
+  [ -f "$R/$K.images" ] || return 0; sort -u "$R/$K.images" | while read -r i; do
+    ! grep -lxF -- "$i" "$R"/te*.images 2>/dev/null | grep -qvxF "$R/$K.images" || continue       # ein anderer Lauf desselben Tickets führt es noch
+    docker image rm "$i" >/dev/null 2>&1 </dev/null; done; rm -f "$R/$K.images"
 }
 nope() { echo "Gerade ist ein anderer Befehl für diese Testumgebung unterwegs." >&2; exit 3; }
 # Die Sperre gilt ab hier bis zum Ende: Prüfen, Festhalten des Stopp-Befehls und Ausführen gehören zu genau einem Aufruf
