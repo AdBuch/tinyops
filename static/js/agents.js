@@ -210,7 +210,7 @@ function agGateHtml(r) {
       <button class="quiet-btn" id="agGateReset" title="Freigabe zurücknehmen">Zurücknehmen</button></div></div>`;
   }
   if (r.gate === 'back') return `<div class="gatebox back"><h3>${esc(lab)} zurückgegeben</h3><div class="small mdv mdn">${mdHtml(r.gate_note)}</div>
-      <div class="row" style="margin-top:6px">${r.next_run ? `<span class="small">Ging an den Entwickler: <button type="button" class="linkish" data-arun="${esc(r.next_run)}">Lauf ${esc(r.next_run)}</button></span>` : '<button class="primary" id="agBackGo" title="Deine Notiz (bei Review und Test mit dem Befund) geht in die Sitzung des Entwicklers">Zurück ans Entwickeln</button>'}<button class="quiet-btn" id="agGateReset">Zurücknehmen</button></div></div>`;
+      <div class="row" style="margin-top:6px">${r.next_run ? `<span class="small">Ging an den ${r.phase === 'coordinate' ? 'Koordinator' : 'Entwickler'}: <button type="button" class="linkish" data-arun="${esc(r.next_run)}">Lauf ${esc(r.next_run)}</button></span>` : r.phase === 'coordinate' ? '<button class="primary" id="agBackGo" title="Deine Notiz geht in die Sitzung des Koordinators; er richtet nach und ändert weiter keinen Code">Zurück an den Koordinator</button>' : '<button class="primary" id="agBackGo" title="Deine Notiz (bei Review und Test mit dem Befund) geht in die Sitzung des Entwicklers">Zurück ans Entwickeln</button>'}<button class="quiet-btn" id="agGateReset">Zurücknehmen</button></div></div>`;
   const what = r.phase === 'coordinate' ? 'Steht die Aufgabe so, wie der Koordinator berichtet (Branch-Karte, Universum)? Dann geht es mit Planen weiter.' : r.phase === 'plan' ? 'Ist der Plan klein, klar und richtig? Erst dann wird entwickelt.' : r.phase === 'review' ? 'Gibt es etwas zu verbessern? Dann geht der Befund zurück ans Entwickeln. Sonst freigeben, dann folgt der Test.'
     : r.phase === 'test' ? 'Ist es im laufenden System wirklich erfüllt? Wenn nicht: zurück ans Entwickeln.' : 'Hast du den Code gelesen und verstanden? Dann prüft ein Review. Sonst zurück ans Entwickeln, in derselben Sitzung.';
   const toDev = r.phase === 'review' || r.phase === 'test';
@@ -371,7 +371,7 @@ function agTalkHtml(r) {
   if (qa) parts.push(`<details class="small"><summary>Rückfragen (${r.qa.length})</summary><ul class="agchk">${qa}</ul></details>`);
   if (!r.active && r.status !== 'zugewiesen') {
     parts.push(agContinueHtml(r));
-    parts.push('<div class="agfollow"><button id="agFollow" title="Wie «Senden», aber zuerst mit Vorschau und Bearbeiten des ganzen Prompts">Mit Vorschau …</button></div>');
+    if (r.phase !== 'coordinate') parts.push('<div class="agfollow"><button id="agFollow" title="Wie «Senden», aber zuerst mit Vorschau und Bearbeiten des ganzen Prompts">Mit Vorschau …</button></div>');
   }
   return parts.join('');
 }
@@ -494,7 +494,8 @@ async function openRunDlg(id) {
     if ($('agGateReset')) $('agGateReset').onclick = () => gate('', '');
     if ($('agNext')) $('agNext').onclick = () => { const nx = $('agNext').dataset.ph, aid = $('agNxA').value; agClose(); openAgentDlg({ ticket: r.ticket, agent: aid, phase: nx, parent: r.id, pid: r.project_id }); };
     const toDev = async (btn, note) => busy(btn, 'Sende …', async () => {
-      try { const x = await post('/api/agents/back', { run: id, note }); toast(x.session ? `Zurück ans Entwickeln: Lauf ${x.id}, gleiche Sitzung` : `Zurück ans Entwickeln: Lauf ${x.id}, neue Sitzung`); RUNTAB[x.id] = 'talk'; await load(); openRunDlg(x.id); }
+      const co = r.phase === 'coordinate', to = co ? 'Zurück an den Koordinator' : 'Zurück ans Entwickeln';      // 2026.53.12: vor dem Koordinator gibt es keinen Entwickler
+      try { const x = await post(co ? '/api/agents/continue' : '/api/agents/back', co ? { run: id, text: note } : { run: id, note }); toast(`${to}: Lauf ${x.id}, ${x.session ? 'gleiche' : 'neue'} Sitzung`); RUNTAB[x.id] = 'talk'; await load(); openRunDlg(x.id); }
       catch (e) { toast(e.message); }
     });
     if ($('agBackGo')) $('agBackGo').onclick = () => toDev($('agBackGo'), r.gate_note);

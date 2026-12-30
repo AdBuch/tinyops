@@ -167,14 +167,12 @@ def decide(roles, runs, st, busy=()):
     """Nächster Schritt für eine Aufgabe. roles: Besetzung (Rolle → Agenten), runs: norm() aller Läufe der Aufgabe, st: Stand des Ablaufs,
     busy: Agenten, die gerade arbeiten. do: start (role, parent), reviewers (agents, parent), back (run oder runs, note), again (run = Entwickeln-Lauf), gate (du gibst den Plan frei), wait, stop, done."""
     roles = roles or {}
-    runs = sorted(runs, key=lambda r: r["id"])
+    runs = coordinator.steering(sorted(runs, key=lambda r: r["id"]))      # 2026.53.12: nach der Übergabe steuert der Koordinator nichts mehr
     if not runs:
         first = "den Koordinator" if roles.get(coordinator.PHASE) else "den ersten Schritt"      # 2026.53.12 (E27)
         return _step("wait", "Starte %s im Dialog; danach reicht der Ablauf weiter." % first, who="du")
-    while (back := runs[-1]).get("aside") and back["phase"] in EARLY and not back["active"] and any(r["phase"] not in EARLY for r in runs[:-1]):
-        if back["phase"] == coordinator.PHASE and coordinator.changed(back):
-            return coordinator.decide(roles, back, _step)
-        runs = runs[:-1]                             # 2026.53.12: ein Gespräch mit Planer oder Koordinator wirft die Aufgabe nicht zurück
+    while (back := runs[-1]).get("aside") and back["phase"] == "plan" and not back["active"] and any(r["phase"] not in EARLY for r in runs[:-1]):
+        runs = runs[:-1]                             # 2026.53.12: ein Gespräch mit dem Planer wirft die Aufgabe nicht zurück (Koordinator: steering)
     last, used, most = runs[-1], int(st.get("rounds_used") or 0), int(st.get("rounds", ROUNDS))
     team = _team(roles, runs, st, busy)
     if team and team[1]["start"] and not st.get("stop"):

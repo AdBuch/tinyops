@@ -126,6 +126,16 @@ class Decide(unittest.TestCase):
         self.assertEqual(self.d([R(1, "coordinate"), R(2, "plan")], roles)["do"], "gate")
         self.assertEqual(self.d([R(1, "coordinate"), R(2, "plan", gate="ok"), R(3, "develop")], roles)["role"], "review")
 
+    def test_late_coordinator_answer_starts_nothing_twice(self):
+        """Review vom 30.12.: antwortet der Koordinator nach der Übergabe noch einmal, gibt es keinen zweiten ersten Schritt."""
+        roles = {"coordinate": ["c"], "develop": ["d"]}
+        runs = [R(1, "coordinate"), R(2, "develop"), R(3, "coordinate")]
+        s = ablauf.decide(roles, runs, {"acted": 2})
+        self.assertEqual(s["do"], "wait")
+        self.assertIn("Erledigt bis Lauf 2", s["why"])
+        self.assertEqual(ablauf.decide(dict(roles, review=["r"]), runs, {"acted": 1})["role"], "review", "der Entwickler-Lauf geht normal weiter")
+        self.assertEqual([r["id"] for r in coordinator.steering([R(1, "coordinate"), R(2, "coordinate")])], [1, 2])
+
     def test_norm_counts_commits(self):
         n = ablauf.norm({"id": 1, "phase": "coordinate", "result": {"commits": [{"sha": "a"}, {"sha": "b"}], "dirty": 1}})
         self.assertEqual((n["commits"], n["dirty"]), (2, 1))
@@ -239,6 +249,20 @@ class InApp(unittest.TestCase):
         rows = [{"id": 1, "phase": "coordinate"}, {"id": 2, "phase": "develop"}, {"id": 3, "phase": "review"}, {"id": 4, "phase": "develop"}, {"id": 5}]
         self.assertEqual([r["id"] for r in ablauf.recollect(rows)], [5, 1])
 
+    def test_continue_without_session_is_refused(self):
+        """Review vom 30.12.: ohne Sitzung würde aus dem Koordinator ein Entwickeln-Lauf; das lehnt tinyops ab."""
+        svc, started = self.app.agents, []
+        svc.can_continue = lambda old, aid=None: (False, "Sitzung weg.")
+        svc.start = lambda *a, **k: started.append(k.get("phase"))
+        with self.assertRaises(UserError) as cm:
+            self.app._agent_continue(svc, {"run": self.co, "text": "Bitte noch Logs ansehen"})
+        self.assertIn("«Koordinieren»", str(cm.exception))
+        self.assertIn("Sitzung weg", str(cm.exception))
+        self.assertEqual(started, [])
+        self.assertEqual(coordinator.fresh_refused({"phase": "develop"}), "")
+        with self.assertRaisesRegex(UserError, "«Koordinieren»"):         # derselbe Weg über «Mit Vorschau …»
+            self.app.agent_action("prompt", {"agent": "ko", "followup": self.co, "note": "x", "key": "T-1"})
+
     def test_prompt_carries_report(self):
         svc, got = self.app.agents, {}
 
@@ -288,6 +312,11 @@ class Talks(unittest.TestCase):
         runs[2] = self.run_(3, "coordinate", ask=talk.HEAD_ONLY + "x", result={"git": True, "commits": [{"sha": "a"}]})
         self.assertEqual(ablauf.decide(self.ROLES, [self.n(r) for r in runs], {})["do"], "stop", "ändert er doch Code, hält der Ablauf an")
         self.assertEqual(ablauf.decide(self.ROLES, [self.n(self.run_(1, "coordinate"))], {})["role"], "plan")
+
+    def test_steering_keeps_what_needs_attention(self):
+        co, dev = {"id": 1, "phase": "coordinate"}, {"id": 2, "phase": "develop"}
+        for x, n in (({}, [2]), ({"active": True}, [2, 3]), ({"commits": 1}, [2, 3])):
+            self.assertEqual([r["id"] for r in coordinator.steering([dict(co, dirty=1), dev, dict(co, id=3, **x)])], n, x)
 
     def test_plans_are_compared_after_the_coordinator(self):
         import talk

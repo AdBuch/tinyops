@@ -112,6 +112,8 @@ class AgentArea:
                     raise UserError("Test braucht einen beendeten Lauf, dessen Ergebnis getestet wird.")
                 if b.get("followup") not in (None, ""):     # Nachbesserung: offene Kriterien des alten Laufs, Ausgang ist sein Branch
                     old = svc.store.agent_run(self._rid({"run": b.get("followup")}))
+                    if refused := coordinator.fresh_refused(old):      # 2026.53.12: auch «Mit Vorschau» macht aus ihm keinen Entwickler
+                        raise UserError(refused)
                     if not old or old["status"] in ("zugewiesen", "läuft"):
                         raise UserError("Nachbessern geht erst, wenn der Lauf beendet ist.")
                     ov = svc.run_view(old)
@@ -277,6 +279,8 @@ class AgentArea:
             return {"id": rid, "session": True}
         if sync or same_only:
             raise UserError(why)
+        if refused := coordinator.fresh_refused(old, why):        # 2026.53.12: kein Entwickeln-Auftrag für den Koordinator
+            raise UserError(refused)
         info = self.agent_action("prompt", {"agent": aid, "followup": old["id"], "note": text, "answers": answers, "key": old["ticket"]})
         rid = svc.assign(aid, old["ticket"], info["project_id"], info["branch"], old.get("title") or "")
         try:

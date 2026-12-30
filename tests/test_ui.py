@@ -980,6 +980,24 @@ class ReviewTeam(UiCase):
         self.assertIn("wurde nicht fertig", pg.locator("#wMain .wdec").first.inner_text())
         self.assertEqual(self.stages(co, dev, dict(co, id=3, ask="[tinyops] Antwort auf deine Frage:\nx", resume_of="1")), "review")
 
+    def test_coordinator_gets_his_run_back(self):
+        """2026.53.12: «Zurückgeben» geht beim Koordinator in seine Sitzung, nicht zu einem Entwickler."""
+        pg, sent = self.pg, []
+        html = lambda ph: pg.evaluate("p => agGateHtml({ id: 1, phase: p, phase_label: p, status: 'fertig', gate: 'back', gate_note: 'Port fehlt', manual: [], agent: 'cara' })", ph)
+        self.wait_js("!!(state && state.flow)", 15000)
+        self.assertIn("Zurück an den Koordinator", html("coordinate"))
+        self.assertIn("Zurück ans Entwickeln", html("review"))
+        pg.route("**/api/agents/tail", lambda r: r.fulfill(json={"text": ""}))
+        pg.route("**/api/agents/continue", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"id": 2, "session": True})))
+        self.stages({"id": 1, "phase": "coordinate", "agent": "cara", "gate": "back", "gate_note": "Port fehlt", "qa": [], "checks": []})
+        pg.evaluate("AG().agents.forEach(a => Object.assign(a, { roles: [], active: 0, kind: 'custom' })); openRunDlg(1)")
+        pg.locator("#agBackGo").click()
+        pg.wait_for_timeout(400)
+        self.assertEqual(sent, [{"run": 1, "text": "Port fehlt"}])
+        pg.unroute("**/api/agents/tail")
+        pg.unroute("**/api/agents/continue")
+        pg.evaluate("agClose()")
+
     def test_talks_of_agents(self):
         """2026.53.11: die Runde zeigt Gespräche mit Nummer, Art und Stand; was sich nicht klärt, steht bei «Du bist dran»."""
         pg = self.pg

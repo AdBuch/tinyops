@@ -80,7 +80,7 @@ def targets(runs, to, exclude_agent=""):
     """Empfänger für eine Rolle: (Läufe zum Weiterführen, übersprungen mit Grund). Bei einer Rolle der Agent mit dem jüngsten Lauf in
     dieser Rolle, bei «alle» jeder Agent der Aufgabe ausser dem Absender. Arbeitet ein Empfänger noch, wird er übersprungen."""
     if to not in LABEL:
-        raise UserError("An wen? Planer, Entwickler, Reviewer, Tester oder alle.")
+        raise UserError("An wen? Koordinator, Planer, Entwickler, Reviewer, Tester oder alle.")
     hs = [r for r in heads(runs) if r["agent"] != exclude_agent]
     if to != "all":
         mine = [r for r in heads([r for r in runs if (r.get("phase") or "develop") == to]) if r["agent"] != exclude_agent]
@@ -172,7 +172,7 @@ def handle(store, body, name_of, send, audit):
     else:
         to, text = role_of(b.get("to")), str(b.get("text") or "").strip()
         if not to:
-            raise UserError("An wen? Planer, Entwickler, Reviewer, Tester oder alle.")
+            raise UserError("An wen? Koordinator, Planer, Entwickler, Reviewer, Tester oder alle.")
         if not text:
             raise UserError("Was soll weitergegeben werden? Der Text fehlt.")
         done, skipped = deliver(runs, to, compose(name_of(src["agent"]), role, src["id"], text[:MAX_TEXT]), send, src["agent"])

@@ -14,7 +14,6 @@ Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** un
 - **Im Auftragsdialog** heisst die neue Phase «Koordinieren», neben «Planen» und «Entwickeln». Die Vorlage «Koordinieren» lässt sich wie die anderen bearbeiten (`agent-coordinate`). Bei einem Agenten mit eigenen Rollenbefehlen beginnt der Auftrag mit `/coordinator` (in den Einstellungen `coordinate=/coordinator` oder kurz `coordinator`).
 - **Ablauf nach dem Koordinator:** Mit eingeschaltetem Ablauf startet tinyops nach einem fertigen Koordinator-Lauf den ersten Arbeitsschritt von selbst: Planen, wenn ein Planer besetzt ist, sonst Entwickeln. Er läuft auf Projekt und Branch des Koordinators, und dessen Bericht steht als Zitat im Auftrag. Ohne Ablauf geht es nach deiner Freigabe mit «Planen vorbereiten …» weiter.
 - **Der Koordinator ändert keinen Code:** Hat sein Lauf Commits oder nicht committete Dateien, hält der Ablauf an und sagt, wie viele. Was damit passiert, entscheidest du; hast du die Änderungen übernommen oder verworfen, liest «Weiter» seinen Worktree neu ein. Als Änderung zählt auch ein Baum, der ohne neuen Commit anders ist als der Ausgangsstand (z. B. nach einem Wechsel auf einen älteren Commit). Arbeitet er im gemeinsamen Ordner, oder konnte Git nach dem Lauf Ausgangsstand, HEAD und Status nicht lesen, kann tinyops das nicht prüfen; auch dann hält der Ablauf an, und den nächsten Schritt startest du im Dialog. Er arbeitet wie Planer und Reviewer in einem Worktree nur zum Lesen und pusht nie.
-
 - **In den vier Ansichten** steht der Koordinator in «Planen»: wer einrichtet, wie es steht und sein Bericht.
 - **Gespräche mit dem Koordinator:** `tinyops-say koordinator` geht wie bei den anderen Rollen, zum Beispiel wenn ein Umsystem fehlt.
 
@@ -32,6 +31,7 @@ Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** un
 - Den ersten Lauf, den des Koordinators, startest du weiter im Dialog (Projekt und Branch wählst du dort). Den Feature-Branch aus dem Ticket legst du an (E33). Kubernetes-Universen kommen mit `f-k8s`.
 - Auf einem Agenten-Rechner kann der Koordinator kein Universum anlegen oder starten lassen; das hängt an der offenen Frage `q-env-remote`. Er schreibt dann in den Bericht, was fehlt.
 - Sind mehrere Planer besetzt, startet der Ablauf nach dem Koordinator den ersten freien; weitere startest du im Dialog. Mehrere fertige Pläne gleicht der Ablauf ab (2026.53.11).
+- Weiterführen geht beim Koordinator nur in seiner eigenen Sitzung. Ohne Sitzung startest du ihn im Dialog neu als «Koordinieren», denn der Ersatzweg wäre ein Entwickeln-Auftrag. Antwortet er nach der Übergabe noch einmal, steuert das den Ablauf nicht mehr.
 - Kein Feinschliff aus der Nutzung in diesem Release: ohne Zugriff auf den Bericht fehlen die Beobachtungen dafür.
 
 ## [2026.53.11]
