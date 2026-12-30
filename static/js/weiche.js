@@ -361,7 +361,8 @@ document.addEventListener('click', ev => {
   const t = ev.target; if (!t.closest || !t.closest('#viewWeiche')) return;
   const ab = t.closest('[data-wab]');
   if (ab) { const k = ab.dataset.wab; wAbSet(k === 'retry' ? { retry: true, reset: true } : { on: k === 'on', rounds: +($('wAbRounds') || {}).value || 0 }); return; }
-  const g = t.closest('[data-wgate]'); if (g) { wHandAct('/api/agents/gate', { run: +g.dataset.wgate, gate: 'ok', note: 'in der Weiche freigegeben' }, (AG().runs.find(r => r.id === +g.dataset.wgate) || {}).phase === 'plan' ? 'Plan freigegeben' : 'Selbst getestet: weiter zu den Kollegen'); return; }
+  const g = t.closest('[data-wgate]'); if (g) { const plan = (AG().runs.find(r => r.id === +g.dataset.wgate) || {}).phase === 'plan';
+    wHandAct('/api/agents/gate', { run: +g.dataset.wgate, gate: 'ok', note: plan ? 'in der Weiche freigegeben' : ST_SELF }, plan ? 'Plan freigegeben' : 'Selbst getestet: weiter zu den Kollegen'); return; }
   const bk = t.closest('[data-wback]'); if (bk) { const ids = bk.dataset.wback.split(',').map(Number); wHandAct('/api/agents/back', ids.length > 1 ? { runs: ids } : { run: ids[0] }, x => 'Zurück an den Entwickler: Lauf ' + x.id); return; }
   const ag = t.closest('[data-wagain]');
   if (ag) { post('/api/agents/again', { run: +ag.dataset.wagain }).then(async x => { if (x.fallback) { toast(x.why + ' Neues Review über den Dialog.'); wGo('review'); } else { toast('Reviewer prüft erneut: Lauf ' + x.id); await load(); } }).catch(err => toast(err.message)); }
