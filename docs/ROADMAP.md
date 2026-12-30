@@ -70,6 +70,12 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 - Das Frontend eines laufenden Universums unter `/u/<name>/` über tinyops, auch vom Handy im VPN; kein Port am Rechner frei. Base-Pfad, `Location` und Cookie-Pfade umgeschrieben, WebSockets durchgereicht; sonst ein eigener Port nur im VPN mit Zugangsschlüssel.
 - **Fertig, wenn:** Ein Universum mit Web-Frontend und Backend lässt sich vom Handy im VPN öffnen und bedienen.
 
+**Bilanz 30.12.** (Lauf G, letzter zusätzlicher Lauf des Endspurts)
+- **Geliefert:** Kein `e-…`-Stück ist ganz fertig. `e-coordinator` (A) steht in acht Teilen: Branch-Karte gegen git, Aufräumen beim Abschluss, `tinyops-branch` im Lauf (zeigen, Übernehmen vorschlagen, Agent-Branch anlegen), Universum zieht nach dem Entwickeln nach, `tinyops-env` mit Logs, Starten und Anlegen (2026.51.7 bis 2026.53.3). Der achte Teil, die Rolle Koordinator (2026.53.10, PR #31), ist gebaut, aber nicht gemergt: Nach drei Codex-Runden blieb ein Befund, der im letzten Commit behoben und nicht mehr geprüft ist. Erste Teile gibt es für `e-leitstand` (Reiter «Reviews», 2026.53.1), `e-sichten` (Diff ohne Klon mit Befunden an der Zeile, Dateien nach Art, Einstufung, 2026.53.1), `e-mobile` («Für dich» von aussen, Stand je Adresse, 2026.53.2) und `f-k8s` (Testen auf dem Agenten-Rechner mit Kontext und Namespace, Bauplan, 2026.53.8). Dazu kamen mehrere Reviewer am selben Stand mit Übergabe nur über Commits (2026.53.5) und Oberfläche für drei Bildschirme (2026.51.8, 2026.51.10).
+- **Offen:** `e-flow` (B), `e-questions` (C) und `e-preview` (F) sind noch nicht begonnen; `e-leitstand` (D), `e-sichten` (E) und `e-mobile` (H) nur im ersten Teil. Der Grund: Die zusätzlichen Läufe bauten der Reihe nach an `e-coordinator` weiter, weil es oben stand und die anderen darauf aufbauen. Direkte Aufträge kamen dazwischen.
+- **Wohin 2027:** Die offenen Stücke gehen in ihrer Reihenfolge vor die übrigen Features in den Wochenplan unten: KW 1 `e-coordinator` abschliessen und `e-flow`, KW 2 `e-questions`, KW 3 `e-leitstand`, KW 4 `e-sichten`, KW 5 `e-mobile`, KW 6 `e-preview` mit dem Rest von `f-k8s`. Danach folgen die bisherigen Features, um sechs Wochen später. Die Refactoring-Slots bleiben, wo sie waren. Ab 01.01. gilt wieder der Wochentakt; massgebend ist deine Reihenfolge aus dem Bericht (`next.feature`).
+- **Offene Fragen:** `q-env-remote` (dürfen Agenten auf einem Agenten-Rechner die Umsysteme auf deinem Rechner starten lassen; ohne Antwort nur auf deinem Rechner) und neu `q-coordinator-review` (wie es mit PR #31 weitergeht). Der Zugriff der geplanten Läufe auf das private Repo mit dem Wochenbericht fehlt weiter; der Sonntagslauf braucht ihn.
+
 **Regeln im Endspurt:** höchstens 3 Prüfpunkte von Hand je Release; Korrekturen gehen vor; ein Lauf, der länger braucht, schiebt den Rest; Grenzen unverändert (restricted nur lokal, GitLab nur Entwürfe, tinyops pusht keinen Code ausser einem neu angelegten Branch mit Haken beim Anlegen (E33), Images baut tinyops selbst, pusht sie aber in keine Registry (E32)).
 
 ## Wochenplan ab KW 50/2026 (dein Vorschlag vom 03.12.)
@@ -110,16 +116,20 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 | KW 53 | **Endspurt:** Läufe H, F, G, siehe oben | Slot 4: GitLab-Entwürfe als eigener Ablauf (2026.53.7). AUD-05 als eigener Fix. Danach Bilanz |
 | KW 53 (direkt) | Dein Wunsch vom 29.12. (2026.53.8): Testen auf dem Agenten-Rechner mit Kubernetes-Kontext und Namespace je Rechner, für Entwicklung und Review (erster Teil von `f-k8s`) | – |
 | KW 53 | **Endspurt:** Läufe H, F, G, siehe oben | Slot 4: GitLab-Entwürfe als eigener Ablauf. AUD-05 als eigener Fix. Danach Bilanz |
-| 2027 KW 1 | Rest von «Änderungen je Aufgabe» (Git-Bild, Jira-Abschluss); Lern-Review und Review per Link ohne Projekt | Slot 5: Live-Ereignisse je Store |
-| 2027 KW 2 | Prompts: Verlauf und Verbesserung; «Heute» Schritt für Schritt | Slot 6: Agentenstart lokal und SSH bündeln. AUD-04 als eigener Fix |
-| 2027 KW 3 | Commits einzeln (was 0.51 und Endspurt E bringen, fällt weg) | Slot 7: Zustandsübergänge der Agentenläufe |
-| 2027 KW 4 | Echte Anbindungen härten, mit dir | Slot 8: Universen als eigener Dienst; danach Bilanz |
-| 2027 KW 5 | Weitere Projekte tracken | Slot 9: Importzyklus `agent_cmd`/`agent_rules` |
-| 2027 KW 6 | KI-Projekte aus Claude, ChatGPT, Mistral (E8) | Slot 10: Modell für Universen-Einstellungen |
-| 2027 KW 7 | Zweiter Bereich (E7) | Slot 11: Tests nach Fachthema |
-| 2027 KW 8 | Platz für Wünsche aus deinen Berichten | Slot 12: Agentenlogs begrenzt lesen |
-| 2027 KW 9 | Platz für Wünsche | README als Handbuch |
-| 2027 KW 10 | Platz für Wünsche | `app.css` nach Bereichen aufteilen |
+| 2027 KW 1 | Endspurt weiter (Bilanz 30.12.): `e-coordinator` abschliessen (2026.53.10 wartet auf deine Entscheidung, Frage `q-coordinator-review`), dann `e-flow`: voller Ablauf bis «Bereit zum Sichten» | Slot 5: Live-Ereignisse je Store |
+| 2027 KW 2 | `e-questions`: Fragen je Aufgabe, Agenten verhandeln | Slot 6: Agentenstart lokal und SSH bündeln. AUD-04 als eigener Fix |
+| 2027 KW 3 | `e-leitstand`: Leitstand mit Reitern (auf dem Reiter «Reviews» aus 2026.53.1) | Slot 7: Zustandsübergänge der Agentenläufe |
+| 2027 KW 4 | `e-sichten`: Gruppieren nach Kriterium, Noise, Vorberechnen (auf Diff und Einstufung aus 2026.53.1) | Slot 8: Universen als eigener Dienst; danach Bilanz |
+| 2027 KW 5 | `e-mobile`: Wischen, Reiter je Ticket, Schalter je Gerät (auf «Für dich» aus 2026.53.2) | Slot 9: Importzyklus `agent_cmd`/`agent_rules` |
+| 2027 KW 6 | `e-preview`: Vorschau eines Universums über tinyops; Rest von `f-k8s` (Universen in Kubernetes, auf 2026.53.8) | Slot 10: Modell für Universen-Einstellungen |
+| 2027 KW 7 | Rest von «Änderungen je Aufgabe» (Git-Bild, Jira-Abschluss); Lern-Review und Review per Link ohne Projekt | Slot 11: Tests nach Fachthema |
+| 2027 KW 8 | Prompts: Verlauf und Verbesserung; «Heute» Schritt für Schritt | Slot 12: Agentenlogs begrenzt lesen |
+| 2027 KW 9 | Commits einzeln (was 0.51 und Endspurt E bringen, fällt weg) | README als Handbuch |
+| 2027 KW 10 | Echte Anbindungen härten, mit dir | `app.css` nach Bereichen aufteilen |
+| 2027 KW 11 | Weitere Projekte tracken | – |
+| 2027 KW 12 | KI-Projekte aus Claude, ChatGPT, Mistral (E8) | – |
+| 2027 KW 13 | Zweiter Bereich (E7) | – |
+| 2027 KW 14 | Platz für Wünsche aus deinen Berichten | – |
 
 «Planen im Gespräch» geht in Endspurt C auf, «Tester-Rolle schärfen» in B, «Zugewiesenes Review automatisch» in E, «Testen mit einem Klick, Universum je Aufgabe» in A (Compose) und `f-k8s` (Kubernetes).
 
