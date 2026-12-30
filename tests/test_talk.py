@@ -129,6 +129,10 @@ class Rules(unittest.TestCase):
         self.st.r[2]["says"] = json.dumps([S("test", "Wie löst du 429 aus?", kind="frage"), S("test", "Stub auf 8089"), S("all", "Ports geändert")])
         self.assertIsNone(self.step(), "der Tester kommt noch")
         self.assertEqual(talk.next_step(self.st.agent_runs(), {"develop": ["d"]})["do"], "stop", "nicht besetzt")
+        late = Store(("develop", []), ("review", [S("plan", "War das Absicht?", kind="frage")]))
+        s = talk.next_step(late.agent_runs(), ROLES)
+        self.assertEqual(s["do"], "stop", "der Planer startet nach dem Entwickeln nicht mehr")
+        self.assertIn("nicht mehr", s["why"])
         p = talk.with_inbox("Auftrag", self.st.agent_runs(), "test")
         for w in ("Nr. 2.0, Frage vom Reviewer", "Nr. 2.1, Hinweis", "Nr. 2.2"):
             self.assertIn(w, p)

@@ -22,6 +22,7 @@ KINDS = {"frage": "Frage", "einwand": "Einwand", "hinweis": "Hinweis"}
 MAX_DELIVER, MAX_TURNS, MAX_MSG, MAX_BODY = 6, 4, 2500, 7500
 HEAD_ONLY = "[tinyops] Gespräch, nur antworten:\n"
 HEAD_BACK = "[tinyops] Antwort auf deine Frage:\n"
+ORDER = {"plan": 1, "develop": 2, "review": 3, "test": 4}      # so startet der Ablauf die Rollen; rückwärts nur, wer schon einen Lauf hat
 PLAN_NEW = "\n\n## Angepasster Plan\n"
 HEAD_PLANS = "[tinyops] Pläne abgleichen:\n"
 ID = re.compile(r"^[0-9]{1,9}\.[0-9]{1,3}$")
@@ -146,9 +147,10 @@ def next_step(runs, roles, busy=(), room=lambda agent: True, limit=MAX_DELIVER):
     due = [(t, _target(t, runs)) for t in ts if t["state"] in OPEN and t["kind"] != "hinweis"]
     for t, r in due:
         if r is None:
-            if (roles or {}).get(t["to"]):
+            has = bool((roles or {}).get(t["to"]))
+            if has and ORDER.get(t["to"], 0) > max([ORDER.get(x.get("phase") or "develop", 0) for x in runs] or [0]):
                 continue                           # kommt noch dran und bekommt die Nachricht beim Start
-            return {"do": "stop", "why": "%s an %s, aber die Rolle ist nicht besetzt. Du entscheidest." % (KINDS[t["kind"]], relay.LABEL.get(t["to"], "?")), "thread": t["id"], "who": "du"}
+            return {"do": "stop", "why": "%s an %s, aber die Rolle %s. Du entscheidest." % (KINDS[t["kind"]], relay.LABEL.get(t["to"], "?"), "startet in dieser Aufgabe nicht mehr" if has else "ist nicht besetzt"), "thread": t["id"], "who": "du"}
         if r["agent"] in busy or r.get("status") in relay.BUSY:
             wait = wait or {"do": "wait", "why": "Eine Nachricht wartet, bis der Empfänger frei ist.", "who": "agent"}
             continue
