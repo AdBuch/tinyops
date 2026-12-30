@@ -318,6 +318,12 @@ class Talks(unittest.TestCase):
         for x, n in (({}, [2]), ({"active": True}, [2, 3]), ({"commits": 1}, [2, 3])):
             self.assertEqual([r["id"] for r in coordinator.steering([dict(co, dirty=1), dev, dict(co, id=3, **x)])], n, x)
 
+    def test_cleaned_up_answer_releases_the_task(self):
+        co, dev = {"phase": "coordinate", "agent": "c"}, {"id": 2, "phase": "develop", "agent": "d"}
+        runs = [dict(co, id=1), dev, dict(co, id=3, dirty=1)]
+        self.assertEqual([r["id"] for r in coordinator.steering(runs)], [2, 3])
+        self.assertEqual([r["id"] for r in coordinator.steering(runs + [dict(co, id=4)])], [2])
+
     def test_answer_on_another_tree_still_stops(self):
         import ablauf
         import handover

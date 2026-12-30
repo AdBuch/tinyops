@@ -65,9 +65,11 @@ def decide(roles, run, step):
 def steering(runs):
     """Die Läufe, nach denen der Ablauf entscheidet. Hat schon ein Arbeitsschritt begonnen, steuern spätere Antworten des Koordinators
     (z. B. nach einer Nachricht im Gespräch) nichts mehr: sonst gäbe es den ersten Schritt ein zweites Mal (Review vom 30.12.).
-    Ausnahmen: er arbeitet gerade (dann wartet der Ablauf), oder er hat doch Code geändert (dann hält er an)."""
+    Ausnahmen: er arbeitet gerade (dann wartet der Ablauf), oder sein jüngster Lauf hat doch Code geändert (dann hält er an);
+    ein früherer zählt nicht mehr, sobald derselbe Agent einen neueren Stand gemeldet hat."""
+    newest = {r.get("agent"): r["id"] for r in sorted(runs, key=lambda r: r["id"]) if r.get("phase") == PHASE}
     work = [r for r in runs if r.get("phase") != PHASE]
-    return [r for r in runs if r.get("phase") != PHASE or r.get("active") or (r["id"] > work[0]["id"] and changed(r))] if work else list(runs)
+    return [r for r in runs if r.get("phase") != PHASE or r.get("active") or (r["id"] > work[0]["id"] and newest[r.get("agent")] == r["id"] and changed(r))] if work else list(runs)
 
 
 def fresh_refused(run, why=""):
