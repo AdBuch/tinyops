@@ -2,6 +2,8 @@
 Code; mit Ablauf startet tinyops danach Planen oder Entwickeln mit seinem Bericht. Hat er Code geändert, hält der Ablauf an."""
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -12,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("TINYOPS_HOME", tempfile.mkdtemp())
 import ablauf  # noqa: E402
+import agent_scripts  # noqa: E402
 import agents  # noqa: E402
 import coordinator  # noqa: E402
 import crew  # noqa: E402
@@ -58,6 +61,9 @@ class Rules(unittest.TestCase):
         self.assertEqual(coordinator.changed(R(1, "coordinate")), "")
         self.assertEqual(coordinator.changed(R(1, "coordinate", commits=1)), "1 Commit")
         self.assertEqual(coordinator.changed(R(1, "coordinate", commits=2, dirty=3)), "2 Commits und 3 nicht committete Dateien")
+        self.assertEqual(coordinator.changed(R(1, "coordinate", files=1)), "1 Datei anders als der Ausgangsstand")
+        self.assertEqual(coordinator.changed(R(1, "coordinate", commits=1, files=2, dirty=1)),
+                         "1 Commit, 2 Dateien anders als der Ausgangsstand und 1 nicht committete Datei")
 
     def test_follows(self):
         k = {"id": 5, "phase": "coordinate"}
@@ -99,11 +105,13 @@ class Decide(unittest.TestCase):
         """Review vom 30.12.: im gemeinsamen Ordner oder ohne Git-Ergebnis gibt es keinen Nachweis, dass nichts geändert wurde."""
         roles = {"coordinate": ["c"], "develop": ["d"]}
         for run, word in ((R(1, "coordinate", mode="shared", git=False), "gemeinsamen Ordner"), (R(1, "coordinate", mode="", git=False), "ohne eigenen Worktree"),
-                          (R(1, "coordinate", git=False), "kein Git-Ergebnis")):
+                          (R(1, "coordinate", git=False), "kein gelesenes Git-Ergebnis")):
             s = self.d([run], roles)
             self.assertEqual((s["do"], s["who"], s["run"]), ("stop", "du", 1), word)
             self.assertIn(word, s["why"])
         self.assertEqual(self.d([R(1, "coordinate", mode="export")], roles)["do"], "start")
+        n = ablauf.norm({"id": 1, "phase": "coordinate", "mode": "worktree", "result": {"commits": [], "files": [], "dirty": 0}})
+        self.assertFalse(n["git"], "ein altes Ergebnis ohne Nachweis zählt nicht")
         n = ablauf.norm({"id": 1, "phase": "coordinate", "mode": "shared"})
         self.assertEqual((n["git"], coordinator.unchecked(n)), (False, "arbeitete im gemeinsamen Ordner"))
 
@@ -123,6 +131,54 @@ class Decide(unittest.TestCase):
         self.assertEqual((n["commits"], n["dirty"]), (2, 1))
 
 
+def sh(*a, cwd=None):
+    subprocess.run(list(a), cwd=cwd, check=True, capture_output=True)
+
+
+class GitProof(unittest.TestCase):
+    """Review vom 30.12.: das Ergebnis eines Laufs gilt nur als Nachweis, wenn Git es wirklich gelesen hat, und ein anderer Baum ohne
+    neuen Commit zählt als Änderung. Mit echtem Git und dem Ergebnis-Skript, wie es tinyops nach jedem Lauf ausführt."""
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.wt, self.runs = self.d / "wt", self.d / "runs"
+        self.wt.mkdir(), self.runs.mkdir()
+        sh("git", "init", "-q", cwd=self.wt)
+        for i in (1, 2):
+            (self.wt / "a.py").write_text("x = %d\n" % i)
+            sh("git", "add", "a.py", cwd=self.wt)
+            sh("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c%d" % i, cwd=self.wt)
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.wt, capture_output=True, text=True).stdout.strip()
+        (self.runs / "7.base").write_text(head)
+
+    def result(self):
+        out = subprocess.run(["sh", "-c", agent_scripts.result_script(str(self.wt), "worktree")], capture_output=True, text=True,
+                             env=dict(os.environ, R=str(self.runs), ID="7")).stdout
+        return ablauf.norm({"id": 7, "phase": "coordinate", "status": "fertig", "mode": "worktree", "result": agent_scripts.parse_result(out)})
+
+    def test_clean_run_goes_on(self):
+        n = self.result()
+        self.assertEqual((n["git"], n["commits"], n["files"], n["dirty"]), (True, 0, 0, 0))
+        self.assertEqual(coordinator.decide({"develop": ["d"]}, n, ablauf._step)["do"], "start")
+
+    def test_older_commit_is_a_change(self):
+        sh("git", "checkout", "-q", "HEAD~1", cwd=self.wt)
+        n = self.result()
+        self.assertEqual((n["git"], n["commits"], n["dirty"]), (True, 0, 0))
+        s = coordinator.decide({"develop": ["d"]}, n, ablauf._step)
+        self.assertEqual(s["do"], "stop")
+        self.assertIn("1 Datei anders als der Ausgangsstand", s["why"])
+
+    def test_unreadable_git_is_no_proof(self):
+        shutil.rmtree(self.wt / ".git")
+        n = self.result()
+        self.assertFalse(n["git"])
+        self.assertIn("kein gelesenes Git-Ergebnis", coordinator.decide({"develop": ["d"]}, n, ablauf._step)["why"])
+        (self.runs / "7.base").write_text("0" * 40)
+        sh("git", "init", "-q", cwd=self.wt)
+        self.assertFalse(self.result()["git"], "Ausgangsstand fehlt im Repo")
+
+
 class InApp(unittest.TestCase):
     """AK2 im Zusammenspiel: der Ablauf startet nach dem Koordinator den Entwickler auf Projekt und Branch, sein Bericht im Auftrag."""
 
@@ -136,7 +192,7 @@ class InApp(unittest.TestCase):
         st = self.app.store
         self.co = st.agent_run_add("ko", "T-1", 7, "feature/T-1", "Titel")
         st.agent_run_update(self.co, status="fertig", phase="coordinate", summary="Universum t-1 angelegt, Umsysteme laufen", mode="worktree",
-                            result=json.dumps({"commits": [], "files": [], "stat": "", "dirty": 0}),
+                            result=json.dumps({"commits": [], "files": [], "stat": "", "dirty": 0, "git": True}),
                             started=time.time() - 9, finished=time.time())
 
     def test_flow_starts_developer_after_coordinator(self):

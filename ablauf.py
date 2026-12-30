@@ -99,7 +99,8 @@ def norm(v):
     """Was der Ablauf von einem Lauf braucht (aus run_view)."""
     crit = v.get("criteria") or []
     return {"id": v["id"], "agent": v.get("agent"), "phase": v.get("phase") or "develop", "status": v.get("status"), "active": bool(v.get("active")),
-            "mode": v.get("mode") or "", "dirty": int((v.get("result") or {}).get("dirty") or 0), "commits": len((v.get("result") or {}).get("commits") or []), "git": bool(v.get("result")), "resumes": bool(v.get("same_session")), "wt": v.get("wt") or "",
+            "mode": v.get("mode") or "", "dirty": int((v.get("result") or {}).get("dirty") or 0), "commits": len((v.get("result") or {}).get("commits") or []), "files": len((v.get("result") or {}).get("files") or []),
+            "git": (v.get("result") or {}).get("git") is True, "resumes": bool(v.get("same_session")), "wt": v.get("wt") or "",
             "gate": v.get("gate") or "", "parent": str(v.get("parent") or ""),
             "findings": sum(1 for f in (v.get("findings") or []) if f.get("severity") in ("hoch", "mittel")),
             "open": [c for c in crit if c.get("state") in ("open", "unclear")], "sha": ((v.get("mr") or {}).get("sha") or "")}

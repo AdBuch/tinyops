@@ -20,10 +20,12 @@ MAX_REPORT = 6000
 
 
 def changed(run):
-    """Was ein Koordinator-Lauf am Code geändert hat, als kurzer Text, sonst ''. run: norm() des Ablaufs (commits, dirty)."""
-    c, d = int(run.get("commits") or 0), int(run.get("dirty") or 0)
-    parts = (["%d Commit%s" % (c, "" if c == 1 else "s")] if c else []) + (["%d nicht committete Datei%s" % (d, "" if d == 1 else "en")] if d else [])
-    return " und ".join(parts)
+    """Was ein Koordinator-Lauf am Code geändert hat, als kurzer Text, sonst ''. run: norm() des Ablaufs (commits, files, dirty).
+    files zählt auch, was ohne neuen Commit anders ist als der Ausgangsstand, z. B. nach einem Wechsel auf einen älteren Commit."""
+    c, f, d = int(run.get("commits") or 0), int(run.get("files") or 0), int(run.get("dirty") or 0)
+    parts = ((["%d Commit%s" % (c, "" if c == 1 else "s")] if c else []) + (["%d Datei%s anders als der Ausgangsstand" % (f, "" if f == 1 else "en")] if f else [])
+             + (["%d nicht committete Datei%s" % (d, "" if d == 1 else "en")] if d else []))
+    return ", ".join(parts[:-1]) + " und " + parts[-1] if len(parts) > 1 else "".join(parts)
 
 
 def next_role(roles):
@@ -40,7 +42,7 @@ def unchecked(run):
     (Review vom 30.12.: im gemeinsamen Ordner zählte ein fehlendes Ergebnis als «nichts geändert»)."""
     if run.get("mode") not in CHECKED:
         return "arbeitete %s" % ("im gemeinsamen Ordner" if run.get("mode") == "shared" else "ohne eigenen Worktree")
-    return "" if run.get("git") else "hat kein Git-Ergebnis (Ordner nicht lesbar)"
+    return "" if run.get("git") else "hat kein gelesenes Git-Ergebnis (Ordner oder Ausgangsstand nicht lesbar)"
 
 
 def decide(roles, run, step):

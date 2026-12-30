@@ -623,6 +623,7 @@ def result_script(wt, mode):
     """Was der Lauf am Code geändert hat, gegen den Ausgangsstand: Commits, Dateien, Umfang, offene Änderungen. Nur lesend. Erwartet R und ID."""
     base = "init" if mode == "export" else "base"
     return ('cd %s 2>/dev/null || exit 0; B=$(cat "$R/$ID.%s" 2>/dev/null); [ -n "$B" ] || exit 0; export GIT_OPTIONAL_LOCKS=0; '
+            'echo "@@GIT"; git rev-parse -q --verify "$B^{commit}" >/dev/null 2>&1 && git rev-parse -q --verify HEAD >/dev/null 2>&1 && git status --porcelain >/dev/null 2>&1 && echo ja; '
             'echo "@@COMMITS"; git log --format="%%h %%s" "$B..HEAD" 2>/dev/null | head -n 30; '
             'echo "@@STAT"; git diff --shortstat "$B" 2>/dev/null; '
             'echo "@@FILES"; git diff --name-status "$B" 2>/dev/null | head -n 80; '
@@ -657,7 +658,8 @@ def parse_result(out):
     counts = diff_counts(sec.get("DIFF") or [])
     for f in files:
         f.update(counts.get(f["path"]) or {})
-    return {"commits": commits, "files": files, "stat": clean_text(stat, 200), "dirty": dirty, "secrets": secrets}
+    git = "ja" in [x.strip() for x in sec.get("GIT") or []]      # 2026.53.10: Ausgangsstand, HEAD und Status waren lesbar (Review vom 30.12.)
+    return {"commits": commits, "files": files, "stat": clean_text(stat, 200), "dirty": dirty, "secrets": secrets, "git": git}
 
 
 def answer_script(rid, qid, text):
