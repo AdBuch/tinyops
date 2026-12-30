@@ -5,6 +5,31 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.53.11]
+
+Direkt gewünscht am 30.12.: Die Agenten sollen richtig miteinander reden, und was dabei oder sonst nicht läuft, soll in den Bericht für Verbesserungen.
+
+### Neu
+- **Gespräche zwischen Agenten:** `tinyops-say` kennt drei Arten. Eine **Frage** braucht eine Antwort, ein **Einwand** eine Zustimmung oder einen Grund dagegen, ein **Hinweis** geht mit der nächsten Übergabe mit und startet nie einen Lauf. Jede Nachricht hat eine Nummer, Antworten beziehen sich darauf (`--antwort`, `--einig`).
+- **Im Ablauf stellt tinyops selbst zu (E31):** zuerst wird geklärt, dann geht es zur nächsten Rolle. Mehrere Nachrichten an denselben Agenten gehen gebündelt, nur an Agenten, die gerade nicht arbeiten und Kontingent haben, höchstens sechs je Runde. Die Antwort kommt in die Sitzung zurück, aus der die Frage kam. Ohne Ablauf stellst du mit einem Klick zu.
+- **Was sich nicht klärt, wird deine Entscheidung:** nach vier Beiträgen, ohne Antwort, ohne besetzte Rolle, ohne Kontingent oder bei erreichter Grenze. Es steht bei «Du bist dran»; dein Satz geht an den Absender.
+- **Geklärtes gilt weiter:** Rollen, die später starten, bekommen offene Nachrichten und bereits Geklärtes mit in den Auftrag.
+- **Zwei Planer gleichen ihre Pläne im Ablauf einmal ab;** echte Streitpunkte kommen als Frage mit beiden Ansätzen zu dir.
+- **Runde:** zeigt die Gespräche als Ganzes, mit Art, Stand und Verlauf. Erledigtes ist zugeklappt.
+- **«Was nicht lief, wie es sollte» im Nutzungsbericht:** gescheiterte Läufe, fehlende Berichte und Belege, rote Belege, nicht Committetes, verlorene Sitzungen, viele Runden, Halte im Ablauf, Fragen an dich mit langer Wartezeit, Gespräche ohne Antwort oder Einigung, falsche Aufrufe, fehlgeschlagene Aktionen. Je Zeile Anzahl, Vergleich mit dem Zeitraum davor, Rolle und Agent sowie die häufigste Meldung, ohne Ticket-Keys, Titel und Nachrichten. Der Sonntagslauf macht daraus Korrekturen.
+
+### Geändert
+- Ein Lauf, der nur antwortet, zählt nicht als Schritt oder Runde, ausser er ändert Code oder meldet Befunde.
+- Der Halt im Ablauf steht mit Grund im Verlauf.
+
+### Intern
+- `talk.py` (Regeln der Gespräche) und `friction.py` (Auswertung) ohne App; gespeichert wird weiter in der Spalte `says` der Läufe, ohne neue Tabelle. Neue Aktion `/api/agents/talk`; `/api/ablauf` liefert zusätzlich `talks`.
+- Tests: `test_talk`, `test_ui.ReviewTeam.test_talks_of_agents`.
+
+### Grenzen
+- Das Kontingent ist der zuletzt abgefragte Stand; ohne Stand wird zugestellt.
+- Antwortet ein Agent nur im Text statt mit `tinyops-say --antwort`, nimmt der Ablauf seinen Text als Antwort. Das zählt im Bericht.
+
 ## [2026.53.9]
 
 Direkt gewünscht am 30.12.: Gespräche der Agenten gerendert statt als Rohtext, und eine Aufgabe in vier Ansichten: Planen, Entwickeln und Review im Kreislauf, Testen.

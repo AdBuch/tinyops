@@ -44,7 +44,7 @@
    "title": "Endspurt C: Fragen je Aufgabe, Agenten verhandeln",
    "plan": "Endspurt 20.12.",
    "status": "open",
-   "summary": "Dein Wunsch vom 18.12.: Fragen wie bei der Pipeline, jetzt je Aufgabe und gebündelt: «Was genau» (Ansätze, Vor- und Nachteile, Empfehlung) und «Welche Tests» (Unit- und Integrationstests mit Zweck zum An- und Abwählen). Nicht blockierende Fragen: der Agent geht mit der Empfehlung weiter, sichtbar als «angenommen», später kippbar. tinyops-say wird im Ablauf vom Koordinator zugestellt (E31, mit Grenzen); mehrere Planer gleichen ihre Pläne ab, Streitpunkte werden eine Frage mit den Ansätzen (aus f-planning).",
+   "summary": "Dein Wunsch vom 18.12.: Fragen wie bei der Pipeline, jetzt je Aufgabe und gebündelt: «Was genau» (Ansätze, Vor- und Nachteile, Empfehlung) und «Welche Tests» (Unit- und Integrationstests mit Zweck zum An- und Abwählen). Nicht blockierende Fragen: der Agent geht mit der Empfehlung weiter, sichtbar als «angenommen», später kippbar. Erledigt mit 2026.53.11: tinyops-say wird im Ablauf zugestellt (E31), zwei Planer gleichen ihre Pläne ab. Offen: gebündelte Fragen und Test-Auswahl.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
    "wishes": []
   },

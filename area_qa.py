@@ -11,6 +11,7 @@ import audit
 import qa
 import secretstore as store
 import updater
+import friction
 import ux
 from common import UserError
 from config import DEFAULTS
@@ -43,12 +44,15 @@ class QaArea:
         try:
             if self.agents:
                 extra += ux.agents_md([dict(r) for r in self.agents.store.agent_runs(limit=5000)], since)
-            if self.agents:                          # 2026.53.11: was nicht lief, wie es sollte
-                sec, tips = friction.report([dict(r) for r in self.agents.store.agent_runs(limit=5000)], self.audit_log.export(), since, time.time(), audit.LABELS)
-                extra = sec + extra
             extra += ux.features_md(self.audit_log.export(), since, audit.LABELS)
         except Exception:                             # noqa: BLE001  der Bericht soll auch ohne diese Teile kommen
             pass
+        try:                                          # 2026.53.11: was nicht lief, wie es sollte; steht zuoberst
+            if self.agents:
+                sec, tips = friction.report([dict(r) for r in self.agents.store.agent_runs(limit=5000)], self.audit_log.export(), since, time.time(), audit.LABELS)
+                extra = sec + extra
+        except Exception as e:                        # noqa: BLE001  der Bericht nennt die Lücke, statt sie zu verschweigen
+            extra.insert(0, "Der Abschnitt «Was nicht lief, wie es sollte» fehlt: %s.\n" % type(e).__name__)
         return {"text": ux.report_md(a, days, self.version, cur, newest, extra), "sessions": a["sessions"], "events": a["events"], "active_min": a["active_min"],
                 "hints": tips + ux.hints(cur or a), "enabled": self._ux_cfg()["enabled"], "stored": self.uxlog.count(), "days": days, "wishes": len(a["wishes"])}
 

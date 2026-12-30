@@ -10,7 +10,7 @@ const ST_VIEWS = [['plan', 'Planen', 'Umgebung und Rollen festlegen, dann den Pl
 const STV = {};                                   // gewählte Ansicht je Aufgabe, solange sie offen ist: «Nichts springt»
 const stOwn = e => !!e && e.t === 'card' && !e.c.idea_id;
 const stForget = id => { delete STV[id]; delete WCHAT[id]; };
-const stRuns = (e, ph) => wRuns(e).filter(r => !r.mr && (!ph || (r.phase || 'develop') === ph)).sort((a, b) => a.id - b.id);
+const stRuns = (e, ph) => wRuns(e).filter(r => wIsStep(r) && (!ph || (r.phase || 'develop') === ph)).sort((a, b) => a.id - b.id);
 const stLast = (e, ph) => { const l = stRuns(e, ph); return l[l.length - 1]; };
 const stDev = e => stRuns(e, 'develop').filter(r => r.status === 'fertig').pop();
 // Läufe einer Rolle zum jetzigen Stand: je Agent der jüngste, bei Review und Test nur nach dem letzten fertigen Entwickeln
@@ -80,6 +80,8 @@ function stDecision(e) {
   const go = (id, l) => stView(e) === id ? '' : `<button type="button" class="primary big" data-stv="${id}">${l}</button>`;
   const box = (h, p, b) => `<section class="wdec"><div class="wlab">Du bist dran</div><h2>${h}</h2><p>${p}</p><div class="wbtns">${b}<button type="button" data-fopen="${esc(e.id)}">${ic('list')} Details</button></div></section>`;
   if (ask) return box(`${esc(ask.agent_name)} fragt dich`, mdInl(short(ask.question.question, 240)), `<button type="button" class="primary big" data-wtab="${esc(ask.agent)}">${ic('chat')} Antworten</button>`);
+  const tk = (WTALK[e.id] || []).find(t => t.state === 'du');
+  if (tk && !all.some(r => r.active)) return box('Die Agenten brauchen deinen Entscheid', `${esc(tk.label)} ${esc(W_ROLE[tk.from] || '')} → ${esc(W_ROLE[tk.to] || '')}: ${mdInl(short(tk.items[0].text, 240))}`, `<button type="button" class="primary big" data-wtab="runde">${ic('chat')} Lesen und entscheiden</button>`);
   if (rs.some(r => r.active)) return '';
   const found = on ? [] : rs.filter(r => r.status === 'fertig'), hot = found.some(r => (now === 'review' ? wFind(r) : now === 'test' ? wOpenAk(r) : 0));
   const back = !hot ? '' : now === 'review' ? `<button type="button" class="primary big" data-wback="${found.map(r => r.id).join(',')}">${found.length > 1 ? `Befunde von ${found.length} Reviewern gemeinsam an den Entwickler` : 'Befunde an den Entwickler'}</button>`

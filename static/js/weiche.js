@@ -53,6 +53,13 @@ function wRow(e, on) {
 }
 function wCrew(e) { return ((CREW || {})[e.id]) || {}; }
 function wRuns(e) { return AG().runs.filter(r => r.ticket === e.id); }
+// 2026.53.11: ein Lauf, der einem anderen Agenten nur geantwortet hat, ist kein Schritt; ändert er Code oder Befunde, schon (talk.steps)
+function wIsStep(r) {
+  if (r.mr) return false;
+  if (!r.talk || r.active || (r.findings || []).length || (r.result || {}).dirty) return true;
+  const p = AG().runs.find(x => String(x.id) === String(r.resume_of)), sha = x => ((x || {}).tree || {}).sha || '';
+  return ['develop', 'test'].includes(r.phase || 'develop') && sha(r) !== sha(p);
+}
 // -- Mitte oben: die eine Entscheidung (oder ausdrücklich: nichts für dich). IntelliJ, Universum und Ausprobieren stehen hier
 // bewusst nicht: sie gehören zur Testumgebung in der Aufstellung (Funktionskarte: ein Platz je Funktion).
 function wDecision(e) {
@@ -294,7 +301,7 @@ async function wTcBack() {
 // weiter bei der Plan-Freigabe, bei Rückfragen, Fehlern, nach den erlaubten Runden und bei der Abnahme. Ausgeschaltet zeigt die Kette
 // dieselben Übergaben als Knöpfe.
 let WAB = {}, WAB_SIG = '';
-function wAbLoad() { api('GET', '/api/ablauf').then(r => { WAB = r.ablauf || {}; if (view === 'weiche') renderWeiche(); }).catch(() => {}); }
+function wAbLoad() { api('GET', '/api/ablauf').then(r => { WAB = r.ablauf || {}; WTALK = r.talks || {}; if (view === 'weiche') renderWeiche(); }).catch(() => {}); }
 const W_PH = { plan: 'Plan', develop: 'Entwickeln', review: 'Review', test: 'Test' };
 const wFind = r => (r.findings || []).filter(f => f.severity === 'hoch' || f.severity === 'mittel').length;
 const wOpenAk = r => (r.criteria || []).filter(c => c.state === 'open' || c.state === 'unclear').length;
@@ -318,7 +325,7 @@ function wOut(r) {
 }
 function wAblauf(e, slim) {
   if (e.t !== 'card' || e.c.idea_id) return '';
-  const rs = wRuns(e).filter(r => !r.mr).sort((a, b) => a.id - b.id), st = WAB[e.id] || {}, on = !!st.on, nx = st.next;      // Reviews eines MR gehören nicht in die Kette
+  const rs = wRuns(e).filter(wIsStep).sort((a, b) => a.id - b.id), st = WAB[e.id] || {}, on = !!st.on, nx = st.next;      // Reviews eines MR gehören nicht in die Kette
   const crew = wCrew(e), last = rs[rs.length - 1], devs = rs.filter(r => r.phase === 'develop' && r.status === 'fertig');
   const chain = rs.slice(-8).map((r, i, arr) => { const h = wHand(r, i ? arr[i - 1] : rs[rs.indexOf(r) - 1]);
     const same = i && r.phase === 'review' && arr[i - 1].phase === 'review';      // Reviewer derselben Runde stehen nebeneinander, nicht hintereinander
@@ -408,14 +415,42 @@ function wChatData(e) {
   ags.forEach(g => { g.head = g.runs[g.runs.length - 1]; g.busy = g.runs.some(r => r.active); g.q = g.runs.find(r => r.question); });
   const said = msgs.filter(m => m.to);
   const runde = msgs.filter(m => m.to || m.all || (m.who === 'relay' && !said.some(x => x.run === m.from_run && x.text === m.text)));
-  return { rs, by, msgs, ags, runde, open: said.filter(m => !(m.sent || []).length).length };
+  const ts = WTALK[e.id];
+  return { rs, by, msgs, ags, runde: ts ? runde.filter(m => !m.to && !m.nr) : runde, talks: ts || [], open: ts ? ts.filter(t => wTalkDue(e, t)).length : said.filter(m => !(m.sent || []).length).length };
 }
 const wMsgKey = m => `${m.run}|${m.who}|${m.say ?? ''}|${String(m.text).length}|${String(m.text).slice(0, 40)}`;
+// 2026.53.11: Gespräche der Agenten. Jedes hat eine Nummer, eine Art und einen Stand (talk.py); die Runde zeigt sie als Ganzes.
+let WTALK = {};
+const W_TS = { offen: 'wartet aufs Zustellen', unterwegs: 'wird gerade beantwortet', antwort: 'Antwort wartet aufs Zustellen', 'geklärt': 'geklärt', einig: 'einig', wartet: 'geht mit der nächsten Übergabe mit', zugestellt: 'zugestellt', du: 'du entscheidest', zu: 'geschlossen' };
+const wTalkDue = (e, t) => t.state === 'du' || (['offen', 'antwort'].includes(t.state) && t.can && !(WAB[e.id] || {}).on);
+const wTalkDone = t => ['geklärt', 'einig', 'zugestellt', 'zu'].includes(t.state);
+function wTalk(e, t) {
+  const on = !!(WAB[e.id] || {}).on, live = !wTalkDone(t) && t.state !== 'unterwegs', ask = t.kind !== 'hinweis';
+  const items = t.items.map((m, i) => `<li class="ph-${esc(m.role)}"><div class="wmh"><b>${esc(m.name)}</b><small>${m.end ? 'einverstanden · ' : i ? 'Antwort · ' : ''}${esc(W_ROLE[m.role] || m.role)}, <button type="button" class="linkish" data-arun="${m.run}">Lauf ${m.run}</button></small></div><div class="wmt">${mdBox(m.text, 'tk' + m.id)}</div></li>`).join('');
+  const send = live && t.can ? (on && ask ? '<small class="quiet">tinyops stellt es zu, sobald der Empfänger frei ist.</small>' : `<button type="button" class="${ask ? 'primary' : ''}" data-wtalk="send" data-id="${t.id}">${ic('chat')} ${t.state === 'antwort' ? 'Antwort zurückbringen' : 'Jetzt zustellen'}</button>`) : '';
+  const own = live && ask ? `<input data-wtin="${t.id}" maxlength="2000" placeholder="${t.state === 'du' ? 'Was gilt?' : 'Oder selbst antworten …'}" aria-label="Deine Entscheidung zu Nr. ${t.id}"><button type="button" class="${t.state === 'du' ? 'primary' : ''}" data-wtalk="decide" data-id="${t.id}">Entscheiden</button>` : '';
+  return `<li class="wtk k-${t.kind} s-${t.state === 'du' ? 'du' : wTalkDone(t) ? 'ok' : 'open'}" id="tk${t.id.replace('.', '-')}"><div class="wtkh"><span class="chip">${esc(t.label)}</span><b>${esc(W_ROLE[t.from] || t.from)} → ${esc(W_ROLE[t.to] || t.to)}</b><small>Nr. ${t.id} · ${esc(W_TS[t.state] || t.state)}</small></div>
+    <ol>${items}${t.du ? `<li class="me"><div class="wmh"><b>Du</b><small>entschieden</small></div><div class="wmt">${mdBox(t.du, 'tkd' + t.id)}</div></li>` : ''}</ol>${t.why ? `<p class="small">${esc(t.why)}</p>` : ''}
+    ${live ? `<div class="wtka">${send}${own}<button type="button" class="quiet-btn" data-wtalk="close" data-id="${t.id}">Schliessen</button></div>` : ''}</li>`;
+}
+function wTalks(e, ts) {
+  const open = ts.filter(t => !wTalkDone(t)), done = ts.filter(wTalkDone);
+  return `${open.length ? `<ol class="wtks">${open.map(t => wTalk(e, t)).join('')}</ol>` : ''}${done.length ? `<details class="wtkd"${open.length ? '' : ' open'}><summary>Geklärt und zugestellt <small>${done.length}</small></summary><ol class="wtks">${done.slice(-20).map(t => wTalk(e, t)).join('')}</ol></details>` : ''}`;
+}
+async function wTalkAct(btn) {
+  const id = btn.dataset.id, does = btn.dataset.wtalk, i = document.querySelector(`[data-wtin="${id}"]`), text = i ? i.value.trim() : '';
+  if (does === 'decide' && !text) { i.focus(); return; }
+  btn.disabled = true;
+  try { const x = await post('/api/agents/talk', { ticket: WSEL, thread: id, do: does, text }); if (i) i.value = ''; toast(does === 'close' ? 'Geschlossen' : (does === 'decide' ? 'Entscheid geht an den Absender' : 'Zugestellt') + ': Lauf ' + x.run); await load(); wAbLoad(); }
+  catch (err) { toast(err.message); btn.disabled = false; }
+}
 function wLine(m, by, inRunde) {
   const r = by[m.run] || {}, me = m.who === 'du';
-  if (m.who === 'relay') return `<li class="relay"><div class="wmh"><b>${esc(m.from)}</b><small>${esc(W_ROLE[m.from_role] || '')} → ${esc(r.agent_name || '')} · über tinyops, Lauf ${m.run}</small></div><div class="wmt">${mdBox(m.text, wMsgKey(m))}</div></li>`;
+  if (m.who === 'relay') return `<li class="relay"><div class="wmh"><b>${esc(m.from)}</b><small>${esc(W_ROLE[m.from_role] || '')} → ${esc(r.agent_name || '')} · ${m.kind ? `${esc(m.kind)} Nr. ${esc(m.nr)}, ` : 'über tinyops, '}Lauf ${m.run}</small></div><div class="wmt">${mdBox(m.text, wMsgKey(m))}</div></li>`;
   if (m.to) {
-    const sent = (m.sent || []).length;
+    const sent = (m.sent || []).length, nr = `${m.run}.${m.say}`, th = (WTALK[r.ticket] || []).find(t => t.items.some(x => x.id === nr));
+    if (th) return `<li class="ag say ph-${esc(r.phase || 'develop')}"><div class="wmh"><b>${esc(r.agent_name || 'Agent')}</b><small>${m.re ? `Antwort zu Nr. ${esc(m.re)}` : `${esc(th.label)} an ${esc(W_ROLE[m.to] || m.to)}`} · Lauf ${m.run}</small></div><div class="wmt">${mdBox(m.text, wMsgKey(m))}</div>
+      <div class="wsay"><button type="button" class="linkish" data-wtab="runde">${esc(W_TS[th.state])}, in der Runde ansehen</button></div></li>`;
     return `<li class="ag say ph-${esc(r.phase || 'develop')}"><div class="wmh"><b>${esc(r.agent_name || 'Agent')}</b><small>an ${esc(W_ROLE[m.to] || m.to)} · Lauf ${m.run}</small></div><div class="wmt">${mdBox(m.text, wMsgKey(m))}</div>
       <div class="wsay">${sent ? `<small class="quiet">${ic('check')} zugestellt (Lauf ${m.sent.join(', ')})</small>` : `<button type="button" class="primary" data-wsay="${m.run}:${m.say}">${ic('chat')} an ${esc(W_ROLE[m.to] || m.to)} zustellen</button>`}</div></li>`;
   }
@@ -436,7 +471,8 @@ function wChat(e) {
   let body;
   if (tab === 'runde') {
     const can = d.ags.filter(g => !g.busy).length;
-    body = `<ol class="wmsgs">${d.runde.slice(-40).map(m => wLine(m, d.by, true)).join('') || `<li class="wempty quiet small">Noch nichts. Agenten schreiben einander mit <code>tinyops-say entwickler "…"</code>; du stellst zu. Oder schreib hier allen.</li>`}</ol>
+    const used = ((WAB[e.id] || {}).on && d.talks.length) ? `<p class="small quiet">tinyops stellt im Ablauf selbst zu, höchstens sechs Nachrichten je Runde.</p>` : '';
+    body = `${used}${wTalks(e, d.talks)}<ol class="wmsgs">${d.runde.slice(-40).map(m => wLine(m, d.by, true)).join('') || (d.talks.length ? '' : `<li class="wempty quiet small">Noch nichts. Agenten schreiben einander mit <code>tinyops-say</code>: Frage, Einwand oder Hinweis. Im Ablauf stellt tinyops zu, sonst du. Oder schreib hier allen.</li>`)}</ol>
       <div class="wcomp"><input id="wAll" maxlength="4000" placeholder="An alle Agenten dieser Aufgabe …" aria-label="Nachricht an alle"><button type="button" class="primary" id="wAllSend" ${can ? '' : 'disabled title="Alle arbeiten gerade"'}>An ${can} senden</button></div>`;
   } else {
     const g = d.ags.find(x => x.id === tab), q = g.q, h = g.head;
@@ -473,6 +509,7 @@ async function wRelay(body, btn) {
 }
 document.addEventListener('click', ev => {
   const t = ev.target; if (!t.closest || !t.closest('#viewWeiche')) return;
+  const tk = t.closest('[data-wtalk]'); if (tk) { wTalkAct(tk); return; }
   const tb = t.closest('[data-wtab]'); if (tb) { WCHAT[WSEL] = tb.dataset.wtab; W_MSGK = ''; renderWeiche(); return; }
   const sy = t.closest('[data-wsay]'); if (sy) { const [run, say] = sy.dataset.wsay.split(':').map(Number); wRelay({ run, say }, sy); return; }
   const fw = t.closest('[data-wfwd]');
@@ -489,6 +526,7 @@ document.addEventListener('click', ev => {
   if (t.closest('#wSend')) wSend();
 });
 document.addEventListener('keydown', ev => {
+  if (ev.target.dataset && ev.target.dataset.wtin && ev.key === 'Enter') { ev.preventDefault(); const b = document.querySelector(`[data-wtalk="decide"][data-id="${ev.target.dataset.wtin}"]`); if (b) b.click(); }
   if (ev.target.id === 'wMsg' && ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); wSend(); }
   if (ev.target.id === 'wAll' && ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('wAllSend').click(); }
 });

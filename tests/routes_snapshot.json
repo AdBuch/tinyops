@@ -12,7 +12,8 @@
  },
  "GET /api/ablauf": {
   "keys": [
-   "ablauf"
+   "ablauf",
+   "talks"
   ],
   "status": 200,
   "type": "application/json"

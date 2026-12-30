@@ -42,6 +42,10 @@ def _items(runs):
                    "sent": [int(x) for x in m.get("sent") or []], "ts": m.get("ts") or 0, "du": m.get("du") or None, "closed": bool(m.get("closed")), "auto": bool(m.get("auto"))}
 
 
+def _changed(r, prev, head_of):
+    return bool(r.get("findings")) or bool((r.get("result") or {}).get("dirty")) or ((r.get("phase") or "develop") in ("develop", "test") and head_of(r) != head_of(prev or {}))
+
+
 def threads(runs):
     """Alle Gespräche einer Aufgabe, älteste zuerst: {id, kind, from, to, items, state, why}. runs: Läufe mit says und status.
     Zustände: offen (geht an den Empfänger), unterwegs, antwort (geht an den Frager zurück), geklärt, einig, wartet, zugestellt,
@@ -142,8 +146,7 @@ def steps(runs, head_of):
     def counts(r):
         if not only_talk(r.get("ask")) or r.get("status") in relay.BUSY:
             return True
-        prev = by.get(str(r.get("resume_of") or ""))
-        return bool(r.get("findings")) or bool((r.get("result") or {}).get("dirty")) or ((r.get("phase") or "develop") in ("develop", "test") and head_of(r) != head_of(prev or {}))
+        return _changed(r, by.get(str(r.get("resume_of") or "")), head_of)
     return [r for r in runs if counts(r)]
 
 
@@ -186,8 +189,9 @@ def compose(ts, name_of, back):
         out.append(s)
         size += len(s)
     note = all(t["kind"] == "hinweis" for t in ts[:len(out)])
+    again = "Als Reviewer melde alle Befunde, die gelten, erneut mit `tinyops-finding`, als Tester alle Kriterien mit `tinyops-ak`: dieser Lauf ersetzt deinen letzten. "
     how = ("Das ist ein Hinweis, eine Antwort ist nicht nötig. Betrifft er deine Arbeit, passe sie an und schreib den Bericht neu; sonst sag kurz, dass sich nichts ändert." if note else
-           "Mach damit weiter, wo du aufgehört hast, und schreib den Bericht neu. Ist die Antwort unklar, frag mit `tinyops-say --antwort NR \"…\"` nach."
+           "Mach damit weiter, wo du aufgehört hast, und schreib den Bericht neu. " + again + "Ist die Antwort unklar, frag mit `tinyops-say --antwort NR \"…\"` nach."
            if back else
            "Antworte auf jede Nummer, kurz und mit Fundstelle: `tinyops-say --antwort NR \"…\"`. Bei einem Einwand: `tinyops-say --einig NR \"…\"`, wenn er stimmt, sonst `--antwort` mit dem Grund. "
            "Mach sonst keine neue Arbeit. Als Entwickler änderst und committest du nur, was aus einem Einwand folgt, dem du zustimmst. Als Reviewer bleiben deine Befunde gültig; "
@@ -271,7 +275,7 @@ def adopt(store, ticket):
         last = t["items"][-1]
         r = runs.get(last["sent"][-1]) if t["state"] == "du" and last["sent"] else None
         text = str((r or {}).get("reply") or (r or {}).get("summary") or "").strip()
-        if r and r.get("status") == "fertig" and text and r.get("agent") != last["agent"]:
+        if r and only_talk(r.get("ask")) and r.get("status") == "fertig" and text and r.get("agent") != last["agent"]:
             says = relay.load(r.get("says")) + [{"to": last["role"], "text": text[:MAX_MSG], "ts": 0, "sent": [], "re": last["id"], "auto": True}]
             store.agent_run_update(r["id"], says=relay.dump(says, r.get("says")))
 

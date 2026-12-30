@@ -966,6 +966,36 @@ class ReviewTeam(UiCase):
         self.assertIn("noch nicht geprüft", pg.locator(".stnav [data-stv=review]").inner_text())
         self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
 
+    def test_talks_of_agents(self):
+        """2026.53.11: die Runde zeigt Gespräche mit Nummer, Art und Stand; was sich nicht klärt, steht bei «Du bist dran»."""
+        pg = self.pg
+        item = lambda i, run, role, text, **kw: dict({"id": i, "run": run, "role": role, "name": role, "text": text, "end": False, "sent": []}, **kw)
+        th = lambda i, kind, state, items, **kw: dict({"id": i, "kind": kind, "label": kind.capitalize(), "from": "review", "to": "develop", "state": state, "why": "", "items": items, "du": "", "can": True}, **kw)
+        ts = [th("2.0", "frage", "offen", [item("2.0", 2, "review", "Gilt **503** auch? <img src=x onerror=alert(1)>")]),
+              th("2.1", "einwand", "du", [item("2.1", 2, "review", "Schritt 3 bricht AK2"), item("3.0", 3, "develop", "Nein")], why="Nach 4 Beiträgen nicht einig."),
+              th("2.2", "hinweis", "zugestellt", [item("2.2", 2, "review", "Port 8089")])]
+        self.stages({"id": 1, "phase": "develop", "agent": "bert"}, {"id": 2, "phase": "review", "agent": "anna", "thread": [{"who": "agent", "to": "develop", "say": 0, "sent": [], "text": "Gilt 503 auch?", "run": 2, "kind": "frage"}]},
+                    {"id": 3, "phase": "develop", "agent": "bert", "talk": True, "resume_of": "1"})
+        self.assertEqual(pg.evaluate("stNow(fEntry(WSEL))"), "test", "eine reine Antwort ist kein Schritt")
+        pg.evaluate("ts => { wAbLoad = () => {}; WTALK = { [WSEL]: ts }; WAB = {}; renderWeiche(); }", ts)
+        self.assertIn("brauchen deinen Entscheid", pg.locator("#wMain .wdec").first.inner_text())
+        self.assertIn("in der Runde ansehen", pg.evaluate("(WCHAT[WSEL] = 'anna', renderWeiche(), document.querySelector('.wchat').innerText)"))
+        pg.locator("#wMain .wdec [data-wtab=runde]").click()
+        self.assertEqual(pg.locator(".wtks > .wtk").count(), 3)
+        self.assertEqual(pg.locator(".wtk img").count(), 0)
+        self.assertEqual(pg.locator(".wtk strong, .wtk b").filter(has_text="503").count(), 1)
+        self.assertIn("nicht einig", pg.locator(".wtk.s-du").inner_text())
+        self.assertFalse(pg.locator(".wtkd").evaluate("d => d.open"), "Erledigtes ist zugeklappt")
+        self.assertEqual(pg.locator(".wtab.rund .wdot").inner_text(), "2")
+        self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
+        sent = []
+        pg.route("**/api/agents/talk", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"run": 9})))
+        pg.locator("[data-wtin='2.1']").fill("AK2 gilt")
+        pg.locator("[data-wtin='2.1']").press("Enter")
+        pg.wait_for_timeout(300)
+        self.assertEqual({k: sent[0][k] for k in ("thread", "do", "text")}, {"thread": "2.1", "do": "decide", "text": "AK2 gilt"})
+        pg.unroute("**/api/agents/talk")
+
     def test_branches_colleagues_and_sonar(self):
         """2026.53.9: Branches mit Worktrees in jeder Ansicht; im Review die Kommentare am MR und die Sonar-Findings."""
         pg = self.pg
