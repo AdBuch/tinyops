@@ -974,6 +974,17 @@ class ReviewTeam(UiCase):
         self.assertEqual((sent[0]["run"], sent[0]["note"].count("\n- ")), (1, n - 1))
         self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
 
+    def test_branch_row_shows_the_latest_run(self):
+        """Fortsetzung auf demselben Branch: der laufende Lauf steht da, der alte Hinweis nicht mehr."""
+        tree = {"access": "schreibt", "place": "Worktree", "branch": "agent/x-1", "from": "f", "of": "", "sha": "abc", "commits": 2, "warn": "2 Dateien nicht committet"}
+        self.stages({"id": 1, "phase": "develop", "agent": "bert", "project_id": 1, "tree": tree},
+                    {"id": 2, "phase": "develop", "agent": "bert", "project_id": 1, "active": True, "status": "läuft", "tree": dict(tree, warn="")})
+        self.wait_js("!BM.busy[WSEL] && !!BM.d[WSEL]")
+        self.pg.evaluate("BM.d[WSEL].repos = [{ project_id: 1, name: 'core', feature: [], mrs: [], agent_branches: [], worktrees: [{ where: 'hier', path: '/w/b', branch: '', run: 1, warnings: [] }] }]; renderWeiche()")
+        t = self.pg.locator("#wMain .xbr tr.xk-agent").inner_text()
+        self.assertIn("Lauf 2", t)
+        self.assertNotIn("nicht committet", t)
+
     def test_reviews_for_colleagues_stay_visible(self):
         pg = self.pg
         self.wait_js("!!(state && state.flow)", 15000)

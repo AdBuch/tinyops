@@ -82,7 +82,7 @@ function xRows(e) {
   e.c.items.filter(x => x.branch).forEach(x => { get(key(x.project_id, x.branch), { kind: 'feature', pid: String(x.project_id), branch: x.branch }).item = x; });
   d.repos.forEach(r => r.feature.forEach(b => get(key(r.project_id, b), { kind: 'feature', pid: String(r.project_id), branch: b })));
   const runRow = r => { const t = r.tree || {}, b = t.branch || r.out_branch || '';      // ohne eigenen Branch (Planen, Review): je Rolle und Agent der jüngste Lauf
-    const row = get(b ? key(r.project_id, b) : `run|${r.phase}|${r.agent}`, { kind: b ? 'agent' : 'read', pid: String(r.project_id ?? ''), branch: b }); row.run = r; return row; };
+    const row = get(b ? key(r.project_id, b) : `run|${r.phase}|${r.agent}`, { kind: b ? 'agent' : 'read', pid: String(r.project_id ?? ''), branch: b }); if (!row.run || row.run.id <= r.id) row.run = r; return row; };      // setzt der Entwickler auf demselben Branch fort, gilt der jüngste Lauf
   runs.forEach(runRow);
   d.repos.forEach(r => { r.agent_branches.forEach(a => { const row = get(key(r.project_id, a.branch), { kind: 'agent', pid: String(r.project_id), branch: a.branch }); row.agent = a; if (!row.run) row.run = byRun.get(String(a.run)); });
     r.worktrees.forEach(w => { const run = w.run != null && byRun.get(String(w.run)), hit = w.branch && rows.get(key(r.project_id, w.branch));
