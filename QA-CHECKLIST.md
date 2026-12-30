@@ -101,6 +101,11 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.53.9
+
+- [ ] `r5309-01` Weiche, eigene Aufgabe: vier Ansichten, offen ist die aktuelle, nichts springt [auto: test_ui.ReviewTeam]
+- [ ] `r5309-02` Gespräche und Berichte der Agenten sind gerendert, HTML darin nicht [auto: test_ui.ReviewTeam]
+
 ## 2026.53.8
 
 - [ ] `r5308-01` Einstellungen → Agent «Testen» prüft Verbindung, tmux, Arbeitsordner und Programm (bisher `b-40`); bei der Verbindung Kontext und Namespace eintragen, «Kubernetes prüfen» ist grün, ein falscher Kontext rot. Analyse-Prompt laufen lassen, Bauplan übernehmen, dort einmal `docker login` → der Agent baut mit Maven, pusht (Tag `<Ticket>-SNAPSHOT`) und startet seinen Stand, du siehst, öffnest und stoppst ihn, im Namespace bleibt nichts liegen

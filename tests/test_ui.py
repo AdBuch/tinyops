@@ -899,6 +899,67 @@ class ReviewTeam(UiCase):
         self.assertNotIn("alter Befund", pg.locator(".df").inner_text())
         self.assertEqual(pg.locator(".dfgrade").count(), 0)
 
+    def stages(self, *runs, crew=None):
+        """Eigene Aufgabe mit diesen Läufen zeigen; gibt zurück, welche Ansicht von selbst offen ist."""
+        pg = self.pg
+        self.wait_js("!!(state && state.flow)", 15000)
+        pg.evaluate("setView('weiche')")
+        self.wait_js("!!document.querySelector('#wMain .whead')")
+        return pg.evaluate("""([runs, crew]) => { const e = wEntries().find(e => e.t === 'card' && !e.c.idea_id && e.c.key), id = e.id; WSEL = id; stForget(id);
+          AG().agents = ['anna', 'bert', 'cara'].map(i => ({ id: i, name: i, cloud: false, roles: {} }));
+          AG().runs = runs.map(r => Object.assign({ ticket: id, phase_label: r.phase, agent_name: r.agent, status: 'fertig', active: false, findings: [], criteria: [], manual: [], thread: [], where: 'lokal', gate: '', summary: '', ask: '',
+            tree: { access: 'liest', place: 'x', branch: '', from: 'f', of: '', sha: '', commits: 0, warn: '' } }, r));
+          CREW = { [id]: crew || {} }; renderWeiche(); return stView(e); }""", [list(runs), crew])
+
+    def test_four_views(self):
+        """2026.53.9: Planen, Entwickeln, Review, Testen; offen ist, wo die Aufgabe steht, und es springt nichts."""
+        pg = self.pg
+        plan, dev = {"id": 1, "phase": "plan", "agent": "anna", "summary": "## Kurz\n\nMit **Backoff**\n\n| a | b |\n|---|---|\n| 1 | 2 |"}, {"id": 2, "phase": "develop", "agent": "bert"}
+        self.assertEqual(self.stages(plan), "plan")
+        self.assertEqual([x.inner_text() for x in pg.locator(".stnav .sth b").all()], ["Planen", "Entwickeln", "Review", "Testen"])
+        self.assertIn("Plan lesen und freigeben", pg.locator("#wMain .wdec").first.inner_text())
+        self.assertEqual(pg.locator("#wMain [data-wgate='1']").count(), 1, "ein Ort zum Freigeben")
+        self.assertEqual(pg.locator("#wMain .strep td").count(), 2, "der Bericht ist gerendert")
+        self.assertEqual(self.stages(plan, dict(plan, id=3, agent="cara")), "plan")
+        self.assertEqual(pg.locator("#wMain [data-wgate]").count(), 2, "bei mehreren Plänen je einer")
+        ok = dict(plan, gate="ok")
+        self.assertEqual(self.stages(ok), "develop")
+        self.assertEqual(self.stages(ok, dev), "review")
+        self.assertEqual(self.stages(ok, dev, {"id": 3, "phase": "review", "agent": "anna"}), "test")
+        bad = {"id": 3, "phase": "review", "agent": "anna", "findings": [{"severity": "hoch", "path": "A.java", "line": 3, "text": "Das `x` ist **falsch** <img src=x onerror=alert(1)>"}]}
+        self.assertEqual(self.stages(ok, dev, bad), "review")
+        self.assertEqual(pg.locator("#wMain .stf b").inner_text(), "falsch")
+        self.assertEqual(pg.locator("#wMain .stf img").count(), 0)
+        pg.locator("[data-stv=develop]").click()
+        self.assertEqual(pg.locator("#wMain [data-wback]").count(), 0, "zurückgegeben wird dort, wo die Befunde stehen")
+        pg.locator("#wMain .wdec [data-stv=review]").click()
+        self.assertEqual(pg.locator("#wMain [data-wback]").get_attribute("data-wback"), "3")
+        # Neue Runde: die Leiste zeigt sie, die offene Ansicht bleibt
+        pg.evaluate("AG().runs.push(Object.assign({}, AG().runs[1], { id: 4, status: 'läuft', active: true })); renderWeiche()")
+        self.assertIn("Runde 2", pg.locator(".stnav").inner_text())
+        self.assertEqual(pg.locator(".stt.on").get_attribute("data-stv"), "review")
+        self.assertIn("jetzt", pg.locator("[data-stv=develop]").first.inner_text())
+        pg.evaluate("AG().runs[3].status = 'fertig'; AG().runs[3].active = false; renderWeiche()")
+        self.assertIn("noch nicht geprüft", pg.locator(".stnav [data-stv=review]").inner_text())
+        self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
+
+    def test_agent_chat_is_rendered_markdown(self):
+        pg = self.pg
+        long = "Zeile\n\n" * 60
+        self.stages({"id": 1, "phase": "develop", "agent": "anna", "thread": [{"who": "du", "run": 1, "text": "Bitte **so**"}, {"who": "agent", "run": 1, "text": "- a\n  - b\n\n```\n<b>x</b>\n```"},
+                     {"who": "agent", "run": 1, "to": "review", "say": 0, "sent": [], "text": "Schau [hier](https://example.ch/a) und [da](javascript:alert(1))"}, {"who": "agent", "run": 1, "text": long}]})
+        pg.locator("[data-stv=develop]").click()
+        self.assertEqual(pg.locator(".wmsgs > li").count(), 4)
+        self.assertEqual(pg.locator(".wmsgs > li.me b").last.inner_text(), "so")
+        self.assertEqual(pg.locator(".wmsgs > li ul ul li").inner_text(), "b")
+        self.assertIn("<b>x</b>", pg.locator(".wmsgs pre").inner_text())
+        self.assertEqual([a.get_attribute("href") for a in pg.locator(".wmsgs .mdv a").all()], ["https://example.ch/a"])
+        pg.locator(".wmsgs [data-mdmore]").click()
+        pg.evaluate("renderWeiche()")
+        self.assertEqual(pg.locator(".wmsgs .mdcut").count(), 0, "aufgeklappt bleibt aufgeklappt")
+        pg.locator("[data-wtab=runde]").click()
+        self.assertEqual(pg.locator(".wmsgs > li.say a").count(), 1)
+
     def test_own_task_and_review_task_are_named(self):
         pg = self.pg
         self.wait_js("!!(state && state.flow)", 15000)
@@ -909,12 +970,14 @@ class ReviewTeam(UiCase):
             tree: { access: phase === 'review' ? 'liest' : 'schreibt', place: 'eigener Worktree', branch: phase === 'review' ? '' : 'agent/x-1', from: 'f', of: '', sha: 'abc', commits: 1, warn: '' } }, extra);
           AG().runs = [run(1, 'develop', 'dev'), run(2, 'review', 'anna', { findings: [{ severity: 'hoch' }] }), run(3, 'review', 'bert'), run(4, 'review', 'mr', { mr: { iid: 5 } })];
           CREW = { [id]: { develop: ['ui'], review: ['ui', 'b'], review_mode: 'all' } }; renderWeiche(); }""", ids[0])
+        pg.locator("[data-stv=review]").click()
         t = pg.locator("#wMain").inner_text()
         self.assertIn("Eigene Aufgabe", t)
         self.assertEqual(pg.locator("#wMain .wchain .wstepr").count(), 3, "das Review eines MR steht nicht in der Kette")
         self.assertEqual(pg.locator("#wMain [data-wback]").get_attribute("data-wback"), "2,3")
-        self.assertEqual(pg.locator("#wMain .wwhere tbody tr").count(), 3)
         self.assertTrue(pg.locator("[name=wRvMode][value=all]").is_checked())
+        pg.locator("[data-stv=develop]").click()
+        self.assertEqual(pg.locator("#wMain .wwhere tbody tr").count(), 3)
         self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
         pg.evaluate("id => { WSEL = id; renderWeiche(); }", ids[1])
         t = pg.locator("#wMain").inner_text()
@@ -1135,6 +1198,7 @@ class Screens4K(UiCase):
     def test_weiche_two_columns(self):
         self.pg.evaluate("setView('weiche')")
         self.wait_js("!!document.querySelector('#wMain .wcol .wablauf')", 15000)
+        self.pg.locator("[data-stv=plan]").click()              # 2026.53.9: Aufstellung und Ablauf stehen in «Planen» nebeneinander
         r = self.pg.evaluate("""(() => { const g = q => document.querySelector('#wMain .wcol > ' + q).getBoundingClientRect().toJSON();
             return { main: document.getElementById('wMain').getBoundingClientRect().width, setup: g('section.wsetup'), ablauf: g('.wablauf'), dec: g('.wdec') }; })()""")
         self.assertGreater(r["main"], 3000, "die Mitte nutzt die Breite")

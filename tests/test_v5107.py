@@ -480,7 +480,7 @@ class InApp(unittest.TestCase):
 class Wiring(unittest.TestCase):
     def test_ui_routes_watchdog(self):
         js = ui.source(ROOT)
-        for s in ("function wBranchMap(", "data-bmkey", "/api/branchmap?task=", "data-bmfresh", "wAblauf(cur) + wBranchMap(cur)"):
+        for s in ("function wBranchMap(", "data-bmkey", "/api/branchmap?task=", "data-bmfresh", "${wBranchMap(e)}"):
             self.assertIn(s, js)
         self.assertIn('("GET", "/api/branchmap")', (ROOT / "routes.py").read_text(encoding="utf-8"))
         self.assertIn("self.cleanup_tick()", (ROOT / "server.py").read_text(encoding="utf-8"))

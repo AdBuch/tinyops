@@ -74,6 +74,25 @@ function wDecision(e) {
 function wStep(n, ok, title, body) {
   return `<div class="wstep${ok ? ' ok' : ''}"><span class="wnum">${ok ? ic('check') : n}</span><div><b>${esc(title)}</b><div class="small">${body}</div></div></div>`;
 }
+// 2026.53.9: Platz einer Rolle und Testumgebung einzeln, damit jede Ansicht (stages.js) nur das zeigt, was dort zählt
+function wSlot(e, id) {
+  const [, lab, most, what] = W_ROLES.find(x => x[0] === id), crew = wCrew(e), runs = wRuns(e), names = Object.fromEntries(AG().agents.map(a => [a.id, a.name]));
+  const who = crew[id] || [], sub = id !== 'plan' && !(id === 'review' && crew.review_mode === 'all');      // 2026.53.5: alle prüfen, kein Ersatz
+  const chips = who.map((aid, i) => { const r = runs.find(x => x.agent === aid && x.phase === id);
+    const nm = r ? `<button type="button" class="wnm" data-arun="${r.id}" title="Lauf ${r.id} öffnen">${esc(names[aid] || aid)}</button>`
+      : `<button type="button" class="wnm" data-wgo="${esc(id)}" title="Auftrag für ${esc(lab)} öffnen (wie «Starten»)">${esc(names[aid] || aid)}</button>`;
+    return `<span class="wwho${sub && i ? ' alt' : ''}">${sub && i ? '<i>Ersatz</i>' : ''}${nm}${r ? ` <small class="${r.active ? 'run' : ''}" data-arun="${r.id}" title="Lauf ${r.id} öffnen">${esc(r.status)}</small>` : ''}<button type="button" class="quiet-btn" data-wrm="${esc(id + ':' + aid)}" aria-label="${esc(names[aid] || aid)} als ${esc(lab)} entfernen">${ic('x')}</button></span>`; }).join('');
+  const go = who.length ? `<button type="button" class="wgo" data-wgo="${esc(id)}" title="Auftragsdialog für ${esc(lab)} öffnen">${ic('play')} Starten</button>` : '';
+  return `<div class="wslot${WPICK ? ' pick' : ''}" data-wrole="${esc(id)}" ${WPICK ? 'role="button" tabindex="0"' : ''}><div class="wsh"><b>${esc(lab)}</b><small>${!sub ? who.length + ' von ' + most : who.length > 1 ? '+ ' + (who.length - 1) + ' Ersatz' : ''}</small></div>
+      <div class="small quiet">${esc(what)}</div>${chips}${id === 'review' ? wMode(crew) : ''}${who.length < most ? `<div class="small quiet wdrop">${WPICK ? 'Klick: hier besetzen' : who.length ? (id === 'review' ? 'weiteren Reviewer hierher ziehen' : id === 'plan' ? 'weiteren Planer hierher ziehen' : 'Ersatz hierher ziehen') : 'Agent hierher ziehen'}</div>` : ''}${go}</div>`;
+}
+const wUniOf = e => e.c.key && UNI && (UNI.items || []).find(x => x.key === e.c.key);
+function wEnv(e) {
+  const c = e.c, key = c.key || '', u = wUniOf(e), mr = c.items.find(x => x.iid && x.ide);
+  const src = mr ? { kind: 'mr', host: mr.host || 'gitlab', project_id: mr.project_id, iid: mr.iid, key } : { kind: 'key', key };
+  return u ? uniCard(u, true) : key ? `Noch keine. <button type="button" ${c.items.some(x => x.branch) ? 'class="primary"' : ''} data-uni="${esc(JSON.stringify(src))}">${ic('planet')} Universum anlegen</button>
+      <span class="quiet">Worktree, IntelliJ mit Run-Configs, Umsysteme, eigene Ports.</span>` : '<span class="quiet">Braucht zuerst ein Ticket.</span>';
+}
 function wSetup(e) {
   if (e.t !== 'card' || e.c.idea_id) return '';
   const c = e.c, key = c.key || '', brs = c.items.filter(x => x.branch);
@@ -81,27 +100,11 @@ function wSetup(e) {
   const s1 = key && brs.length ? `<code>${esc(key)}</code> · ${brs.map(x => `<code title="${esc(x.project || '')}" data-copy="${esc(x.branch)}">${esc(short(x.branch, 34))}</code>`).join(' ')}${nbBtn}`
     : key ? (e.d.next.id === 'branch' ? 'Branch fehlt: oben anlegen.' : `Branch fehlt. <button type="button" data-nbr="${esc(JSON.stringify({ key, src: nbSrc(e) }))}">${ic('branch')} Branch anlegen</button>`)
       : `Ticket fehlt. ${e.d.next.id === 'ticket' ? goBtn(e, 'primary') : '<span class="quiet">Im Board oder in den Details zuordnen.</span>'}`;
-  const u = key && UNI && (UNI.items || []).find(x => x.key === key);
-  const mr = c.items.find(x => x.iid && x.ide);
-  const src = mr ? { kind: 'mr', host: mr.host || 'gitlab', project_id: mr.project_id, iid: mr.iid, key } : { kind: 'key', key };
-  const s2 = u ? uniCard(u, true) : key ? `Noch keine. <button type="button" ${brs.length ? 'class="primary"' : ''} data-uni="${esc(JSON.stringify(src))}">${ic('planet')} Universum anlegen</button>
-      <span class="quiet">Worktree, IntelliJ mit Run-Configs, Umsysteme, eigene Ports.</span>` : '<span class="quiet">Braucht zuerst ein Ticket.</span>';
-  const crew = wCrew(e), runs = wRuns(e), names = Object.fromEntries(AG().agents.map(a => [a.id, a.name]));
-  const slots = W_ROLES.map(([id, lab, most, what]) => {
-    const who = crew[id] || [], sub = id !== 'plan' && !(id === 'review' && crew.review_mode === 'all');      // 2026.53.5: alle prüfen, kein Ersatz
-    const chips = who.map((aid, i) => { const r = runs.find(x => x.agent === aid && x.phase === id);
-      const nm = r ? `<button type="button" class="wnm" data-arun="${r.id}" title="Lauf ${r.id} öffnen">${esc(names[aid] || aid)}</button>`
-        : `<button type="button" class="wnm" data-wgo="${esc(id)}" title="Auftrag für ${esc(lab)} öffnen (wie «Starten»)">${esc(names[aid] || aid)}</button>`;
-      return `<span class="wwho${sub && i ? ' alt' : ''}">${sub && i ? '<i>Ersatz</i>' : ''}${nm}${r ? ` <small class="${r.active ? 'run' : ''}" data-arun="${r.id}" title="Lauf ${r.id} öffnen">${esc(r.status)}</small>` : ''}<button type="button" class="quiet-btn" data-wrm="${esc(id + ':' + aid)}" aria-label="${esc(names[aid] || aid)} als ${esc(lab)} entfernen">${ic('x')}</button></span>`; }).join('');
-    const go = who.length ? `<button type="button" class="wgo" data-wgo="${esc(id)}" title="Auftragsdialog für ${esc(lab)} öffnen">${ic('play')} Starten</button>` : '';
-    return `<div class="wslot${WPICK ? ' pick' : ''}" data-wrole="${esc(id)}" ${WPICK ? 'role="button" tabindex="0"' : ''}><div class="wsh"><b>${esc(lab)}</b><small>${!sub ? who.length + ' von ' + most : who.length > 1 ? '+ ' + (who.length - 1) + ' Ersatz' : ''}</small></div>
-      <div class="small quiet">${esc(what)}</div>${chips}${id === 'review' ? wMode(crew) : ''}${who.length < most ? `<div class="small quiet wdrop">${WPICK ? 'Klick: hier besetzen' : who.length ? (id === 'review' ? 'weiteren Reviewer hierher ziehen' : id === 'plan' ? 'weiteren Planer hierher ziehen' : 'Ersatz hierher ziehen') : 'Agent hierher ziehen'}</div>` : ''}${go}</div>`;
-  }).join('');
-  const ready = key && brs.length, env = !!u;
+  const crew = wCrew(e), ready = key && brs.length, env = !!wUniOf(e);
   return `<section class="wsetup wauf" aria-label="Aufstellung"><h3>Aufstellung <small>erst die Umgebung, dann die Agenten</small></h3>
-    ${wStep(1, ready, 'Ticket und Branch', s1)}${wStep(2, env, 'Testumgebung', s2 + teOwn(e))}
+    ${wStep(1, ready, 'Ticket und Branch', s1)}${wStep(2, env, 'Testumgebung', wEnv(e))}
     ${wStep(3, Object.keys(crew).length > 0, 'Rollen', AG().agents.length ? 'Agenten unten auf eine Rolle ziehen (oder anklicken, dann die Rolle).' : 'Noch kein Agent eingerichtet: Einstellungen → Coding-Agenten.')}
-    <div class="wslots">${slots}</div>${!env && Object.keys(crew).length ? '<div class="small warn-t">Ohne Testumgebung testen Agenten und du nicht gegen dasselbe. Besser zuerst das Universum.</div>' : ''}</section>`;
+    <div class="wslots">${W_ROLES.map(([id]) => wSlot(e, id)).join('')}</div>${!env && Object.keys(crew).length ? '<div class="small warn-t">Ohne Testumgebung testen Agenten und du nicht gegen dasselbe. Besser zuerst das Universum.</div>' : ''}</section>`;
 }
 // -- Unten: alle Agenten mit Stand und Token-Stand im knappsten Fenster
 function wDock() {
@@ -142,7 +145,7 @@ function renderWeiche() {
     ${done.length ? `<details class="wideas" id="wArch" ${done.some(e => cur && e.id === cur.id) ? 'open' : ''}><summary>Archiv <small>${done.length} fertig</small></summary>${done.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}
     <details class="wideas" id="wClosed" ${WCL.open ? 'open' : ''}><summary>Abgeschlossenes aufräumen${WCL.d ? ` <small>${WCL.d.items.length + WCL.d.universes.length}</small>` : ''}</summary>${wClosedHtml(null)}</details>`;
   const keep = ['wMsg', 'wAnsIn', 'wAll', 'wGoal'].filter(id => $(id)).map(id => ({ id, v: $(id).value, f: document.activeElement === $(id) }));     // Eingaben überstehen das Neuzeichnen
-  $('wMain').innerHTML = cur ? `<div class="wcol"><div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${cur.t === 'review' ? wRvTrack(cur) : trackHtml(cur.d, true)}${wDecision(cur)}${wDone(cur)}${wKind(cur)}${cur.t === 'review' ? wReview(cur) : wSetup(cur) + wAblauf(cur) + wBranchMap(cur) + wWhere(cur)}${wCriteria(cur)}</div>${wChat(cur)}`
+  $('wMain').innerHTML = cur ? `<div class="wcol${stOwn(cur) ? ' wst-' + stView(cur) : ''}"><div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${cur.t === 'review' ? wRvTrack(cur) : stOwn(cur) ? stNav(cur) : trackHtml(cur.d, true)}${(stOwn(cur) && stDecision(cur)) || wDecision(cur)}${wDone(cur)}${wKind(cur)}${cur.t === 'review' ? wReview(cur) : stBody(cur)}</div>${wChat(cur)}`
     : '<div class="wdec calm"><h2>Noch keine Aufgabe.</h2><p>Links oben einen Ticket-Key eintragen.</p></div>';
   $('wDock').innerHTML = wDock();
   keep.forEach(k => { const x = $(k.id); if (x) { x.value = k.v; if (k.f) x.focus(); } });
@@ -174,7 +177,7 @@ async function wAdd() {
 }
 document.addEventListener('click', ev => {
   const t = ev.target; if (!t.closest || !t.closest('#viewWeiche')) return;
-  const s = t.closest('[data-wsel]'); if (s) { WSEL = s.dataset.wsel; LS.set('weiche.sel', WSEL); WPICK = null; if (FXID && FXID !== WSEL) openFx(WSEL); renderWeiche(); return; }
+  const s = t.closest('[data-wsel]'); if (s) { if (s.dataset.wsel !== WSEL) stForget(s.dataset.wsel); WSEL = s.dataset.wsel; LS.set('weiche.sel', WSEL); WPICK = null; if (FXID && FXID !== WSEL) openFx(WSEL); renderWeiche(); return; }
   const a = t.closest('[data-wag]'); if (a) { WPICK = WPICK === a.dataset.wag ? null : a.dataset.wag; renderWeiche(); return; }
   const rm = t.closest('[data-wrm]');
   if (rm) { const [role, aid] = rm.dataset.wrm.split(':'), e = fEntry(WSEL); if (!e) return; const cur = Object.assign({}, wCrew(e)); cur[role] = (cur[role] || []).filter(x => x !== aid); wCrewSave(e.id, cur); return; }
@@ -265,7 +268,7 @@ function wCriteria(e) {
   const cm = i => !chg || !chg.commits || !i.commits ? '' : `<small class="wcm">${i.commits.length ? i.commits.map(x => `<code title="${esc(x.subject)}">${esc(x.sha)}</code>`).join(' ') : '<span class="you-t">noch kein Commit</span>'}</small>`;
   return `<section class="wcrit"><h3>Kriterien <small>Entwickler · Tester · du</small></h3>
     <div class="wct"><div class="wch"><span>Kriterium</span><span>Entw.</span><span>Tester</span><span>Du</span></div>
-    ${rows.map(i => `<div class="wcr${i.clash ? ' clash' : ''}" data-wtc="${esc(i.id)}"><div><b>${esc(i.text)}</b>${i.dev_note || i.test_note ? `<small>${esc([i.dev_note && 'Entwickler: ' + i.dev_note, i.test_note && 'Tester: ' + i.test_note].filter(Boolean).join(' · '))}</small>` : ''}${i.clash ? '<small class="you-t">Widerspruch: Entwickler sagt erfüllt, der Tester bestätigt es nicht.</small>' : ''}${cm(i)}</div>
+    ${rows.map(i => `<div class="wcr${i.clash ? ' clash' : ''}" data-wtc="${esc(i.id)}"><div><b>${esc(i.text)}</b>${i.dev_note || i.test_note ? `<small>${mdInl([i.dev_note && 'Entwickler: ' + i.dev_note, i.test_note && 'Tester: ' + i.test_note].filter(Boolean).join(' · '))}</small>` : ''}${i.clash ? '<small class="you-t">Widerspruch: Entwickler sagt erfüllt, der Tester bestätigt es nicht.</small>' : ''}${cm(i)}</div>
       ${wMark(i.dev, i.dev_note, 'Entwickler')}${wMark(i.test, i.test_note, 'Tester')}
       <span class="wme"><button type="button" class="${i.state === 'ok' ? 'on' : ''}" data-wtcset="ok" aria-label="Abnehmen" title="Abnehmen">${ic('check')}</button><button type="button" class="${i.state === 'fail' ? 'on bad' : ''}" data-wtcset="fail" aria-label="Geht nicht" title="Geht nicht">${ic('x')}</button></span></div>`).join('')}</div>
     ${chg && chg.hints.length ? `<ul class="whint small">${chg.hints.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
@@ -311,7 +314,7 @@ function wOut(r) {
   if (r.phase === 'test') { const n = wOpenAk(r); return n ? n + ' nicht bestätigt' : 'alles bestätigt'; }
   return 'fertig';
 }
-function wAblauf(e) {
+function wAblauf(e, slim) {
   if (e.t !== 'card' || e.c.idea_id) return '';
   const rs = wRuns(e).filter(r => !r.mr).sort((a, b) => a.id - b.id), st = WAB[e.id] || {}, on = !!st.on, nx = st.next;      // Reviews eines MR gehören nicht in die Kette
   const crew = wCrew(e), last = rs[rs.length - 1], devs = rs.filter(r => r.phase === 'develop' && r.status === 'fertig');
@@ -331,14 +334,15 @@ function wAblauf(e) {
     if (!on && last.phase === 'develop' && last.status === 'fertig' && String(last.ask || '').startsWith('Zurück ans Entwickeln') && rs.some(r => r.phase === 'review')) btn.push(crew.review_mode === 'all' ? '<button type="button" data-wgo="review">Alle Reviewer prüfen erneut</button>' : `<button type="button" data-wagain="${last.id}">Reviewer prüft erneut</button>`);
   }
   if (on && st.stop) btn.push(`<button type="button" class="primary" data-wab="retry">Weiter</button>`);
+  if (stDecision(e)) btn.splice(0, btn.length, ...btn.filter(b => !/data-w(gate|back)=/.test(b)));      // 2026.53.9: Freigeben und Zurückgeben stehen oben bei «Du bist dran»
   const path = ['plan', 'develop', 'review', 'test'].filter(k => (crew[k] || []).length).map(k => k === 'review' && crew.review_mode === 'all' ? `Review (${crew.review.length} gleichzeitig)` : W_PH[k]).join(' → ') || 'noch keine Rollen besetzt';
   const next = on ? (nx ? `<div class="wabnext ${nx.who === 'du' || nx.do === 'gate' || nx.do === 'stop' ? 'you' : ''}"><b>${nx.do === 'stop' ? 'Angehalten' : nx.who === 'agent' ? 'Läuft' : nx.who === 'du' || nx.do === 'gate' ? 'Du' : 'Als Nächstes'}:</b> ${esc(st.stop || nx.why)}</div>` : '')
     : `<div class="small quiet">Aus: Übergaben machst du mit den Knöpfen. Ein reicht tinyops fertige Läufe selbst weiter: ${esc(path)}, Befunde zurück ans Entwickeln, dann erneut prüfen.</div>`;
   const log = on && (st.log || []).length ? `<details class="wablog"><summary>Verlauf <small>${st.log.length}</small></summary><ol>${st.log.slice(-8).reverse().map(l => `<li><small>${esc(new Date(l.ts * 1000).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</small> ${esc(l.text)}</li>`).join('')}</ol></details>` : '';
-  return `<section class="wablauf" aria-label="Ablauf"><h3>Ablauf <small>${on ? 'an · reicht weiter' : 'aus'}</small>
-      <span class="wabctl"><label class="small">Runden zurück <select id="wAbRounds" aria-label="Höchstens so oft zurück ans Entwickeln">${[0, 1, 2, 3].map(n => `<option ${n === (st.rounds ?? 2) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+  return `<section class="wablauf${slim ? ' slim' : ''}" aria-label="Ablauf"><h3>Ablauf <small>${on ? 'an · reicht weiter' : 'aus'}</small>
+      <span class="wabctl"><label class="small" ${slim ? 'hidden' : ''}>Runden zurück <select id="wAbRounds" aria-label="Höchstens so oft zurück ans Entwickeln">${[0, 1, 2, 3].map(n => `<option ${n === (st.rounds ?? 2) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <button type="button" class="${on ? '' : 'primary'}" data-wab="${on ? 'off' : 'on'}" ${!on && !Object.keys(crew).length ? 'disabled title="Zuerst Rollen besetzen"' : ''}>${on ? 'Ausschalten' : 'Einschalten'}</button></span></h3>
-    ${rs.length ? `<ol class="wchain">${chain}</ol>` : `<div class="small quiet">Noch kein Lauf. Starte den ersten Schritt oben bei der Rolle (Planer oder Entwickler)${on ? '; danach reicht der Ablauf weiter' : ''}.</div>`}
+    ${slim ? '' : rs.length ? `<ol class="wchain">${chain}</ol>` : `<div class="small quiet">Noch kein Lauf. Starte den ersten Schritt oben bei der Rolle (Planer oder Entwickler)${on ? '; danach reicht der Ablauf weiter' : ''}.</div>`}
     ${next}${btn.length ? `<div class="wbtns">${btn.join('')}</div>` : ''}${log}</section>`;
 }
 async function wAbSet(body) {
@@ -403,16 +407,17 @@ function wChatData(e) {
   const runde = msgs.filter(m => m.to || m.all || (m.who === 'relay' && !said.some(x => x.run === m.from_run && x.text === m.text)));
   return { rs, by, msgs, ags, runde, open: said.filter(m => !(m.sent || []).length).length };
 }
+const wMsgKey = m => `${m.run}|${m.who}|${m.say ?? ''}|${String(m.text).length}|${String(m.text).slice(0, 40)}`;
 function wLine(m, by, inRunde) {
   const r = by[m.run] || {}, me = m.who === 'du';
-  if (m.who === 'relay') return `<li class="relay"><div class="wmh"><b>${esc(m.from)}</b><small>${esc(W_ROLE[m.from_role] || '')} → ${esc(r.agent_name || '')} · über tinyops, Lauf ${m.run}</small></div><div class="wmt">${esc(m.text)}</div></li>`;
+  if (m.who === 'relay') return `<li class="relay"><div class="wmh"><b>${esc(m.from)}</b><small>${esc(W_ROLE[m.from_role] || '')} → ${esc(r.agent_name || '')} · über tinyops, Lauf ${m.run}</small></div><div class="wmt">${mdBox(m.text, wMsgKey(m))}</div></li>`;
   if (m.to) {
     const sent = (m.sent || []).length;
-    return `<li class="ag say ph-${esc(r.phase || 'develop')}"><div class="wmh"><b>${esc(r.agent_name || 'Agent')}</b><small>an ${esc(W_ROLE[m.to] || m.to)} · Lauf ${m.run}</small></div><div class="wmt">${esc(m.text)}</div>
+    return `<li class="ag say ph-${esc(r.phase || 'develop')}"><div class="wmh"><b>${esc(r.agent_name || 'Agent')}</b><small>an ${esc(W_ROLE[m.to] || m.to)} · Lauf ${m.run}</small></div><div class="wmt">${mdBox(m.text, wMsgKey(m))}</div>
       <div class="wsay">${sent ? `<small class="quiet">${ic('check')} zugestellt (Lauf ${m.sent.join(', ')})</small>` : `<button type="button" class="primary" data-wsay="${m.run}:${m.say}">${ic('chat')} an ${esc(W_ROLE[m.to] || m.to)} zustellen</button>`}</div></li>`;
   }
-  if (me) return `<li class="me${m.all ? ' all' : ''}"><div class="wmh"><b>Du</b><small>${m.all ? 'an alle · ' : ''}Lauf ${m.run}${inRunde ? ' · ' + esc(r.agent_name || '') : ''}</small></div><div class="wmt">${esc(m.text)}</div></li>`;
-  return `<li class="ag ph-${esc(r.phase || 'develop')}${m.busy ? ' busy' : ''}"><div class="wmh"><b>${esc(r.agent_name || 'Agent')}</b><small>${esc(r.phase_label || '')} · Lauf ${m.run}</small></div><div class="wmt">${esc(m.text)}</div></li>`;
+  if (me) return `<li class="me${m.all ? ' all' : ''}"><div class="wmh"><b>Du</b><small>${m.all ? 'an alle · ' : ''}Lauf ${m.run}${inRunde ? ' · ' + esc(r.agent_name || '') : ''}</small></div><div class="wmt">${mdBox(m.text, wMsgKey(m))}</div></li>`;
+  return `<li class="ag ph-${esc(r.phase || 'develop')}${m.busy ? ' busy' : ''}"><div class="wmh"><b>${esc(r.agent_name || 'Agent')}</b><small>${esc(r.phase_label || '')} · Lauf ${m.run}</small></div><div class="wmt">${mdBox(m.text, wMsgKey(m))}</div></li>`;
 }
 function wChat(e) {
   if (e.t !== 'card') return '';
@@ -420,7 +425,7 @@ function wChat(e) {
   if (!d.rs.length) return '';
   const qa = d.ags.find(g => g.q), ids = d.ags.map(g => g.id).concat('runde');
   let tab = WCHAT[e.id];
-  if (!ids.includes(tab)) tab = qa ? qa.id : d.open ? 'runde' : (d.ags.find(g => g.busy) || d.ags[d.ags.length - 1]).id;
+  if (!ids.includes(tab)) tab = qa ? qa.id : d.open ? 'runde' : (d.ags.find(g => stOwn(e) && g.roles.includes(stView(e))) || d.ags.find(g => g.busy) || d.ags[d.ags.length - 1]).id;
   WCHAT[e.id] = tab;
   const tabs = d.ags.map(g => `<button type="button" role="tab" class="wtab${tab === g.id ? ' on' : ''}" aria-selected="${tab === g.id}" data-wtab="${esc(g.id)}">
       <b>${esc(g.name)}</b><small>${esc(g.roles.map(x => W_ROLE[x] || x).join(', '))}</small>${g.q ? '<i class="wdot you" title="fragt dich">?</i>' : g.busy ? '<i class="wdot ag" title="arbeitet"></i>' : ''}</button>`).join('')
@@ -433,7 +438,7 @@ function wChat(e) {
   } else {
     const g = d.ags.find(x => x.id === tab), q = g.q, h = g.head;
     const mine = d.msgs.filter(m => (d.by[m.run] || {}).agent === g.id);
-    const ask = q ? `<div class="wq"><b>${esc(g.name)} fragt:</b> ${esc(q.question.question)}<div class="wbtns">${(q.question.options || []).map(o => `<button type="button" data-wans="${q.id}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}
+    const ask = q ? `<div class="wq"><b>${esc(g.name)} fragt:</b> <div class="mdv mdn">${mdHtml(q.question.question)}</div><div class="wbtns">${(q.question.options || []).map(o => `<button type="button" data-wans="${q.id}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}
       <input id="wAnsIn" maxlength="2000" placeholder="Eigene Antwort …" aria-label="Antwort"><button type="button" class="primary" data-wans="${q.id}">Antworten</button></div></div>` : '';
     const last = [...mine].reverse().find(m => m.who === 'agent' && !m.to && !m.busy);
     const others = Object.keys(W_ROLE).filter(k => k !== 'all' && d.ags.some(x => x.id !== g.id && x.roles.includes(k)));
@@ -442,7 +447,7 @@ function wChat(e) {
       : h.status === 'zugewiesen' ? '' : `<div class="wcomp"><input id="wMsg" data-run="${h.id}" maxlength="4000" placeholder="An ${esc(g.name)}: Frage oder Auftrag, geht in dieselbe Sitzung …" aria-label="Nachricht an ${esc(g.name)}"><button type="button" class="primary" id="wSend">Senden</button></div>`;
     body = `${ask}<ol class="wmsgs">${mine.slice(-40).map(m => wLine(m, d.by, false)).join('')}</ol>${fwd}${comp}`;
   }
-  return `<section class="wchat"><h3>Gespräch <small>je Agent ein Reiter · ${d.rs.length} Läufe</small></h3><div class="wtabs" role="tablist" aria-label="Gespräche">${tabs}</div>${body}</section>`;
+  return `<section class="wchat"><h3>Gespräch <small>je Agent ein Reiter · ${d.rs.length} ${d.rs.length === 1 ? 'Lauf' : 'Läufe'}</small></h3><div class="wtabs" role="tablist" aria-label="Gespräche">${tabs}</div>${body}</section>`;
 }
 async function wAnswer(rid, text) {
   const r = AG().runs.find(x => x.id === rid); if (!r || !r.question || !text) return;
@@ -581,7 +586,7 @@ function wReview(e) {
   // Schritte aller Reviewer dieses Stands (wie im Schritt «Von Hand testen»), jeder mit seinem Lauf; ohne aktuellen Lauf die des letzten
   const man = step && step.all.length ? step.man : last ? (last.manual || []).filter(x => x.kind === 'test').map(x => ({ ...x, run: last.id })) : [];
   const testBody = (u ? uniCard(u, true) : `<button type="button" class="primary" data-wrvtest="${esc(e.id)}">${ic('planet')} Zum Testen vorbereiten</button><span class="quiet">Ein Klick: Universum aus dem MR (nur dieses Repo, sonst Release), IntelliJ öffnet. Mehr einstellen: <button type="button" class="linkish" data-uni="${esc(JSON.stringify({ kind: 'mr', host: m.host || 'gitlab', project_id: m.project_id, iid: m.iid, key: '' }))}">Dialog</button></span>`)
-    + (man.length ? `<ul class="wman">${man.map(x => `<li><label><input type="checkbox" data-wman="${x.run}:${x.i}" ${x.done ? 'checked' : ''}> ${esc(x.step)}</label>${x.expect ? `<small>erwartet: ${esc(x.expect)}</small>` : ''}</li>`).join('')}</ul>` : '');
+    + (man.length ? `<ul class="wman">${man.map(x => `<li><label><input type="checkbox" data-wman="${x.run}:${x.i}" ${x.done ? 'checked' : ''}> ${mdInl(x.step)}</label>${x.expect ? `<small>erwartet: ${mdInl(x.expect)}</small>` : ''}</li>`).join('')}</ul>` : '');
   return `<section class="wsetup" aria-label="Review"><h3>Review <small>nur lesen, Befunde werden deine Entwürfe in GitLab</small></h3>
     ${wStep(1, true, 'Der MR', `<code>!${esc(m.iid)}</code> ${esc(m.title || '')}${meta ? ' · ' + meta : ''}${m.url ? ` · <a href="${esc(m.url)}" target="_blank" rel="noopener">in GitLab</a>` : ''}`)}
     ${wStep(2, who.length > 0, 'Vorprüfung durch einen Agenten', 'Agent unten auf «Reviewer» ziehen; wer am MR mitgebaut hat, ist keine zweite Meinung.')}

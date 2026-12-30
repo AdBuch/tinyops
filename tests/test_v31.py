@@ -201,8 +201,8 @@ class Ui(unittest.TestCase):
         if not node:
             self.skipTest("node fehlt")
         html = ui.source(ROOT)
-        start = html.index("function mdHtml(")
-        end = html.index("\n}\n", start) + 3
+        start = html.index("function mdInl(")
+        end = html.index("\n}\n", html.index("function mdHtml(", start)) + 3
         js = ("const esc = s => String(s).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\n" + html[start:end] +
               "\nconsole.log(mdHtml(process.argv[1]));")
         src = "# Titel\n\n**fett** und `code` <script>x</script>\n\n- a\n  weiter\n1. b\n\n> zitat\n\n<<<TICKET\n<b>roh</b>\nTICKET>>>\nAK1: Kriterium\n```\n<i>\n```"
@@ -211,6 +211,10 @@ class Ui(unittest.TestCase):
                   "<blockquote>zitat</blockquote>", '<div class="mddata">&lt;b&gt;roh&lt;/b&gt;</div>', '<span class="mdak"><b>AK1</b> Kriterium</span>', "<pre>&lt;i&gt;</pre>"):
             self.assertIn(w, out)
         self.assertNotIn("<script>", out)
+        out = subprocess.run([node, "-e", js, "| A | B |\n|---|--:|\n| `x` | 2 |\n\n- a\n  - b\n- [x] c\n\n[l](https://x.ch/?a=1&b=2) [j](javascript:alert(1)) [https://bank.ch](https://boese.ch) ![i](https://t.ch/p.png) snake_case_x"], capture_output=True, text=True, timeout=20).stdout
+        for w in ("<th>A</th>", '<td class="ta-right">2</td>', "<li>a<ul><li>b</li></ul></li>", '<a href="https://x.ch/?a=1&amp;b=2"', "[j](javascript:alert(1))", ">https://boese.ch</a>", "snake_case_x"):
+            self.assertIn(w, out)
+        self.assertNotIn("<img", out)
 
 
 if __name__ == "__main__":

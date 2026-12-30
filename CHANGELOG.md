@@ -5,6 +5,30 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.53.9]
+
+Direkt gewünscht am 30.12.: Gespräche der Agenten gerendert statt als Rohtext, und eine Aufgabe in vier Ansichten: Planen, Entwickeln und Review im Kreislauf, Testen.
+
+### Neu
+- **Vier Ansichten je eigener Aufgabe in der Weiche:** Planen → Entwickeln ⇄ Review → Testen. Die Leiste zeigt je Ansicht, wer dran ist, wie es steht und in welcher Runde der Kreislauf ist. Offen ist beim Wählen der Aufgabe die Ansicht, in der sie gerade steht; danach springt nichts von selbst.
+  - **Planen:** Pläne zum Lesen und Freigeben, dazu die Aufstellung.
+  - **Entwickeln:** was gemacht wurde, Ablauf, Kriterien, Branch-Karte, wer wo arbeitet.
+  - **Review:** Befunde je Reviewer zum jetzigen Stand. Hat der Entwickler weitergearbeitet, steht da, dass der neue Stand noch nicht geprüft ist.
+  - **Testen:** Testumgebung, Kriterien, Schritte von Hand, Bericht des Testers.
+- **Markdown überall, wo Agenten schreiben:** Gespräche (auch untereinander), Berichte, Fragen, Befunde, Notizen und Schritte von Hand. Neu mit Tabellen, verschachtelten Listen, Haken und Links. Langes ist gekürzt und klappt auf.
+
+### Geändert
+- «Du bist dran» nennt zuerst, worauf ein Agent wartet (Frage, Plan, Befunde), dann erst den Stand aus Jira und GitLab. Freigeben und Zurückgeben stehen nur noch dort.
+- Die Leiste mit acht Stationen entfällt bei eigenen Aufgaben. In der Liste links bleibt sie.
+- Wählst du eine Ansicht, wechselt das Gespräch zum Agenten dieser Rolle.
+
+### Behoben
+- Zeilen unter «Weitere» in der Weiche sind wieder gleich breit.
+
+### Intern
+- `static/js/stages.js` teilt ein, die Bausteine bleiben in `weiche.js` (Rollen-Platz und Testumgebung sind dort einzeln). Der Markdown-Baustein in `core.js` escaped zuerst alles; HTML und Bilder gibt es nicht, Links nur mit http oder https.
+- Tests: `test_ui.ReviewTeam` (vier Ansichten, gerenderte Gespräche).
+
 ## [2026.53.8]
 
 Dein Wunsch vom 29.12.: den eigenen Platz auf dem Agenten-Rechner zum Testen benutzen, fürs Review und für die Entwicklung, mit einer Einstellung für den Kubernetes-Kontext. Dazu vom 30.12.: mit Maven bauen, Images mit Ticketnummer und SNAPSHOT, dann Harbor und Kubernetes oder Compose ohne Pushen. Erster Teil von `f-k8s`.

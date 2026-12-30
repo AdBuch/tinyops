@@ -78,32 +78,60 @@ document.querySelectorAll('dialog').forEach(d => {
   d.addEventListener('click', ev => { if (downOut && out(ev)) { if (!dlgDirty(d)) d.close(); else toast('Noch nicht gespeichert. Schliessen mit × oder Esc.'); } downOut = false; });
 });
 // -- 0.31: Markdown lesbar anzeigen (sicher: erst alles escapen, dann wenige Formen), Zyklus, Prüfpunkte, Freigabe
+// 2026.53.9: dazu Links (nur http und https), Tabellen, verschachtelte Listen, Haken, Kursiv, Trennlinien. Text von Agenten ist fremd: Alles
+// wird zuerst escaped, Bilder und HTML gibt es nicht, ein Link zeigt immer auch seine Adresse im Titel.
+function mdInl(src) {
+  return String(src ?? '').split(/(`[^`]+`)/).map((t, i) => {
+    if (i % 2) return `<code>${esc(t.slice(1, -1))}</code>`;
+    const links = [];
+    const keep = (url, label) => { links.push(`<a href="${esc(url)}" title="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`); return `\u0001${links.length - 1}\u0002`; };
+    t = t.replace(/[\u0001\u0002]/g, '').replace(/!?\[([^\]\n]{1,300})\]\((https?:\/\/[^\s()<>"]+(?:\([^\s()<>"]*\))?)\)/g, (m, l, u) => keep(u, /^\s*(https?:|www\.)/i.test(l) ? u : l))
+      .replace(/https?:\/\/[^\s<>"'`|\u0001\u0002]+/g, u => { const cut = u.match(/[.,;:!?)\]*»]+$/), x = cut ? u.slice(0, -cut[0].length) : u; return keep(x, x) + (cut ? cut[0] : ''); });
+    return esc(t).replace(/\*\*(?=\S)([^*]+?)\*\*/g, '<b>$1</b>').replace(/~~(?=\S)([^~]+?)~~/g, '<s>$1</s>')
+      .replace(/(^|[\s(«„])\*(?=[^\s*])([^*\n]*[^\s*])\*(?=$|[\s.,;:!?)»“])/g, '$1<i>$2</i>').replace(/(^|[\s(«„])_(?=[^\s_])([^_\n]*[^\s_])_(?=$|[\s.,;:!?)»“])/g, '$1<i>$2</i>')
+      .replace(/\u0001(\d+)\u0002/g, (m, n) => links[+n]);
+  }).join('');
+}
 function mdHtml(src) {
-  const inl = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
-  const out = []; let list = null, para = [], quote = [], fence = null, data = null;
-  const flush = () => {
-    if (para.length) { out.push('<p>' + para.map(inl).join('<br>') + '</p>'); para = []; }
-    if (list) { out.push(`</${list}>`); list = null; }
-    if (quote.length) { out.push('<blockquote>' + quote.map(inl).join('<br>') + '</blockquote>'); quote = []; }
+  const out = [], lists = []; let para = [], quote = [], fence = null, data = null, item = false;
+  const closeTo = n => { while (lists.length > n) { out.push(`</li></${lists.pop().kind}>`); } if (!lists.length) item = false; };
+  const flush = (keepList) => {
+    if (para.length) { out.push('<p>' + para.map(mdInl).join('<br>') + '</p>'); para = []; }
+    if (quote.length) { out.push('<blockquote>' + quote.map(mdInl).join('<br>') + '</blockquote>'); quote = []; }
+    if (!keepList) closeTo(0);
   };
-  for (const line of String(src || '').split('\n')) {
+  const cells = l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
+  const lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     if (fence !== null) { if (/^\s*```/.test(line)) { out.push('<pre>' + esc(fence.join('\n')) + '</pre>'); fence = null; } else fence.push(line); continue; }
     if (data !== null) { if (line.trim() === 'TICKET>>>') { out.push('<div class="mddata">' + esc(data.join('\n').trim()) + '</div>'); data = null; } else data.push(line); continue; }
     let m;
-    if (/^\s*```/.test(line)) { flush(); fence = []; continue; }
+    if (/^\s*```/.test(line)) { flush(lists.length && /^\s{2,}/.test(line)); fence = []; continue; }
     if (line.trim() === '<<<TICKET') { flush(); data = []; continue; }
-    if (!line.trim()) { flush(); continue; }
-    if ((m = line.match(/^(#{1,3})\s+(.*)$/))) { flush(); out.push(`<h${m[1].length + 2}>${inl(m[2])}</h${m[1].length + 2}>`); continue; }
-    if ((m = line.match(/^>\s?(.*)$/))) { if (para.length || list) flush(); quote.push(m[1]); continue; }
-    if ((m = line.match(/^\s{0,3}[-*]\s+(.*)$/)) || (m = line.match(/^\s{0,3}\d+[.)]\s+(.*)$/))) {
-      const kind = /^\s{0,3}[-*]\s/.test(line) ? 'ul' : 'ol';
-      if (para.length || quote.length || (list && list !== kind)) flush();
-      if (!list) { list = kind; out.push(`<${kind}>`); }
-      out.push('<li>' + inl(m[1]) + '</li>'); continue;
+    if (!line.trim()) { const nx = lines.slice(i + 1).find(l => l.trim()) || ''; flush(lists.length && (/^\s*([-*+]|\d+[.)])\s+\S/.test(nx) || /^\s{2,}\S/.test(nx))); continue; }      // eine Leerzeile trennt Punkte, beendet die Liste aber nicht
+    if ((m = line.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*$/))) { flush(); const h = Math.min(m[1].length + 2, 5); out.push(`<h${h}>${mdInl(m[2])}</h${h}>`); continue; }
+    if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); out.push('<hr>'); continue; }
+    if (line.includes('|') && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1] || '') && cells(line).length === cells(lines[i + 1]).length) {
+      flush(); const head = cells(line), al = cells(lines[i + 1]).map(c => /^:-+:$/.test(c) ? 'center' : /-:$/.test(c) ? 'right' : ''), rows = [];
+      for (i += 2; i < lines.length && lines[i].trim() && lines[i].includes('|'); i++) rows.push(cells(lines[i]));
+      i--; const td = (tag, r) => head.map((_, n) => `<${tag}${al[n] ? ` class="ta-${al[n]}"` : ''}>${mdInl(r[n] || '')}</${tag}>`).join('');
+      out.push(`<div class="mdtab"><table><thead><tr>${td('th', head)}</tr></thead><tbody>${rows.map(r => `<tr>${td('td', r)}</tr>`).join('')}</tbody></table></div>`); continue;
     }
-    if (list && /^\s{2,}\S/.test(line)) { out[out.length - 1] = out[out.length - 1].replace(/<\/li>$/, '<br>' + inl(line.trim()) + '</li>'); continue; }
-    if ((m = line.match(/^AK(\d{1,2}):\s*(.*)$/))) { flush(); out.push(`<span class="mdak"><b>AK${m[1]}</b> ${inl(m[2])}</span>`); continue; }
-    if (quote.length) flush();
+    if ((m = line.match(/^\s{0,3}>\s?(.*)$/))) { if (para.length || lists.length) flush(); quote.push(m[1]); continue; }
+    if ((m = line.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/)) && (lists.length || m[1].length < 4)) {
+      if (para.length || quote.length) flush();
+      const ind = m[1].replace(/\t/g, '    ').length, kind = /\d/.test(m[2]) ? 'ol' : 'ul', n0 = parseInt(m[2], 10);
+      while (lists.length && ind < lists[lists.length - 1].ind) closeTo(lists.length - 1);
+      const top = lists[lists.length - 1], deeper = !top || ind >= top.ind + 2;
+      if (!deeper && top.kind !== kind) closeTo(lists.length - 1);
+      if (deeper || !lists.length || lists[lists.length - 1].kind !== kind) { lists.push({ ind, kind }); out.push(`<${kind}${kind === 'ol' && n0 > 1 ? ` start="${n0}"` : ''}>`); } else out.push('</li>');
+      const ck = m[3].match(/^\[([ xX])\]\s+(.*)$/);
+      out.push(ck ? `<li class="mdck"><span aria-label="${ck[1] === ' ' ? 'offen' : 'erledigt'}">${ck[1] === ' ' ? '☐' : '☑'}</span> ${mdInl(ck[2])}` : `<li>${mdInl(m[3])}`); item = true; continue;
+    }
+    if (item && /^\s{2,}\S/.test(line)) { out.push('<br>' + mdInl(line.trim())); continue; }
+    if ((m = line.match(/^AK(\d{1,2}):\s*(.*)$/))) { flush(); out.push(`<span class="mdak"><b>AK${m[1]}</b> ${mdInl(m[2])}</span>`); continue; }
+    if (quote.length || lists.length) flush();
     para.push(line);
   }
   if (fence !== null) out.push('<pre>' + esc(fence.join('\n')) + '</pre>');
@@ -111,6 +139,17 @@ function mdHtml(src) {
   flush();
   return out.join('');
 }
+// Text eines Agenten als Markdown; Langes ist gekürzt, bis du es aufklappst (die Wahl übersteht das Neuzeichnen)
+const MDMORE = new Set();
+function mdBox(text, key, limit) {
+  const long = String(text || '').length > (limit || 1500) || String(text || '').split('\n').length > 24, open = MDMORE.has(key);
+  return `<div class="mdv mdn${long && !open ? ' mdcut' : ''}">${mdHtml(text)}</div>${long ? `<button type="button" class="linkish mdmore" data-mdmore="${esc(key)}" aria-expanded="${open}">${open ? 'Weniger zeigen' : 'Ganz zeigen'}</button>` : ''}`;
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('[data-mdmore]'); if (!b) return;
+  const k = b.dataset.mdmore, on = !MDMORE.has(k); if (on) MDMORE.add(k); else MDMORE.delete(k);
+  b.previousElementSibling.classList.toggle('mdcut', !on); b.textContent = on ? 'Weniger zeigen' : 'Ganz zeigen'; b.setAttribute('aria-expanded', on);
+});
 // Prompt als lesbares Markdown (Ansehen) oder als Text (Bearbeiten), immer kopierbar. Die Textarea bleibt die Quelle.
 function promptBoxHtml(id, label, text, editable) {
   const mode = editable ? LS.get('agpv', 'view') : 'view';

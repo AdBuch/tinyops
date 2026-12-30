@@ -21,10 +21,10 @@ function rvTeamHtml(d, rs, start, drafts) {
   const ro = d.round, live = ro.active, by = Object.fromEntries(rs.map(r => [r.id, r]));
   const who = rs.map(r => `<li><b>${esc(r.agent)}</b><span>${r.active ? '<span class="agspin"></span> prüft' : r.status === 'fertig' ? `${esc((r.grade || {}).label || 'fertig')} · ${r.findings.length} ${r.findings.length === 1 ? 'Befund' : 'Befunde'}` : esc(r.status)}${r.only_changes ? ' · nur die Änderungen' : ''}</span>
     <button type="button" class="linkish" data-arun="${r.id}">Lauf ${r.id}</button>${r.status === 'fertig' ? `<button type="button" class="linkish" data-rvedit="${r.id}">${r.findings.length ? 'Bearbeiten' : 'Befund hinzufügen'}</button>` : ''}${r.edited ? `<button type="button" class="linkish" data-rvreset="${r.id}">Original</button>` : ''}
-    ${r.summary ? `<details class="small"><summary>Bericht</summary><div class="hdtxt">${esc(r.summary)}</div></details>` : ''}</li>`).join('');
+    ${r.summary ? `<details class="small"><summary>Bericht</summary><div class="mdv mdn">${mdHtml(r.summary)}</div></details>` : ''}</li>`).join('');
   const verdict = ro.label ? `<p class="small">${ro.agree ? 'Einig' : 'Nicht einig, das strengste Urteil zählt'}: <b>${esc(ro.label)}</b></p>` : '';
   const one = (rid, i) => { const r = by[rid], x = r && r.findings[i]; if (!x) return '';
-    return `<div class="rvone"><div class="rvh"><label><input type="checkbox" data-rvsel="${i}" data-rvof="${rid}" ${rvOff(r, i) ? '' : 'checked'} aria-label="In GitLab übernehmen, ${esc(r.agent)}"><span class="chip ${SEV_CHIP[x.severity] || ''}">${esc(x.severity)}</span></label><code data-copy="${esc(x.path + rvAt(x, '-'))}" title="Klick kopiert">${esc(short(x.path, 52))}${esc(rvAt(x))}</code><span class="rvby">${esc(r.agent)}</span>${rvPlaced(x)}</div><p>${esc(x.text)}</p></div>`; };
+    return `<div class="rvone"><div class="rvh"><label><input type="checkbox" data-rvsel="${i}" data-rvof="${rid}" ${rvOff(r, i) ? '' : 'checked'} aria-label="In GitLab übernehmen, ${esc(r.agent)}"><span class="chip ${SEV_CHIP[x.severity] || ''}">${esc(x.severity)}</span></label><code data-copy="${esc(x.path + rvAt(x, '-'))}" title="Klick kopiert">${esc(short(x.path, 52))}${esc(rvAt(x))}</code><span class="rvby">${esc(r.agent)}</span>${rvPlaced(x)}</div><p>${mdInl(x.text)}</p></div>`; };
   const list = ro.groups.map(g => `<li class="${g.length > 1 ? 'same' : ''}">${g.length > 1 ? `<small class="rvsame">${g.length} Reviewer an derselben Stelle</small>` : ''}${g.map(([r, i]) => one(r, i)).join('')}</li>`).join('');
   const n = rs.reduce((s, r) => s + rvOnly(r).length, 0), stale = ro.sha && d.sha && ro.sha !== d.sha;
   const act = ro.groups.length && !live ? `<div class="tcfoot">${d.token ? `<button class="primary" data-rvdraft="team" ${n ? '' : 'disabled'} title="Ersetzt die Entwürfe, die tinyops an diesem MR angelegt hat; deine eigenen bleiben">${ic('chat')} ${n} als Entwürfe in GitLab</button>` : '<span class="small quiet">Für Entwürfe in GitLab: Review-Token unter Einstellungen → GitLab.</span>'}<button data-rvcopy="team">${ic('copy')} Kopieren</button></div>` : '';
@@ -35,7 +35,7 @@ function rvTeamHtml(d, rs, start, drafts) {
 // -- Weiche: zwei Arten von Arbeit, klar benannt
 function wKind(e) {
   return e.t === 'review' ? `<p class="wkind rv"><b>Review-Aufgabe</b> Arbeit von anderen. Agenten lesen nur; Befunde werden deine Entwürfe in GitLab. Nichts davon geht an einen Entwickler.</p>`
-    : e.t === 'card' && !e.c.idea_id ? `<p class="wkind own"><b>Eigene Aufgabe</b> Entwickeln und Review im Wechsel. Nur der Entwickler schreibt den Code; Befunde gehen an ihn zurück, bis die Reviewer nichts Wichtiges mehr finden.</p>` : '';
+    : e.t === 'card' && !e.c.idea_id ? `<p class="wkind own"><b>Eigene Aufgabe</b> ${stHint(e)}</p>` : '';
 }
 // Alle prüfen oder Ersatz: die Wahl steht bei der Besetzung (crew.py, review_mode)
 function wMode(crew) {

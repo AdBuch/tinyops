@@ -184,7 +184,7 @@ function agThreadHtml(r) {
   const t = r.thread || [];
   if (!t.length) return '';
   return `<div class="agthread" aria-label="Gespräch mit ${esc(r.agent_name)}"><div class="small"><b>${ic('chat')} Gespräch</b> <span class="quiet">${t.filter(m => m.who === 'du').length} Nachrichten von dir, Runde ${r.round || 1}</span></div>
-    ${t.map(m => `<div class="msg ${m.who === 'du' ? 'me' : 'ag'}${m.busy ? ' busy' : ''}">${m.fresh ? '<div class="quiet small">neue Sitzung</div>' : ''}<div class="mdv">${m.who === 'du' ? esc(m.text).replace(/\n/g, '<br>') : mdHtml(m.text)}</div>
+    ${t.map(m => `<div class="msg ${m.who === 'du' ? 'me' : 'ag'}${m.busy ? ' busy' : ''}">${m.fresh ? '<div class="quiet small">neue Sitzung</div>' : ''}<div class="mdv">${mdHtml(m.text)}</div>
       <div class="meta">${m.who === 'du' ? 'du' : esc(r.agent_name)} · Lauf ${m.run}${m.run !== r.id && !m.busy ? ` <button type="button" class="linkish" data-arun="${m.run}">öffnen</button>` : ''}</div></div>`).join('')}</div>`;
 }
 function agManualHtml(r) {
@@ -193,7 +193,7 @@ function agManualHtml(r) {
   const K = { review: 'Review', test: 'Test' };
   return `<div class="small"><b>Deine Prüfung von Hand</b> <span class="quiet">${r.manual_done} von ${m.length} abgehakt. Trifft etwas nicht zu: abhaken und eine Notiz schreiben.</span>
     <ul class="mchk">${m.map(x => `<li class="${x.done ? 'done' : ''}"><input type="checkbox" data-mck="${x.i}" ${x.done ? 'checked' : ''} aria-label="${esc(x.step)} erledigt">
-      <div><div class="st"><span class="kd">${K[x.kind] || ''}</span>${esc(x.step)}</div>${x.expect ? `<div class="ex">Erwartet: ${esc(x.expect)}</div>` : ''}</div>
+      <div><div class="st"><span class="kd">${K[x.kind] || ''}</span>${mdInl(x.step)}</div>${x.expect ? `<div class="ex">Erwartet: ${mdInl(x.expect)}</div>` : ''}</div>
       ${x.done || x.note ? `<input type="text" class="mn" data-mnote="${x.i}" maxlength="500" value="${esc(x.note)}" placeholder="Notiz, falls etwas nicht ganz zutrifft" aria-label="Notiz zu ${esc(x.step)}">` : ''}</li>`).join('')}</ul></div>`;
 }
 function agGateHtml(r) {
@@ -208,7 +208,7 @@ function agGateHtml(r) {
       <div class="row" style="margin-top:6px">${nx === 'review' && r.round > 1 ? '<button class="primary" id="agAgain" title="Derselbe Reviewer prüft den nachgebesserten Stand in seiner Sitzung">Erneut prüfen lassen</button><span class="small">oder</span>' : ''}${nx ? `<span class="small">Weiter mit <b>${PH_L[nx]}</b> durch</span>${agentSel('agNxA', nx)}<button class="${nx === 'review' && r.round > 1 ? '' : 'primary'}" id="agNext" data-ph="${nx}">${PH_L[nx]} vorbereiten …</button>` : '<span class="small">Der Zyklus ist durch. Jetzt MR, Review im Team und Merge wie gewohnt.</span>'}
       <button class="quiet-btn" id="agGateReset" title="Freigabe zurücknehmen">Zurücknehmen</button></div></div>`;
   }
-  if (r.gate === 'back') return `<div class="gatebox back"><h3>${esc(lab)} zurückgegeben</h3><div class="small">${esc(r.gate_note)}</div>
+  if (r.gate === 'back') return `<div class="gatebox back"><h3>${esc(lab)} zurückgegeben</h3><div class="small mdv mdn">${mdHtml(r.gate_note)}</div>
       <div class="row" style="margin-top:6px">${r.next_run ? `<span class="small">Ging an den Entwickler: <button type="button" class="linkish" data-arun="${esc(r.next_run)}">Lauf ${esc(r.next_run)}</button></span>` : '<button class="primary" id="agBackGo" title="Deine Notiz (bei Review und Test mit dem Befund) geht in die Sitzung des Entwicklers">Zurück ans Entwickeln</button>'}<button class="quiet-btn" id="agGateReset">Zurücknehmen</button></div></div>`;
   const what = r.phase === 'plan' ? 'Ist der Plan klein, klar und richtig? Erst dann wird entwickelt.' : r.phase === 'review' ? 'Gibt es etwas zu verbessern? Dann geht der Befund zurück ans Entwickeln. Sonst freigeben, dann folgt der Test.'
     : r.phase === 'test' ? 'Ist es im laufenden System wirklich erfüllt? Wenn nicht: zurück ans Entwickeln.' : 'Hast du den Code gelesen und verstanden? Dann prüft ein Review. Sonst zurück ans Entwickeln, in derselben Sitzung.';
@@ -268,7 +268,7 @@ document.addEventListener('click', ev => {
 }, true);
 function agQuestionHtml(r) {
   const q = r.question;
-  return `<div class="agq ${q.decision ? 'dec' : ''}"><b>${ic('chat')} ${esc(r.agent_name)} ${q.decision ? 'braucht eine Entscheidung' : 'fragt'}${q.blocking === false ? ' (arbeitet weiter)' : ' und wartet'}:</b><div style="margin-top:4px;white-space:pre-wrap">${esc(q.question)}</div>
+  return `<div class="agq ${q.decision ? 'dec' : ''}"><b>${ic('chat')} ${esc(r.agent_name)} ${q.decision ? 'braucht eine Entscheidung' : 'fragt'}${q.blocking === false ? ' (arbeitet weiter)' : ' und wartet'}:</b><div class="mdv mdn">${mdHtml(q.question)}</div>
     ${(q.options || []).length ? `<div class="opts">${q.options.map(o => `<button data-qopt="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : ''}
     <textarea id="agAns" maxlength="4000" placeholder="Eigene Antwort (Ctrl+Enter schickt)" spellcheck="true"></textarea>
     <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="primary" id="agAnsGo">Antwort schicken</button></div></div>`;
@@ -278,7 +278,7 @@ function agBriefHtml(r, b) {
   const ST = { A: ['neu', 'ok'], M: ['geändert', ''], D: ['gelöscht', 'bad'], R: ['umbenannt', ''] };
   const files = b.files.map(f => `<li><span class="fst ${(ST[f.st] || ['', ''])[1]}" title="${esc((ST[f.st] || [f.st])[0])}">${esc(f.st)}</span>
       <div class="fp"><code>${esc(f.path)}</code><span class="fn">+${f.add || 0} −${f.del || 0}${f.comments ? ` · <span class="warn-t" title="Neue Kommentarzeilen. Begründungen gehören in den Bericht.">${f.comments} Kommentar${f.comments === 1 ? '' : 'e'}</span>` : ''}</span>
-      <div class="fw ${f.why ? '' : 'none'}">${f.why ? esc(f.why) : 'Keine Begründung im Bericht.'}</div></div></li>`).join('');
+      <div class="fw ${f.why ? '' : 'none'}">${f.why ? mdInl(f.why) : 'Keine Begründung im Bericht.'}</div></div></li>`).join('');
   return `<section class="brief" aria-label="Kurz vorab"><h3>Kurz vorab</h3>
     ${b.short ? `<div class="mdv bshort">${mdHtml(b.short)}</div>` : '<div class="small quiet">Der Bericht hat keinen Abschnitt «Kurz».</div>'}
     <div class="bfacts small">${b.branch ? `<span class="picn">${branchIcon(b.branch, 18)}<code>${esc(b.branch)}</code></span>` : ''}<span>${esc(b.stat || 'keine Änderungen')}</span>
@@ -337,7 +337,7 @@ function agCritHtml(r) {
   // 2026.50.4: je Kriterium die Commits, die es umsetzen (Nachricht beginnt mit «AK<Nr>:»)
   const cm = n => { const e = chg && chg.commits && (chg.criteria || []).find(x => x.n === n); if (!e) return ''; const l = e.commits;
     return `<span class="akc">${l.length ? l.map(x => `<code title="${esc(x.subject)}">${esc(x.sha)}</code>`).join('') : '<span class="warn-t">kein Commit</span>'}</span>`; };
-  const ak = crit.map(c => `<li><span class="chip ${AKS[c.state][0]}">${AKS[c.state][1]}</span><span class="txt"><b>AK${c.n}</b> ${esc(c.text)}</span>${c.note ? `<span class="note">${esc(c.note)}</span>` : ''}${cm(c.n)}</li>`).join('');
+  const ak = crit.map(c => `<li><span class="chip ${AKS[c.state][0]}">${AKS[c.state][1]}</span><span class="txt"><b>AK${c.n}</b> ${esc(c.text)}</span>${c.note ? `<span class="note">${mdInl(c.note)}</span>` : ''}${cm(c.n)}</li>`).join('');
   const parts = [];
   parts.push(ak ? `<div class="small"><b>Akzeptanzkriterien</b> <span class="quiet">${r.active ? '(Stand bei Abschluss)' : `${r.ak.ok} von ${r.ak.total} als erfüllt gemeldet. Das sind Angaben des Agenten: Beleg prüfen.`}</span><ul class="aklist">${ak}</ul></div>`
     : '<div class="small quiet">Dieser Auftrag hatte keine Akzeptanzkriterien.</div>');
@@ -365,7 +365,7 @@ function agChgHtml(r) {
   return `<div class="agrep">${parts.join('')}</div>`;
 }
 function agTalkHtml(r) {
-  const qa = (r.qa || []).map(x => `<li><span class="quiet">Frage ${x.id}:</span> ${esc(x.q)}<br><span class="quiet">Antwort:</span> ${esc(x.a)}</li>`).join('');
+  const qa = (r.qa || []).map(x => `<li><span class="quiet">Frage ${x.id}:</span> ${mdInl(x.q)}<br><span class="quiet">Antwort:</span> ${mdInl(x.a)}</li>`).join('');
   const parts = [agThreadHtml(r) || `<div class="small quiet">Noch kein Gespräch: dein Auftrag steht unter «Log» → «Gesendeter Prompt».</div>`];
   if (qa) parts.push(`<details class="small"><summary>Rückfragen (${r.qa.length})</summary><ul class="agchk">${qa}</ul></details>`);
   if (!r.active && r.status !== 'zugewiesen') {

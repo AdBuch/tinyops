@@ -178,7 +178,8 @@ const ctx = { LS: { get: (k, d) => d, set() {} }, document: { addEventListener()
   esc: s => String(s ?? ''), ic: n => '', state: { flow: { phases: [{ id: 'plan' }, { id: 'branch' }, { id: 'code' }] } }, view: 'weiche',
   FXID: null, matchMedia: () => ({ matches: false }) };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(process.argv[1], 'utf8') + ';this.wSplit=wSplit;this.wChat=wChat;this.WCHAT=WCHAT;', ctx);
+ctx.mdBox = t => String(t); ctx.mdHtml = ctx.mdBox; ctx.mdInl = ctx.mdBox;
+vm.runInContext(process.argv.slice(1).map(f => fs.readFileSync(f, 'utf8')).join('') + ';this.wSplit=wSplit;this.wChat=wChat;this.WCHAT=WCHAT;', ctx);
 const E = (id, phase, owner) => ({ id, t: 'card', c: {}, d: { phase, next: { owner, kind: 'do' } } }), o = {};
 let s = ctx.wSplit([E('P1', 0, 'me'), E('A', 2, 'agent'), E('P2', 0, 'me'), E('Y1', 2, 'me'), E('Y2', 1, 'me')]);
 o.top = s.top.map(e => e.id); o.more = s.more.map(e => e.id);
@@ -193,7 +194,7 @@ ctx.WCHAT.T = 'dev'; h = ctx.wChat(e); o.dev = h.includes('Fertig gebaut') && !h
 ctx.WCHAT.T = 'rev'; h = ctx.wChat(e); o.rev = h.includes('Zwei Befunde') && !h.includes('Fertig gebaut'); o.tabs = (h.match(/data-wtab="/g) || []).length;
 console.log(JSON.stringify(o));
 """
-        r = subprocess.run(["node", "-e", harness, str(ROOT / "static" / "js" / "weiche.js")], capture_output=True, text=True)
+        r = subprocess.run(["node", "-e", harness, str(ROOT / "static" / "js" / "weiche.js"), str(ROOT / "static" / "js" / "stages.js")], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         o = json.loads(r.stdout)
         self.assertEqual((o["top"], o["more"]), (["Y1", "Y2", "A"], ["P1", "P2"]))   # du zuerst, dann was läuft, Planung zuletzt
