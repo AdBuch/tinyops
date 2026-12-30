@@ -37,7 +37,7 @@ function stNow(e) {
   if (last) {
     if (last.status !== 'fertig') return last.phase;
     if (last.phase === 'plan') return stRuns(e, 'plan').some(r => r.gate === 'ok') ? 'develop' : 'plan';
-    if (last.phase === 'develop') return 'review';
+    if (last.phase === 'develop') { const c = wCrew(e); return (c.develop || []).length && !(c.review || []).length ? 'test' : 'review'; }      // besetzt, aber ohne Reviewer: gleich testen
     if (last.phase === 'review') return stRound(e, 'review').some(r => r.status !== 'fertig' || wFind(r)) ? 'review' : 'test';
     return 'test';
   }

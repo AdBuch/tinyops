@@ -925,6 +925,9 @@ class ReviewTeam(UiCase):
         ok = dict(plan, gate="ok")
         self.assertEqual(self.stages(ok), "develop")
         self.assertEqual(self.stages(ok, dev), "review")
+        self.assertEqual(self.stages(ok, dev, crew={"develop": ["bert"], "review": ["anna"]}), "review")
+        self.assertEqual(self.stages(ok, dev, crew={"develop": ["bert"]}), "test", "ohne Reviewer folgt der eigene Test")
+        self.assertEqual(pg.locator("#wMain .wdec [data-wgate='2']").count(), 1)
         self.assertEqual(self.stages(ok, dev, {"id": 3, "phase": "review", "agent": "anna"}), "test")
         # Kollegen erst nach dem eigenen Test: Abnahme steht bei «Du bist dran» und öffnet die Station
         self.assertIn("Selbst testen", pg.locator("#wMain .wdec").first.inner_text())
