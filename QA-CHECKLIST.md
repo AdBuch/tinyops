@@ -101,7 +101,7 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
-## 2026.53.10
+## 2026.53.12
 
 Endspurt A, achter Teil: die Rolle Koordinator (E27). `r5303-01` geht in `r5310-01` auf.
 
@@ -109,7 +109,20 @@ Endspurt A, achter Teil: die Rolle Koordinator (E27). `r5303-01` geht in `r5310-
 - [ ] `r5310-02` Rolle, Phase, Vorlage, Befehl `/coordinator`, Leitplanken «Nichts ändern», Besetzung mit Ersatz, «ändert keinen Code», Bericht als Zitat [auto: test_v5310.Rules]
 - [ ] `r5310-03` Ablauf: danach Planen oder Entwickeln, Halt bei Commits oder offenen Dateien, Halt ohne Nachweis (gemeinsamer Ordner, kein gelesenes Git-Ergebnis), Halt ohne Planer und Entwickler, spätere Schritte unverändert [auto: test_v5310.Decide]
 - [ ] `r5310-05` Ergebnis mit echtem Git: sauberer Lauf geht weiter, älterer Commit ohne neuen Commit hält an, Git oder Ausgangsstand nicht lesbar hält an [auto: test_v5310.GitProof]
+- [ ] `r5310-06` Koordinator in den Ansichten und in Gesprächen, der Ablauf geht danach nicht zurück [auto: test_v5310.Talks]
 - [ ] `r5310-04` In der App: Entwickler startet auf Projekt und Branch des Koordinators, sein Bericht im Auftrag [auto: test_v5310.InApp]
+
+## 2026.53.11
+
+- [ ] `r5311-01` Frage, Antwort, Einwand und Hinweis zwischen Agenten, Grenzen und Halt im Ablauf [auto: test_talk.Rules]
+- [ ] `r5311-02` Runde zeigt Gespräche mit Stand; Ungeklärtes steht bei «Du bist dran» [auto: test_ui.ReviewTeam]
+- [ ] `r5311-03` Nutzungsbericht mit «Was nicht lief, wie es sollte», ohne Ticket-Angaben [auto: test_talk.Friction]
+
+## 2026.53.9
+
+- [ ] `r5309-01` Weiche, eigene Aufgabe: vier Ansichten, offen ist die aktuelle, nichts springt [auto: test_ui.ReviewTeam]
+- [ ] `r5309-02` Gespräche und Berichte der Agenten sind gerendert, HTML darin nicht [auto: test_ui.ReviewTeam]
+- [ ] `r5309-03` Branches mit Worktrees in jeder Ansicht, Kommentare von Kollegen und Sonar-Findings im Review [auto: test_ui.ReviewTeam]
 
 ## 2026.53.8
 
@@ -137,7 +150,7 @@ Refactoring: Ersetzen der GitLab-Entwürfe als eigener Ablauf, Verhalten unverä
 
 ## 2026.53.3
 
-Endspurt A, siebter Teil: `tinyops-env anlegen` im Lauf (E27). `r5204-01` ging in `r5303-01` auf, das seit 2026.53.10 in `r5310-01` aufgeht.
+Endspurt A, siebter Teil: `tinyops-env anlegen` im Lauf (E27). `r5204-01` ging in `r5303-01` auf, das seit 2026.53.12 in `r5310-01` aufgeht.
 
 - [ ] `r5303-02` Regeln: Bitte lesen (Vorlage), Name aus dem Ticket, welche Vorlage, abgelehnt (Agenten-Rechner, schon ein Universum, einmal je Lauf, gerade am Anlegen, drei Universen), ok erst mit Universum im Store, fehler nur, wenn noch nichts geschrieben war, sonst unklar, Auftrag mit Ersatzadaptern [auto: test_v5303.Rules]
 - [ ] `r5303-03` Skript: Bitte mit gemeinsamer Nummer, Exit 0, 1, 3, 4, `--wait`, auf einem Agenten-Rechner keine Bitte, falsche Eingaben schreiben keine Bitte [auto: test_v5303.Helper]

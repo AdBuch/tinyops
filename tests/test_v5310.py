@@ -1,4 +1,4 @@
-"""2026.53.10, Endspurt A (achter Teil): die Rolle Koordinator (`/coordinator`, E27). Er richtet eine Aufgabe ein und ändert keinen
+"""2026.53.12, Endspurt A (achter Teil): die Rolle Koordinator (`/coordinator`, E27). Er richtet eine Aufgabe ein und ändert keinen
 Code; mit Ablauf startet tinyops danach Planen oder Entwickeln mit seinem Bericht. Hat er Code geändert, hält der Ablauf an."""
 import json
 import os
@@ -252,6 +252,46 @@ class InApp(unittest.TestCase):
         self.assertIn("Universum t-1 angelegt", got["brief"])
         out = self.app.agent_action("prompt", {"agent": "ko", "phase": "coordinate", "ticket": "T-1", "key": "T-1", "project_id": 7})
         self.assertEqual((out["phase"], out["coord"], got["template"]), ("coordinate", None, "agent-coordinate"))
+
+
+class Talks(unittest.TestCase):
+    """2026.53.12: Koordinator und Gespräche (talk.py) zusammen."""
+    ROLES = {"coordinate": ["c"], "plan": ["p"], "develop": ["d"], "review": ["r"], "test": ["t"]}
+
+    def run_(self, i, phase, **kw):
+        return dict({"id": i, "agent": phase[0], "phase": phase, "status": "fertig", "ask": "", "says": "[]", "summary": "x", "gate": ""}, **kw)
+
+    def n(self, r):
+        import ablauf
+        return ablauf.norm(dict(r, findings=[], criteria=[], active=False, mode="worktree", result=r.get("result") or {"git": True}))
+
+    def test_role_is_known(self):
+        import relay
+        self.assertEqual((relay.role_of("Koordinator"), relay.LABEL["coordinate"]), ("coordinate", "Koordinator"))
+
+    def test_question_to_a_later_role_is_settled_by_its_own_run(self):
+        import json
+        import talk
+        for early in ("coordinate", "plan"):
+            ask = json.dumps([{"to": "develop", "text": "Welcher Port?", "ts": 1, "sent": [2], "kind": "frage"}])
+            runs = [self.run_(1, early, says=ask), self.run_(2, "develop", says=json.dumps([{"to": "all", "text": "8081", "ts": 2, "sent": [], "re": "1.0"}]))]
+            self.assertEqual(talk.threads(runs)[0]["state"], "geklärt")
+            self.assertIsNone(talk.next_step(runs, self.ROLES))
+
+    def test_late_talk_does_not_restart_the_task(self):
+        import ablauf
+        import talk
+        for early in ("coordinate", "plan"):
+            runs = [self.run_(1, early, gate="ok"), self.run_(2, "develop"), self.run_(3, early, ask=talk.HEAD_BACK + "x")]
+            s = ablauf.decide(self.ROLES, [self.n(r) for r in runs], {})
+            self.assertEqual((s["do"], s["role"]), ("start", "review"), early)
+        runs[2] = self.run_(3, "coordinate", ask=talk.HEAD_ONLY + "x", result={"git": True, "commits": [{"sha": "a"}]})
+        self.assertEqual(ablauf.decide(self.ROLES, [self.n(r) for r in runs], {})["do"], "stop", "ändert er doch Code, hält der Ablauf an")
+        self.assertEqual(ablauf.decide(self.ROLES, [self.n(self.run_(1, "coordinate"))], {})["role"], "plan")
+
+    def test_plans_are_compared_after_the_coordinator(self):
+        import talk
+        self.assertEqual([r["id"] for r in talk.to_compare([self.run_(1, "coordinate"), self.run_(2, "plan"), self.run_(3, "plan", agent="q")])], [3, 2])
 
 
 class Page(unittest.TestCase):

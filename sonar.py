@@ -239,6 +239,18 @@ def _line(txt, n=300):
     return txt if len(txt) <= n else txt[:n - 1] + "…"
 
 
+def rows(issues, hotspots, key):
+    """Findings und Hotspots als Zeilen für die Ansicht (2026.53.9): Schwere, Art, Datei, Zeile, Meldung, Regel. Kein Quelltext."""
+    out = []
+    for i in issues or []:
+        sev, kind = impact(i)
+        out.append({"severity": str(sev), "kind": str(kind or ""), "path": _path(i.get("component"), key), "line": i.get("line"), "text": _line(i.get("message")), "rule": str(i.get("rule") or "")})
+    for h in (hotspots[0] if hotspots else []):
+        out.append({"severity": "HOTSPOT", "kind": str(h.get("vulnerabilityProbability") or ""), "path": _path(h.get("component"), key), "line": h.get("line"),
+                    "text": _line(h.get("message")), "rule": str(h.get("ruleKey") or "")})
+    return out
+
+
 def format_report(title, gate, key, issues, total, facets, hotspots, link, limit, history=None):
     """Markdown für die Zwischenablage. Enthält Dateipfade, Zeilennummern, Regeln und Sonar-Meldungen, aber keinen Quelltext."""
     L = ["# Sonar-Findings: %s" % title, "", "Projekt `%s` · Quality Gate: **%s**" % (key, STATUS_LABEL.get(gate.get("status"), gate.get("status", "?")))]

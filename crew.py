@@ -5,7 +5,7 @@ Fachbereich Agentenläufe. Hier stehen nur die Regeln; gespeichert wird über ei
 weiter der Auftragsdialog mit allen Sperren (restricted, Kontingent, ein Lauf je Ordner).
 
 Je Rolle eine Liste von Agenten-IDs in Reihenfolge: bei Planern alle gleichberechtigt (höchstens 3), bei Entwickler, Reviewer und
-Tester der erste als Haupt-Agent und bis zu zwei als Ersatz. 2026.53.10: ebenso der Koordinator (E27), der vor dem ersten Schritt einrichtet.
+Tester der erste als Haupt-Agent und bis zu zwei als Ersatz. 2026.53.12: ebenso der Koordinator (E27), der vor dem ersten Schritt einrichtet.
 2026.53.5: Bei Reviewern steht mit `review_mode: "all"` jeder für sich: alle prüfen denselben Stand. Ohne die Angabe bleibt es beim Ersatz.
 """
 import json
@@ -14,7 +14,7 @@ import coordinator
 from common import UserError
 
 KEY = "crew"
-MAX = {coordinator.PHASE: 3, "plan": 3, "develop": 3, "review": 3, "test": 3}      # 2026.53.10: Koordinator mit bis zu zwei Ersatz (E27)
+MAX = {coordinator.PHASE: 3, "plan": 3, "develop": 3, "review": 3, "test": 3}      # 2026.53.12: Koordinator mit bis zu zwei Ersatz (E27)
 LABEL = {coordinator.PHASE: coordinator.ROLE, "plan": "Planer", "develop": "Entwickler", "review": "Reviewer", "test": "Tester"}
 KEEP = 300                      # so viele Aufgaben merkt sich tinyops; neueste zuletzt, alte fallen weg
 

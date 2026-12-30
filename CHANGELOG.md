@@ -5,7 +5,7 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
-## [2026.53.10]
+## [2026.53.12]
 
 **Endspurt A, achter und letzter Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im zusätzlichen Feature-Lauf vom 30.12. (Lauf G). Es gab keine offene Korrektur und keinen offenen PR der Pipeline; das private Repo mit dem Wochenbericht war für diesen Lauf nicht freigegeben, darum gilt die Reihenfolge aus `docs/roadmap.json`, und oben steht weiter `e-coordinator`. Dieser Teil bringt die **Rolle Koordinator** (`/coordinator`), die die Werkzeuge der letzten Teile (`tinyops-branch`, `tinyops-env anlegen`, `tinyops-env starten`) zusammen nutzt.
 
@@ -14,6 +14,13 @@ Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** un
 - **Im Auftragsdialog** heisst die neue Phase «Koordinieren», neben «Planen» und «Entwickeln». Die Vorlage «Koordinieren» lässt sich wie die anderen bearbeiten (`agent-coordinate`). Bei einem Agenten mit eigenen Rollenbefehlen beginnt der Auftrag mit `/coordinator` (in den Einstellungen `coordinate=/coordinator` oder kurz `coordinator`).
 - **Ablauf nach dem Koordinator:** Mit eingeschaltetem Ablauf startet tinyops nach einem fertigen Koordinator-Lauf den ersten Arbeitsschritt von selbst: Planen, wenn ein Planer besetzt ist, sonst Entwickeln. Er läuft auf Projekt und Branch des Koordinators, und dessen Bericht steht als Zitat im Auftrag. Ohne Ablauf geht es nach deiner Freigabe mit «Planen vorbereiten …» weiter.
 - **Der Koordinator ändert keinen Code:** Hat sein Lauf Commits oder nicht committete Dateien, hält der Ablauf an und sagt, wie viele. Was damit passiert, entscheidest du; hast du die Änderungen übernommen oder verworfen, liest «Weiter» seinen Worktree neu ein. Als Änderung zählt auch ein Baum, der ohne neuen Commit anders ist als der Ausgangsstand (z. B. nach einem Wechsel auf einen älteren Commit). Arbeitet er im gemeinsamen Ordner, oder konnte Git nach dem Lauf Ausgangsstand, HEAD und Status nicht lesen, kann tinyops das nicht prüfen; auch dann hält der Ablauf an, und den nächsten Schritt startest du im Dialog. Er arbeitet wie Planer und Reviewer in einem Worktree nur zum Lesen und pusht nie.
+
+- **In den vier Ansichten** steht der Koordinator in «Planen»: wer einrichtet, wie es steht und sein Bericht.
+- **Gespräche mit dem Koordinator:** `tinyops-say koordinator` geht wie bei den anderen Rollen, zum Beispiel wenn ein Umsystem fehlt.
+
+### Behoben
+- Fragt eine frühere Rolle eine spätere (z. B. der Planer den Entwickler), beantwortet diese es in ihrem eigenen Lauf. Bisher ging die Antwort danach zurück, und der Ablauf hätte Entwickeln ein zweites Mal gestartet.
+- Ein Gespräch mit Planer oder Koordinator nach dem Entwickeln wirft den Ablauf nicht mehr zurück.
 
 ### Intern
 - Neues Modul `coordinator.py` (Fachbereich Agentenläufe), nur Regeln ohne App: Phase, Befehl, Vorlage, `changed` (Commits und offene Dateien), `next_role`, `decide` (nächster Schritt im Ablauf), `follows` (welcher Schritt auf den Koordinator folgt) und `handoff` (Bericht als Zitat, der Ticketblock lässt sich nicht schliessen).
@@ -24,9 +31,64 @@ Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** un
 ### Grenzen
 - Den ersten Lauf, den des Koordinators, startest du weiter im Dialog (Projekt und Branch wählst du dort). Den Feature-Branch aus dem Ticket legst du an (E33). Kubernetes-Universen kommen mit `f-k8s`.
 - Auf einem Agenten-Rechner kann der Koordinator kein Universum anlegen oder starten lassen; das hängt an der offenen Frage `q-env-remote`. Er schreibt dann in den Bericht, was fehlt.
-- Sind mehrere Planer besetzt, startet der Ablauf nach dem Koordinator den ersten freien; weitere startest du im Dialog. Das Abgleichen mehrerer Pläne kommt mit `e-questions`.
-- Nachrichten an den Koordinator mit `tinyops-say` gibt es noch nicht. Das Zustellen im Ablauf kommt mit `e-questions` (E31).
+- Sind mehrere Planer besetzt, startet der Ablauf nach dem Koordinator den ersten freien; weitere startest du im Dialog. Mehrere fertige Pläne gleicht der Ablauf ab (2026.53.11).
 - Kein Feinschliff aus der Nutzung in diesem Release: ohne Zugriff auf den Bericht fehlen die Beobachtungen dafür.
+
+## [2026.53.11]
+
+Direkt gewünscht am 30.12.: Die Agenten sollen richtig miteinander reden, und was dabei oder sonst nicht läuft, soll in den Bericht für Verbesserungen.
+
+### Neu
+- **Gespräche zwischen Agenten:** `tinyops-say` kennt drei Arten. Eine **Frage** braucht eine Antwort, ein **Einwand** eine Zustimmung oder einen Grund dagegen, ein **Hinweis** geht mit der nächsten Übergabe mit und startet nie einen Lauf. Jede Nachricht hat eine Nummer, Antworten beziehen sich darauf (`--antwort`, `--einig`).
+- **Im Ablauf stellt tinyops selbst zu (E31):** zuerst wird geklärt, dann geht es zur nächsten Rolle. Mehrere Nachrichten an denselben Agenten gehen gebündelt, nur an Agenten, die gerade nicht arbeiten und Kontingent haben, höchstens sechs je Runde. Die Antwort kommt in die Sitzung zurück, aus der die Frage kam. Ohne Ablauf stellst du mit einem Klick zu.
+- **Was sich nicht klärt, wird deine Entscheidung:** nach vier Beiträgen, ohne Antwort, ohne besetzte Rolle, ohne Kontingent oder bei erreichter Grenze. Es steht bei «Du bist dran»; dein Satz geht an den Absender.
+- **Geklärtes gilt weiter:** Rollen, die später starten, bekommen offene Nachrichten und bereits Geklärtes mit in den Auftrag.
+- **Zwei Planer gleichen ihre Pläne im Ablauf einmal ab;** echte Streitpunkte kommen als Frage mit beiden Ansätzen zu dir.
+- **Runde:** zeigt die Gespräche als Ganzes, mit Art, Stand und Verlauf. Erledigtes ist zugeklappt.
+- **«Was nicht lief, wie es sollte» im Nutzungsbericht:** gescheiterte Läufe, fehlende Berichte und Belege, rote Belege, nicht Committetes, verlorene Sitzungen, viele Runden, Halte im Ablauf, Fragen an dich mit langer Wartezeit, Gespräche ohne Antwort oder Einigung, falsche Aufrufe, fehlgeschlagene Aktionen. Je Zeile Anzahl, Vergleich mit dem Zeitraum davor, Rolle und Agent sowie die häufigste Meldung, ohne Ticket-Keys, Titel und Nachrichten. Der Sonntagslauf macht daraus Korrekturen.
+
+### Geändert
+- Ein Lauf, der nur antwortet, zählt nicht als Schritt oder Runde, ausser er ändert Code oder meldet Befunde.
+- Der Halt im Ablauf steht mit Grund im Verlauf.
+
+### Intern
+- `talk.py` (Regeln der Gespräche) und `friction.py` (Auswertung) ohne App; gespeichert wird weiter in der Spalte `says` der Läufe, ohne neue Tabelle. Neue Aktion `/api/agents/talk`; `/api/ablauf` liefert zusätzlich `talks`.
+- Tests: `test_talk`, `test_ui.ReviewTeam.test_talks_of_agents`.
+
+### Grenzen
+- Das Kontingent ist der zuletzt abgefragte Stand; ohne Stand wird zugestellt.
+- Stimmt der Planer einem Einwand zu, arbeitet der Absender mit dem angepassten Plan weiter, auch wenn du den alten freigegeben hattest. Der neue steht in «Planen» als noch nicht freigegeben.
+- Antwortet ein Agent nur im Text statt mit `tinyops-say --antwort`, nimmt der Ablauf seinen Text als Antwort. Das zählt im Bericht.
+
+## [2026.53.9]
+
+Direkt gewünscht am 30.12.: Gespräche der Agenten gerendert statt als Rohtext, und eine Aufgabe in vier Ansichten: Planen, Entwickeln und Review im Kreislauf, Testen.
+
+### Neu
+- **Vier Ansichten je eigener Aufgabe in der Weiche:** Planen → Entwickeln ⇄ Review → Testen, danach **Kollegen**. Die Leiste zeigt je Ansicht, wer dran ist, wie es steht und in welcher Runde der Kreislauf ist. Offen ist beim Wählen der Aufgabe die Ansicht, in der sie gerade steht; danach springt nichts von selbst.
+  - **Planen:** Pläne zum Lesen und Freigeben, dazu die Aufstellung.
+  - **Entwickeln:** was gemacht wurde, Ablauf, Kriterien.
+  - **Review:** Befunde je Reviewer zum jetzigen Stand. Hat der Entwickler weitergearbeitet, steht da, dass der neue Stand noch nicht geprüft ist.
+  - **Testen:** Testumgebung, Kriterien, Schritte von Hand, Bericht des Testers.
+- **Branches in jeder der vier Ansichten:** Feature-Branch, Agent-Branches und jeder Worktree mit Ort und Zustand (nicht gepusht, geändert, lange unberührt, falscher Branch), dazu MR und Sonar-Gate. tinyops liest das beim Öffnen der Aufgabe, neu wenn sich ihre Läufe ändern, sonst alle zehn Minuten; «Gegen git prüfen» liest sofort.
+- **Review von Kollegen:** Reviewer, Freigaben und offene Kommentare am MR stehen in der Station «Kollegen», mit einem Klick zum Auswählen und Weitergeben an einen Agenten. Sind neue Punkte da, sagt es «Du bist dran». Die Station folgt auf deinen eigenen Test: Erst nach «Selbst getestet» schlägt tinyops vor, den MR freizugeben und Reviewer einzutragen.
+- **Sonar-Findings:** im Review je MR oder Branch, zum Auswählen und Zurückgeben an den Entwickler. Bisher gab es sie nur als kopierbaren Report.
+- **Reviews für Kollegen** stehen links als eigene Gruppe, statt unter «Weitere» zu verschwinden.
+- **Markdown überall, wo Agenten schreiben:** Gespräche (auch untereinander), Berichte, Fragen, Befunde, Notizen und Schritte von Hand. Neu mit Tabellen, verschachtelten Listen, Haken und Links. Langes ist gekürzt und klappt auf.
+
+### Geändert
+- «Du bist dran» nennt zuerst, worauf ein Agent wartet (Frage, Plan, Befunde), dann erst den Stand aus Jira und GitLab. Freigeben und Zurückgeben stehen nur noch dort.
+- Branch-Karte und «Wer arbeitet wo» sind eine Tabelle, «Branches».
+- Die Leiste mit acht Stationen entfällt bei eigenen Aufgaben. In der Liste links bleibt sie.
+- Wählst du eine Ansicht, wechselt das Gespräch zum Agenten dieser Rolle.
+
+### Behoben
+- Zeilen unter «Weitere» in der Weiche sind wieder gleich breit.
+
+### Intern
+- `static/js/extern.js`: Branches, Kollegen, Sonar. `/api/sonar/report` liefert die Findings zusätzlich als Zeilen; keine neue Route, kein neuer Aufruf nach aussen.
+- `static/js/stages.js` teilt ein, die Bausteine bleiben in `weiche.js` (Rollen-Platz und Testumgebung sind dort einzeln). Der Markdown-Baustein in `core.js` escaped zuerst alles; HTML und Bilder gibt es nicht, Links nur mit http oder https.
+- Tests: `test_ui.ReviewTeam` (vier Ansichten, gerenderte Gespräche).
 
 ## [2026.53.8]
 

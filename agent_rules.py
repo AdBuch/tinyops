@@ -53,7 +53,7 @@ ISOLATION = ("worktree", "shared")
 
 
 # 0.36: Rollen je Phase als Befehl, mit dem der Prompt beginnt (z. B. eigene Slash-Befehle /planner auf dem Agenten-Rechner)
-ROLE_PHASES = (coordinator.PHASE, "plan", "develop", "review", "test")      # 2026.53.10: Koordinator zuerst (E27)
+ROLE_PHASES = (coordinator.PHASE, "plan", "develop", "review", "test")      # 2026.53.12: Koordinator zuerst (E27)
 
 
 ROLE_DEFAULTS = {coordinator.PHASE: coordinator.CMD, "plan": "/planner", "develop": "/developer", "review": "/reviewer", "test": "/tester"}
@@ -248,7 +248,7 @@ CLONE_URL_RE = re.compile(r"^(?:https://[A-Za-z0-9.-]+(?::\d+)?/|ssh://(?:[A-Za-
 
 
 # -- Zyklus (0.31): Planen → Umsetzen → Review → Test, jede Phase endet mit deiner Freigabe
-PHASES = (coordinator.PHASE, "plan", "develop", "review", "test")      # 2026.53.10: Koordinieren vor dem ersten Schritt (E27)
+PHASES = (coordinator.PHASE, "plan", "develop", "review", "test")      # 2026.53.12: Koordinieren vor dem ersten Schritt (E27)
 
 
 PHASE_LABEL = {coordinator.PHASE: coordinator.LABEL, "plan": "Planen", "develop": "Entwickeln", "review": "Review", "test": "Test"}      # 0.40: «Umsetzen» heisst «Entwickeln», wie die Rolle

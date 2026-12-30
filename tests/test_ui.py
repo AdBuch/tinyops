@@ -899,6 +899,205 @@ class ReviewTeam(UiCase):
         self.assertNotIn("alter Befund", pg.locator(".df").inner_text())
         self.assertEqual(pg.locator(".dfgrade").count(), 0)
 
+    def stages(self, *runs, crew=None):
+        """Eigene Aufgabe mit diesen Läufen zeigen; gibt zurück, welche Ansicht von selbst offen ist."""
+        pg = self.pg
+        self.wait_js("!!(state && state.flow)", 15000)
+        pg.evaluate("setView('weiche')")
+        self.wait_js("!!document.querySelector('#wMain .whead')")
+        return pg.evaluate("""([runs, crew]) => { const e = wEntries().find(e => e.t === 'card' && !e.c.idea_id && e.c.key), id = e.id; WSEL = id; stForget(id);
+          AG().agents = ['anna', 'bert', 'cara'].map(i => ({ id: i, name: i, cloud: false, roles: {} }));
+          AG().runs = runs.map(r => Object.assign({ ticket: id, phase_label: r.phase, agent_name: r.agent, status: 'fertig', active: false, findings: [], criteria: [], manual: [], thread: [], where: 'lokal', gate: '', summary: '', ask: '',
+            tree: { access: 'liest', place: 'x', branch: '', from: 'f', of: '', sha: '', commits: 0, warn: '' } }, r));
+          CREW = { [id]: crew || {} }; renderWeiche(); return stView(e); }""", [list(runs), crew])
+
+    def test_four_views(self):
+        """2026.53.9: Planen, Entwickeln, Review, Testen; offen ist, wo die Aufgabe steht, und es springt nichts."""
+        pg = self.pg
+        plan, dev = {"id": 1, "phase": "plan", "agent": "anna", "summary": "## Kurz\n\nMit **Backoff**\n\n| a | b |\n|---|---|\n| 1 | 2 |"}, {"id": 2, "phase": "develop", "agent": "bert"}
+        self.assertEqual(self.stages(plan), "plan")
+        self.assertEqual([x.inner_text() for x in pg.locator(".stnav .sth b").all()], ["Planen", "Entwickeln", "Review", "Testen", "Kollegen"])
+        self.assertIn("Plan lesen und freigeben", pg.locator("#wMain .wdec").first.inner_text())
+        self.assertEqual(pg.locator("#wMain [data-wgate='1']").count(), 1, "ein Ort zum Freigeben")
+        self.assertEqual(pg.locator("#wMain .strep td").count(), 2, "der Bericht ist gerendert")
+        self.assertEqual(self.stages(plan, dict(plan, id=3, agent="cara")), "plan")
+        self.assertEqual(pg.locator("#wMain [data-wgate]").count(), 2, "bei mehreren Plänen je einer")
+        ok = dict(plan, gate="ok")
+        self.assertEqual(self.stages(ok), "develop")
+        self.assertEqual(self.stages(ok, dev), "review")
+        self.assertEqual(self.stages(ok, dev, crew={"develop": ["bert"], "review": ["anna"]}), "review")
+        self.assertEqual(self.stages(ok, dev, crew={"develop": ["bert"]}), "test", "ohne Reviewer folgt der eigene Test")
+        self.assertEqual(pg.locator("#wMain .wdec [data-wgate='2']").count(), 1)
+        self.stages(ok, dict(dev, manual=[{"i": 0, "kind": "review", "step": "Diff gelesen", "done": False}, {"i": 1, "kind": "test", "step": "Ausprobiert", "done": True}]), crew={"develop": ["bert"]})
+        self.assertEqual(pg.locator("#wMain [data-wman]").count(), 2, "alle Punkte, die die Abnahme verlangt")
+        self.assertIn("noch ein Punkt", pg.locator("#wMain .wdec").first.inner_text())
+        self.assertEqual(self.stages(ok, dev, {"id": 3, "phase": "review", "agent": "anna"}), "test")
+        # Kollegen erst nach dem eigenen Test: Abnahme steht bei «Du bist dran» und öffnet die Station
+        self.assertIn("Selbst testen", pg.locator("#wMain .wdec").first.inner_text())
+        self.assertEqual(pg.locator("#wMain .wdec [data-wgate='2']").count(), 1)
+        mine = dict(dev, gate="ok", gate_note="selbst getestet, weiter zu den Kollegen")
+        self.assertEqual(self.stages(ok, mine, {"id": 3, "phase": "review", "agent": "anna"}), "peers")
+        self.assertEqual(self.stages(ok, mine, {"id": 3, "phase": "develop", "agent": "bert"}), "review", "neuer Stand: wieder von vorn")
+        # Freigabe des Codes im Lauf-Dialog heisst «weiter ins Review», nicht «selbst getestet»
+        self.assertEqual(self.stages(ok, dict(dev, gate="ok"), {"id": 3, "phase": "review", "agent": "anna"}), "test")
+        self.assertEqual(self.stages(ok, mine, {"id": 3, "phase": "review", "agent": "anna", "findings": [{"severity": "hoch", "path": "A", "line": 1, "text": "x"}]}), "review", "spätere Befunde heben die Abnahme auf")
+        self.assertEqual(self.stages(ok, dev, {"id": 3, "phase": "test", "agent": "cara", "gate": "ok"}), "peers")
+        # Mit eingeschaltetem Ablauf erst, wenn er durch ist
+        self.assertEqual(self.stages(ok, dev, {"id": 3, "phase": "test", "agent": "cara"}), "test")
+        for do, who, n in (("start", "", 0), ("wait", "agent", 0), ("done", "du", 1), ("wait", "du", 1)):
+            got = pg.evaluate("""([d, who]) => { WAB[WSEL] = { on: true, next: { do: d, why: 'x', who } }; renderWeiche();
+              return document.querySelectorAll("#wMain .wdec [data-wgate='3']").length; }""", [do, who])
+            self.assertEqual(got, n, do + who)
+        pg.evaluate("delete WAB[WSEL]")
+        bad = {"id": 3, "phase": "review", "agent": "anna", "findings": [{"severity": "hoch", "path": "A.java", "line": 3, "text": "Das `x` ist **falsch** <img src=x onerror=alert(1)>"}]}
+        self.assertEqual(self.stages(ok, dev, bad), "review")
+        self.assertEqual(pg.locator("#wMain .stgrid .stf b").inner_text(), "falsch")
+        self.assertEqual(pg.locator("#wMain .stf img").count(), 0)
+        pg.locator("[data-stv=develop]").click()
+        self.assertEqual(pg.locator("#wMain [data-wback]").count(), 0, "zurückgegeben wird dort, wo die Befunde stehen")
+        pg.locator("#wMain .wdec [data-stv=review]").click()
+        self.assertEqual(pg.locator("#wMain [data-wback]").get_attribute("data-wback"), "3")
+        # Neue Runde: die Leiste zeigt sie, die offene Ansicht bleibt
+        pg.evaluate("AG().runs.push(Object.assign({}, AG().runs[1], { id: 4, status: 'läuft', active: true })); renderWeiche()")
+        self.assertIn("Runde 2", pg.locator(".stnav").inner_text())
+        self.assertEqual(pg.locator(".stt.on").get_attribute("data-stv"), "review")
+        self.assertIn("jetzt", pg.locator("[data-stv=develop]").first.inner_text())
+        pg.evaluate("AG().runs[3].status = 'fertig'; AG().runs[3].active = false; renderWeiche()")
+        self.assertIn("noch nicht geprüft", pg.locator(".stnav [data-stv=review]").inner_text())
+        self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
+
+    def test_coordinator_belongs_to_planning(self):
+        """2026.53.12: der Koordinator steht in «Planen», und ein spätes Gespräch mit ihm wirft die Aufgabe nicht zurück."""
+        pg, co, dev = self.pg, {"id": 1, "phase": "coordinate", "agent": "cara", "summary": "Universum **läuft**"}, {"id": 2, "phase": "develop", "agent": "bert"}
+        nav = lambda: pg.locator(".stnav [data-stv=plan]").inner_text()
+        self.assertEqual(self.stages(dict(co, active=True, status="läuft")), "plan")
+        self.assertIn("richtet ein", nav())
+        self.assertEqual(self.stages(co, crew={"plan": ["anna"], "develop": ["bert"]}), "plan")
+        self.assertIn("eingerichtet", nav())
+        self.assertEqual(pg.locator("[aria-label=Einrichtung] .strep b").filter(has_text="läuft").count() + pg.locator("[aria-label=Einrichtung] strong").count(), 1)
+        self.assertEqual(self.stages(co, crew={"develop": ["bert"]}), "develop")
+        self.assertEqual(self.stages(dict(co, status="fehlgeschlagen")), "plan")
+        self.assertIn("wurde nicht fertig", pg.locator("#wMain .wdec").first.inner_text())
+        self.assertEqual(self.stages(co, dev, dict(co, id=3, ask="[tinyops] Antwort auf deine Frage:\nx", resume_of="1")), "review")
+
+    def test_talks_of_agents(self):
+        """2026.53.11: die Runde zeigt Gespräche mit Nummer, Art und Stand; was sich nicht klärt, steht bei «Du bist dran»."""
+        pg = self.pg
+        item = lambda i, run, role, text, **kw: dict({"id": i, "run": run, "role": role, "name": role, "text": text, "end": False, "sent": []}, **kw)
+        th = lambda i, kind, state, items, **kw: dict({"id": i, "kind": kind, "label": kind.capitalize(), "from": "review", "to": "develop", "state": state, "why": "", "items": items, "du": "", "can": True}, **kw)
+        ts = [th("2.0", "frage", "offen", [item("2.0", 2, "review", "Gilt **503** auch? <img src=x onerror=alert(1)>")]),
+              th("2.1", "einwand", "du", [item("2.1", 2, "review", "Schritt 3 bricht AK2"), item("3.0", 3, "develop", "Nein")], why="Nach 4 Beiträgen nicht einig."),
+              th("2.2", "hinweis", "zugestellt", [item("2.2", 2, "review", "Port 8089")])]
+        self.stages({"id": 1, "phase": "develop", "agent": "bert"}, {"id": 2, "phase": "review", "agent": "anna", "thread": [{"who": "agent", "to": "develop", "say": 0, "sent": [], "text": "Gilt 503 auch?", "run": 2, "kind": "frage"}]},
+                    {"id": 3, "phase": "develop", "agent": "bert", "talk": True, "resume_of": "1"})
+        self.assertEqual(pg.evaluate("stNow(fEntry(WSEL))"), "test", "eine reine Antwort ist kein Schritt")
+        self.assertEqual(pg.evaluate("""() => { const o = AG().runs, r = (says, id, x) => Object.assign({}, o[1], { id, says, findings: [] }, x);
+          const f = says => { AG().runs = [o[0], r([], 2, { findings: [{ severity: 'hoch' }] }), r(says, 3, { talk: true, resume_of: '2' })]; return wIsStep(AG().runs[2]); };
+          const out = [f([{ end: false }]), f([{ end: true }])]; AG().runs = o; return out; }"""), [False, True], "zurückgezogen nur mit Zustimmung")
+        self.assertEqual(pg.evaluate("""() => { const o = AG().runs, ak = (...s) => s.map((state, i) => ({ n: i + 1, text: '', state })), r = (id, criteria, x) => Object.assign({}, o[1], { id, phase: 'test', findings: [], criteria }, x);
+          AG().runs = [r(1, ak('open', 'open', 'open')), r(2, ak('', 'ok', ''), { talk: true, resume_of: '1' }), r(3, ak('', '', 'ok'), { talk: true, resume_of: '2' })];
+          const n = wOpenAk(AG().runs[2]); AG().runs = o; return n; }"""), 1, "nicht erneut Gemeldetes bleibt offen")
+        pg.evaluate("ts => { wAbLoad = () => {}; WTALK = { [WSEL]: ts }; WAB = {}; renderWeiche(); }", ts)
+        self.assertIn("brauchen deinen Entscheid", pg.locator("#wMain .wdec").first.inner_text())
+        self.assertIn("in der Runde ansehen", pg.evaluate("(WCHAT[WSEL] = 'anna', renderWeiche(), document.querySelector('.wchat').innerText)"))
+        pg.locator("#wMain .wdec [data-wtab=runde]").click()
+        self.assertEqual(pg.locator(".wtks > .wtk").count(), 3)
+        self.assertEqual(pg.locator(".wtk img").count(), 0)
+        self.assertEqual(pg.locator(".wtk strong, .wtk b").filter(has_text="503").count(), 1)
+        self.assertIn("nicht einig", pg.locator(".wtk.s-du").inner_text())
+        self.assertFalse(pg.locator(".wtkd").evaluate("d => d.open"), "Erledigtes ist zugeklappt")
+        self.assertEqual(pg.locator(".wtab.rund .wdot").inner_text(), "2")
+        self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
+        sent = []
+        pg.route("**/api/agents/talk", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"run": 9})))
+        pg.locator("[data-wtin='2.1']").fill("AK2 gilt")
+        pg.locator("[data-wtin='2.1']").press("Enter")
+        pg.wait_for_timeout(300)
+        self.assertEqual({k: sent[0][k] for k in ("thread", "do", "text")}, {"thread": "2.1", "do": "decide", "text": "AK2 gilt"})
+        pg.unroute("**/api/agents/talk")
+
+    def test_branches_colleagues_and_sonar(self):
+        """2026.53.9: Branches mit Worktrees in jeder Ansicht; im Review die Kommentare am MR und die Sonar-Findings."""
+        pg = self.pg
+        self.stages({"id": 1, "phase": "develop", "agent": "bert", "project_id": 1, "finished": 1, "tree": {"access": "schreibt", "place": "Worktree", "branch": "agent/x-1", "from": "f", "of": "", "sha": "abc", "commits": 2, "warn": ""}},
+                    {"id": 2, "phase": "review", "agent": "anna", "project_id": 1, "active": True, "status": "läuft"})
+        self.wait_js("!BM.busy[WSEL] && !!BM.d[WSEL]")          # die echte Antwort zuerst, sonst überschreibt sie die Testdaten
+        pg.evaluate("""() => { const e = fEntry(WSEL), x = e.c.items.find(x => x.iid) || e.c.items[0]; Object.assign(x, { iid: 41, project_id: 1, sonar: 'ERROR', reviewers: ['kollege'], approved_by: [] });
+          BM.sig[e.id] = '1fertig,2läuft'; BM.t[e.id] = Date.now(); BM.d[e.id] = { universes: [], errors: [{ where: 'devops', error: 'nicht erreichbar' }], repos: [{ project_id: 1, name: 'core', feature: [x.branch], mrs: [], agent_branches: [{ branch: 'agent/x-1', run: 1, status: 'fertig' }],
+            worktrees: [{ where: 'hier', path: '/w/a', branch: x.branch, warnings: [] }, { where: 'hier', path: '/w/b', branch: 'agent/x-1', run: 1, warnings: ['nicht gepusht'] }, { where: 'hier', path: '/w/c<b>', branch: 'alt', warnings: ['3 geänderte Dateien, nicht committet'] }] }] }; renderWeiche(); }""")
+        for v in ("plan", "develop", "test", "review"):
+            pg.locator(f"[data-stv={v}]").first.click()
+            self.assertEqual(pg.locator("#wMain .xbr tbody tr").count(), 4, v)
+        t = pg.locator("#wMain .xbr").inner_text()
+        for w in ("3 Worktrees", "2 mit Hinweis", "nicht gepusht", "3 geänderte Dateien", "devops: nicht erreichbar", "Gate rot"):
+            self.assertIn(w, t)
+        self.wait_js("document.querySelectorAll('.xsq .xfind li').length >= 3")
+        self.assertEqual(pg.locator(".xrev").count(), 0)
+        pg.locator("[data-stv=peers]").first.click()
+        self.wait_js("document.querySelectorAll('.xrev .stf > li').length === 3")
+        self.assertIn("nach deinem eigenen Test", pg.locator("#wMain").inner_text())
+        self.assertIn("@kollege · noch offen", pg.locator(".xrev").inner_text())
+        self.assertIn("3 offene Punkte", pg.locator(".stnav [data-stv=peers]").inner_text())
+        pg.locator("[data-stv=review]").first.click()
+        self.assertTrue(pg.locator("[data-xsend]").first.is_disabled(), "solange ein Agent arbeitet, geht nichts an den Entwickler")
+        pg.evaluate("AG().runs[1].active = false; AG().runs[1].status = 'fertig'; BM.sig[WSEL] = '1fertig,2fertig'; renderWeiche()")
+        self.assertIn("Selbst testen", pg.locator("#wMain .wdec").first.inner_text(), "der eigene Test geht den Kollegen vor")
+        pg.evaluate("AG().runs[0].gate = 'ok'; AG().runs[0].gate_note = ST_SELF; renderWeiche()")
+        self.assertIn("3 offene Punkte von Kollegen", pg.locator("#wMain .wdec").first.inner_text())
+        n = pg.locator(".xsq .xfind li").count()
+        pg.locator(".xsq [data-xpick]").first.uncheck()
+        # Mehrere Repos: ohne Entwickler in diesem Projekt kein Knopf, und ein neuerer in einem anderen bekommt die Findings nicht
+        pg.evaluate("AG().runs[0].project_id = 3; renderWeiche()")
+        self.assertEqual(pg.locator("[data-xsend^='1:']").count(), 0)
+        pg.evaluate("AG().runs[0].project_id = 1; AG().runs.push(Object.assign({}, AG().runs[0], { id: 5, project_id: 2 })); renderWeiche()")
+        sent = []
+        pg.route("**/api/agents/back", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"id": 9})))
+        self.assertIn(str(n - 1), pg.locator("[data-xsend]").first.inner_text())
+        pg.locator("[data-xsend]").first.click()
+        pg.wait_for_timeout(300)
+        self.assertEqual((sent[0]["run"], sent[0]["note"].count("\n- ")), (1, n - 1))
+        self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
+        # Am Branch nennt Sonar auch Altlasten: nichts vorgewählt, und der Auftrag behauptet nicht, es sei neuer Code
+        f = "{ rule: 'r', path: 'p', line: 1, text: 't', severity: 'MAJOR' }"
+        self.assertEqual(pg.evaluate(f"[xPicked('1:41:', {f}), xPicked('1::zweig', {f}), xSonarNote([{f}], false).text.includes('neuen Code')]"), [True, False, False])
+
+    def test_branch_row_shows_the_latest_run(self):
+        """Fortsetzung auf demselben Branch: der laufende Lauf steht da, der alte Hinweis nicht mehr."""
+        tree = {"access": "schreibt", "place": "Worktree", "branch": "agent/x-1", "from": "f", "of": "", "sha": "abc", "commits": 2, "warn": "2 Dateien nicht committet"}
+        self.stages({"id": 1, "phase": "develop", "agent": "bert", "project_id": 1, "tree": tree},
+                    {"id": 2, "phase": "develop", "agent": "bert", "project_id": 1, "active": True, "status": "läuft", "tree": dict(tree, warn="")})
+        self.wait_js("!BM.busy[WSEL] && !!BM.d[WSEL]")
+        self.pg.evaluate("BM.d[WSEL].repos = [{ project_id: 1, name: 'core', feature: [], mrs: [], agent_branches: [], worktrees: [{ where: 'hier', path: '/w/b', branch: '', run: 1, warnings: [] }] }]; renderWeiche()")
+        t = self.pg.locator("#wMain .xbr tr.xk-agent").inner_text()
+        self.assertIn("Lauf 2", t)
+        self.assertNotIn("nicht committet", t)
+
+    def test_reviews_for_colleagues_stay_visible(self):
+        pg = self.pg
+        self.wait_js("!!(state && state.flow)", 15000)
+        pg.evaluate("setView('weiche')")
+        self.wait_js("!!document.querySelector('.wgrp')")
+        want = pg.evaluate("wEntries().filter(e => e.t === 'review' && e.d.next.kind !== 'done').length")
+        self.assertIn(f"Reviews für Kollegen {want}", " ".join(pg.locator("#wList").inner_text().split()))
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('#wMore [data-wsel]')].filter(b => (wEntries().find(e => e.id === b.dataset.wsel) || {}).t === 'review').length"), 0)
+
+    def test_agent_chat_is_rendered_markdown(self):
+        pg = self.pg
+        long = "Zeile\n\n" * 60
+        self.stages({"id": 1, "phase": "develop", "agent": "anna", "thread": [{"who": "du", "run": 1, "text": "Bitte **so**"}, {"who": "agent", "run": 1, "text": "- a\n  - b\n\n```\n<b>x</b>\n```"},
+                     {"who": "agent", "run": 1, "to": "review", "say": 0, "sent": [], "text": "Schau [hier](https://example.ch/a) und [da](javascript:alert(1))"}, {"who": "agent", "run": 1, "text": long}]})
+        pg.locator("[data-stv=develop]").click()
+        self.assertEqual(pg.locator(".wmsgs > li").count(), 4)
+        self.assertEqual(pg.locator(".wmsgs > li.me b").last.inner_text(), "so")
+        self.assertEqual(pg.locator(".wmsgs > li ul ul li").inner_text(), "b")
+        self.assertIn("<b>x</b>", pg.locator(".wmsgs pre").inner_text())
+        self.assertEqual([a.get_attribute("href") for a in pg.locator(".wmsgs .mdv a").all()], ["https://example.ch/a"])
+        pg.locator(".wmsgs [data-mdmore]").click()
+        pg.evaluate("renderWeiche()")
+        self.assertEqual(pg.locator(".wmsgs .mdcut").count(), 0, "aufgeklappt bleibt aufgeklappt")
+        pg.locator("[data-wtab=runde]").click()
+        self.assertEqual(pg.locator(".wmsgs > li.say a").count(), 1)
+
     def test_own_task_and_review_task_are_named(self):
         pg = self.pg
         self.wait_js("!!(state && state.flow)", 15000)
@@ -909,17 +1108,19 @@ class ReviewTeam(UiCase):
             tree: { access: phase === 'review' ? 'liest' : 'schreibt', place: 'eigener Worktree', branch: phase === 'review' ? '' : 'agent/x-1', from: 'f', of: '', sha: 'abc', commits: 1, warn: '' } }, extra);
           AG().runs = [run(1, 'develop', 'dev'), run(2, 'review', 'anna', { findings: [{ severity: 'hoch' }] }), run(3, 'review', 'bert'), run(4, 'review', 'mr', { mr: { iid: 5 } })];
           CREW = { [id]: { develop: ['ui'], review: ['ui', 'b'], review_mode: 'all' } }; renderWeiche(); }""", ids[0])
+        pg.locator("[data-stv=review]").click()
         t = pg.locator("#wMain").inner_text()
         self.assertIn("Eigene Aufgabe", t)
         self.assertEqual(pg.locator("#wMain .wchain .wstepr").count(), 3, "das Review eines MR steht nicht in der Kette")
         self.assertEqual(pg.locator("#wMain [data-wback]").get_attribute("data-wback"), "2,3")
-        self.assertEqual(pg.locator("#wMain .wwhere tbody tr").count(), 3)
         self.assertTrue(pg.locator("[name=wRvMode][value=all]").is_checked())
+        pg.locator("[data-stv=develop]").click()
+        self.assertGreaterEqual(pg.locator("#wMain .xbr tbody tr").count(), 1)
         self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
         pg.evaluate("id => { WSEL = id; renderWeiche(); }", ids[1])
         t = pg.locator("#wMain").inner_text()
         self.assertIn("Review-Aufgabe", t)
-        self.assertEqual(pg.locator("#wMain .wwhere, #wMain .wablauf").count(), 0)
+        self.assertEqual(pg.locator("#wMain .xbr, #wMain .wablauf").count(), 0)
         # Der ältere Reviewer schlägt einen Schritt von Hand vor, der jüngste keinen: er steht trotzdem da, mit seinem Lauf
         pg.evaluate("""id => { const m = rvMr(fEntry(id)); m.sha = m.sha || 'abcdef1234'; const run = (i, a, manual) => ({ id: i, ticket: 'x', phase: 'review', agent: a, agent_name: a, status: 'fertig', active: false, findings: [], criteria: [], manual, mr: { iid: m.iid, project_id: m.project_id, sha: m.sha } });
           AG().runs = [run(21, 'anna', [{ i: 0, kind: 'test', step: 'Kunde speichern', done: false }]), run(22, 'bert', [])]; renderWeiche(); }""", ids[1])
@@ -1135,6 +1336,7 @@ class Screens4K(UiCase):
     def test_weiche_two_columns(self):
         self.pg.evaluate("setView('weiche')")
         self.wait_js("!!document.querySelector('#wMain .wcol .wablauf')", 15000)
+        self.pg.locator("[data-stv=plan]").click()              # 2026.53.9: Aufstellung und Ablauf stehen in «Planen» nebeneinander
         r = self.pg.evaluate("""(() => { const g = q => document.querySelector('#wMain .wcol > ' + q).getBoundingClientRect().toJSON();
             return { main: document.getElementById('wMain').getBoundingClientRect().width, setup: g('section.wsetup'), ablauf: g('.wablauf'), dec: g('.wdec') }; })()""")
         self.assertGreater(r["main"], 3000, "die Mitte nutzt die Breite")

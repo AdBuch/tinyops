@@ -29,7 +29,7 @@ import coordinator
 import handover
 import outside
 import prompt_log
-import relay
+import relay, talk  # noqa: E401
 import testspot
 import review_findings
 import secretscan
@@ -379,7 +379,7 @@ class Service(ConversationMixin):
                 v[k] = empty
         v["criteria"] = briefing.merge(v["criteria"] or [], v.pop("ak") or [])
         v["ak"] = briefing.counts(v["criteria"])
-        v["says"] = relay.load(r.get("says"))                                                       # 2026.51.2
+        v["says"], v["talk"] = relay.load(r.get("says")), talk.only_talk(r.get("ask"))                                                       # 2026.51.2
         v["adopt"] = branchmap.proposal_of(r)                                                       # 2026.51.9
         v["phase"] = r.get("phase") or "develop"
         v["phase_label"] = PHASE_LABEL.get(v["phase"], v["phase"])

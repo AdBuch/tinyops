@@ -27,6 +27,7 @@ import coordinator
 import crew as crew_rules
 import handover
 import reviewteam
+import talk
 from common import UserError
 
 KEY = "ablauf"
@@ -95,6 +96,7 @@ def set_on(store, body, audit):
 
 
 # -- Regeln
+EARLY = (coordinator.PHASE, "plan")              # vor dem Entwickeln
 RECOLLECT = ("develop", coordinator.PHASE)      # nach «Weiter» liest tinyops ihren Worktree neu: vielleicht hast du inzwischen committet oder verworfen
 
 
@@ -114,7 +116,7 @@ def norm(v):
     return {"id": v["id"], "agent": v.get("agent"), "phase": v.get("phase") or "develop", "status": v.get("status"), "active": bool(v.get("active")),
             "mode": v.get("mode") or "", "dirty": int((v.get("result") or {}).get("dirty") or 0), "commits": len((v.get("result") or {}).get("commits") or []), "files": len((v.get("result") or {}).get("files") or []),
             "git": (v.get("result") or {}).get("git") is True, "resumes": bool(v.get("same_session")), "wt": v.get("wt") or "",
-            "gate": v.get("gate") or "", "parent": str(v.get("parent") or ""),
+            "aside": talk.aside(v), "gate": v.get("gate") or "", "parent": str(v.get("parent") or ""),
             "findings": sum(1 for f in (v.get("findings") or []) if f.get("severity") in ("hoch", "mittel")),
             "open": [c for c in crit if c.get("state") in ("open", "unclear")], "sha": ((v.get("mr") or {}).get("sha") or "")}
 
@@ -167,8 +169,12 @@ def decide(roles, runs, st, busy=()):
     roles = roles or {}
     runs = sorted(runs, key=lambda r: r["id"])
     if not runs:
-        first = "den Koordinator" if roles.get(coordinator.PHASE) else "den ersten Schritt"      # 2026.53.10 (E27)
+        first = "den Koordinator" if roles.get(coordinator.PHASE) else "den ersten Schritt"      # 2026.53.12 (E27)
         return _step("wait", "Starte %s im Dialog; danach reicht der Ablauf weiter." % first, who="du")
+    while (back := runs[-1]).get("aside") and back["phase"] in EARLY and not back["active"] and any(r["phase"] not in EARLY for r in runs[:-1]):
+        if back["phase"] == coordinator.PHASE and coordinator.changed(back):
+            return coordinator.decide(roles, back, _step)
+        runs = runs[:-1]                             # 2026.53.12: ein Gespräch mit Planer oder Koordinator wirft die Aufgabe nicht zurück
     last, used, most = runs[-1], int(st.get("rounds_used") or 0), int(st.get("rounds", ROUNDS))
     team = _team(roles, runs, st, busy)
     if team and team[1]["start"] and not st.get("stop"):
@@ -198,7 +204,7 @@ def decide(roles, runs, st, busy=()):
     if last["status"] != "fertig":
         return _step("stop", "Lauf %d (%s) endete mit «%s». Sieh ihn dir an, dann «Weiter»." % (last["id"], LABEL[ph], last["status"]), who="du", run=last["id"])
     dev = next((r for r in reversed(runs) if r["phase"] == "develop" and r["status"] == "fertig"), None)
-    if ph == coordinator.PHASE:                      # 2026.53.10 (E27): eingerichtet, dann der erste Arbeitsschritt
+    if ph == coordinator.PHASE:                      # 2026.53.12 (E27): eingerichtet, dann der erste Arbeitsschritt
         return coordinator.decide(roles, last, _step)
     if ph == "plan":
         if not roles.get("develop"):
@@ -287,12 +293,12 @@ def decide_review(roles, runs, st, now, busy=()):
 
 
 # -- Ablauf
-def tick(store, crew, runs_of, ops, audit, only=None, now_of=None, busy_of=None):
+def tick(store, crew, runs_of, ops, audit, only=None, now_of=None, busy_of=None, talks=None):
     """Für jede Aufgabe mit eingeschaltetem Ablauf den nächsten Schritt ausführen. runs_of(task) -> [norm], ops: start(task, st, role,
     parent) -> neuer Lauf, back(run, note) -> neuer Lauf, again(run) -> neuer Lauf oder None (dann neues Review),
     reviewers(task, st, parent, agents) -> neue Läufe, back_all(runs) -> neuer Lauf,
-    commit(run, note) -> neuer Lauf in derselben Sitzung und demselben Worktree, sonst UserError. busy_of() -> Agenten, die gerade arbeiten. Gibt die
-    ausgeführten Schritte zurück. Ein Fehler hält nur diese Aufgabe an (Grund im Stand), nie die anderen."""
+    commit(run, note) -> neuer Lauf in derselben Sitzung und demselben Worktree, sonst UserError. busy_of() -> Agenten, die gerade arbeiten. talks:
+    talk.Desk, was die Agenten zuerst untereinander klären (2026.53.11). Gibt die ausgeführten Schritte zurück. Ein Fehler hält nur diese Aufgabe an (Grund im Stand), nie die anderen."""
     if not _LOCK.acquire(blocking=False):
         return []
     try:
@@ -301,14 +307,19 @@ def tick(store, crew, runs_of, ops, audit, only=None, now_of=None, busy_of=None)
             if not st.get("on") or (only and task != only) or st.get("stop"):     # angehalten: erst «Weiter»
                 continue
             try:
-                s = _decide(task, st, crew, runs_of, now_of, busy_of)
+                s = _decide(task, st, crew, runs_of, now_of, busy_of, talks)
             except UserError as e:                   # Review vom 18.12.: ein Fehler beim Entscheiden hält nur diese Aufgabe an
                 s = _step("stop", "Angehalten: %s" % str(e)[:300], who="du")
-            if s["do"] not in ("start", "reviewers", "back", "again", "done", "stop") or (s["do"] == "stop" and st.get("stop") == s["why"]):
+            if s["do"] not in ("start", "reviewers", "back", "again", "done", "stop", "talk") or (s["do"] == "stop" and st.get("stop") == s["why"]):
                 continue
-            st["acted"] = s.get("after") or s.get("run")
+            if s["do"] != "talk":                    # ein Gespräch ist kein Schritt: der letzte Lauf bleibt dran
+                st["acted"] = s.get("after") or s.get("run")
             try:
-                if s["do"] == "reviewers":
+                if s["do"] == "talk":
+                    new = talks.do(task, s)
+                    if s.get("from") in ("review", "test") and s.get("to") == "develop":
+                        st["from"] = s["from"]       # ändert der Entwickler dabei etwas, prüft dieselbe Rolle erneut
+                elif s["do"] == "reviewers":
                     new = ops["reviewers"](task, st, s.get("parent"), s["agents"])
                     st.pop("from", None)
                 elif s["do"] == "start" and st.get("kind") == "review":
@@ -332,11 +343,11 @@ def tick(store, crew, runs_of, ops, audit, only=None, now_of=None, busy_of=None)
                 new = ", ".join(map(str, new)) if isinstance(new, list) else new
                 _note(st, s["why"] + (" → Lauf %s" % new if new else ""))
                 did.append(dict(s, task=task, new_run=new))
-                audit("ablauf.step", task, do=s["do"], run=st["acted"], new_run=new or "")
+                audit("ablauf.step", task, do=s["do"], run=st.get("acted") or "", new_run=new or "", **({"why": s["why"][:200]} if s["do"] == "stop" else {}))
             except UserError as e:
                 st["stop"] = "Angehalten: %s" % str(e)[:300]
                 _note(st, st["stop"])
-                audit("ablauf.step", task, do="stop", run=st["acted"], why=str(e)[:200])
+                audit("ablauf.step", task, do="stop", run=st.get("acted") or "", why=str(e)[:200])
             all_[task] = st
             _save(store, all_)
         return did
@@ -344,21 +355,31 @@ def tick(store, crew, runs_of, ops, audit, only=None, now_of=None, busy_of=None)
         _LOCK.release()
 
 
-def _decide(task, st, crew, runs_of, now_of, busy_of=None):
+def _decide(task, st, crew, runs_of, now_of, busy_of=None, talks=None):
     busy = busy_of() if busy_of else ()
+    if talks and st.get("kind") != "review" and (s := talks.next(task)):
+        return s
     if st.get("kind") == "review":
         return decide_review(crew.get(task) or {}, runs_of(task), st, now_of(task, st) if now_of else {}, busy)
     return decide(crew.get(task) or {}, runs_of(task), st, busy)
 
 
-def view(store, crew, runs_of, now_of=None, busy_of=None):
+def resume(store, task):
+    """Nach deiner Antwort in einem Gespräch: ein Halt gilt nicht mehr, der Ablauf sieht neu hin."""
+    all_ = load(store)
+    if (all_.get(task) or {}).pop("stop", None):
+        _note(all_[task], "Weiter nach deiner Antwort")
+        _save(store, all_)
+
+
+def view(store, crew, runs_of, now_of=None, busy_of=None, talks=None):
     """Stand und nächster Schritt je Aufgabe mit eingeschaltetem Ablauf, für die Weiche."""
     out = {}
     for task, st in load(store).items():
         nxt = None
         if st.get("on"):
             try:
-                nxt = _decide(task, st, crew, runs_of, now_of, busy_of)
+                nxt = _decide(task, st, crew, runs_of, now_of, busy_of, talks)
             except UserError as e:
                 nxt = _step("stop", str(e), who="du")
         out[task] = dict(st, rounds=st.get("rounds", ROUNDS), next=nxt)

@@ -101,10 +101,19 @@ class SyncArea:
                 hist = {"source": "lokal beobachtet", "rows": [dict(v, ts=ts) for ts, v in snaps],
                         "cols": (("new_violations", "Neue Findings"), ("new_coverage", "Abdeckung neuer Code %"), ("new_duplicated_lines_density", "Duplikate neuer Code %"))}
         text = sonar.format_report(title, gate, key, issues, total, facets, hot, gate.get("issues_url") or gate.get("url"), limit, hist)
-        return {"text": text, "issues": len(issues), "total": total, "hotspots": len(hot[0]) if hot else 0, "truncated": total > len(issues)}
+        return {"text": text, "issues": len(issues), "total": total, "hotspots": len(hot[0]) if hot else 0, "truncated": total > len(issues),
+                "findings": sonar.rows(issues, hot, key), "status": gate.get("status") or "", "detail": gate.get("detail") or ""}
 
     def usage_providers(self):
         return [k for k in ("claude", "codex", "mistral") if self.uc.get(k)]
+
+    def usage_known(self):
+        """Letzter bekannter Stand aller Kontingente, ohne eine Abfrage nach aussen (2026.53.11, für die Zustellung von Gesprächen)."""
+        with self._usage_lock:
+            out = list((self._usage_cache or {}).get("items") or [])
+        if "mistral" in self.usage_providers() and not self.demo:
+            out.append(aiquota.mistral_item(aiquota.load_push(self.data_dir())))
+        return out
 
     def usage_view(self, fresh=False):
         """Rest-Kontingent der Abos. Claude und Codex werden abgefragt und zwischengespeichert, jeder einzeln (ein Fehler stoppt den

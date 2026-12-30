@@ -5,6 +5,7 @@ import re
 
 import briefing
 import relay
+import talk
 from agent_cmd import KINDS, SESSIONS, can_resume
 from agent_rules import PHASE_LABEL, STATUS_ACTIVE
 
@@ -84,8 +85,13 @@ class ConversationMixin:
             if i == 0:
                 msgs.append({"who": "du", "text": "Auftrag (%s): %s" % (ph, x.get("title") or x["ticket"]), "run": x["id"]})
             else:
+                got = talk.parse(x.get("ask"))                                                         # 2026.53.11: Nachrichten mit Nummer und Art
+                for m in got or []:
+                    msgs.append({"who": "relay", "nr": m["id"], "kind": m["kind"], "from": m["name"], "from_role": m["role"], "from_run": m["run"], "text": m["text"], "run": x["id"]})
                 rl = relay.parse_ask(x.get("ask"))                                                     # 2026.51.2: von einem Agenten oder an alle
-                if rl and rl["kind"] == "from":
+                if got:
+                    pass
+                elif rl and rl["kind"] == "from":
                     msgs.append({"who": "relay", "from": rl["name"], "from_role": rl["role"], "from_run": rl["run"], "text": rl["text"], "run": x["id"]})
                 elif rl:
                     msgs.append({"who": "du", "all": True, "text": rl["text"], "run": x["id"]})
@@ -104,5 +110,5 @@ class ConversationMixin:
                 short = briefing.report_sections(x.get("summary") or "").get("short", "")
                 msgs.append({"who": "agent", "text": (short or x.get("reply") or "(%s, keine Antwort)" % x["status"])[:3000], "run": x["id"], "status": x["status"]})
                 for i, m in enumerate(relay.load(x.get("says"))):                                       # 2026.51.2: an andere Agenten
-                    msgs.append({"who": "agent", "to": m["to"], "say": i, "sent": m.get("sent") or [], "text": m["text"], "run": x["id"]})
+                    msgs.append(dict({k: m[k] for k in ("kind", "re", "end") if m.get(k)}, who="agent", to=m["to"], say=i, sent=m.get("sent") or [], text=m["text"], run=x["id"]))
         return {"runs": [x["id"] for x in runs], "messages": msgs, "round": sum(1 for x in runs if (x.get("phase") or "develop") == "develop")}

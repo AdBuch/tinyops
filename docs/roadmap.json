@@ -19,7 +19,7 @@
    "title": "Endspurt A: Koordinator-Agent und Branch-Karte",
    "plan": "2027 KW 1",
    "status": "running",
-   "summary": "Dein Wunsch vom 18.12. (E27): eigene Rolle Koordinator (/coordinator), ändert keinen Code. Startet den ersten Lauf einer Aufgabe, legt Branch, Worktrees und Universum an (Compose; Kubernetes folgt mit f-k8s), hält je Aufgabe eine Branch-Karte (Repos, Feature- und Agent-Branches, Worktrees mit Ort, Universen, MR), die tinyops gegen git prüft, und räumt beim Abschluss saubere Worktrees lokal und auf den Agenten auf. Werkzeuge im Lauf: tinyops-env und tinyops-branch. Das Universum der aktiven Aufgabe zieht nach jedem Entwickeln-Lauf nach (aus f-universe-live). Abnahme: eine Aufgabe mit zwei Repos wird ohne Handarbeit eingerichtet und gestartet, die Branch-Karte stimmt, nach dem Abschluss bleibt kein sauberer Worktree. Stand 2026.51.7: Branch-Karte (gegen git geprüft) und Aufräumen beim Abschluss von selbst sind gebaut. Stand 2026.51.9: tinyops-branch im Lauf (zeigen, Übernehmen vorschlagen, auf der Branch-Karte). Stand 2026.51.11: Das Universum zieht nach jedem Entwickeln-Lauf nach (Repos aus einem Lauf). Stand 2026.52.1: Agent-Branch anlegen über tinyops-branch (nur agent/…, auf der Branch-Karte beim Lauf). Stand 2026.52.3: tinyops-env im Lauf (zeigen, Logs der Umsysteme am Ort). Stand 2026.52.4: tinyops-env starten im Lauf (Umsysteme der eigenen Aufgabe, nur Agenten auf deinem Rechner, Frage q-env-remote). Stand 2026.53.3: tinyops-env anlegen im Lauf (Universum der eigenen Aufgabe mit deiner Vorlage, nur Agenten auf deinem Rechner, einmal je Lauf). Stand 2026.53.10: Rolle Koordinator (/coordinator, ändert keinen Code; danach startet der Ablauf Planen oder Entwickeln mit seinem Bericht). Wegräumen aus dem Lauf bleibt bei dir (E27); Kubernetes mit f-k8s, Agenten-Rechner hängen an q-env-remote.",
+   "summary": "Dein Wunsch vom 18.12. (E27): eigene Rolle Koordinator (/coordinator), ändert keinen Code. Startet den ersten Lauf einer Aufgabe, legt Branch, Worktrees und Universum an (Compose; Kubernetes folgt mit f-k8s), hält je Aufgabe eine Branch-Karte (Repos, Feature- und Agent-Branches, Worktrees mit Ort, Universen, MR), die tinyops gegen git prüft, und räumt beim Abschluss saubere Worktrees lokal und auf den Agenten auf. Werkzeuge im Lauf: tinyops-env und tinyops-branch. Das Universum der aktiven Aufgabe zieht nach jedem Entwickeln-Lauf nach (aus f-universe-live). Abnahme: eine Aufgabe mit zwei Repos wird ohne Handarbeit eingerichtet und gestartet, die Branch-Karte stimmt, nach dem Abschluss bleibt kein sauberer Worktree. Stand 2026.51.7: Branch-Karte (gegen git geprüft) und Aufräumen beim Abschluss von selbst sind gebaut. Stand 2026.51.9: tinyops-branch im Lauf (zeigen, Übernehmen vorschlagen, auf der Branch-Karte). Stand 2026.51.11: Das Universum zieht nach jedem Entwickeln-Lauf nach (Repos aus einem Lauf). Stand 2026.52.1: Agent-Branch anlegen über tinyops-branch (nur agent/…, auf der Branch-Karte beim Lauf). Stand 2026.52.3: tinyops-env im Lauf (zeigen, Logs der Umsysteme am Ort). Stand 2026.52.4: tinyops-env starten im Lauf (Umsysteme der eigenen Aufgabe, nur Agenten auf deinem Rechner, Frage q-env-remote). Stand 2026.53.3: tinyops-env anlegen im Lauf (Universum der eigenen Aufgabe mit deiner Vorlage, nur Agenten auf deinem Rechner, einmal je Lauf). Stand 2026.53.12: Rolle Koordinator (/coordinator, ändert keinen Code; danach startet der Ablauf Planen oder Entwickeln mit seinem Bericht). Wegräumen aus dem Lauf bleibt bei dir (E27); Kubernetes mit f-k8s, Agenten-Rechner hängen an q-env-remote.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
    "wishes": [
     "wunsch-202612111604"
@@ -44,7 +44,7 @@
    "title": "Endspurt C: Fragen je Aufgabe, Agenten verhandeln",
    "plan": "2027 KW 2",
    "status": "open",
-   "summary": "Dein Wunsch vom 18.12.: Fragen wie bei der Pipeline, jetzt je Aufgabe und gebündelt: «Was genau» (Ansätze, Vor- und Nachteile, Empfehlung) und «Welche Tests» (Unit- und Integrationstests mit Zweck zum An- und Abwählen). Nicht blockierende Fragen: der Agent geht mit der Empfehlung weiter, sichtbar als «angenommen», später kippbar. tinyops-say wird im Ablauf vom Koordinator zugestellt (E31, mit Grenzen); mehrere Planer gleichen ihre Pläne ab, Streitpunkte werden eine Frage mit den Ansätzen (aus f-planning).",
+   "summary": "Dein Wunsch vom 18.12.: Fragen wie bei der Pipeline, jetzt je Aufgabe und gebündelt: «Was genau» (Ansätze, Vor- und Nachteile, Empfehlung) und «Welche Tests» (Unit- und Integrationstests mit Zweck zum An- und Abwählen). Nicht blockierende Fragen: der Agent geht mit der Empfehlung weiter, sichtbar als «angenommen», später kippbar. Erledigt mit 2026.53.11: tinyops-say wird im Ablauf zugestellt (E31), zwei Planer gleichen ihre Pläne ab. Offen: gebündelte Fragen und Test-Auswahl.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
    "wishes": []
   },
@@ -592,9 +592,9 @@
   {
    "id": "q-coordinator-review",
    "item": "e-coordinator",
-   "status": "open",
+   "status": "closed",
    "asked": "2026-12-30",
-   "text": "Die Rolle Koordinator (2026.53.10, PR #31) hat nach drei Review-Runden noch einen Befund. Er ist im letzten Commit behoben, aber nicht mehr geprüft. Wie weiter?",
+   "text": "Die Rolle Koordinator (2026.53.12, PR #31) hat nach drei Review-Runden noch einen Befund. Er ist im letzten Commit behoben, aber nicht mehr geprüft. Wie weiter?",
    "options": [
     "Weitere Review-Runden freigeben, mergen, sobald ein Review sauber ist",
     "Ich sehe mir den PR selbst an und entscheide",
