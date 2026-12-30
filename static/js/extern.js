@@ -56,12 +56,14 @@ const xSk = x => `${x.project_id}:${x.iid || ''}:${x.iid ? '' : x.branch}`;
 const xSonarOf = x => xGet(XS, xSk(x), () => api('GET', `/api/sonar/report?project_id=${encodeURIComponent(x.project_id)}&iid=${encodeURIComponent(x.iid ?? '')}&branch=${encodeURIComponent(x.branch || '')}`));
 const X_SEV = { BLOCKER: 'sq-bad', CRITICAL: 'sq-bad', HIGH: 'sq-bad', MAJOR: 'warn', MEDIUM: 'warn', HOTSPOT: 'warn' };
 const xFid = f => `${f.rule}|${f.path}|${f.line ?? ''}|${f.text}`;
+// Der Entwickler dieses Projekts: eine Aufgabe kann mehrere Repos haben, und «Zurück» setzt Repo, Branch und Sitzung seines Laufs fort
+const xDev = (e, pid) => stRuns(e, 'develop').filter(r => r.status === 'fertig' && String(r.project_id) === String(pid)).pop();
 function xSonar(e) {
   const xs = e.c.items.filter(x => SQ[x.sonar]);
   if (!xs.length) return '';
-  const dev = stDev(e), live = stRuns(e).some(r => r.active);
+  const live = stRuns(e).some(r => r.active);
   return `<section class="strs xsq" aria-label="Sonar"><h3>Sonar <small>Findings im neuen Code, nur gelesen</small></h3>${xs.map(x => {
-    const has = SQ_HAS[x.sonar], h = has ? xSonarOf(x) : {}, fs = (h.d || {}).findings || [], k = xSk(x), off = XPICK[k] || new Set(), all = XALL.has(k), sel = fs.filter(f => !off.has(xFid(f)));
+    const dev = xDev(e, x.project_id), has = SQ_HAS[x.sonar], h = has ? xSonarOf(x) : {}, fs = (h.d || {}).findings || [], k = xSk(x), off = XPICK[k] || new Set(), all = XALL.has(k), sel = fs.filter(f => !off.has(xFid(f)));
     const list = !has ? `<div class="small quiet">${esc(x.sonar_detail || 'Noch keine Analyse für diesen Branch.')}</div>` : !h.d ? `<div class="small quiet">${h.err ? esc(h.err) : 'Lese die Findings …'}</div>`
       : fs.length ? `<ul class="xfind">${(all ? fs : fs.slice(0, 8)).map(f => `<li><label><input type="checkbox" data-xpick="${esc(k)}" value="${esc(xFid(f))}" ${off.has(xFid(f)) ? '' : 'checked'}><span class="chip ${X_SEV[f.severity] || ''}">${esc(f.severity.toLowerCase())}</span><span>${esc(f.text)}<small><code>${esc(f.path)}${f.line ? ':' + f.line : ''}</code> ${esc(f.rule)}</small></span></label></li>`).join('')}</ul>
         ${fs.length > 8 ? `<button type="button" class="linkish" data-xall="${esc(k)}">${all ? 'Weniger zeigen' : `Alle ${fs.length} zeigen`}</button>` : ''}${h.d.truncated ? `<div class="small quiet">Sonar meldet insgesamt ${h.d.total}.</div>` : ''}` : '<div class="small quiet">Keine offenen Findings.</div>';
@@ -136,7 +138,7 @@ document.addEventListener('click', async ev => {
     return;
   }
   if (se) {
-    const e = fEntry(WSEL), k = se.dataset.xsend, dev = e && stDev(e); if (!dev) return;
+    const e = fEntry(WSEL), k = se.dataset.xsend, dev = e && xDev(e, k.split(':')[0]); if (!dev) return;
     const n = xSonarNote((((XS[k] || {}).d || {}).findings || []).filter(f => !(XPICK[k] || new Set()).has(xFid(f)))); if (!n.n) return;
     se.disabled = true;
     try { const x = await post('/api/agents/back', { run: dev.id, note: n.text }); toast(`${n.n} Findings an ${dev.agent_name}: Lauf ${x.id}`); await load(); } catch (err) { toast(err.message); se.disabled = false; }

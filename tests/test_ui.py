@@ -966,6 +966,10 @@ class ReviewTeam(UiCase):
         self.assertIn("3 offene Punkte von Kollegen", pg.locator("#wMain .wdec").first.inner_text())
         n = pg.locator(".xsq .xfind li").count()
         pg.locator(".xsq [data-xpick]").first.uncheck()
+        # Mehrere Repos: ohne Entwickler in diesem Projekt kein Knopf, und ein neuerer in einem anderen bekommt die Findings nicht
+        pg.evaluate("AG().runs[0].project_id = 3; renderWeiche()")
+        self.assertEqual(pg.locator("[data-xsend^='1:']").count(), 0)
+        pg.evaluate("AG().runs[0].project_id = 1; AG().runs.push(Object.assign({}, AG().runs[0], { id: 5, project_id: 2 })); renderWeiche()")
         sent = []
         pg.route("**/api/agents/back", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"id": 9})))
         self.assertIn(str(n - 1), pg.locator("[data-xsend]").first.inner_text())
