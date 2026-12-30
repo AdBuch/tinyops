@@ -116,7 +116,7 @@ case "$*" in
 esac''',
     "helm": '''echo "helm $*" >> "$CALLS"
 case "$*" in *uninstall*) echo "release: not found"; exit 1;; *upgrade*) for a; do [ -f "$a/Chart.yaml" ] && cat "$a/Chart.yaml" >> "$CALLS"; done;; esac; true''',
-    "kubectl": '''echo "kubectl $*" >> "$CALLS"; case "$*" in *"-o name"*) echo deployment.apps/job;; esac''',
+    "kubectl": '''echo "kubectl $*" >> "$CALLS"; [ -z "$FAIL_K" ] || exit 1; case "$*" in *"-o name"*) echo deployment.apps/job;; esac''',
 }
 
 
@@ -183,6 +183,9 @@ class Runs(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn("rollout restart deployment.apps/job", calls)
         self.assertEqual(calls.count("rollout restart"), 1)
+        rc, out, calls = self.do("up", FAIL_K="1")
+        self.assertNotEqual(rc, 0, "ohne Neustart liefe der alte Stand weiter")
+        self.assertIn("Neustart der Pods", out)
         rc, out, calls = self.do("down")
         self.assertEqual(rc, 0, out)
         self.assertLess(calls.index("uninstall ti-dlp-12-7-job"), calls.index("uninstall ti-dlp-12-7-web"))

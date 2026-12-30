@@ -392,7 +392,7 @@ def _cluster(plan, up, place, refs, t, namespace, ticket, root, live, tag):
             opt.append("%s %s=%s" % ("--set-string" if text else "--set", q(k), _mix(esc, v) if text else q(esc)))
         steps.append("say %s; %s upgrade --install %s %s %s --wait --timeout 10m || { echo %s; exit 1; }" % (q("rolle %s aus" % rel), t["helm"], rel, c, " ".join(opt), q("[tinyops] Ausrollen von %s fehlgeschlagen." % rel)))
         if "{tag}" in " ".join(str(x) for x in r["set"].values()):       # Tag ohne Digest: ein neues Image unter demselben Tag braucht neue Pods
-            steps.append('if [ -n "$TE_OLD" ]; then for o in $(%s get deployment,statefulset -l app.kubernetes.io/instance=%s -o name); do %s rollout restart "$o" && %s rollout status "$o" --timeout=5m || exit 1; done; fi' % (
+            steps.append('if [ -n "$TE_OLD" ]; then W=$(%s get deployment,statefulset -l app.kubernetes.io/instance=%s -o name) || { echo "[tinyops] Neustart der Pods fehlgeschlagen: Deployments nicht lesbar."; exit 1; }; for o in $W; do %s rollout restart "$o" && %s rollout status "$o" --timeout=5m || exit 1; done; fi' % (
                 t["kubectl"], rel, t["kubectl"], t["kubectl"]))
         down.insert(0, "e=$(%s uninstall %s --wait 2>&1) || case \"$e\" in *'release: not found'*) ;; *) echo \"$e\"; exit 1;; esac; echo \"$e\"" % (t["helm"], rel))
         logs.append("%s logs -l app.kubernetes.io/instance=%s --all-containers --prefix --tail=200" % (t["kubectl"], rel))
