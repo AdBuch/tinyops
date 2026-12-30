@@ -129,10 +129,11 @@ esac''',
     "helm": '''echo "helm $*" >> "$CALLS"
 case "$*" in
   *"dependency list"*) for a; do d=$a; done; echo "NAME VERSION REPOSITORY STATUS"; for n in $(sed -n 's/^- name: //p' "$d/Chart.yaml"); do [ -d "$d/charts/$n" ] && echo "$n 1 unpacked" || echo "$n 1 missing"; done; exit 0;;
-  *--dry-run*) printf 'NAME: x\nMANIFEST:\n---\nkind: ConfigMap\nmetadata:\n  name: a\n  labels:\n    namespace: egal\n  namespace: "%s"\n---\nkind: RoleBinding\nmetadata:\n  name: b\nsubjects:\n- kind: X\n  namespace: andere\n' "${NS:-ns-test}"; exit 0;;
+  *" template "*) echo "metadata: {name: a, namespace: ${NS:-ns-test}}"; exit 0;;
 esac
 case "$*" in *uninstall*) echo "release: not found"; exit 1;; *upgrade*) for a; do [ -f "$a/Chart.yaml" ] && cat "$a/Chart.yaml" >> "$CALLS"; done;; esac; true''',
-    "kubectl": '''echo "kubectl $*" >> "$CALLS"; [ -z "$FAIL_K" ] || exit 1; case "$*" in *"-o name"*) echo deployment.apps/job;; esac''',
+    "kubectl": '''echo "kubectl $*" >> "$CALLS"; case "$*" in *" create --dry-run=client "*) m=$(cat); case "$m" in *"namespace: ns-test}"*) echo configmap/a; echo "Warning: alt" >&2; exit 0;; *) echo "error: the namespace from the provided object \"dev\" does not match the namespace \"ns-test\"." >&2; exit 1;; esac;; esac
+[ -z "$FAIL_K" ] || exit 1; case "$*" in *"-o name"*) echo deployment.apps/job;; esac''',
 }
 
 
@@ -198,7 +199,7 @@ class Runs(unittest.TestCase):
         self.assertIn("version: 0.0.0-DLP-12-SNAPSHOT", calls)
         self.assertNotIn("rollout", calls)
         self.assertLess(calls.index("docker push reg.example.ch/t/job"), calls.index("upgrade"))
-        self.assertLess(calls.rindex("--dry-run"), calls.index("--wait"), "erst alles rendern, dann das erste Release")
+        self.assertLess(calls.rindex("--dry-run=client"), calls.index("--wait"), "erst alles rendern, dann das erste Release")
         self.assertIn("https://ti-dlp-12-7-web.example.ch", out)
         rc, out, calls = self.do("up")                  # erneut: {tag} ohne Digest braucht neue Pods
         self.assertEqual(rc, 0, out)
@@ -278,8 +279,9 @@ class Runs(unittest.TestCase):
         self.assertEqual(self.do("up")[0], 0)
         rc, out, calls = self.do("up", NS="dev")
         self.assertNotEqual(rc, 0)
-        self.assertIn("ConfigMap in dev", out)
-        self.assertNotIn("RoleBinding", out)
+        self.assertIn('object "dev"', out)
+        self.assertIn("Namespace prüfen (ti-dlp-12-7-web)", out)
+        self.assertIn("kubectl --context dev --namespace ns-test create --dry-run=client", calls)
         self.assertIn("Der bisherige Stand läuft weiter", out)
         self.assertNotIn("--wait", calls)
 

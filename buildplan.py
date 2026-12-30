@@ -372,11 +372,11 @@ chart() {
     [ -n "$f" ] && [ "$(echo "$f" | wc -l)" -eq 1 ] || continue; mkdir -p "$C/charts"; rm -rf "$C/charts/$n"; cp -R "$f" "$C/charts/$n"; [ -z "$own" ] || fill "$C/charts/$n" "$top/pom.xml"; done
   [ -z "$(lacks)" ] || helm dependency build "$C" || helm dependency update "$C" || fail "Abhängigkeiten des Charts" "Es fehlt: $(lacks | tr '\n' ' ')"
 }
-# Alles, was ausgerollt würde, einmal rendern: nichts davon darf fest in einen anderen Namespace ($1)
+# Was kubectl zum gerenderten Chart sagt ($1, Release $2): Mit festem --namespace lehnt es jedes Objekt ab, das einen anderen nennt
 inside() {
-  o=$(printf '%s\n' "$M" | awk -v want="$1" '/^[^ #-]/ {top=$1; ind=-1} /^kind:/ {k=$2}
-    top == "metadata:" && /^ +[^ ]/ {match($0, /^ +/); if (ind < 0) ind=RLENGTH; if (RLENGTH == ind && $1 == "namespace:") {v=$2; gsub(/["\047]/, "", v); if (v != "" && v != want) print k " in " v}}' | sort -u | tr '\n' ' ')
-  [ -z "$o" ] || fail "Namespace prüfen" "Das Chart schreibt fest ausserhalb von $1: $o. Dort startet tinyops nichts; das Chart braucht {{ .Release.Namespace }}."
+  case "$1" in ""|*"no objects passed"*) return 0;;
+    *"does not match the namespace"*) fail "Namespace prüfen ($2)" "Das Chart schreibt fest in einen anderen Namespace, dort startet tinyops nichts. Es braucht {{ .Release.Namespace }}. $1";;
+    *) fail "Chart prüfen ($2)" "$1";; esac
 }
 # Datei aus dem Build suchen: genau eine. Setzt F
 one() {
@@ -499,7 +499,8 @@ def _cluster(plan, up, place, refs, t, namespace, ticket, root, live, tag):
             text = isinstance(x, str)
             esc = _word(x).replace("\\", "\\\\").replace(",", "\\,")
             opt.append("%s %s=%s" % ("--set-string" if text else "--set", q(k), _mix(esc, v) if text else q(esc)))
-        check.append('M=$(%s upgrade --install %s %s %s --dry-run) || fail %s; inside %s' % (t["helm"], rel, c, " ".join(opt), q("Chart von %s rendern" % rel), q(namespace)))
+        check.append('M=$(%s template %s %s %s) || fail %s; E=$(printf "%%s\\n" "$M" | %s create --dry-run=client --validate=false -o name -f - 2>&1 >/dev/null) && E=; inside "$E" %s' % (
+            t["helm"], rel, c, " ".join(opt), q("Chart von %s rendern" % rel), t["kubectl"], rel))
         steps.append("say %s; %s upgrade --install %s %s %s --wait --timeout 10m || { echo %s; exit 1; }" % (q("rolle %s aus" % rel), t["helm"], rel, c, " ".join(opt), q("[tinyops] Ausrollen von %s fehlgeschlagen." % rel)))
         if "{tag}" in " ".join(str(x) for x in r["set"].values()):       # Tag ohne Digest: ein neues Image unter demselben Tag braucht neue Pods
             steps.append('if [ -n "$TE_OLD" ]; then W=$(%s get deployment,statefulset -l app.kubernetes.io/instance=%s -o name) || { echo "[tinyops] Neustart der Pods fehlgeschlagen: Deployments nicht lesbar."; exit 1; }; for o in $W; do %s rollout restart "$o" && %s rollout status "$o" --timeout=5m || exit 1; done; fi' % (
