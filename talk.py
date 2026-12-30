@@ -95,8 +95,8 @@ def _state(t, status):
         return "zu", ""
     if root["du"]:
         return "geklärt", ""
-    if last["end"]:                               # wer auf Plan, Review oder Test einwandte, wartet auf das Ergebnis; ein Entwickler zeigt es im Code
-        back = t["kind"] == "einwand" and t["to"] != "develop" and len(t["items"]) > 1 and last["agent"] != root["agent"]
+    if last["end"]:                               # eine Frage geht immer zurück; ein Einwand auch, ausser der Entwickler hat zugestimmt: er zeigt es im Code
+        back = (t["kind"] == "frage" or t["kind"] == "einwand" and t["to"] != "develop") and len(t["items"]) > 1 and last["agent"] != root["agent"]
         got = [status.get(x) for x in last["sent"]]
         return ("antwort" if back and not got else "unterwegs" if any(r and r.get("status") in relay.BUSY for r in got) else "einig"), ""
     if t["kind"] == "hinweis":

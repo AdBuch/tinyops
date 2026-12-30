@@ -32,7 +32,7 @@ log = tlog.get("app")
 class AgentArea:
     # Aufrufe in andere Bereiche (tests/test_areas.py prüft, dass genau diese benutzt werden)
     USES = {"area_ide": ("run_checkout", "run_env", "run_try"), "area_tickets": ("ticket_brief",), "area_workspaces": ("_ws_hosts", "_ws_projects"),
-            "area_review": ("_rv_key", "review_start")}
+            "area_review": ("_rv_key", "review_start"), "area_sync": ("usage_known",)}
 
     # -- 2026.50.2: Rollen je Aufgabe für die Weiche. Die Regeln stehen in crew.py; hier nur der alte Einstieg, der Speicher,
     # die bekannten Agenten und das Protokoll ausdrücklich hineinreicht (AGENTS.md: keine neue Fachlogik in App-Mixins).

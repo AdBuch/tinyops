@@ -91,6 +91,15 @@ class Rules(unittest.TestCase):
         self.assertIn("→ Ja, siehe Retry.java:40", talk.inbox(self.st.agent_runs(), "test"))
         self.assertEqual([x[1]["do"] for x in self.log], ["deliver"] * 2)
 
+    def test_agreeing_answers_a_question_too(self):
+        n = self.deliver(self.step())
+        self.answer(n, S("all", "ja, genau so", re="2.0", end=True))
+        s = self.step()
+        self.assertEqual((s["do"], s["run"], s["back"]), ("talk", 2, True))
+        self.answer(self.deliver(s))
+        self.assertEqual(self.st.state("2.0"), "einig")
+        self.assertIsNone(self.step())
+
     def test_bundled_per_recipient(self):
         self.st.add("test", [S("develop", "Port?", kind="frage")])
         self.assertEqual(self.step()["ids"], ["2.0", "3.0"])
