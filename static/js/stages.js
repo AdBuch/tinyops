@@ -52,7 +52,7 @@ function stNav(e) {
   const link = i => i === 1 ? `<span class="stlink loop" title="Entwickeln und Review im Wechsel, bis nichts Wichtiges mehr offen ist"><b aria-hidden="true">⇄</b>${turns ? `<small>Runde ${turns}</small>` : ''}</span>` : '<span class="stlink" aria-hidden="true"><b>→</b></span>';
   return `<nav class="stnav" aria-label="Ansichten dieser Aufgabe">${ST_VIEWS.map(([id, lab], i) => { const s = stState(e, id);
     return `<button type="button" class="stt ph-${id} ${s.cls}${id === cur ? ' on' : ''}" data-stv="${id}" aria-current="${id === cur ? 'page' : 'false'}"><span class="sth"><b>${lab}</b>${id === now ? '<i>jetzt</i>' : ''}</span>
-      <span class="stx">${s.cls === 'ag' ? '<span class="agspin"></span> ' : ''}${esc(s.text)}</span><small>${esc(s.who) || '&nbsp;'}</small></button>${i < 3 ? link(i) : ''}`; }).join('')}</nav>`;
+      <span class="stx">${s.cls === 'ag' ? '<span class="agspin"></span> ' : ''}${esc(s.text)}</span><small>${esc(s.who) || '&nbsp;'}</small>${id === 'review' ? xNav(e) : ''}</button>${i < 3 ? link(i) : ''}`; }).join('')}</nav>`;
 }
 const stGate = (r, l, big) => `<button type="button" class="primary ${big || ''}" data-wgate="${r.id}">${ic('check')} ${l}</button>`;
 // Wartet ein Lauf auf dich, geht das vor dem, was Jira und GitLab sagen: Plan freigeben, Frage beantworten, Befunde weitergeben
@@ -88,7 +88,7 @@ function stPlan(e) {
 }
 function stDevelop(e) {
   const r = stLast(e, 'develop');
-  return `${r ? `<section class="strs"><h3>Was gemacht wurde <small>Bericht des Entwicklers, seine Angaben</small></h3>${stReport(r)}</section>` : ''}${wAblauf(e)}<div class="wslots one">${wSlot(e, 'develop')}</div>${wCriteria(e)}${wBranchMap(e)}${wWhere(e)}`;
+  return `${r ? `<section class="strs"><h3>Was gemacht wurde <small>Bericht des Entwicklers, seine Angaben</small></h3>${stReport(r)}</section>` : ''}${wAblauf(e)}<div class="wslots one">${wSlot(e, 'develop')}</div>${wCriteria(e)}`;
 }
 function stFinding(f) {
   return `<li><div class="rvh"><span class="chip ${SEV_CHIP[f.severity] || ''}">${esc(f.severity)}</span>${f.path ? `<code data-copy="${esc(f.path + rvAt(f))}">${esc(f.path)}${esc(rvAt(f))}</code>` : ''}</div><div class="mdv mdn">${mdHtml(f.text)}</div></li>`;
@@ -96,8 +96,8 @@ function stFinding(f) {
 function stReview(e) {
   const rs = stRound(e, 'review'), last = stLast(e, 'review');
   const reps = rs.map(r => `<div>${stReport(r)}${(r.findings || []).length ? `<ul class="rvf stf">${r.findings.map(stFinding).join('')}</ul>` : r.status === 'fertig' ? '<div class="small quiet">Keine Befunde mit Datei und Zeile.</div>' : ''}</div>`).join('');
-  return `${rs.length ? `<section class="strs"><h3>Befunde zu diesem Stand <small>je Reviewer</small></h3><div class="stgrid">${reps}</div></section>`
-    : last ? stNone(`Der Entwickler hat seit dem letzten Review weitergearbeitet. Die früheren Befunde stehen in <button type="button" class="linkish" data-arun="${last.id}">Lauf ${last.id}</button>.`) : stNone(stDev(e) ? 'Bereit fürs Review: Reviewer starten.' : 'Das Review braucht zuerst einen fertigen Entwickeln-Lauf.')}${wAblauf(e)}<div class="wslots one">${wSlot(e, 'review')}</div>`;
+  return `${rs.length ? `<section class="strs"><h3>Review der Agenten <small>Befunde zu diesem Stand</small></h3><div class="stgrid">${reps}</div></section>`
+    : last ? stNone(`Der Entwickler hat seit dem letzten Review weitergearbeitet. Die früheren Befunde stehen in <button type="button" class="linkish" data-arun="${last.id}">Lauf ${last.id}</button>.`) : stNone(stDev(e) ? 'Bereit fürs Review: Reviewer starten.' : 'Das Review braucht zuerst einen fertigen Entwickeln-Lauf.')}${xReviews(e)}${xSonar(e)}${wAblauf(e)}<div class="wslots one">${wSlot(e, 'review')}</div>`;
 }
 function stTest(e) {
   const rs = stRound(e, 'test'), dev = stDev(e);
@@ -108,8 +108,8 @@ function stTest(e) {
     ${rs.length ? `<section class="strs"><h3>Bericht des Testers</h3>${rs.map(r => stReport(r)).join('')}</section>` : ''}${wAblauf(e, true)}`;
 }
 function stBody(e) {
-  if (!stOwn(e)) return wSetup(e) + wAblauf(e) + wBranchMap(e) + wWhere(e) + wCriteria(e);
-  return { plan: stPlan, develop: stDevelop, review: stReview, test: stTest }[stView(e)](e);
+  if (!stOwn(e)) return wSetup(e) + wAblauf(e) + wCriteria(e);
+  return xBranches(e) + { plan: stPlan, develop: stDevelop, review: stReview, test: stTest }[stView(e)](e);
 }
 document.addEventListener('click', ev => {
   const b = ev.target.closest && ev.target.closest('#viewWeiche [data-stv]'); if (!b) return;

@@ -133,19 +133,21 @@ function renderWeiche() {
   const done = es.filter(e => !(e.t === 'card' && e.c.idea_id) && e.d.next.kind === 'done'), main = es.filter(e => !(e.t === 'card' && e.c.idea_id) && e.d.next.kind !== 'done');
   // 2026.51.2 (Wunsch vom 16.12.): links höchstens drei Aufgaben. Zuerst, wo du dran bist, dann was läuft; was noch in Planung ist,
   // kommt erst, wenn sonst weniger als drei da sind. Der Rest liegt unter «Weitere». Innerhalb einer Stufe bleibt die feste Reihenfolge.
-  const { top, more } = wSplit(main);
-  let cur = es.find(e => e.id === WSEL) || top[0];
+  // 2026.53.9: Reviews für Kollegen stehen für sich und immer sichtbar, statt unter «Weitere» zu verschwinden
+  const rvs = main.filter(e => e.t === 'review'), rvRest = rvs.slice(W_TOP), { top, more } = wSplit(main.filter(e => e.t !== 'review'));
+  let cur = es.find(e => e.id === WSEL) || top[0] || rvs[0];
   WSEL = cur ? cur.id : null;
   const you = main.filter(wYou).length, run = AG().runs.filter(r => r.active).length;
   $('wHead').innerHTML = `<b class="${you ? 'you-t' : ''}">${you ? you + ' warten auf dich' : 'Nichts wartet auf dich'}</b><span class="quiet">${run ? run + (run === 1 ? ' Agent arbeitet' : ' Agenten arbeiten') : 'kein Agent arbeitet'}</span><span class="quiet small">Experiment · Fokus bleibt, wie er ist</span>`;
   $('wList').innerHTML = `<div class="wadd"><input id="wAddIn" type="text" maxlength="200" autocomplete="off" placeholder="Ticket-Key oder Idee …" aria-label="Neue Aufgabe oder Idee"><button type="button" id="wAddBtn">${ic('plus')}</button></div>
-    <div class="wlist">${top.map(e => wRow(e, cur && e.id === cur.id)).join('') || '<div class="quiet small">Keine Aufgaben.</div>'}</div>
+    ${rvs.length ? '<div class="wgrp">Deine Aufgaben</div>' : ''}<div class="wlist">${top.map(e => wRow(e, cur && e.id === cur.id)).join('') || '<div class="quiet small">Keine Aufgaben.</div>'}</div>
+    ${rvs.length ? `<div class="wgrp">Reviews für Kollegen <small>${rvs.length}</small></div><div class="wlist">${rvs.slice(0, W_TOP).map(e => wRow(e, cur && e.id === cur.id)).join('')}</div>${rvRest.length ? `<details class="wideas" ${rvRest.some(e => cur && e.id === cur.id) ? 'open' : ''}><summary>Weitere Reviews <small>${rvRest.length}</small></summary>${rvRest.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}` : ''}
     ${more.length ? `<details class="wideas" id="wMore" ${more.some(e => cur && e.id === cur.id) ? 'open' : ''}><summary>Weitere <small>${more.length}${more.some(wPlanned) ? ', davon ' + more.filter(wPlanned).length + ' in Planung' : ''}</small></summary>${more.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}
     ${ideas.length ? `<details class="wideas"><summary>Ideen und Geplantes <small>${ideas.length}</small></summary>${ideas.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}
     ${done.length ? `<details class="wideas" id="wArch" ${done.some(e => cur && e.id === cur.id) ? 'open' : ''}><summary>Archiv <small>${done.length} fertig</small></summary>${done.map(e => wRow(e, cur && e.id === cur.id)).join('')}</details>` : ''}
     <details class="wideas" id="wClosed" ${WCL.open ? 'open' : ''}><summary>Abgeschlossenes aufräumen${WCL.d ? ` <small>${WCL.d.items.length + WCL.d.universes.length}</small>` : ''}</summary>${wClosedHtml(null)}</details>`;
   const keep = ['wMsg', 'wAnsIn', 'wAll', 'wGoal'].filter(id => $(id)).map(id => ({ id, v: $(id).value, f: document.activeElement === $(id) }));     // Eingaben überstehen das Neuzeichnen
-  $('wMain').innerHTML = cur ? `<div class="wcol${stOwn(cur) ? ' wst-' + stView(cur) : ''}"><div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${cur.t === 'review' ? wRvTrack(cur) : stOwn(cur) ? stNav(cur) : trackHtml(cur.d, true)}${(stOwn(cur) && stDecision(cur)) || wDecision(cur)}${wDone(cur)}${wKind(cur)}${cur.t === 'review' ? wReview(cur) : stBody(cur)}</div>${wChat(cur)}`
+  $('wMain').innerHTML = cur ? `<div class="wcol${stOwn(cur) ? ' wst-' + stView(cur) : ''}"><div class="whead"><span class="fkey">${esc(eKey(cur))}</span>${srcTags(cur)}<h1>${esc(eTitle(cur))}</h1></div>${cur.t === 'review' ? wRvTrack(cur) : stOwn(cur) ? stNav(cur) : trackHtml(cur.d, true)}${(stOwn(cur) && (stDecision(cur) || xDecision(cur))) || wDecision(cur)}${wDone(cur)}${wKind(cur)}${cur.t === 'review' ? wReview(cur) : stBody(cur)}</div>${wChat(cur)}`
     : '<div class="wdec calm"><h2>Noch keine Aufgabe.</h2><p>Links oben einen Ticket-Key eintragen.</p></div>';
   $('wDock').innerHTML = wDock();
   keep.forEach(k => { const x = $(k.id); if (x) { x.value = k.v; if (k.f) x.focus(); } });

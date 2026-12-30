@@ -105,6 +105,7 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 
 - [ ] `r5309-01` Weiche, eigene Aufgabe: vier Ansichten, offen ist die aktuelle, nichts springt [auto: test_ui.ReviewTeam]
 - [ ] `r5309-02` Gespräche und Berichte der Agenten sind gerendert, HTML darin nicht [auto: test_ui.ReviewTeam]
+- [ ] `r5309-03` Branches mit Worktrees in jeder Ansicht, Kommentare von Kollegen und Sonar-Findings im Review [auto: test_ui.ReviewTeam]
 
 ## 2026.53.8
 

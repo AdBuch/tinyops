@@ -928,7 +928,7 @@ class ReviewTeam(UiCase):
         self.assertEqual(self.stages(ok, dev, {"id": 3, "phase": "review", "agent": "anna"}), "test")
         bad = {"id": 3, "phase": "review", "agent": "anna", "findings": [{"severity": "hoch", "path": "A.java", "line": 3, "text": "Das `x` ist **falsch** <img src=x onerror=alert(1)>"}]}
         self.assertEqual(self.stages(ok, dev, bad), "review")
-        self.assertEqual(pg.locator("#wMain .stf b").inner_text(), "falsch")
+        self.assertEqual(pg.locator("#wMain .stgrid .stf b").inner_text(), "falsch")
         self.assertEqual(pg.locator("#wMain .stf img").count(), 0)
         pg.locator("[data-stv=develop]").click()
         self.assertEqual(pg.locator("#wMain [data-wback]").count(), 0, "zurückgegeben wird dort, wo die Befunde stehen")
@@ -942,6 +942,46 @@ class ReviewTeam(UiCase):
         pg.evaluate("AG().runs[3].status = 'fertig'; AG().runs[3].active = false; renderWeiche()")
         self.assertIn("noch nicht geprüft", pg.locator(".stnav [data-stv=review]").inner_text())
         self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
+
+    def test_branches_colleagues_and_sonar(self):
+        """2026.53.9: Branches mit Worktrees in jeder Ansicht; im Review die Kommentare am MR und die Sonar-Findings."""
+        pg = self.pg
+        self.stages({"id": 1, "phase": "develop", "agent": "bert", "project_id": 1, "finished": 1, "tree": {"access": "schreibt", "place": "Worktree", "branch": "agent/x-1", "from": "f", "of": "", "sha": "abc", "commits": 2, "warn": ""}},
+                    {"id": 2, "phase": "review", "agent": "anna", "project_id": 1, "active": True, "status": "läuft"})
+        self.wait_js("!BM.busy[WSEL] && !!BM.d[WSEL]")          # die echte Antwort zuerst, sonst überschreibt sie die Testdaten
+        pg.evaluate("""() => { const e = fEntry(WSEL), x = e.c.items.find(x => x.iid) || e.c.items[0]; Object.assign(x, { iid: 41, project_id: 1, sonar: 'ERROR', reviewers: ['kollege'], approved_by: [] });
+          BM.sig[e.id] = '1fertig,2läuft'; BM.t[e.id] = Date.now(); BM.d[e.id] = { universes: [], errors: [{ where: 'devops', error: 'nicht erreichbar' }], repos: [{ project_id: 1, name: 'core', feature: [x.branch], mrs: [], agent_branches: [{ branch: 'agent/x-1', run: 1, status: 'fertig' }],
+            worktrees: [{ where: 'hier', path: '/w/a', branch: x.branch, warnings: [] }, { where: 'hier', path: '/w/b', branch: 'agent/x-1', run: 1, warnings: ['nicht gepusht'] }, { where: 'hier', path: '/w/c<b>', branch: 'alt', warnings: ['3 geänderte Dateien, nicht committet'] }] }] }; renderWeiche(); }""")
+        for v in ("plan", "develop", "test", "review"):
+            pg.locator(f"[data-stv={v}]").first.click()
+            self.assertEqual(pg.locator("#wMain .xbr tbody tr").count(), 4, v)
+        t = pg.locator("#wMain .xbr").inner_text()
+        for w in ("3 Worktrees", "2 mit Hinweis", "nicht gepusht", "3 geänderte Dateien", "devops: nicht erreichbar", "Gate rot"):
+            self.assertIn(w, t)
+        self.wait_js("document.querySelectorAll('.xrev .stf > li').length === 3 && document.querySelectorAll('.xsq .xfind li').length >= 3")
+        self.assertIn("@kollege · noch offen", pg.locator(".xrev").inner_text())
+        self.assertIn("3 von Kollegen", pg.locator(".stnav").inner_text())
+        self.assertTrue(pg.locator("[data-xsend]").first.is_disabled(), "solange ein Agent arbeitet, geht nichts an den Entwickler")
+        pg.evaluate("AG().runs[1].active = false; AG().runs[1].status = 'fertig'; BM.sig[WSEL] = '1fertig,2fertig'; renderWeiche()")
+        self.assertIn("3 offene Punkte von Kollegen", pg.locator("#wMain .wdec").first.inner_text())
+        n = pg.locator(".xsq .xfind li").count()
+        pg.locator(".xsq [data-xpick]").first.uncheck()
+        sent = []
+        pg.route("**/api/agents/back", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"id": 9})))
+        self.assertIn(str(n - 1), pg.locator("[data-xsend]").first.inner_text())
+        pg.locator("[data-xsend]").first.click()
+        pg.wait_for_timeout(300)
+        self.assertEqual((sent[0]["run"], sent[0]["note"].count("\n- ")), (1, n - 1))
+        self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
+
+    def test_reviews_for_colleagues_stay_visible(self):
+        pg = self.pg
+        self.wait_js("!!(state && state.flow)", 15000)
+        pg.evaluate("setView('weiche')")
+        self.wait_js("!!document.querySelector('.wgrp')")
+        want = pg.evaluate("wEntries().filter(e => e.t === 'review' && e.d.next.kind !== 'done').length")
+        self.assertIn(f"Reviews für Kollegen {want}", " ".join(pg.locator("#wList").inner_text().split()))
+        self.assertEqual(pg.evaluate("[...document.querySelectorAll('#wMore [data-wsel]')].filter(b => (wEntries().find(e => e.id === b.dataset.wsel) || {}).t === 'review').length"), 0)
 
     def test_agent_chat_is_rendered_markdown(self):
         pg = self.pg
@@ -977,12 +1017,12 @@ class ReviewTeam(UiCase):
         self.assertEqual(pg.locator("#wMain [data-wback]").get_attribute("data-wback"), "2,3")
         self.assertTrue(pg.locator("[name=wRvMode][value=all]").is_checked())
         pg.locator("[data-stv=develop]").click()
-        self.assertEqual(pg.locator("#wMain .wwhere tbody tr").count(), 3)
+        self.assertGreaterEqual(pg.locator("#wMain .xbr tbody tr").count(), 1)
         self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
         pg.evaluate("id => { WSEL = id; renderWeiche(); }", ids[1])
         t = pg.locator("#wMain").inner_text()
         self.assertIn("Review-Aufgabe", t)
-        self.assertEqual(pg.locator("#wMain .wwhere, #wMain .wablauf").count(), 0)
+        self.assertEqual(pg.locator("#wMain .xbr, #wMain .wablauf").count(), 0)
         # Der ältere Reviewer schlägt einen Schritt von Hand vor, der jüngste keinen: er steht trotzdem da, mit seinem Lauf
         pg.evaluate("""id => { const m = rvMr(fEntry(id)); m.sha = m.sha || 'abcdef1234'; const run = (i, a, manual) => ({ id: i, ticket: 'x', phase: 'review', agent: a, agent_name: a, status: 'fertig', active: false, findings: [], criteria: [], manual, mr: { iid: m.iid, project_id: m.project_id, sha: m.sha } });
           AG().runs = [run(21, 'anna', [{ i: 0, kind: 'test', step: 'Kunde speichern', done: false }]), run(22, 'bert', [])]; renderWeiche(); }""", ids[1])

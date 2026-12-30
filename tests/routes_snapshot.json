@@ -193,8 +193,11 @@
  },
  "GET /api/sonar/report?project_id=1&iid=1": {
   "keys": [
+   "detail",
+   "findings",
    "hotspots",
    "issues",
+   "status",
    "text",
    "total",
    "truncated"

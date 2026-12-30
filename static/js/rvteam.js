@@ -43,23 +43,6 @@ function wMode(crew) {
   const all = crew.review_mode === 'all';
   return `<div class="wrvmode small" role="radiogroup" aria-label="Mehrere Reviewer">${[['all', 'Alle prüfen'], ['first', 'Einer prüft, die anderen sind Ersatz']].map(([k, l]) => `<label><input type="radio" name="wRvMode" value="${k}" ${(k === 'all') === all ? 'checked' : ''}> ${l}</label>`).join('')}</div>`;
 }
-// Wer arbeitet wo: je Rolle Recht, Arbeitsbaum, Stand und was weitergeht. Zeilen aus handover.tree (Lauf → tree)
-function wWhere(e) {
-  if (e.t !== 'card' || e.c.idea_id) return '';
-  const rs = wRuns(e).filter(r => r.tree && !r.mr).sort((a, b) => a.id - b.id), last = new Map();
-  rs.forEach(r => last.set(r.phase + ':' + r.agent, r));
-  const rows = [...last.values()].sort((a, b) => a.id - b.id);
-  if (!rows.length) return '';
-  const warn = rows.filter(r => r.tree.warn).length, open = LS.get('weiche.where', false) || warn;
-  return `<details class="wsetup wwhere" ${open ? 'open' : ''}><summary><h3>Wer arbeitet wo <small>${warn ? `<span class="warn-t">${warn} mit Hinweis</span>` : 'Rechte und Arbeitsbäume'}</small></h3></summary>
-    <div class="wwt"><table><thead><tr><th>Rolle</th><th>Darf</th><th>Arbeitsbaum</th><th>Ausgangsstand</th><th>Ergebnis</th></tr></thead><tbody>${rows.map(r => { const t = r.tree;
-      return `<tr><td><b>${esc(r.phase_label || r.phase)}</b><small>${esc(r.agent_name)} · <button type="button" class="linkish" data-arun="${r.id}">Lauf ${r.id}</button></small></td>
-        <td><span class="chip ${t.access === 'schreibt' ? 'warn' : ''}">${esc(t.access)}</span></td><td>${esc(t.place)}<small>${esc(r.where || '')}</small></td>
-        <td>${t.from ? `<code data-copy="${esc(t.from)}">${esc(short(t.from, 30))}</code>` : '–'}${t.of ? `<small>aus Lauf ${esc(t.of)}</small>` : ''}</td>
-        <td>${t.branch ? `<code class="ag" data-copy="${esc(t.branch)}">${esc(short(t.branch, 30))}</code><small>${t.commits} ${t.commits === 1 ? 'Commit' : 'Commits'}${t.sha ? ', bis ' + esc(t.sha) : ''}${r.taken ? ', übernommen' : ''}</small>` : '<span class="quiet">nur Bericht und Befunde</span>'}${t.warn ? `<small class="warn-t">${esc(t.warn)}</small>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
-    <p class="small quiet">Weiter geht nur, was committet ist. Der nächste Agent startet auf genau diesem Branch und Commit; fehlt er an seinem Ort, startet er nicht. Auf deinen Feature-Branch kommt etwas nur mit «Übernehmen in …» im Lauf.</p></details>`;
-}
-document.addEventListener('toggle', ev => { const d = ev.target; if (d.classList && d.classList.contains('wwhere') && ev.isTrusted && d.contains(document.activeElement)) LS.set('weiche.where', d.open); }, true);
 document.addEventListener('change', ev => {
   const t = ev.target; if (!t || !t.matches) return;
   if (t.matches('[data-rvag]') && RV.form && RV.form.v) {
