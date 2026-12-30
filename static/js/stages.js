@@ -69,6 +69,9 @@ function stNav(e) {
     return `<button type="button" class="stt ph-${id} ${s.cls}${id === cur ? ' on' : ''}" data-stv="${id}" aria-current="${id === cur ? 'page' : 'false'}"><span class="sth"><b>${lab}</b>${id === now ? '<i>jetzt</i>' : ''}</span>
       <span class="stx">${s.cls === 'ag' ? '<span class="agspin"></span> ' : ''}${esc(s.text)}</span><small>${esc(s.who) || '&nbsp;'}</small>${id === 'review' ? xNav(e) : ''}</button>${i < 4 ? link(i) : ''}`; }).join('')}</nav>`;
 }
+// Der Lauf, den du beim eigenen Test abnimmst: der Tester, ohne ihn der Entwickler. Alle seine Prüfpunkte gehören dazu.
+const stOwnRun = e => stRound(e, 'test').filter(r => r.status === 'fertig').pop() || stDev(e);
+const stLeft = r => (r.manual || []).filter(x => !x.done).length;
 const stGate = (r, l, big) => `<button type="button" class="primary ${big || ''}" data-wgate="${r.id}">${ic('check')} ${l}</button>`;
 // Wartet ein Lauf auf dich, geht das vor dem, was Jira und GitLab sagen: Plan freigeben, Frage beantworten, Befunde weitergeben
 function stDecision(e) {
@@ -86,8 +89,8 @@ function stDecision(e) {
   if (hot) { const n = parseInt(s.text, 10);
     return box(now === 'review' ? `${esc(s.text)} aus dem Review` : `${n} ${n === 1 ? 'Kriterium' : 'Kriterien'} vom Tester nicht bestätigt`, 'Lesen und an den Entwickler zurückgeben, oder selbst entscheiden.', go(now, now === 'review' ? 'Zu den Befunden' : 'Zum Testen') || back); }
   // Agenten sind durch: jetzt testest du selbst, erst danach geht es zu den Kollegen
-  const last = all[all.length - 1], doneBy = stRound(e, 'test').filter(r => r.status === 'fertig').pop() || stDev(e);
-  if (now === 'test' && doneBy && last.status === 'fertig' && (!on || stAbDone(e))) return box('Selbst testen', stRound(e, 'test').length ? 'Der Tester ist durch. Probier es aus, dann geht es zu den Kollegen.' : 'Probier es aus. Danach geht es zu den Kollegen.',
+  const last = all[all.length - 1], doneBy = stOwnRun(e), left = doneBy ? stLeft(doneBy) : 0;
+  if (now === 'test' && doneBy && last.status === 'fertig' && (!on || stAbDone(e))) return box('Selbst testen', (stRound(e, 'test').length ? 'Der Tester ist durch. Probier es aus, dann geht es zu den Kollegen.' : 'Probier es aus. Danach geht es zu den Kollegen.') + (left ? ` Unten ${left === 1 ? 'ist noch ein Punkt' : `sind noch ${left} Punkte`} abzuhaken.` : ''),
     go('test', 'Zum Testen') || stGate(doneBy, 'Selbst getestet, weiter zu den Kollegen', 'big'));
   if (now === 'peers') { const m = xMrs(e).find(x => x.draft) || xMrs(e).find(x => !(x.reviewers || []).length && !(x.approved_by || []).length);
     if (!xMrs(e).length || !m || xOpen(e)) return '';
@@ -125,8 +128,8 @@ function stReview(e) {
     : last ? stNone(`Der Entwickler hat seit dem letzten Review weitergearbeitet. Die früheren Befunde stehen in <button type="button" class="linkish" data-arun="${last.id}">Lauf ${last.id}</button>.`) : stNone(stDev(e) ? 'Bereit fürs Review: Reviewer starten.' : 'Das Review braucht zuerst einen fertigen Entwickeln-Lauf.')}${xSonar(e)}${wAblauf(e)}<div class="wslots one">${wSlot(e, 'review')}</div>`;
 }
 function stTest(e) {
-  const rs = stRound(e, 'test'), dev = stDev(e);
-  const man = [dev, ...rs].filter(Boolean).flatMap(r => (r.manual || []).filter(x => x.kind === 'test').map(x => ({ ...x, run: r.id })));
+  const rs = stRound(e, 'test'), dev = stDev(e), own = stOwnRun(e);
+  const man = [dev, ...rs].filter(Boolean).flatMap(r => (r.manual || []).filter(x => x.kind === 'test' || r === own).map(x => ({ ...x, run: r.id })));
   return `<section class="wsetup" aria-label="Testumgebung"><h3>Testumgebung <small>der Stand, den du ausprobierst</small></h3>${wStep(1, !!wUniOf(e), 'Universum', wEnv(e))}${teOwn(e)}</section>
     <div class="wslots one">${wSlot(e, 'test')}</div>${wCriteria(e)}
     ${man.length ? `<section class="wsetup" aria-label="Von Hand"><h3>Von Hand ausprobieren <small>${man.filter(x => x.done).length} von ${man.length}</small></h3><ul class="wman">${man.map(x => `<li><label><input type="checkbox" data-wman="${x.run}:${x.i}" ${x.done ? 'checked' : ''}> <span>${mdInl(x.step)}</span></label>${x.expect ? `<small>erwartet: ${mdInl(x.expect)}</small>` : ''}</li>`).join('')}</ul></section>` : ''}
