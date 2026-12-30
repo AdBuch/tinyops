@@ -17,7 +17,7 @@
    "id": "e-coordinator",
    "lane": "feature",
    "title": "Endspurt A: Koordinator-Agent und Branch-Karte",
-   "plan": "Endspurt 18.12.",
+   "plan": "2027 KW 1",
    "status": "running",
    "summary": "Dein Wunsch vom 18.12. (E27): eigene Rolle Koordinator (/coordinator), ändert keinen Code. Startet den ersten Lauf einer Aufgabe, legt Branch, Worktrees und Universum an (Compose; Kubernetes folgt mit f-k8s), hält je Aufgabe eine Branch-Karte (Repos, Feature- und Agent-Branches, Worktrees mit Ort, Universen, MR), die tinyops gegen git prüft, und räumt beim Abschluss saubere Worktrees lokal und auf den Agenten auf. Werkzeuge im Lauf: tinyops-env und tinyops-branch. Das Universum der aktiven Aufgabe zieht nach jedem Entwickeln-Lauf nach (aus f-universe-live). Abnahme: eine Aufgabe mit zwei Repos wird ohne Handarbeit eingerichtet und gestartet, die Branch-Karte stimmt, nach dem Abschluss bleibt kein sauberer Worktree. Stand 2026.51.7: Branch-Karte (gegen git geprüft) und Aufräumen beim Abschluss von selbst sind gebaut. Stand 2026.51.9: tinyops-branch im Lauf (zeigen, Übernehmen vorschlagen, auf der Branch-Karte). Stand 2026.51.11: Das Universum zieht nach jedem Entwickeln-Lauf nach (Repos aus einem Lauf). Stand 2026.52.1: Agent-Branch anlegen über tinyops-branch (nur agent/…, auf der Branch-Karte beim Lauf). Stand 2026.52.3: tinyops-env im Lauf (zeigen, Logs der Umsysteme am Ort). Stand 2026.52.4: tinyops-env starten im Lauf (Umsysteme der eigenen Aufgabe, nur Agenten auf deinem Rechner, Frage q-env-remote). Stand 2026.53.3: tinyops-env anlegen im Lauf (Universum der eigenen Aufgabe mit deiner Vorlage, nur Agenten auf deinem Rechner, einmal je Lauf). Stand 2026.53.10: Rolle Koordinator (/coordinator, ändert keinen Code; danach startet der Ablauf Planen oder Entwickeln mit seinem Bericht). Wegräumen aus dem Lauf bleibt bei dir (E27); Kubernetes mit f-k8s, Agenten-Rechner hängen an q-env-remote.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
@@ -29,7 +29,7 @@
    "id": "e-flow",
    "lane": "feature",
    "title": "Endspurt B: voller Ablauf vom Ticket bis «Bereit zum Sichten»",
-   "plan": "Endspurt 19.12.",
+   "plan": "2027 KW 1",
    "status": "open",
    "summary": "Dein Wunsch vom 18.12. (E26): Der Ablauf je Aufgabe (2026.51.3) wird Standard und läuft durch: Planen, Entwickeln, Review, Test, Integrationstest-Konzept, Integrationstests, Deploy ins Universum, «Bereit zum Sichten». Plan-Freigabe automatisch, wenn keine Frage offen ist (je Aufgabe abschaltbar). Halt nur bei blockierender Frage, rotem Beleg (Build, Tests, Sonar), überschrittenen Leitplanken, leerem Kontingent, zwei Runden ohne Fortschritt. Tester-Rolle mit Integrationstests und, wo möglich, Browser-Test (aus f-tester). Sonar gegen deinen Sonar-Server als Branch- oder MR-Analyse, nie über den Stand von main (Antwort auf q-sonar, E28); ohne Branch-Analyse auf dem Server kein Scan, nur ein Hinweis. Vorlagen: nur was ein Kriterium verlangt, Refactoring nur als Vorschlag, sicher, Test zu jeder Verhaltensänderung. MR und Abnahme bleiben bei dir. Dein Wunsch vom 14.12.: Entwickeln und Review spielen sich im Ablauf selbst hin und her, wie eine Pipeline für die Agenten.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
@@ -42,7 +42,7 @@
    "id": "e-questions",
    "lane": "feature",
    "title": "Endspurt C: Fragen je Aufgabe, Agenten verhandeln",
-   "plan": "Endspurt 20.12.",
+   "plan": "2027 KW 2",
    "status": "open",
    "summary": "Dein Wunsch vom 18.12.: Fragen wie bei der Pipeline, jetzt je Aufgabe und gebündelt: «Was genau» (Ansätze, Vor- und Nachteile, Empfehlung) und «Welche Tests» (Unit- und Integrationstests mit Zweck zum An- und Abwählen). Nicht blockierende Fragen: der Agent geht mit der Empfehlung weiter, sichtbar als «angenommen», später kippbar. tinyops-say wird im Ablauf vom Koordinator zugestellt (E31, mit Grenzen); mehrere Planer gleichen ihre Pläne ab, Streitpunkte werden eine Frage mit den Ansätzen (aus f-planning).",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
@@ -52,7 +52,7 @@
    "id": "e-leitstand",
    "lane": "feature",
    "title": "Endspurt D: Leitstand mit Reitern für Reviews und je Aufgabe",
-   "plan": "Endspurt 21.12.",
+   "plan": "2027 KW 3",
    "status": "open",
    "summary": "Deine Wünsche vom 18.12. und 22.12.: Reiter oben in der Weiche: «Leitstand» (Aufgaben mit Phasenleiste, Agenten mit Ort, Branch und Token-Stand, offene Fragen oben), «Reviews» (alle Reviews von Kollegen) und je offener Entwicklungsaufgabe ein eigener Reiter mit nur ihrem Ablauf, Gespräch je Agent, Branch-Karte, Universum, Sichten und Test, damit nichts ineinander driftet. Höchstens fünf Aufgabenreiter, Rest unter «Weitere»; abgeschlossene schliessen sich. Ersetzt die Liste links, kommt nicht obendrauf. Stand 2026.53.1: Der Reiter «Reviews» mit Zahl und Liste steht oben in der Hauptleiste; darauf aufbauen, keinen zweiten anlegen.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
@@ -62,7 +62,7 @@
    "id": "e-sichten",
    "lane": "feature",
    "title": "Endspurt E: Sichten mit Mini-Diff, Noise aus, vorberechnet",
-   "plan": "Endspurt 23.12.",
+   "plan": "2027 KW 4",
    "status": "open",
    "summary": "Dein Wunsch vom 18.12.: je Aufgabe und je MR ein Mini-Diff, nach Kriterium gruppiert, je Datei und Abschnitt «was und warum». Noise zugeklappt (Imports, Formatierung, Lockfiles, reine DTOs, Mapper, Getter/Setter, reine Umbenennungen, reine Konstruktoren, einfache Erweiterungen eines Aufrufs); generierter Code bleibt offen, Testdateien offen und nach Sinn und Zweck gegliedert (Antwort auf q-noise, E35). Vorberechnet: wird dir ein MR zugewiesen oder ist ein Lauf «Bereit zum Sichten», startet ein freier Agent Erklärung und Vorprüfung selbst (aus f-autoreview), auch ohne Repo über die API (2026.51.4). Stand 2026.53.1: Diff-Ansicht mit Befunden an der Zeile, Dateien nach Art und Tests in Worten (mrgroup.py), Einstufung, Bewertung und Review-Art nach Autor gibt es im Reiter «Reviews» (mrdiff.py, review_level.py, diff.js); offen sind Gruppieren nach Kriterium, Noise und das Vorberechnen ohne Klick.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
@@ -74,7 +74,7 @@
    "id": "e-mobile",
    "lane": "feature",
    "title": "Endspurt H: tinyops auf dem Handy im VPN",
-   "plan": "Endspurt 27.12.",
+   "plan": "2027 KW 5",
    "status": "open",
    "summary": "Dein Wunsch vom 18.12. (E30): die Seite fürs Handy, erreichbar im VPN. Ein aktives Ticket füllt den Bildschirm, wischen zum nächsten, zuerst was auf dich wartet. Je Ticket Reiter: Fragen, Agenten (Gespräch je Agent), Review (Mini-Diff), Test (Prüfliste, Vorschau). Selbsttest «vom Handy erreichbar?» (Adresse, Zugangsschlüssel, Zertifikat). Kein Offline-Speicher von Tickettext, Code oder Diffs. Ein gekoppeltes Gerät darf antworten, Agenten Nachrichten schicken, den Ablauf weiterschalten und «Getestet» setzen, nur mit Schalter je Gerät, Standard aus (Antwort auf q-mobile-actions, E36); nie Einstellungen, Vorlagen, Update, Branch übernehmen, Aufräumen, Datenklassen lockern. Stand 2026.53.2: Startansicht «Für dich» von aussen (mobil.js), Anmeldeseite und Stand je Adresse sind gebaut; offen sind Wischen zwischen Tickets, Reiter je Ticket und der Schalter je Gerät.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
@@ -84,7 +84,7 @@
    "id": "e-preview",
    "lane": "feature",
    "title": "Endspurt F: Vorschau eines Universums über tinyops",
-   "plan": "Endspurt 28.12.",
+   "plan": "2027 KW 6",
    "status": "open",
    "summary": "Dein Wunsch vom 18.12. (E29): das Frontend eines laufenden Universums unter /u/<name>/ über tinyops erreichbar, auch vom Handy im VPN, ohne Port am Rechner freizugeben. Gleiche Zugangsregeln, nur laufende Universen, im Verlauf mit Gerät. Base-Pfad, Location und Cookie-Pfade werden umgeschrieben; WebSockets durchgereicht. Geht ein Frontend hinter einem Pfad nicht, bekommt es einen eigenen Port nur im VPN, mit Zugangsschlüssel. Kubernetes (Port-Forward) kommt mit f-k8s dazu.",
    "ref": "docs/ROADMAP.md#endspurt-bis-31122026",
@@ -134,7 +134,7 @@
    "id": "f-k8s",
    "lane": "feature",
    "title": "Universen II: Kubernetes",
-   "plan": "KW 50",
+   "plan": "2027 KW 6",
    "status": "open",
    "summary": "Feste Namespaces (deiner, der des Agenten), Deploy mit Helm, mehrere Universen nebeneinander, Port-Forward, Remote Debug, tinyops-env für Agenten mit dem ServiceAccount auf dem Agenten-Rechner; lokal mit deiner angemeldeten Sitzung. Dieselbe Auswahl je Repo wie bei Compose. Deine Antwort vom 18.12. (E32): tinyops baut das Image selbst aus dem Stand des Branches (zuerst für Compose); für Kubernetes geht es, wo möglich, als Artefakt mit, ohne Push in eine Registry. Im Endspurt: der Koordinator deployt mit Helm im Agent-Namespace, die Vorschau (e-preview) leitet über Port-Forward weiter. Stand 2026.53.8: Kontext und Namespace je Rechner mit Prüfung, Befehle je Projekt (Helm, Compose, eigene), tinyops-env test im Lauf und derselbe Stand in der Oberfläche (testspot.py). Image bauen und in die eingetragene Registry pushen (E37). Offen: Port-Forward, Remote Debug, Universen im Cluster, Aufräumen nach dem Abschluss.",
    "ref": "docs/ROADMAP.md#050"
@@ -194,7 +194,7 @@
    "id": "f-changes",
    "lane": "feature",
    "title": "Änderungen je Aufgabe: Kriterien mit Commits, Git-Bild, Jira-Abschluss",
-   "plan": "2027 KW 1",
+   "plan": "2027 KW 7",
    "status": "open",
    "summary": "Je Kriterium die Commits, die es umsetzen; je Datei Integration oder welche Funktion; Branches aller Repos als Bild; Jira-Kommentar zum Abschluss auf Klick (E16). Jira-Abschluss entschieden (E16, 11.12.): ein Kommentar, nur auf deinen Klick nach Ansicht des Entwurfs, mit eigenem Schalter. Erster Teil geliefert in 2026.50.4 (Kriterien mit ihren Commits, Hinweise, Regel in den Vorlagen). Offen: Git-Bild über alle Repos und Jira-Kommentar zum Abschluss.",
    "ref": "docs/ROADMAP.md#051",
@@ -206,7 +206,7 @@
    "id": "f-today",
    "lane": "feature",
    "title": "Heute: Schritt für Schritt, was jetzt dran ist",
-   "plan": "2027 KW 2",
+   "plan": "2027 KW 8",
    "status": "open",
    "summary": "Dein Wunsch vom 04.12.: eine klare Abfolge für den Tag statt vieler Optionen. Ein Schritt nach dem anderen, gross und mit einem Knopf; erledigt gibt sichtbaren Fortschritt; alles andere eingeklappt. Baut auf dem Dashboard (Mitte) auf. Reihenfolge (deine Antwort vom 11.12.): zuerst, was andere blockiert; dann nach Tageszeit und dem, was du erfahrungsgemäss wann erledigst (dafür misst tinyops mit); dazu Bonuszeit für Aufräumen (Worktrees, Universen). Dazu eine Übersicht, mit welchem Agenten du gerade worüber im Gespräch bist.",
    "ref": "",
@@ -219,7 +219,7 @@
    "id": "f-reviews",
    "lane": "feature",
    "title": "Lern-Review und Review per Link ohne Projekt",
-   "plan": "2027 KW 1",
+   "plan": "2027 KW 7",
    "status": "open",
    "summary": "Review per Link (MR, PR, Repo) oder Ordner ohne eingerichtetes Projekt; Lern-Review mit Lob, Fragen zur Funktion und Gesprächsleitfaden. Review ohne geklontes Repo über die API kam mit 2026.51.4.",
    "ref": "docs/ROADMAP.md#052"
@@ -228,7 +228,7 @@
    "id": "f-prompts",
    "lane": "feature",
    "title": "Prompts: Verlauf und Verbesserung",
-   "plan": "2027 KW 2",
+   "plan": "2027 KW 8",
    "status": "open",
    "summary": "Je Vorlage, was du von Hand änderst und was es bringt; Verbesserungen als Diff zum Übernehmen. Dazu: nach einem Review mit dem Agenten weiter diskutieren, damit er nachdenkt oder neue Aspekte aufnimmt; wichtige Hinweise ordnet der Agent ein und sie fliessen in künftige Vorlagen.",
    "ref": "docs/ROADMAP.md#053",
@@ -240,7 +240,7 @@
    "id": "f-commits",
    "lane": "feature",
    "title": "Commits einzeln",
-   "plan": "2027 KW 3",
+   "plan": "2027 KW 9",
    "status": "open",
    "summary": "Review je Commit, Befunde direkt zurück ans Entwickeln, Kriterien im Auftrag wählen. Was Endspurt E (Mini-Diff) bringt, fällt weg.",
    "ref": "docs/ROADMAP.md#055"
@@ -249,7 +249,7 @@
    "id": "f-harden",
    "lane": "feature",
    "title": "Echte Anbindungen härten (mit dir)",
-   "plan": "2027 KW 4",
+   "plan": "2027 KW 10",
    "status": "open",
    "summary": "BCS, Helpdesk, Agenten per SSH, M365 nur bei Bedarf; Fehlerbilder werden Tests.",
    "ref": "docs/ROADMAP.md#057"
@@ -258,7 +258,7 @@
    "id": "f-projects",
    "lane": "feature",
    "title": "Weitere Projekte tracken",
-   "plan": "2027 KW 5",
+   "plan": "2027 KW 11",
    "status": "open",
    "summary": "Vorhaben ohne Jira und GitLab; tinyops ohne Code-Plattform nutzbar.",
    "ref": "docs/ROADMAP.md#058"
@@ -267,7 +267,7 @@
    "id": "f-aiprojects",
    "lane": "feature",
    "title": "KI-Projekte aus Claude, ChatGPT, Mistral",
-   "plan": "2027 KW 6",
+   "plan": "2027 KW 12",
    "status": "open",
    "summary": "Lesezeichen, Daten-Export, Prompt zum Kopieren, Sitzungen der Coding-Agenten (E8).",
    "ref": "docs/ROADMAP.md#059"
@@ -276,7 +276,7 @@
    "id": "f-second",
    "lane": "feature",
    "title": "Zweiter Bereich (Privat und Geschäft)",
-   "plan": "2027 KW 7",
+   "plan": "2027 KW 13",
    "status": "open",
    "summary": "Zwei Instanzen mit eigenem Datenordner, Umschalter oben (E7).",
    "ref": "docs/ROADMAP.md#060"
@@ -588,6 +588,19 @@
     "Ja, jeder Agent der Aufgabe"
    ],
    "hint": "Starten heisst: tinyops führt «docker compose up» für das Universum aus; dabei läuft Code aus dem Lauf des Agenten auf deinem Rechner (in Containern). Stoppen und Entfernen löschen die Daten der Umsysteme und bleiben bei dir. Ohne Antwort gilt «nur auf deinem Rechner»."
+  },
+  {
+   "id": "q-coordinator-review",
+   "item": "e-coordinator",
+   "status": "open",
+   "asked": "2026-12-30",
+   "text": "Die Rolle Koordinator (2026.53.10, PR #31) hat nach drei Review-Runden noch einen Befund. Er ist im letzten Commit behoben, aber nicht mehr geprüft. Wie weiter?",
+   "options": [
+    "Weitere Review-Runden freigeben, mergen, sobald ein Review sauber ist",
+    "Ich sehe mir den PR selbst an und entscheide",
+    "Liegen lassen, zuerst e-flow bauen"
+   ],
+   "hint": "Der Befund: Hat der Koordinator Änderungen hinterlassen und verwirfst du sie, las «Weiter» seinen Worktree nicht neu ein und der Ablauf blieb angehalten. Ohne Antwort setzt der nächste Feature-Lauf nichts davon fort und baut, was nicht darauf aufbaut."
   }
  ]
 }
