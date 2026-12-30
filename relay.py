@@ -36,23 +36,35 @@ def parse_says(text):
             continue
         if not isinstance(d, dict):
             continue
-        to, t = role_of(d.get("to")), str(d.get("text") or "").strip()[:MAX_TEXT]
+        to, t = "?" if d.get("to") == "?" else role_of(d.get("to")), str(d.get("text") or "").strip()[:MAX_TEXT]
         if to and t:
             try:
                 ts = int(d.get("ts") or 0)
             except (TypeError, ValueError):
                 ts = 0
-            out.append({"to": to, "text": t, "ts": ts, "sent": []})
-    return out[-30:]
+            m = {"to": to, "text": t, "ts": ts, "sent": []}
+            if d.get("kind") in ("frage", "einwand"):                 # 2026.53.11: Art, Bezug und Einigung (talk.py)
+                m["kind"] = d["kind"]
+            if d.get("re"):
+                m["re"] = str(d["re"])[:20]
+            if d.get("end"):
+                m["end"] = True
+            out.append(m)
+    return ([m for m in out if m["to"] != "?"][:30] + [m for m in out if m["to"] == "?"][:10])      # falsche Aufrufe ans Ende: die Nummern der Nachrichten bleiben
 
 
-def load(raw):
-    """Gespeicherte Nachrichten eines Laufs (Spalte says) als Liste; Kaputtes zählt als keine."""
+def load(raw, wrong=False):
+    """Gespeicherte Nachrichten eines Laufs (Spalte says) als Liste; Kaputtes zählt als keine. wrong: nur die falschen Aufrufe (für den Bericht)."""
     try:
         v = json.loads(raw or "[]")
     except ValueError:
         return []
-    return [x for x in v if isinstance(x, dict) and x.get("to") in LABEL and x.get("text")] if isinstance(v, list) else []
+    return [x for x in v if isinstance(x, dict) and ((x.get("to") == "?") if wrong else (x.get("to") in LABEL)) and x.get("text")] if isinstance(v, list) else []
+
+
+def dump(says, raw):
+    """Nachrichten zurückschreiben, falsche Aufrufe aus dem alten Stand bleiben erhalten."""
+    return json.dumps(says + load(raw, wrong=True), ensure_ascii=False)
 
 
 def heads(runs):
@@ -156,7 +168,7 @@ def handle(store, body, name_of, send, audit):
         to = m["to"]
         done, skipped = deliver(runs, to, compose(name_of(src["agent"]), role, src["id"], m["text"]), send, src["agent"])
         m["sent"] = [d["new_run"] for d in done]
-        store.agent_run_update(src["id"], says=json.dumps(says, ensure_ascii=False))
+        store.agent_run_update(src["id"], says=dump(says, src.get("says")))
     else:
         to, text = role_of(b.get("to")), str(b.get("text") or "").strip()
         if not to:

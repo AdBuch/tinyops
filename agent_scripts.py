@@ -93,13 +93,25 @@ case "${4:-mittel}" in hoch|high|blocker) s=hoch;; klein|low|nit|hinweis) s=klei
 printf '{"path": "%s", "line": %d, "end": %d, "side": "%s", "text": "%s", "severity": "%s", "ts": %s}\n' "$(j "$1" | cut -c1-300)" "$l" "$e" "$sd" "$(j "$3" | cut -c1-2000)" "$s" "$(date +%s)" >> "$R/$N.findings"
 echo "[tinyops] Befund notiert: $1:$2 ($s)" >&2
 ''',
-    "tinyops-say": _HELPER_HEAD + r'''# tinyops-say ROLLE "Nachricht"   schreibt über tinyops an einen anderen Agenten dieser Aufgabe (2026.51.2)
-# ROLLE: planer, entwickler, reviewer, tester oder alle. Der Mensch sieht die Nachricht in der Runde und stellt sie zu, wenn du fertig bist.
-case "$1" in planer|plan|entwickler|develop|dev|reviewer|review|tester|test|alle|all|Planer|Entwickler|Reviewer|Tester|Alle) ;;
-  *) echo 'Aufruf: tinyops-say planer|entwickler|reviewer|tester|alle "Nachricht"' >&2; exit 2;; esac
-[ -n "$2" ] || { echo 'tinyops-say: Nachricht fehlt' >&2; exit 2; }
-printf '{"to": "%s", "text": "%s", "ts": %s}\n' "$1" "$(j "$2" | cut -c1-4000)" "$(date +%s)" >> "$R/$N.say"
-echo "[tinyops] Nachricht an $1 notiert; zugestellt wird nach deinem Lauf, wenn der Mensch zustimmt." >&2
+    "tinyops-say": _HELPER_HEAD + r'''# tinyops-say [--frage|--einwand] ROLLE "Nachricht"   schreibt über tinyops an einen anderen Agenten dieser Aufgabe (2026.51.2, 2026.53.11)
+# tinyops-say --antwort NR "Text"   antwortet auf eine Nachricht; --einig NR "Text" stimmt zu und schliesst das Gespräch.
+# ROLLE: planer, entwickler, reviewer, tester oder alle (nur Hinweise). Ohne Angabe ist es ein Hinweis.
+bad() { echo "tinyops-say: $1" >&2; echo 'Aufruf: tinyops-say [--frage|--einwand] planer|entwickler|reviewer|tester|alle "Nachricht"  oder  tinyops-say --antwort|--einig NR "Text"' >&2
+  printf '{"to": "?", "text": "%s", "ts": %s}\n' "$(j "$1")" "$(date +%s)" >> "$R/$N.say"; exit 2; }
+k=hinweis; re=; end=false
+case "$1" in --frage|-f) k=frage; shift;; --einwand|-e) k=einwand; shift;; --hinweis) shift;; --antwort|-a) re=1; shift;; --einig) re=1; end=true; shift;; -*) bad "unbekannte Option";; esac
+if [ -n "$re" ]; then
+  re=${1#Nr.}; re=$(echo "$re" | tr -d ' #'); case "$re" in *[!0-9.]*|""|.*|*.|*.*.*) bad "die Nummer der Nachricht fehlt, zum Beispiel 12.0";; *.*) ;; *) bad "die Nummer der Nachricht fehlt, zum Beispiel 12.0";; esac
+  [ "$end" = true ] || [ -n "$2" ] || bad "Text fehlt"
+  printf '{"to": "alle", "re": "%s", "end": %s, "text": "%s", "ts": %s}\n' "$re" "$end" "$(j "${2:-einverstanden}" | cut -c1-4000)" "$(date +%s)" >> "$R/$N.say"
+  echo "[tinyops] Antwort auf Nr. $re notiert." >&2; exit 0
+fi
+case "$1" in planer|plan|entwickler|develop|dev|reviewer|review|tester|test|alle|all|Planer|Entwickler|Reviewer|Tester|Alle) ;; *) bad "unbekannte Rolle";; esac
+[ -n "$2" ] || bad "Nachricht fehlt"
+case "$k:$1" in hinweis:*) ;; *:alle|*:all|*:Alle) bad "eine Frage oder ein Einwand geht an genau eine Rolle";; esac
+printf '{"to": "%s", "kind": "%s", "text": "%s", "ts": %s}\n' "$1" "$k" "$(j "$2" | cut -c1-4000)" "$(date +%s)" >> "$R/$N.say"
+case "$k" in hinweis) echo "[tinyops] Hinweis an $1 notiert; geht mit der nächsten Übergabe mit." >&2;;
+  *) echo "[tinyops] Notiert. tinyops stellt es nach deinem Lauf zu; schliess ab, was ohne Antwort geht, und beende den Lauf. Die Antwort kommt in diese Sitzung." >&2;; esac
 ''',
     "tinyops-branch": _HELPER_HEAD + r'''# tinyops-branch [zeigen]              zeigt Branch, Ausgangsstand, gepusht, offene Änderungen und die Worktrees dieses Repos (2026.51.9)
 # tinyops-branch übernehmen "Grund"   schlägt dem Menschen vor, deinen Agent-Branch zu übernehmen; tinyops prüft und zeigt es auf der Branch-Karte.

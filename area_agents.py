@@ -10,6 +10,7 @@ import agents
 import ablauf
 import crew
 import relay
+import talk
 import briefing
 import github
 import handover
@@ -74,6 +75,11 @@ class AgentArea:
     def agent_action(self, action, b):
         svc = self.agents
         try:
+            if action == "prompt" and not b.get("_plain"):       # 2026.53.11: Nachrichten der anderen Agenten gehen mit (talk.inbox)
+                info = self.agent_action("prompt", dict(b, _plain=True))
+                if not isinstance(b.get("review"), dict) and b.get("followup") in (None, "") and info.get("prompt"):
+                    info["prompt"] = talk.with_inbox(info["prompt"], svc.store.agent_runs(ticket=str(b.get("ticket") or "")), info.get("phase") or "develop")
+                return info
             if action == "prompt":
                 if isinstance(b.get("review"), dict):      # Agent soll offene Review-Punkte bearbeiten
                     aid, rv = str(b.get("agent") or ""), dict(b["review"])
@@ -154,11 +160,16 @@ class AgentArea:
                     raise UserError("Unbekannte Phase.")
                 parent = self._rid({"run": b.get("parent")}) if b.get("parent") not in (None, "") else None
                 rid = svc.start(self._rid(b), b.get("prompt"), self._pid(b.get("project_id")), b.get("branch"), phase=phase, parent=parent)
+                self._talk_mark(svc, b.get("prompt"), rid)
                 return {"id": rid}
             if action == "continue":         # 0.36: weiterführen; seit 0.40 in derselben Sitzung des Agenten, wenn er das kann
                 return self._agent_continue(svc, b)
             if action == "relay":            # 2026.51.2: Agenten sprechen über tinyops, zugestellt auf deinen Klick
                 return relay.handle(svc.store, b, lambda aid: svc.agent(aid)["name"], lambda rid, text: self._relay_send(svc, rid, text), self.audit)
+            if action == "talk":             # 2026.53.11: Gespräch zustellen, entscheiden, schliessen
+                r = talk.act(svc.store, b, lambda rid, text: self._relay_send(svc, rid, text, True), lambda aid: self._agent_name(aid), self.audit, self._ablauf_busy())
+                ablauf.resume(self.store, str(b.get("ticket") or ""))
+                return r
             if action == "back":             # 0.40: Befund aus Review/Test (oder deine Notiz) zurück in die Sitzung des Entwicklers
                 return self._agent_back(svc, b)
             if action == "reviewers":        # 2026.53.5: alle besetzten Reviewer auf einen Entwickeln-Lauf, ohne Dialog
@@ -248,6 +259,8 @@ class AgentArea:
         if same:
             ov = svc.run_view(old)
             prompt = svc.resume_prompt(ov, briefing.resume(ov, text, answers))
+            if not talk.parse(text):
+                prompt = talk.with_inbox(prompt, svc.store.agent_runs(ticket=old["ticket"]), old.get("phase") or "develop")
             rid = svc.assign(aid, old["ticket"], old["project_id"], old["branch"], old.get("title") or "", outside_p=outside.of_session(old, svc.store.kv_get))
             try:
                 svc.start(rid, prompt, old["project_id"], old["branch"], phase=old.get("phase") or "develop", parent=old.get("parent") or None,
@@ -255,6 +268,7 @@ class AgentArea:
             except agents.AgentError:
                 svc.remove(rid, force=True)
                 raise
+            self._talk_mark(svc, prompt, rid)
             self.audit("agent.continue", old["ticket"], run=old["id"], new_run=rid, agent=aid, answers=len(answers), chars=len(text), session="gleich")
             return {"id": rid, "session": True}
         if sync or same_only:
@@ -299,8 +313,8 @@ class AgentArea:
     # -- 2026.51.3: Ablauf je Aufgabe. Regeln und Ablauf in ablauf.py; hier nur die Anschlüsse an Läufe, Dialog-Bausteine und Speicher.
     def ablauf_view(self):
         if not self.agents:
-            return {"ablauf": {}}
-        return {"ablauf": ablauf.view(self.store, crew.load(self.store), self._ablauf_runs, self._ablauf_now, self._ablauf_busy)}
+            return {"ablauf": {}, "talks": {}}
+        return {"ablauf": ablauf.view(self.store, crew.load(self.store), self._ablauf_runs, self._ablauf_now, self._ablauf_busy, self._talk_desk()), "talks": self._talk_view()}
 
     def ablauf_set(self, b):
         ablauf.set_on(self.store, b, self.audit)
@@ -317,7 +331,10 @@ class AgentArea:
         ops = {"start": self._ablauf_start, "back": lambda run, note: self._agent_back(self.agents, {"run": run, "note": note})["id"],
                "again": self._ablauf_again, "review": self._ablauf_review,
                "reviewers": self._ablauf_reviewers, "commit": self._ablauf_commit, "back_all": lambda runs: self._agent_back(self.agents, {"runs": runs})["id"]}
-        return ablauf.tick(self.store, crew.load(self.store), self._ablauf_runs, ops, self.audit, only=only, now_of=self._ablauf_now, busy_of=self._ablauf_busy)
+        for task, st in ablauf.load(self.store).items():
+            if st.get("on") and st.get("kind") != "review":
+                talk.adopt(self.agents.store, task)
+        return ablauf.tick(self.store, crew.load(self.store), self._ablauf_runs, ops, self.audit, only=only, now_of=self._ablauf_now, busy_of=self._ablauf_busy, talks=self._talk_desk())
 
     def _ablauf_runs(self, task):
         svc = self.agents
@@ -330,7 +347,7 @@ class AgentArea:
             return [ablauf.norm(v) for v in (svc.run_view(r) for r in svc.store.agent_runs(ticket=key))
                     if v.get("phase") == "review" and (v.get("mr") or {}).get("iid") == st["iid"]]
         # 2026.53.5: Reviews eines MR (auch das Co-Review deines eigenen) hängen am selben Schlüssel, gehören aber nicht in den eigenen Ablauf
-        return [ablauf.norm(svc.run_view(r)) for r in svc.store.agent_runs(ticket=task) if not r.get("mr")]
+        return [ablauf.norm(v) for v in talk.steps([svc.run_view(r) for r in svc.store.agent_runs(ticket=task) if not r.get("mr")], handover.newest)]
 
     def _ablauf_commit(self, run, note):
         """Den Entwickler zum Committen zurückrufen: nur in seiner Sitzung und seinem Worktree, dort liegt das Offene."""
@@ -397,14 +414,43 @@ class AgentArea:
         br, pid = info.get("branch") or b["branch"], info.get("project_id", b["project_id"])
         try:
             rid = svc.assign(aid, task, pid, br, b["title"])
-            return svc.start(rid, info["prompt"], pid, br, phase=info.get("phase") or role, parent=info.get("parent") or par["id"])
+            new = svc.start(rid, info["prompt"], pid, br, phase=info.get("phase") or role, parent=info.get("parent") or par["id"])
+            self._talk_mark(svc, info["prompt"], new)
+            return new
         except agents.AgentError as e:
             raise UserError(str(e))
 
-    def _relay_send(self, svc, rid, text):
+    # -- 2026.53.11: Gespräche der Agenten. Regeln in talk.py, hier nur Anschlüsse.
+    def _agent_name(self, aid):
+        try:
+            return self.agents.agent(aid)["name"]
+        except agents.AgentError:                 # Agent entfernt: seine Nachrichten bleiben lesbar
+            return aid
+
+    def _talk_mark(self, svc, prompt, rid):
+        talk.mark(svc.store, (svc.store.agent_run(rid) or {}).get("ticket"), prompt, rid)
+
+    def _talk_desk(self):
+        svc = self.agents
+        items = (self._usage_cache or {}).get("items") or []         # der letzte bekannte Stand, keine neue Abfrage
+        return talk.Desk(svc.store, lambda task: crew.load(self.store).get(task) or {}, self._ablauf_busy,
+                         lambda aid: talk.has_room((svc.agent(aid).get("quota") or agents.QUOTA_DEFAULT.get(svc.agent(aid)["kind"], "")), items),
+                         lambda rid, text: self._relay_send(svc, rid, text, True), self._agent_name, self.audit)
+
+    def _talk_view(self):
+        """Gespräche je Aufgabe, für die Weiche."""
+        by = {}
+        for r in self.agents.store.agent_runs(limit=600):
+            if not r.get("mr"):
+                by.setdefault(r["ticket"], []).append(r)
+        return {t: talk.view(rs, self._agent_name) for t, rs in by.items() if any(relay.load(r.get("says")) for r in rs)}
+
+    def _relay_send(self, svc, rid, text, keep=False):
         """Zustellen heisst Weiterführen in der Sitzung des Empfängers; Fehler eines Empfängers als UserError, damit die anderen ankommen."""
         try:
-            return self._agent_continue(svc, {"run": rid, "text": text})
+            old = svc.store.agent_run(int(rid)) or {}       # keep: ohne seine Sitzung finge ein Planer oder Reviewer als Entwickler neu an
+            only = {"same_only": True} if keep and (old.get("phase") or "develop") != "develop" else {}
+            return self._agent_continue(svc, {"run": rid, "text": text}, **only)
         except agents.AgentError as e:
             raise UserError(str(e))
 
