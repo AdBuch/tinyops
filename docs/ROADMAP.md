@@ -116,6 +116,7 @@ Dienstags (22.12., 29.12.) läuft das Refactoring wie geplant (Slot 3 und 4). 24
 | KW 53 | **Endspurt:** Läufe H, F, G, siehe oben | Slot 4: GitLab-Entwürfe als eigener Ablauf (2026.53.7). AUD-05 als eigener Fix. Danach Bilanz |
 | KW 53 (direkt) | Dein Wunsch vom 29.12. (2026.53.8): Testen auf dem Agenten-Rechner mit Kubernetes-Kontext und Namespace je Rechner, für Entwicklung und Review (erster Teil von `f-k8s`) | – |
 | KW 53 (direkt) | Dein Wunsch vom 30.12. (2026.53.9): vier Ansichten je Aufgabe (Planen, Entwickeln und Review im Kreislauf, Testen) und Gespräche der Agenten als gerendertes Markdown (Teil von `e-leitstand`) | – |
+| KW 53 (direkt) | Dein Wunsch vom 30.12. (2026.53.11): Gespräche zwischen Agenten mit Zustellung im Ablauf und Planabgleich (Teil von `e-questions`), dazu «Was nicht lief, wie es sollte» im Nutzungsbericht | – |
 | KW 53 | **Endspurt:** Läufe H, F, G, siehe oben | Slot 4: GitLab-Entwürfe als eigener Ablauf. AUD-05 als eigener Fix. Danach Bilanz |
 | 2027 KW 1 | Endspurt weiter (Bilanz 30.12.): `e-coordinator` abschliessen (2026.53.10 wartet auf deine Entscheidung, Frage `q-coordinator-review`), dann `e-flow`: voller Ablauf bis «Bereit zum Sichten» | Slot 5: Live-Ereignisse je Store |
 | 2027 KW 2 | `e-questions`: Fragen je Aufgabe, Agenten verhandeln | Slot 6: Agentenstart lokal und SSH bündeln. AUD-04 als eigener Fix |

@@ -134,6 +134,13 @@
   .wmsgs > li.relay { border-left-color: var(--ink); background: var(--raised); }
   .wmsgs > li.say { border-style: dashed; border-left-style: solid; }
   .wmsgs > li.me.all { background: var(--focus); }
+  /* 2026.53.11: Gespräche der Agenten */
+  .wtks { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+  .wtk { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; } .wtk.s-du { border-color: var(--you); } .wtk.s-ok { background: var(--raised); }
+  .wtkh { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; } .wtkh small { color: var(--quiet); } .wtk.s-du .wtkh small { color: var(--you); font-weight: 600; }
+  .wtk ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; } .wtk ol li { border-left: 2px solid var(--line); padding-left: 10px; min-width: 0; overflow-wrap: anywhere; } .wtk ol li + li { margin-left: 14px; }
+  .wtka { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; } .wtka input { flex: 1 1 200px; min-width: 0; font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--ink); }
+  .wtkd summary { cursor: pointer; margin-bottom: 8px; }
   .wsay { margin-top: 6px; } .wsay button { display: inline-flex; gap: 5px; align-items: center; }
   .wempty { border: 0 !important; background: transparent !important; max-width: 100% !important; }
   .wfwd { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }

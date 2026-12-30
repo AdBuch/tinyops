@@ -101,6 +101,12 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.53.11
+
+- [ ] `r5311-01` Frage, Antwort, Einwand und Hinweis zwischen Agenten, Grenzen und Halt im Ablauf [auto: test_talk.Rules]
+- [ ] `r5311-02` Runde zeigt Gespräche mit Stand; Ungeklärtes steht bei «Du bist dran» [auto: test_ui.ReviewTeam]
+- [ ] `r5311-03` Nutzungsbericht mit «Was nicht lief, wie es sollte», ohne Ticket-Angaben [auto: test_talk.Friction]
+
 ## 2026.53.9
 
 - [ ] `r5309-01` Weiche, eigene Aufgabe: vier Ansichten, offen ist die aktuelle, nichts springt [auto: test_ui.ReviewTeam]

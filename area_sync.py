@@ -107,6 +107,14 @@ class SyncArea:
     def usage_providers(self):
         return [k for k in ("claude", "codex", "mistral") if self.uc.get(k)]
 
+    def usage_known(self):
+        """Letzter bekannter Stand aller Kontingente, ohne eine Abfrage nach aussen (2026.53.11, für die Zustellung von Gesprächen)."""
+        with self._usage_lock:
+            out = list((self._usage_cache or {}).get("items") or [])
+        if "mistral" in self.usage_providers() and not self.demo:
+            out.append(aiquota.mistral_item(aiquota.load_push(self.data_dir())))
+        return out
+
     def usage_view(self, fresh=False):
         """Rest-Kontingent der Abos. Claude und Codex werden abgefragt und zwischengespeichert, jeder einzeln (ein Fehler stoppt den
         anderen nicht). Mistral kommt aus dem zuletzt per Lesezeichen gesendeten Stand und kostet keine Anfrage."""
