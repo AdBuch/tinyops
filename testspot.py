@@ -229,7 +229,7 @@ stopall() {
 # Nach dem Stoppen weg: lokal gebaute Images, bereitgestellte Repos daneben und das eigene Maven-Repository. In der Registry löscht tinyops nichts
 images() {
   for w in "$TE_FILES.src"/*; do [ ! -e "$w/.git" ] || git -C "$w" worktree remove --force "$w" >/dev/null 2>&1; done
-  rm -rf "$TE_FILES.src" "$TE_FILES.m2" "$TE_FILES.compose.yml"
+  rm -rf "$TE_FILES.src" "$TE_FILES.ctx" "$TE_FILES.m2" "$TE_FILES.compose.yml"
   [ -f "$R/$K.images" ] || return 0; sort -u "$R/$K.images" | while read -r i; do
     ! grep -lxF -- "$i" "$R"/te*.images 2>/dev/null | grep -qvxF "$R/$K.images" || continue       # ein anderer Lauf desselben Tickets führt es noch
     docker image rm "$i" >/dev/null 2>&1 </dev/null; done; rm -f "$R/$K.images"

@@ -14,6 +14,9 @@ Dein Wunsch vom 29.12.: den eigenen Platz auf dem Agenten-Rechner zum Testen ben
 - **Testen je Projekt:** Starten, Stoppen, Logs und Adresse, vorbefüllt für Helm oder Docker Compose, oder eigene Befehle. `{helm}` und `{kubectl}` tragen Kontext und Namespace immer mit.
 - **Bauplan für Maven-Projekte:** Maven baut, Docker macht daraus die Images mit dem Tag `<Ticket>-SNAPSHOT`, dann entweder pushen und mit Helm ausrollen, oder ohne Pushen mit Docker Compose starten. Beide Ziele stehen als Knopf beim Lauf; der Agent nimmt `tinyops-env test start k8s` oder `start compose`.
   - Im Cluster zeigt `{pin:…}` auf Tag und Digest, damit trotz gleichem Tag sicher das eben Gebaute läuft.
+  - Teilen sich mehrere Images im Chart einen Tag, gibt `{build}` jedem Bau einen eigenen (`<Ticket>-SNAPSHOT-<Zeit>`).
+  - `files` legt vor dem Docker-Bau bereit, was sonst die CI umkopiert oder auspackt, in einer Kopie des Kontexts.
+  - Charts: Maven-Eigenschaften aus dem POM daneben und lokale Abhängigkeiten setzt tinyops ein. Schreibt ein Chart fest in einen anderen Namespace, bricht der Lauf ab, bevor etwas startet.
   - Repos daneben (Parent, Framework, Charts) nimmt tinyops vom Branch mit derselben Ticketnummer, sonst vom Standard-Branch, als eigene Worktrees. Deine Checkouts und `~/.m2` bleiben, wie sie sind.
   - Compose bekommt eigene Ports auf 127.0.0.1 und keine festen Containernamen, damit mehrere Stände nebeneinander laufen.
 - **Prompt für die Analyse** (Einstellungen → Coding-Agenten → Testen): kopieren, einem Agenten bei deinen Repos geben, Antwort einfügen, ansehen, übernehmen. Die Antwort enthält nur Namen, Pfade und Werte; die Befehle schreibt tinyops. Zugangsdaten lehnt es ab.
@@ -33,7 +36,7 @@ Dein Wunsch vom 29.12.: den eigenen Platz auf dem Agenten-Rechner zum Testen ben
 ### Grenzen
 - In der Registry löscht tinyops nichts. Eine Aufräumregel für Tags `*-SNAPSHOT` und `ti-*` hält sie klein.
 - Zwei Läufe desselben Tickets teilen sich den Tag `<Ticket>-SNAPSHOT`. Sie bauen darum nacheinander, und im Cluster trennt sie der Digest.
-- Abhängigkeiten mit eigenem Ticket-Branch brauchen Maven 3.9, Compose braucht 2.24.4. Mit echtem Harbor und Cluster ist das noch nicht geprüft.
+- Abhängigkeiten mit eigenem Ticket-Branch und das Ziel `install` brauchen Maven 3.9, Compose braucht 2.24.4. Mit echtem Harbor und Cluster ist das noch nicht geprüft.
 - Der Cluster muss im Namespace auf die Registry zugreifen dürfen (Pull-Secret); das richtet tinyops nicht ein.
 - Reviews mit «Nur die Änderungen» haben kein Repository und deshalb keine Testumgebung.
 - Port-Forward und Remote Debug folgen. Testumgebungen abgeschlossener Tickets stoppst du selbst.

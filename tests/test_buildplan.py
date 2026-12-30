@@ -71,11 +71,21 @@ class Rules(unittest.TestCase):
         for s, w in (({"db.password": "geheim"}, "Secret"), ({"x": "{pin:nix}"}, "kein Image"), ({"x": "{foo}"}, "Platzhalter"), ({"a b": "1"}, "Schlüssel"), ({"x": "a\nb"}, "Zeile"), ({"x": []}, "erwartet")):
             k["releases"][0]["set"] = s
             self.bad(w, k8s=k)
+        for f, w in (({"from": "../x/a.jar", "to": "a"}, "Pfad"), ({"from": "$(id)", "to": "a"}, "Pfad"), ({"from": "a.jar", "to": "../a"}, "to"), ({"from": "a.jar"}, "to"), ({"from": "a.jar", "to": "."}, "to"),
+                     ({"from": "a.jar", "to": "a", "replace": [{"in": "a", "find": "a\nb", "with": ""}]}, "Zeile")):
+            self.bad(w, images=[dict(img, files=[f])])
+        self.bad("modules", maven={"args": ["-pl=x"]})
+        k["releases"][0]["set"] = {"image.repository": "{repo:web}"}
+        self.bad("Image ohne Tag", k8s=k)
         self.bad("ist kein Image", compose=dict(PLAN["compose"], services={"web": "nix"}))
         self.bad("nicht unter ports", compose=dict(PLAN["compose"], ports={}))
         self.bad("weder", k8s=None, compose=None)
         for x in (None, [], "x", {"project": "a", "images": "x"}):
             self.assertIsNone(buildplan.clean(x)[0])
+
+    def test_missing_files_are_pointed_out(self):
+        got = buildplan.clean(plan(images=[dict(PLAN["images"][0], args={"SRC": "app.jar"}), PLAN["images"][1]]))[0]
+        self.assertIn("app.jar", got["hints"][0])
 
     def test_answer(self):
         for t in ("", "kein json", "{}", '{"schema":"x","projects":[]}', '{"schema":"tinyops-build/1","projects":[]}'):
@@ -111,11 +121,16 @@ echo "mvn [$(basename "$PWD")] $*" >> "$CALLS"; [ -z "$FAIL_MVN" ]''',
     "docker": '''echo "docker $*" >> "$CALLS"
 case "$*" in
   *"config --services"*) printf 'web\\ndb\\n';;
-  build*) for a; do [ "$v" = -t ] && r=$a; v=$a; done; k=$(echo "$r" | tr /: __); echo "${WHO:-abc}" > "$CALLS.$k"; [ -z "$WHO" ] || sleep 1;;
+  build*) for a; do c=$a; done; [ -z "$KEEP" ] || [ -d "$CALLS.d" ] || { mkdir "$CALLS.d"; cp -R "$c" "${CALLS%/*}/kept"; }
+    for a; do [ "$v" = -t ] && r=$a; v=$a; done; k=$(echo "$r" | tr /: __); echo "${WHO:-abc}" > "$CALLS.$k"; [ -z "$WHO" ] || sleep 1;;
   "image inspect"*) for a; do l=$a; done; echo "other.example.ch/x@sha256:0"; echo "${l%:*}@sha256:$(cat "$CALLS.$(echo "$l" | tr /: __)")";;
   push*) [ -z "$FAIL_PUSH" ];;
 esac''',
     "helm": '''echo "helm $*" >> "$CALLS"
+case "$*" in
+  *"dependency list"*) for a; do d=$a; done; echo "NAME VERSION REPOSITORY STATUS"; for n in $(sed -n 's/^- name: //p' "$d/Chart.yaml"); do [ -d "$d/charts/$n" ] && echo "$n 1 unpacked" || echo "$n 1 missing"; done; exit 0;;
+  *--dry-run*) printf 'NAME: x\nMANIFEST:\n---\nkind: ConfigMap\nmetadata:\n  name: a\n  labels:\n    namespace: egal\n  namespace: "%s"\n---\nkind: RoleBinding\nmetadata:\n  name: b\nsubjects:\n- kind: X\n  namespace: andere\n' "${NS:-ns-test}"; exit 0;;
+esac
 case "$*" in *uninstall*) echo "release: not found"; exit 1;; *upgrade*) for a; do [ -f "$a/Chart.yaml" ] && cat "$a/Chart.yaml" >> "$CALLS"; done;; esac; true''',
     "kubectl": '''echo "kubectl $*" >> "$CALLS"; [ -z "$FAIL_K" ] || exit 1; case "$*" in *"-o name"*) echo deployment.apps/job;; esac''',
 }
@@ -183,6 +198,7 @@ class Runs(unittest.TestCase):
         self.assertIn("version: 0.0.0-DLP-12-SNAPSHOT", calls)
         self.assertNotIn("rollout", calls)
         self.assertLess(calls.index("docker push reg.example.ch/t/job"), calls.index("upgrade"))
+        self.assertLess(calls.rindex("--dry-run"), calls.index("--wait"), "erst alles rendern, dann das erste Release")
         self.assertIn("https://ti-dlp-12-7-web.example.ch", out)
         rc, out, calls = self.do("up")                  # erneut: {tag} ohne Digest braucht neue Pods
         self.assertEqual(rc, 0, out)
@@ -256,6 +272,72 @@ class Runs(unittest.TestCase):
         rc, out, calls = self.do("up")
         self.assertEqual(rc, 0, out)
         self.assertIn("mvn [parent]", calls)
+
+    def test_never_outside_the_namespace(self):
+        """Ein Chart mit festem Namespace: Abbruch, bevor etwas startet; der bisherige Stand bleibt."""
+        self.assertEqual(self.do("up")[0], 0)
+        rc, out, calls = self.do("up", NS="dev")
+        self.assertNotEqual(rc, 0)
+        self.assertIn("ConfigMap in dev", out)
+        self.assertNotIn("RoleBinding", out)
+        self.assertIn("Der bisherige Stand läuft weiter", out)
+        self.assertNotIn("--wait", calls)
+
+    def real(self):
+        """Aufbau wie in einem grossen Maven-Projekt: umbenannte Artefakte, Archiv im Archiv, gemeinsamer Tag, Charts mit POM-Eigenschaften."""
+        import zipfile
+        wt = self.t / "wt"
+        for f, body in {"be/target/be-1.0-exec.jar": "exec", "be/target/be-1.0-exec-sources.jar": "src", "docker/be/Dockerfile": "x", "docker/be/entry.sh": "e"}.items():
+            (wt / f).parent.mkdir(parents=True, exist_ok=True)
+            (wt / f).write_text(body)
+        with zipfile.ZipFile(wt / "be/target/be-1.0-tests.jar", "w") as z:
+            z.writestr("application-t.yml", "p: classpath:/a.b|c&d\nq: axb\n")
+            z.writestr("testdata/x.csv", "1")
+            z.writestr("Weg.class", "0")
+        self.repo("env", {"pom.xml": "<p><version>9</version><helm.chart.version>1.2.${project.version}</helm.chart.version></p>",
+                          "charts/app/Chart.yaml": "name: app\nversion: ${helm.chart.version}\ndependencies:\n- name: msg\n", "charts/app/values.yaml": "u: ${DB_URL} ${server.port}\n",
+                          "charts/app/charts/sub/Chart.yaml": "name: sub\nappVersion: ${project.version}\n", "charts/msg/Chart.yaml": "name: msg\nversion: ${project.version}\n"})
+        files = [{"from": "be/target/be-*-exec*.jar", "not": ["*-sources.jar"], "to": "app.jar"},
+                 {"from": "be/target/be-*-tests.jar", "to": ".", "extract": ["*.yml", "testdata/*"], "replace": [{"in": "*.yml", "find": "classpath:/a.b|c&d", "with": "file:/x|&\\1"}]}]
+        p = {"project": "app", "maven": {"goals": ["clean", "install"], "args": ["-am"], "modules": ["be"]}, "images": [
+                {"name": "be", "image": "reg.example.ch/t/be", "dockerfile": "docker/be/Dockerfile", "context": "docker/be", "args": {"SRC": "app.jar"}, "files": files},
+                {"name": "db", "image": "reg.example.ch/t/db"}],
+             "k8s": {"releases": [{"name": "app", "chart": "../env/charts/app", "set": {"be.repo": "{repo:be}", "be.db": "{repo:db}", "be.tag": "{build}"}}]}}
+        self.entry, err = testspot.clean({"kind": "plan", "plan": p})
+        self.assertEqual(err, "")
+        self.assertNotIn("hints", self.entry["plan"])
+        return p
+
+    def test_like_a_real_project(self):
+        self.real()
+        rc, out, calls = self.do("up", KEEP="1")
+        self.assertEqual(rc, 0, out)
+        self.assertRegex(calls, r"mvn \[wt\] .*te7.m2 .* -pl be -am clean install")
+        kept = self.t / "kept"
+        self.assertEqual(sorted(str(f.relative_to(kept)) for f in kept.rglob("*") if f.is_file()), ["Dockerfile", "app.jar", "application-t.yml", "entry.sh", "testdata/x.csv"])
+        self.assertEqual((kept / "app.jar").read_text(), "exec")
+        self.assertEqual((kept / "application-t.yml").read_text(), "p: file:/x|&\\1\nq: axb\n")
+        self.assertFalse((self.t / "wt/docker/be/app.jar").exists(), "der Worktree bleibt sauber")
+        tags = set(re.findall(r"docker push reg.example.ch/t/(?:be|db):(DLP-12-SNAPSHOT-[0-9]{12})", calls))
+        self.assertEqual(len(tags), 1, calls)
+        self.assertIn("--set-string be.tag=%s" % tags.pop(), calls)
+        env = self.t / "runs/te7.src/env/charts"
+        self.assertIn("version: 1.2.0.0.0-DLP-12-SNAPSHOT", (env / "app/Chart.yaml").read_text())
+        self.assertIn("0.0.0-DLP-12-SNAPSHOT", (env / "app/charts/sub/Chart.yaml").read_text())
+        self.assertIn("0.0.0-DLP-12-SNAPSHOT", (env / "app/charts/msg/Chart.yaml").read_text())
+        self.assertEqual((env / "app/values.yaml").read_text(), "u: ${DB_URL} ${server.port}\n", "Platzhalter der Anwendung bleiben")
+        self.assertIn("image rm reg.example.ch/t/be:DLP-12-SNAPSHOT-", self.do("down")[2])
+
+    def test_files_must_be_clear(self):
+        p = self.real()
+        for change, word in (({"not": []}, "Mehrere passen"), ({"from": "be/target/nix-*.jar"}, "Nichts passt")):
+            q = copy.deepcopy(p)
+            q["images"][0]["files"][0].update(change)
+            self.entry = testspot.clean({"kind": "plan", "plan": q})[0]
+            rc, out, calls = self.do("up")
+            self.assertNotEqual(rc, 0)
+            self.assertIn(word, out)
+            self.assertNotIn("docker build", calls)
 
     def test_missing_neighbour_is_named(self):
         shutil.rmtree(self.t / "ws" / "env")
