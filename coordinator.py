@@ -69,6 +69,15 @@ def steering(runs):
     return work if work else list(runs)
 
 
+def fresh_refused(run, why=""):
+    """Warum ein Koordinator-Lauf ohne seine Sitzung nicht weitergehen darf, sonst ''. Der Ersatzweg «neuer Lauf mit Zusammenfassung»
+    ist ein Entwickeln-Auftrag; der Koordinator würde damit Code ändern und als Arbeitsschritt zählen (Review vom 30.12.)."""
+    if (run or {}).get("phase") != PHASE:
+        return ""
+    return "Der Koordinator kann seine Sitzung nicht fortsetzen%s. Ein neuer Lauf wäre ein Entwickeln-Auftrag; starte ihn stattdessen im Dialog neu als «Koordinieren»." % (
+        " (%s)" % why.rstrip(".") if why else "")
+
+
 FOLLOW = ("plan", "develop")    # nur diese Schritte folgen auf den Koordinator; Review und Test brauchen Code
 
 

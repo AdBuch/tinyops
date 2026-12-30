@@ -263,6 +263,8 @@ class AgentArea:
             return {"id": rid, "session": True}
         if sync or same_only:
             raise UserError(why)
+        if refused := coordinator.fresh_refused(old, why):        # 2026.53.10: kein Entwickeln-Auftrag für den Koordinator
+            raise UserError(refused)
         info = self.agent_action("prompt", {"agent": aid, "followup": old["id"], "note": text, "answers": answers, "key": old["ticket"]})
         rid = svc.assign(aid, old["ticket"], info["project_id"], info["branch"], old.get("title") or "")
         try:

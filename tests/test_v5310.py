@@ -249,6 +249,18 @@ class InApp(unittest.TestCase):
         rows = [{"id": 1, "phase": "coordinate"}, {"id": 2, "phase": "develop"}, {"id": 3, "phase": "review"}, {"id": 4, "phase": "develop"}, {"id": 5}]
         self.assertEqual([r["id"] for r in ablauf.recollect(rows)], [5, 1])
 
+    def test_continue_without_session_is_refused(self):
+        """Review vom 30.12.: ohne Sitzung würde aus dem Koordinator ein Entwickeln-Lauf; das lehnt tinyops ab."""
+        svc, started = self.app.agents, []
+        svc.can_continue = lambda old, aid=None: (False, "Sitzung weg.")
+        svc.start = lambda *a, **k: started.append(k.get("phase"))
+        with self.assertRaises(UserError) as cm:
+            self.app._agent_continue(svc, {"run": self.co, "text": "Bitte noch Logs ansehen"})
+        self.assertIn("«Koordinieren»", str(cm.exception))
+        self.assertIn("Sitzung weg", str(cm.exception))
+        self.assertEqual(started, [])
+        self.assertEqual(coordinator.fresh_refused({"phase": "develop"}), "")
+
     def test_prompt_carries_report(self):
         svc, got = self.app.agents, {}
 

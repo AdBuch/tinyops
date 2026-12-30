@@ -25,6 +25,7 @@ Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** un
 - Den ersten Lauf, den des Koordinators, startest du weiter im Dialog (Projekt und Branch wählst du dort). Den Feature-Branch aus dem Ticket legst du an (E33). Kubernetes-Universen kommen mit `f-k8s`.
 - Auf einem Agenten-Rechner kann der Koordinator kein Universum anlegen oder starten lassen; das hängt an der offenen Frage `q-env-remote`. Er schreibt dann in den Bericht, was fehlt.
 - Sind mehrere Planer besetzt, startet der Ablauf nach dem Koordinator den ersten freien; weitere startest du im Dialog. Das Abgleichen mehrerer Pläne kommt mit `e-questions`.
+- Weiterführen geht beim Koordinator nur in seiner eigenen Sitzung. Ohne Sitzung startest du ihn im Dialog neu als «Koordinieren», denn der Ersatzweg wäre ein Entwickeln-Auftrag. Antwortet er nach der Übergabe noch einmal, steuert das den Ablauf nicht mehr.
 - Nachrichten an den Koordinator mit `tinyops-say` gibt es noch nicht. Das Zustellen im Ablauf kommt mit `e-questions` (E31).
 - Kein Feinschliff aus der Nutzung in diesem Release: ohne Zugriff auf den Bericht fehlen die Beobachtungen dafür.
 
