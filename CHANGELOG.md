@@ -5,6 +5,27 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.53.10]
+
+**Endspurt A, achter und letzter Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im zusätzlichen Feature-Lauf vom 30.12. (Lauf G). Es gab keine offene Korrektur und keinen offenen PR der Pipeline; das private Repo mit dem Wochenbericht war für diesen Lauf nicht freigegeben, darum gilt die Reihenfolge aus `docs/roadmap.json`, und oben steht weiter `e-coordinator`. Dieser Teil bringt die **Rolle Koordinator** (`/coordinator`), die die Werkzeuge der letzten Teile (`tinyops-branch`, `tinyops-env anlegen`, `tinyops-env starten`) zusammen nutzt.
+
+### Neu
+- **Rolle Koordinator:** In der Weiche gibt es unter «Rollen» als erste Rolle den Koordinator (ein Haupt-Agent, bis zu zwei als Ersatz). Er richtet die Aufgabe ein: Branch-Karte ansehen, Universum anlegen und die Umsysteme starten lassen, wenn nötig weitere `agent/…`-Branches. Code ändert er nicht. Im Bericht steht, was steht, was fehlt und womit der nächste Schritt anfängt.
+- **Im Auftragsdialog** heisst die neue Phase «Koordinieren», neben «Planen» und «Entwickeln». Die Vorlage «Koordinieren» lässt sich wie die anderen bearbeiten (`agent-coordinate`). Bei einem Agenten mit eigenen Rollenbefehlen beginnt der Auftrag mit `/coordinator` (in den Einstellungen `coordinate=/coordinator` oder kurz `coordinator`).
+- **Ablauf nach dem Koordinator:** Mit eingeschaltetem Ablauf startet tinyops nach einem fertigen Koordinator-Lauf den ersten Arbeitsschritt von selbst: Planen, wenn ein Planer besetzt ist, sonst Entwickeln. Er läuft auf Projekt und Branch des Koordinators, und dessen Bericht steht als Zitat im Auftrag. Ohne Ablauf geht es nach deiner Freigabe mit «Planen vorbereiten …» weiter.
+- **Der Koordinator ändert keinen Code:** Hat sein Lauf Commits oder nicht committete Dateien, hält der Ablauf an und sagt, wie viele. Was damit passiert, entscheidest du. Er arbeitet wie Planer und Reviewer in einem Worktree nur zum Lesen und pusht nie.
+
+### Intern
+- Neues Modul `coordinator.py` (Fachbereich Agentenläufe), nur Regeln ohne App: Phase, Befehl, Vorlage, `changed` (Commits und offene Dateien), `next_role`, `decide` (nächster Schritt im Ablauf), `follows` (welcher Schritt auf den Koordinator folgt) und `handoff` (Bericht als Zitat, der Ticketblock lässt sich nicht schliessen).
+- `ablauf.decide` gibt nach einem Koordinator-Lauf an `coordinator.decide` ab; `ablauf.norm` zählt neu die Commits eines Laufs. `agent_rules`, `crew` und `handover.READ` kennen die Phase `coordinate`. `area_agents` reicht nur durch: Es holt den Vorgänger-Lauf, die Regel steht in `coordinator.follows`. Der Selbsttest liest die neue Vorlage mit. Keine Migration, keine neue Route, keine neuen App-Attribute.
+- Tests: `test_v5310` (Regeln, Ablauf, Auftrag in der App, Oberfläche), `test_v31.Templates` mit der neuen Vorlage.
+
+### Grenzen
+- Den ersten Lauf, den des Koordinators, startest du weiter im Dialog (Projekt und Branch wählst du dort). Den Feature-Branch aus dem Ticket legst du an (E33). Kubernetes-Universen kommen mit `f-k8s`.
+- Auf einem Agenten-Rechner kann der Koordinator kein Universum anlegen oder starten lassen; das hängt an der offenen Frage `q-env-remote`. Er schreibt dann in den Bericht, was fehlt.
+- Nachrichten an den Koordinator mit `tinyops-say` gibt es noch nicht. Das Zustellen im Ablauf kommt mit `e-questions` (E31).
+- Kein Feinschliff aus der Nutzung in diesem Release: ohne Zugriff auf den Bericht fehlen die Beobachtungen dafür.
+
 ## [2026.53.8]
 
 Dein Wunsch vom 29.12.: den eigenen Platz auf dem Agenten-Rechner zum Testen benutzen, fürs Review und für die Entwicklung, mit einer Einstellung für den Kubernetes-Kontext. Dazu vom 30.12.: mit Maven bauen, Images mit Ticketnummer und SNAPSHOT, dann Harbor und Kubernetes oder Compose ohne Pushen. Erster Teil von `f-k8s`.
