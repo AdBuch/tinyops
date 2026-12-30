@@ -165,7 +165,7 @@
 /* 2026.51.7: Branch-Karte je Aufgabe */
 
 /* 2026.53.9: vier Ansichten je Aufgabe (Planen, Entwickeln ⇄ Review, Testen) und Markdown in Gesprächen und Berichten */
-.stnav { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 6px; }
+.stnav { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 6px; }
 .stt { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; min-width: 0; padding: 10px 14px; border: 1px solid var(--line); border-top: 3px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink); }
 .stt.on { background: var(--surface); border-color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .stt.ok { border-top-color: var(--ink); } .stt.ag { border-top-color: var(--focus); } .stt.you, .stt.back { border-top-color: var(--you); }
@@ -192,8 +192,8 @@
 .wmsgs > li.me :is(a, blockquote, h3, h4, h5, .linkish) { color: inherit; }
 #viewWeiche.wfx .stnav { grid-template-columns: repeat(2, minmax(0, 1fr)); } #viewWeiche.wfx .stlink { display: none; }
 @media (max-width: 960px) {
-  .stnav { grid-template-columns: repeat(4, minmax(0, 1fr)); } .stlink { display: none; }
-  .stt { padding: 8px; } .sth { flex-direction: column; gap: 0; } .sth b { font-size: 13px; } .sth i { margin: 0; } .stx { font-size: 11.5px; } .stt small { display: none; }
+  .stnav { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; } .stlink { display: none; }
+  .stt { padding: 7px 5px; } .sth { flex-direction: column; gap: 0; } .sth b { font-size: 12px; } .sth i { margin: 0; } .stx { font-size: 11.5px; } .stt small { display: none; }
 }
 @media (min-width: 3200px) { #viewWeiche:not(.wfx) .wcol:is(.wst-develop, .wst-review, .wst-test) > :is(.wslots, .wablauf, .wcrit, .wsetup) { grid-column: auto; } }
 .wgrp { margin: 14px 10px 4px; font-size: 12.5px; font-weight: 650; color: var(--quiet); } .wgrp small { font-weight: 400; }

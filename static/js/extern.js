@@ -1,5 +1,5 @@
 // 2026.53.9: Was ausserhalb der Agentenläufe zu einer eigenen Aufgabe gehört (Wunsch vom 30.12.): Branches und Worktrees in jeder Ansicht,
-// dazu im Review die Kommentare von Kollegen am MR und die Sonar-Findings. Alles wird nur gelesen, beim Öffnen der Aufgabe und danach
+// dazu die Sonar-Findings im Review und, nach dem eigenen Test, die Kommentare von Kollegen am MR. Alles wird nur gelesen, beim Öffnen der Aufgabe und danach
 // höchstens alle paar Minuten; weiter geht es über die vorhandenen Wege (Dialog «Offene Punkte», «Zurück ans Entwickeln»).
 const XT = {}, XS = {}, XALL = new Set(), XPICK = {};      // Kommentare je MR, Sonar je MR oder Branch, aufgeklappte Listen, umgeschaltete Findings
 const X_TTL = 5 * 60000;
@@ -16,10 +16,19 @@ const xTopics = x => xGet(XT, `${x.host || 'gitlab'}:${x.project_id}:${x.iid}`, 
 const xOpen = e => xMrs(e).reduce((n, x) => n + (((xTopics(x).d || {}).topics) || []).length, 0);
 const xNo = x => (x.host === 'github' ? '#' : '!') + x.iid;
 const xBadge = x => SQ[x.sonar] ? `<span class="chip ${SQ[x.sonar][1]}" title="${esc(x.sonar_detail || '')}">Sonar: ${esc(SQ[x.sonar][0].replace('Sonar: ', ''))}</span>` : '';
-// Kleine Zeile in der Leiste bei «Review»: Kollegen und Sonar
+// Station «Kollegen» in der Leiste
+function xPeers(e) {
+  const mrs = xMrs(e), n = xOpen(e), who = [...new Set(mrs.flatMap(x => x.reviewers || []))].map(w => '@' + w).join(', ');
+  if (n) return { cls: 'back', who, text: n + (n === 1 ? ' offener Punkt' : ' offene Punkte') };
+  if (!mrs.length) return { cls: '', who, text: 'noch kein MR' };
+  if (mrs.every(x => (x.approved_by || []).length && !x.approvals_left)) return { cls: 'ok', who, text: 'freigegeben' };
+  if (stRuns(e).length && !stTested(e)) return { cls: '', who, text: 'nach deinem Test' };
+  return mrs.some(x => x.draft) ? { cls: 'you', who, text: 'MR ist noch Draft' } : who ? { cls: '', who, text: 'prüfen' } : { cls: 'you', who, text: 'noch kein Reviewer' };
+}
+// Kleine Zeile in der Leiste bei «Review»: Sonar
 function xNav(e) {
-  const n = xOpen(e), red = e.c.items.some(x => x.sonar === 'ERROR'), warn = e.c.items.some(x => x.sonar === 'WARN');
-  return `${n ? `<span class="stm you-t">${n} von Kollegen</span>` : ''}${red || warn ? `<span class="stm ${red ? 'you-t' : ''}">Sonar ${red ? 'rot' : 'Warnung'}</span>` : ''}`;
+  const red = e.c.items.some(x => x.sonar === 'ERROR'), warn = e.c.items.some(x => x.sonar === 'WARN');
+  return `${red || warn ? `<span class="stm ${red ? 'you-t' : ''}">Sonar ${red ? 'rot' : 'Warnung'}</span>` : ''}`;
 }
 // Offene Kommentare, die jünger sind als der letzte Stand des Entwicklers, warten auf dich (nach allem, worauf ein Agent wartet)
 function xDecision(e) {
@@ -29,7 +38,7 @@ function xDecision(e) {
   if (!mrs.length) return '';
   const n = mrs.reduce((s, m) => s + m[1].length, 0), who = [...new Set(mrs.flatMap(m => m[1].map(t => t.author)))];
   return `<section class="wdec"><div class="wlab">Du bist dran</div><h2>${n} ${n === 1 ? 'offener Punkt' : 'offene Punkte'} von Kollegen</h2><p>${esc(who.slice(0, 3).map(w => '@' + w).join(', '))} an ${mrs.map(m => 'MR ' + xNo(m[0])).join(', ')}.</p>
-    <div class="wbtns">${stView(e) === 'review' ? xGive(e, mrs[0][0], 'primary big') : '<button type="button" class="primary big" data-stv="review">Ansehen</button>'}<button type="button" data-fopen="${esc(e.id)}">${ic('list')} Details</button></div></section>`;
+    <div class="wbtns">${stView(e) === 'peers' ? xGive(e, mrs[0][0], 'primary big') : '<button type="button" class="primary big" data-stv="peers">Ansehen</button>'}<button type="button" data-fopen="${esc(e.id)}">${ic('list')} Details</button></div></section>`;
 }
 const xGive = (e, x, cls) => `<button type="button" class="${cls || ''}" data-topics="${esc(JSON.stringify(xMrT(x)))}" data-tcard="${esc(e.c.id)}">${ic('chat')} Auswählen und einem Agenten geben</button>`;
 function xPeople(x) {

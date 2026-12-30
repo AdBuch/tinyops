@@ -916,7 +916,7 @@ class ReviewTeam(UiCase):
         pg = self.pg
         plan, dev = {"id": 1, "phase": "plan", "agent": "anna", "summary": "## Kurz\n\nMit **Backoff**\n\n| a | b |\n|---|---|\n| 1 | 2 |"}, {"id": 2, "phase": "develop", "agent": "bert"}
         self.assertEqual(self.stages(plan), "plan")
-        self.assertEqual([x.inner_text() for x in pg.locator(".stnav .sth b").all()], ["Planen", "Entwickeln", "Review", "Testen"])
+        self.assertEqual([x.inner_text() for x in pg.locator(".stnav .sth b").all()], ["Planen", "Entwickeln", "Review", "Testen", "Kollegen"])
         self.assertIn("Plan lesen und freigeben", pg.locator("#wMain .wdec").first.inner_text())
         self.assertEqual(pg.locator("#wMain [data-wgate='1']").count(), 1, "ein Ort zum Freigeben")
         self.assertEqual(pg.locator("#wMain .strep td").count(), 2, "der Bericht ist gerendert")
@@ -926,6 +926,11 @@ class ReviewTeam(UiCase):
         self.assertEqual(self.stages(ok), "develop")
         self.assertEqual(self.stages(ok, dev), "review")
         self.assertEqual(self.stages(ok, dev, {"id": 3, "phase": "review", "agent": "anna"}), "test")
+        # Kollegen erst nach dem eigenen Test: Abnahme steht bei «Du bist dran» und öffnet die Station
+        self.assertIn("Selbst testen", pg.locator("#wMain .wdec").first.inner_text())
+        self.assertEqual(pg.locator("#wMain .wdec [data-wgate='2']").count(), 1)
+        self.assertEqual(self.stages(ok, dict(dev, gate="ok"), {"id": 3, "phase": "review", "agent": "anna"}), "peers")
+        self.assertEqual(self.stages(ok, dict(dev, gate="ok"), {"id": 3, "phase": "develop", "agent": "bert"}), "review", "neuer Stand: wieder von vorn")
         bad = {"id": 3, "phase": "review", "agent": "anna", "findings": [{"severity": "hoch", "path": "A.java", "line": 3, "text": "Das `x` ist **falsch** <img src=x onerror=alert(1)>"}]}
         self.assertEqual(self.stages(ok, dev, bad), "review")
         self.assertEqual(pg.locator("#wMain .stgrid .stf b").inner_text(), "falsch")
@@ -958,11 +963,18 @@ class ReviewTeam(UiCase):
         t = pg.locator("#wMain .xbr").inner_text()
         for w in ("3 Worktrees", "2 mit Hinweis", "nicht gepusht", "3 geänderte Dateien", "devops: nicht erreichbar", "Gate rot"):
             self.assertIn(w, t)
-        self.wait_js("document.querySelectorAll('.xrev .stf > li').length === 3 && document.querySelectorAll('.xsq .xfind li').length >= 3")
+        self.wait_js("document.querySelectorAll('.xsq .xfind li').length >= 3")
+        self.assertEqual(pg.locator(".xrev").count(), 0)
+        pg.locator("[data-stv=peers]").first.click()
+        self.wait_js("document.querySelectorAll('.xrev .stf > li').length === 3")
+        self.assertIn("nach deinem eigenen Test", pg.locator("#wMain").inner_text())
         self.assertIn("@kollege · noch offen", pg.locator(".xrev").inner_text())
-        self.assertIn("3 von Kollegen", pg.locator(".stnav").inner_text())
+        self.assertIn("3 offene Punkte", pg.locator(".stnav [data-stv=peers]").inner_text())
+        pg.locator("[data-stv=review]").first.click()
         self.assertTrue(pg.locator("[data-xsend]").first.is_disabled(), "solange ein Agent arbeitet, geht nichts an den Entwickler")
         pg.evaluate("AG().runs[1].active = false; AG().runs[1].status = 'fertig'; BM.sig[WSEL] = '1fertig,2fertig'; renderWeiche()")
+        self.assertIn("Selbst testen", pg.locator("#wMain .wdec").first.inner_text(), "der eigene Test geht den Kollegen vor")
+        pg.evaluate("AG().runs[0].gate = 'ok'; renderWeiche()")
         self.assertIn("3 offene Punkte von Kollegen", pg.locator("#wMain .wdec").first.inner_text())
         n = pg.locator(".xsq .xfind li").count()
         pg.locator(".xsq [data-xpick]").first.uncheck()

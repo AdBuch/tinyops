@@ -10,13 +10,13 @@ Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** un
 Direkt gewünscht am 30.12.: Gespräche der Agenten gerendert statt als Rohtext, und eine Aufgabe in vier Ansichten: Planen, Entwickeln und Review im Kreislauf, Testen.
 
 ### Neu
-- **Vier Ansichten je eigener Aufgabe in der Weiche:** Planen → Entwickeln ⇄ Review → Testen. Die Leiste zeigt je Ansicht, wer dran ist, wie es steht und in welcher Runde der Kreislauf ist. Offen ist beim Wählen der Aufgabe die Ansicht, in der sie gerade steht; danach springt nichts von selbst.
+- **Vier Ansichten je eigener Aufgabe in der Weiche:** Planen → Entwickeln ⇄ Review → Testen, danach **Kollegen**. Die Leiste zeigt je Ansicht, wer dran ist, wie es steht und in welcher Runde der Kreislauf ist. Offen ist beim Wählen der Aufgabe die Ansicht, in der sie gerade steht; danach springt nichts von selbst.
   - **Planen:** Pläne zum Lesen und Freigeben, dazu die Aufstellung.
   - **Entwickeln:** was gemacht wurde, Ablauf, Kriterien.
   - **Review:** Befunde je Reviewer zum jetzigen Stand. Hat der Entwickler weitergearbeitet, steht da, dass der neue Stand noch nicht geprüft ist.
   - **Testen:** Testumgebung, Kriterien, Schritte von Hand, Bericht des Testers.
 - **Branches in jeder der vier Ansichten:** Feature-Branch, Agent-Branches und jeder Worktree mit Ort und Zustand (nicht gepusht, geändert, lange unberührt, falscher Branch), dazu MR und Sonar-Gate. tinyops liest das beim Öffnen der Aufgabe, neu wenn sich ihre Läufe ändern, sonst alle zehn Minuten; «Gegen git prüfen» liest sofort.
-- **Review von Kollegen:** Reviewer, Freigaben und offene Kommentare am MR stehen im Review, mit einem Klick zum Auswählen und Weitergeben an einen Agenten. Sind neue Punkte da, sagt es «Du bist dran».
+- **Review von Kollegen:** Reviewer, Freigaben und offene Kommentare am MR stehen in der Station «Kollegen», mit einem Klick zum Auswählen und Weitergeben an einen Agenten. Sind neue Punkte da, sagt es «Du bist dran». Die Station folgt auf deinen eigenen Test: Erst nach «Selbst getestet» schlägt tinyops vor, den MR freizugeben und Reviewer einzutragen.
 - **Sonar-Findings:** im Review je MR oder Branch, zum Auswählen und Zurückgeben an den Entwickler. Bisher gab es sie nur als kopierbaren Report.
 - **Reviews für Kollegen** stehen links als eigene Gruppe, statt unter «Weitere» zu verschwinden.
 - **Markdown überall, wo Agenten schreiben:** Gespräche (auch untereinander), Berichte, Fragen, Befunde, Notizen und Schritte von Hand. Neu mit Tabellen, verschachtelten Listen, Haken und Links. Langes ist gekürzt und klappt auf.
