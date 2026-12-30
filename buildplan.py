@@ -5,7 +5,7 @@ gilt also als fremde Eingabe: Er enthält nur Namen, Pfade und Werte, nie Befehl
 schreibt tinyops hier selbst. `commands` liefert sie für testspot.script.
 
 * Tag: `<Ticket>-SNAPSHOT`. Der Tag wandert mit jedem Bau. Damit im Cluster sicher das eben Gebaute läuft, gibt `{pin:<image>}` Tag und
-  Digest weiter; steht nur `{tag}` da, startet tinyops die Pods beim erneuten Ausrollen neu.
+  Digest weiter und `{build}` einen eigenen Tag je Bau (`<Ticket>-SNAPSHOT-<Zeit>`).
 * Repos daneben (`../dlp-environment`): als eigener Worktree neben dem Haupt-Checkout, auf dem Branch des Tickets, wenn es einen gibt, sonst
   auf dem Standard-Branch. Dein Checkout bleibt, wie er ist. Abhängigkeiten mit einem Branch des Tickets baut Maven zuerst, in ein
   Repository nur für diesen Stand; `~/.m2` wird gelesen, nie beschrieben.
@@ -36,7 +36,7 @@ _OCI = re.compile(r"^oci://[a-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._-]+)+$")
 _VERSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+_-]{0,80}$")
 _TAG = re.compile(r"^[A-Za-z0-9_.-]*\{ticket\}[A-Za-z0-9_.-]*$")
 _SECRET = re.compile(r"(passw(or)?d|passwort|token|secret|api[_-]?key|credential)s?$", re.I)
-_VAR = re.compile(r"\{(name|namespace|ticket|tag|build|(?:repo|pin):[a-z0-9-]+)\}")
+_VAR = re.compile(r"\{(name|namespace|ticket|build|(?:repo|pin):[a-z0-9-]+)\}")
 _URLVAR = re.compile(r"\{(name|namespace|ticket|port:[A-Za-z0-9_.-]+)\}")
 
 
@@ -192,9 +192,11 @@ def _clean(p, defaults):
             r = {"name": _str(x.get("name"), b + ".name", re.compile(r"^[a-z0-9]([a-z0-9-]{0,18}[a-z0-9])?$"), "kurz, klein, höchstens 20 Zeichen"), "chart": chart,
                  "version": _str(x.get("version"), b + ".version", _VERSION, "Version des Charts", True),
                  "values": [_path(v, b + ".values") for v in _list(x.get("values"), b + ".values", 10)], "set": _values(x.get("set"), b + ".set")}
+            if any("{tag}" in str(v) for v in r["set"].values()):
+                raise _Bad(b + ".set: {tag} allein genügt nicht, der Cluster könnte das alte Image unter demselben Tag behalten. Nimm {pin:<image>} oder {build}")
             _known(r["set"].values(), names, b + ".set", _VAR)
             said = " ".join(str(v) for v in r["set"].values())
-            if "{repo:" in said and not re.search(r"\{(tag|build|pin:[a-z0-9-]+)\}", said):
+            if "{repo:" in said and not re.search(r"\{(build|pin:[a-z0-9-]+)\}", said):
                 raise _Bad(b + ".set: Image ohne Tag, so liefe die Version aus dem Chart statt dieses Stands. Nimm {pin:<image>}, oder {build}, wenn sich mehrere Images einen Tag teilen")
             rel.append(r)
         if not rel or len({r["name"] for r in rel}) != len(rel):
@@ -470,7 +472,7 @@ def _word(v):
 
 
 def _cluster(plan, up, place, refs, t, namespace, ticket, root, live, tag):
-    q, vals = shlex.quote, {"name": "", "namespace": shlex.quote(namespace), "ticket": shlex.quote(reviewenv.slug(ticket, 40)), "tag": shlex.quote(tag)}
+    q, vals = shlex.quote, {"name": "", "namespace": shlex.quote(namespace), "ticket": shlex.quote(reviewenv.slug(ticket, 40))}
     for n, (i, ref) in enumerate(zip(plan["images"], refs), 1):
         up.append('say %s; docker push %s || fail %s "Ist dieser Rechner bei der Registry angemeldet (docker login)?"' % (q("pushe " + ref), q(ref), q("Image %s pushen" % i["name"])))
         up.append("DIG=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' %s | grep -F %s | head -n 1); [ -n \"$DIG\" ] || fail %s; PIN%d=%s\"@${DIG##*@}\"" % (
@@ -502,9 +504,6 @@ def _cluster(plan, up, place, refs, t, namespace, ticket, root, live, tag):
         check.append('M=$(%s template %s %s %s) || fail %s; E=$(printf "%%s\\n" "$M" | %s create --dry-run=client --validate=false -o name -f - 2>&1 >/dev/null) && E=; inside "$E" %s' % (
             t["helm"], rel, c, " ".join(opt), q("Chart von %s rendern" % rel), t["kubectl"], rel))
         steps.append("say %s; %s upgrade --install %s %s %s --wait --timeout 10m || { echo %s; exit 1; }" % (q("rolle %s aus" % rel), t["helm"], rel, c, " ".join(opt), q("[tinyops] Ausrollen von %s fehlgeschlagen." % rel)))
-        if "{tag}" in " ".join(str(x) for x in r["set"].values()):       # Tag ohne Digest: ein neues Image unter demselben Tag braucht neue Pods
-            steps.append('if [ -n "$TE_OLD" ]; then W=$(%s get deployment,statefulset -l app.kubernetes.io/instance=%s -o name) || { echo "[tinyops] Neustart der Pods fehlgeschlagen: Deployments nicht lesbar."; exit 1; }; for o in $W; do %s rollout restart "$o" && %s rollout status "$o" --timeout=5m || exit 1; done; fi' % (
-                t["kubectl"], rel, t["kubectl"], t["kubectl"]))
         down.insert(0, "e=$(%s uninstall %s --wait 2>&1) || case \"$e\" in *'release: not found'*) ;; *) echo \"$e\"; exit 1;; esac; echo \"$e\"" % (t["helm"], rel))
         logs.append("%s logs -l app.kubernetes.io/instance=%s --all-containers --prefix --tail=200" % (t["kubectl"], rel))
     first = release_of(ticket, root, plan["k8s"]["releases"][0]["name"])

@@ -21,7 +21,7 @@ PLAN = {
     "project": "app", "maven": {"dir": ".", "goals": ["package"], "args": ["-DskipTests"]}, "depends_on": ["../parent", "../framework"],
     "images": [{"name": "web", "image": "reg.example.ch/t/web", "dockerfile": "docker/web/Dockerfile", "args": {"JAR": "a b.jar"}}, {"name": "job", "image": "reg.example.ch/t/job"}],
     "k8s": {"releases": [{"name": "web", "chart": "../env/charts/web", "values": ["../env/charts/web/dev.yaml"], "set": {"image.repository": "{repo:web}", "image.tag": "{pin:web}", "host": "{name}.example.ch", "on": True}},
-                         {"name": "job", "chart": "charts/job", "set": {"image.repository": "{repo:job}", "image.tag": "{tag}"}}], "url": "https://{name}.example.ch"},
+                         {"name": "job", "chart": "charts/job", "set": {"image.repository": "{repo:job}", "image.tag": "{build}"}}], "url": "https://{name}.example.ch"},
     "compose": {"files": ["docker/compose.yml"], "services": {"web": "web"}, "ports": {"web": 8080}, "url": "http://localhost:{port:web}"}}
 
 
@@ -68,7 +68,7 @@ class Rules(unittest.TestCase):
         self.bad("doppelt", images=[img, img])
         self.bad("ticket", tag="latest")
         k = copy.deepcopy(PLAN["k8s"])
-        for s, w in (({"db.password": "geheim"}, "Secret"), ({"x": "{pin:nix}"}, "kein Image"), ({"x": "{foo}"}, "Platzhalter"), ({"a b": "1"}, "Schlüssel"), ({"x": "a\nb"}, "Zeile"), ({"x": []}, "erwartet")):
+        for s, w in (({"db.password": "geheim"}, "Secret"), ({"x": "{pin:nix}"}, "kein Image"), ({"x": "{foo}"}, "Platzhalter"), ({"x": "{tag}"}, "{build}"), ({"a b": "1"}, "Schlüssel"), ({"x": "a\nb"}, "Zeile"), ({"x": []}, "erwartet")):
             k["releases"][0]["set"] = s
             self.bad(w, k8s=k)
         for f, w in (({"from": "../x/a.jar", "to": "a"}, "Pfad"), ({"from": "$(id)", "to": "a"}, "Pfad"), ({"from": "a.jar", "to": "../a"}, "to"), ({"from": "a.jar"}, "to"), ({"from": "a.jar", "to": "."}, "to"),
@@ -132,8 +132,8 @@ case "$*" in
   *" template "*) echo "metadata: {name: a, namespace: ${NS:-ns-test}}"; exit 0;;
 esac
 case "$*" in *uninstall*) echo "release: not found"; exit 1;; *upgrade*) for a; do [ -f "$a/Chart.yaml" ] && cat "$a/Chart.yaml" >> "$CALLS"; done;; esac; true''',
-    "kubectl": '''echo "kubectl $*" >> "$CALLS"; case "$*" in *" create --dry-run=client "*) m=$(cat); case "$m" in *"namespace: ns-test}"*) echo configmap/a; echo "Warning: alt" >&2; exit 0;; *) echo "error: the namespace from the provided object \"dev\" does not match the namespace \"ns-test\"." >&2; exit 1;; esac;; esac
-[ -z "$FAIL_K" ] || exit 1; case "$*" in *"-o name"*) echo deployment.apps/job;; esac''',
+    "kubectl": '''echo "kubectl $*" >> "$CALLS"; case "$*" in *" create --dry-run=client "*) m=$(cat); case "$m" in *"namespace: ns-test}"*) echo configmap/a; echo "Warning: alt" >&2; exit 0;; *) echo "error: the namespace from the provided object 'dev' does not match the namespace 'ns-test'." >&2; exit 1;; esac;; esac
+true''',
 }
 
 
@@ -197,17 +197,9 @@ class Runs(unittest.TestCase):
         self.assertIn("--set-string image.tag=DLP-12-SNAPSHOT@sha256:abc", calls)
         self.assertIn("--set-string host=ti-dlp-12-7-web.example.ch --set on=true", calls)
         self.assertIn("version: 0.0.0-DLP-12-SNAPSHOT", calls)
-        self.assertNotIn("rollout", calls)
         self.assertLess(calls.index("docker push reg.example.ch/t/job"), calls.index("upgrade"))
         self.assertLess(calls.rindex("--dry-run=client"), calls.index("--wait"), "erst alles rendern, dann das erste Release")
         self.assertIn("https://ti-dlp-12-7-web.example.ch", out)
-        rc, out, calls = self.do("up")                  # erneut: {tag} ohne Digest braucht neue Pods
-        self.assertEqual(rc, 0, out)
-        self.assertIn("rollout restart deployment.apps/job", calls)
-        self.assertEqual(calls.count("rollout restart"), 1)
-        rc, out, calls = self.do("up", FAIL_K="1")
-        self.assertNotEqual(rc, 0, "ohne Neustart liefe der alte Stand weiter")
-        self.assertIn("Neustart der Pods", out)
         rc, out, calls = self.do("down")
         self.assertEqual(rc, 0, out)
         self.assertLess(calls.index("uninstall ti-dlp-12-7-job"), calls.index("uninstall ti-dlp-12-7-web"))
@@ -228,7 +220,7 @@ class Runs(unittest.TestCase):
         for n in (7, 8):
             self.assertRegex(text, r"--install ti-dlp-12-%d-web .*image.tag=DLP-12-SNAPSHOT@sha256:von%d " % (n, n))
         self.assertEqual(list((self.t / "runs").glob("*.bau*")), [])
-        self.assertNotIn("docker image rm", self.do("down")[2])
+        self.assertNotRegex(self.do("down")[2], r"image rm \S+-SNAPSHOT\n")
         calls.write_text("")
         subprocess.run(["sh", str(self.write(8)), "down"], env=self.env, check=True, capture_output=True)
         self.assertIn("docker image rm reg.example.ch/t/web:DLP-12-SNAPSHOT", calls.read_text())
@@ -279,7 +271,7 @@ class Runs(unittest.TestCase):
         self.assertEqual(self.do("up")[0], 0)
         rc, out, calls = self.do("up", NS="dev")
         self.assertNotEqual(rc, 0)
-        self.assertIn('object "dev"', out)
+        self.assertIn("object 'dev'", out)
         self.assertIn("Namespace prüfen (ti-dlp-12-7-web)", out)
         self.assertIn("kubectl --context dev --namespace ns-test create --dry-run=client", calls)
         self.assertIn("Der bisherige Stand läuft weiter", out)

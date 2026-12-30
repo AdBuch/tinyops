@@ -42,7 +42,7 @@ Bearbeite alle, die ein Dockerfile haben oder von denen ein solches abhängt. Bi
 | `default` | `k8s` oder `compose`: was ohne weitere Angabe startet |
 | `open` | offene Punkte als Sätze mit Fundort |
 
-Platzhalter in `set`: `{pin:<name>}`, `{repo:<name>}`, `{tag}`, `{build}`, `{name}` (Name des Releases), `{namespace}`, `{ticket}`. In `url`: `{name}`, `{namespace}`, `{ticket}`, bei Compose `{port:<Dienst>}`.
+Platzhalter in `set`: `{pin:<name>}`, `{repo:<name>}`, `{build}`, `{name}` (Name des Releases), `{namespace}`, `{ticket}`. In `url`: `{name}`, `{namespace}`, `{ticket}`, bei Compose `{port:<Dienst>}`.
 
 ## Erwartetes Ergebnis
 
@@ -77,7 +77,7 @@ Antworte zuerst mit höchstens zehn Sätzen: was klar ist und was offen bleibt. 
             "name": "import",
             "chart": "../shop-environment/helm-charts/import",
             "values": [],
-            "set": { "image.repository": "{repo:import}", "image.tag": "{tag}", "image.pullPolicy": "Always" }
+            "set": { "image.repository": "{repo:import}", "image.tag": "{build}" }
           }
         ],
         "url": "https://{name}.dev.example.ch"
