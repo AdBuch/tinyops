@@ -29,7 +29,7 @@ function renderMobil() {
   const n = d.ask.length + d.rev.length + d.todo.length, all = LS.get('mobAll', false);
   const sec = (t, cnt, body) => cnt ? `<section><h2>${t} <span>${cnt}</span></h2>${body}</section>` : '';
   const ask = r => { const q = r.question;
-    return `<div class="mq"><small>${esc(r.agent_name)} · ${esc(r.key || r.ticket || '')}${q.blocking === false ? ' · arbeitet weiter' : ' · wartet'}</small><p>${esc(q.question)}</p>
+    return `<div class="mq"><small>${esc(r.agent_name)} · ${esc(r.key || r.ticket || '')}${q.blocking === false ? ' · arbeitet weiter' : ' · wartet'}</small><div class="mdv mdn">${mdHtml(q.question)}</div>
       ${(q.options || []).map(o => `<button type="button" data-mans="${r.id}" data-qid="${esc(q.id)}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}
       <textarea id="mAns${r.id}" data-rid="${r.id}" data-qid="${esc(q.id)}" rows="2" maxlength="4000" placeholder="Eigene Antwort" aria-label="Eigene Antwort"></textarea><button type="button" class="primary" data-mans="${r.id}" data-qid="${esc(q.id)}">Antwort schicken</button></div>`; };
   const row = (attr, t, s) => `<button type="button" class="mrow" ${attr}><b>${esc(t)}</b><small>${s}</small></button>`;

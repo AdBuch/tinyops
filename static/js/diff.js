@@ -58,7 +58,7 @@ function dfGrade() {
     return bad + `<section class="dfgrade g-${esc(ro.grade || 'open')}" aria-label="Einstufung"><div><small>${ready.length} von ${team.length} Reviewern fertig</small><strong>${esc(ro.label || 'ohne Urteil')}</strong></div>
       <div class="dfwhy">${team.map(r => `<span><b>${esc(r.agent)}</b> ${r.active ? 'prüft gerade' : r.status === 'fertig' ? `${esc((r.grade || {}).label || '')}, ${r.findings.length} ${r.findings.length === 1 ? 'Befund' : 'Befunde'}` : esc(r.status)}</span>`).join('')}
         <span class="quiet">${ro.agree ? 'Einig.' : 'Nicht einig: das strengste Urteil steht oben.'}</span>${old ? '<span class="warn-t">Geprüft wurde ein älterer Stand; Zeilen können verschoben sein.</span>' : ''}</div>
-      ${ready.filter(r => r.summary).map(r => `<details><summary>Bericht von ${esc(r.agent)}</summary><div class="hdtxt">${esc(r.summary)}</div></details>`).join('')}</section>`;
+      ${ready.filter(r => r.summary).map(r => `<details><summary>Bericht von ${esc(r.agent)}</summary><div class="mdv mdn">${mdHtml(r.summary)}</div></details>`).join('')}</section>`;
   }
   if (team && !busy.length) return bad + `<p class="small">Keiner der ${team.length} Reviewer wurde fertig: ${team.map(r => `${esc(r.agent)} ${esc(r.status)}`).join(', ')}.</p>`;
   if (team) return bad + `<p class="small"><span class="agspin"></span> ${busy.map(r => esc(r.agent)).join(', ')} ${busy.length > 1 ? 'prüfen' : 'prüft'} gerade. Die Befunde erscheinen hier an der Zeile.</p>`;
@@ -70,13 +70,13 @@ function dfGrade() {
     <div class="dfwhy"><span>${esc(cnt)}. ${esc(g.why)}${g.said !== g.label && g.said !== 'ohne Urteil' ? `; der Agent sagte «${esc(g.said)}»` : ''}.</span>
       ${old ? '<span class="warn-t">Geprüft wurde ein älterer Stand; Zeilen können verschoben sein.</span>' : ''}
       <span class="quiet">${n ? `Bisher waren ${q.up} von ${n} bewerteten Befunden dieses Agenten nützlich.` : 'Bewerte die Befunde unten: tinyops zeigt dann, wie oft dieser Agent richtig liegt.'}</span></div>
-    ${run.summary ? `<details><summary>Bericht lesen</summary><div class="hdtxt">${esc(run.summary)}</div></details>` : ''}</section>`;
+    ${run.summary ? `<details><summary>Bericht lesen</summary><div class="mdv mdn">${mdHtml(run.summary)}</div></details>` : ''}</section>`;
 }
 function dfNote(x) {
   if (x.topic) { const t = x.topic;
     return `<div class="dfn topic"><div class="dfnh"><b>${esc(t.author || '?')}</b><span class="quiet">offener Kommentar${t.outdated ? ', älterer Stand' : ''}${x.loose ? `, Zeile ${esc(t.line || '?')}` : ''}</span></div><p>${esc(t.body)}</p>${(t.replies || []).map(y => `<p class="re"><b>${esc(y.author)}</b> ${esc(y.body)}</p>`).join('')}</div>`; }
   const f = x.f, b = (v, l) => `<button type="button" class="dfr" data-dfrate="${v}" data-dfi="${x.i}" data-dfrun="${x.run.id}" aria-pressed="${f.rated === v}">${l}</button>`;
-  return `<div class="dfn s-${esc(f.severity)}"><div class="dfnh"><span class="chip ${f.severity === 'hoch' ? 'sq-bad' : f.severity === 'mittel' ? 'warn' : ''}">${esc(f.severity)}</span>${x.loose ? `<code>${esc(short(f.path, 60) + rvAt(f))}</code>` : ''}${dfRuns().length > 1 ? `<span class="rvby">${esc(x.run.agent)}</span>` : ''}<span class="sp"></span>${b(1, 'Nützlich')}${b(-1, 'Daneben')}</div><p>${esc(f.text)}</p></div>`;
+  return `<div class="dfn s-${esc(f.severity)}"><div class="dfnh"><span class="chip ${f.severity === 'hoch' ? 'sq-bad' : f.severity === 'mittel' ? 'warn' : ''}">${esc(f.severity)}</span>${x.loose ? `<code>${esc(short(f.path, 60) + rvAt(f))}</code>` : ''}${dfRuns().length > 1 ? `<span class="rvby">${esc(x.run.agent)}</span>` : ''}<span class="sp"></span>${b(1, 'Nützlich')}${b(-1, 'Daneben')}</div><p>${mdInl(f.text)}</p></div>`;
 }
 // Befunde und Kommentare auf Dateien und Zeilen verteilen. Was keine sichtbare Zeile trifft, steht über der Datei oder ganz oben, nie nirgends
 function dfPlace() {
@@ -116,7 +116,7 @@ function dfTests() {
   const file = ([f, i]) => { const by = new Map(); (f.tests || []).forEach(t => { if (!by.has(t.suite)) by.set(t.suite, []); by.get(t.suite).push(t); });      // Map: eine Suite darf «toString» heissen
     return `<div class="dftf"><button type="button" class="linkish" data-dfgo="${i}">${esc(f.path.split('/').pop())}</button>${[...by].map(([s, ts]) => `${s ? `<h4>${esc(s)}</h4>` : ''}<ul>${ts.map(li).join('')}</ul>`).join('') || '<p class="small quiet">Keine Testfälle erkannt (Hilfsdateien, Testdaten oder unbekanntes Format).</p>'}${f.tests_more ? `<p class="small quiet">${f.tests_more} weitere im Diff.</p>` : ''}</div>`; };
   return `<details class="dftests" data-dfts="1" ${LS.get('diff.tests', true) ? 'open' : ''}><summary><b>Tests in Worten</b> <span class="quiet">${esc(sum || 'keine Testfälle erkannt')}</span></summary>
-    ${said ? `<div class="hdtxt dfsaid"><small>Beschreibung von ${esc(run.agent)}</small>${esc(said)}</div>` : ''}${fs.map(file).join('')}<p class="small quiet">Aus dem Diff gelesen, nicht ausgeführt.</p></details>`;
+    ${said ? `<div class="mdv mdn dfsaid"><small>Beschreibung von ${esc(run.agent)}</small>${mdHtml(said)}</div>` : ''}${fs.map(file).join('')}<p class="small quiet">Aus dem Diff gelesen, nicht ausgeführt.</p></details>`;
 }
 function dfDraw() {
   const box = $('viewReviews'); if (!box || !DF.id) return;

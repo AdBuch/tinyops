@@ -21,10 +21,10 @@ function rvTeamHtml(d, rs, start, drafts) {
   const ro = d.round, live = ro.active, by = Object.fromEntries(rs.map(r => [r.id, r]));
   const who = rs.map(r => `<li><b>${esc(r.agent)}</b><span>${r.active ? '<span class="agspin"></span> prüft' : r.status === 'fertig' ? `${esc((r.grade || {}).label || 'fertig')} · ${r.findings.length} ${r.findings.length === 1 ? 'Befund' : 'Befunde'}` : esc(r.status)}${r.only_changes ? ' · nur die Änderungen' : ''}</span>
     <button type="button" class="linkish" data-arun="${r.id}">Lauf ${r.id}</button>${r.status === 'fertig' ? `<button type="button" class="linkish" data-rvedit="${r.id}">${r.findings.length ? 'Bearbeiten' : 'Befund hinzufügen'}</button>` : ''}${r.edited ? `<button type="button" class="linkish" data-rvreset="${r.id}">Original</button>` : ''}
-    ${r.summary ? `<details class="small"><summary>Bericht</summary><div class="hdtxt">${esc(r.summary)}</div></details>` : ''}</li>`).join('');
+    ${r.summary ? `<details class="small"><summary>Bericht</summary><div class="mdv mdn">${mdHtml(r.summary)}</div></details>` : ''}</li>`).join('');
   const verdict = ro.label ? `<p class="small">${ro.agree ? 'Einig' : 'Nicht einig, das strengste Urteil zählt'}: <b>${esc(ro.label)}</b></p>` : '';
   const one = (rid, i) => { const r = by[rid], x = r && r.findings[i]; if (!x) return '';
-    return `<div class="rvone"><div class="rvh"><label><input type="checkbox" data-rvsel="${i}" data-rvof="${rid}" ${rvOff(r, i) ? '' : 'checked'} aria-label="In GitLab übernehmen, ${esc(r.agent)}"><span class="chip ${SEV_CHIP[x.severity] || ''}">${esc(x.severity)}</span></label><code data-copy="${esc(x.path + rvAt(x, '-'))}" title="Klick kopiert">${esc(short(x.path, 52))}${esc(rvAt(x))}</code><span class="rvby">${esc(r.agent)}</span>${rvPlaced(x)}</div><p>${esc(x.text)}</p></div>`; };
+    return `<div class="rvone"><div class="rvh"><label><input type="checkbox" data-rvsel="${i}" data-rvof="${rid}" ${rvOff(r, i) ? '' : 'checked'} aria-label="In GitLab übernehmen, ${esc(r.agent)}"><span class="chip ${SEV_CHIP[x.severity] || ''}">${esc(x.severity)}</span></label><code data-copy="${esc(x.path + rvAt(x, '-'))}" title="Klick kopiert">${esc(short(x.path, 52))}${esc(rvAt(x))}</code><span class="rvby">${esc(r.agent)}</span>${rvPlaced(x)}</div><p>${mdInl(x.text)}</p></div>`; };
   const list = ro.groups.map(g => `<li class="${g.length > 1 ? 'same' : ''}">${g.length > 1 ? `<small class="rvsame">${g.length} Reviewer an derselben Stelle</small>` : ''}${g.map(([r, i]) => one(r, i)).join('')}</li>`).join('');
   const n = rs.reduce((s, r) => s + rvOnly(r).length, 0), stale = ro.sha && d.sha && ro.sha !== d.sha;
   const act = ro.groups.length && !live ? `<div class="tcfoot">${d.token ? `<button class="primary" data-rvdraft="team" ${n ? '' : 'disabled'} title="Ersetzt die Entwürfe, die tinyops an diesem MR angelegt hat; deine eigenen bleiben">${ic('chat')} ${n} als Entwürfe in GitLab</button>` : '<span class="small quiet">Für Entwürfe in GitLab: Review-Token unter Einstellungen → GitLab.</span>'}<button data-rvcopy="team">${ic('copy')} Kopieren</button></div>` : '';
@@ -35,7 +35,7 @@ function rvTeamHtml(d, rs, start, drafts) {
 // -- Weiche: zwei Arten von Arbeit, klar benannt
 function wKind(e) {
   return e.t === 'review' ? `<p class="wkind rv"><b>Review-Aufgabe</b> Arbeit von anderen. Agenten lesen nur; Befunde werden deine Entwürfe in GitLab. Nichts davon geht an einen Entwickler.</p>`
-    : e.t === 'card' && !e.c.idea_id ? `<p class="wkind own"><b>Eigene Aufgabe</b> Entwickeln und Review im Wechsel. Nur der Entwickler schreibt den Code; Befunde gehen an ihn zurück, bis die Reviewer nichts Wichtiges mehr finden.</p>` : '';
+    : e.t === 'card' && !e.c.idea_id ? `<p class="wkind own"><b>Eigene Aufgabe</b> ${stHint(e)}</p>` : '';
 }
 // Alle prüfen oder Ersatz: die Wahl steht bei der Besetzung (crew.py, review_mode)
 function wMode(crew) {
@@ -43,23 +43,6 @@ function wMode(crew) {
   const all = crew.review_mode === 'all';
   return `<div class="wrvmode small" role="radiogroup" aria-label="Mehrere Reviewer">${[['all', 'Alle prüfen'], ['first', 'Einer prüft, die anderen sind Ersatz']].map(([k, l]) => `<label><input type="radio" name="wRvMode" value="${k}" ${(k === 'all') === all ? 'checked' : ''}> ${l}</label>`).join('')}</div>`;
 }
-// Wer arbeitet wo: je Rolle Recht, Arbeitsbaum, Stand und was weitergeht. Zeilen aus handover.tree (Lauf → tree)
-function wWhere(e) {
-  if (e.t !== 'card' || e.c.idea_id) return '';
-  const rs = wRuns(e).filter(r => r.tree && !r.mr).sort((a, b) => a.id - b.id), last = new Map();
-  rs.forEach(r => last.set(r.phase + ':' + r.agent, r));
-  const rows = [...last.values()].sort((a, b) => a.id - b.id);
-  if (!rows.length) return '';
-  const warn = rows.filter(r => r.tree.warn).length, open = LS.get('weiche.where', false) || warn;
-  return `<details class="wsetup wwhere" ${open ? 'open' : ''}><summary><h3>Wer arbeitet wo <small>${warn ? `<span class="warn-t">${warn} mit Hinweis</span>` : 'Rechte und Arbeitsbäume'}</small></h3></summary>
-    <div class="wwt"><table><thead><tr><th>Rolle</th><th>Darf</th><th>Arbeitsbaum</th><th>Ausgangsstand</th><th>Ergebnis</th></tr></thead><tbody>${rows.map(r => { const t = r.tree;
-      return `<tr><td><b>${esc(r.phase_label || r.phase)}</b><small>${esc(r.agent_name)} · <button type="button" class="linkish" data-arun="${r.id}">Lauf ${r.id}</button></small></td>
-        <td><span class="chip ${t.access === 'schreibt' ? 'warn' : ''}">${esc(t.access)}</span></td><td>${esc(t.place)}<small>${esc(r.where || '')}</small></td>
-        <td>${t.from ? `<code data-copy="${esc(t.from)}">${esc(short(t.from, 30))}</code>` : '–'}${t.of ? `<small>aus Lauf ${esc(t.of)}</small>` : ''}</td>
-        <td>${t.branch ? `<code class="ag" data-copy="${esc(t.branch)}">${esc(short(t.branch, 30))}</code><small>${t.commits} ${t.commits === 1 ? 'Commit' : 'Commits'}${t.sha ? ', bis ' + esc(t.sha) : ''}${r.taken ? ', übernommen' : ''}</small>` : '<span class="quiet">nur Bericht und Befunde</span>'}${t.warn ? `<small class="warn-t">${esc(t.warn)}</small>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
-    <p class="small quiet">Weiter geht nur, was committet ist. Der nächste Agent startet auf genau diesem Branch und Commit; fehlt er an seinem Ort, startet er nicht. Auf deinen Feature-Branch kommt etwas nur mit «Übernehmen in …» im Lauf.</p></details>`;
-}
-document.addEventListener('toggle', ev => { const d = ev.target; if (d.classList && d.classList.contains('wwhere') && ev.isTrusted && d.contains(document.activeElement)) LS.set('weiche.where', d.open); }, true);
 document.addEventListener('change', ev => {
   const t = ev.target; if (!t || !t.matches) return;
   if (t.matches('[data-rvag]') && RV.form && RV.form.v) {

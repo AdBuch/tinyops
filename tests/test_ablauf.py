@@ -191,13 +191,13 @@ const fs = require('fs'), vm = require('vm');
 const ctx = { LS: { get: (k, d) => d, set() {} }, document: { addEventListener() {}, querySelector: () => null }, esc: s => String(s ?? ''), ic: n => '',
   state: { flow: { phases: [] } }, view: 'weiche', FXID: null, matchMedia: () => ({ matches: false }), confirm: () => false };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(process.argv[1], 'utf8') + ';this.wAblauf=wAblauf;this.wGo=wGo;this.setWAB=v=>{WAB=v};this.setCREW=v=>{CREW=v};', ctx);
+vm.runInContext(process.argv.slice(1).map(f => fs.readFileSync(f, 'utf8')).join('') + ';this.stDecision=stDecision;this.wAblauf=wAblauf;this.wGo=wGo;this.setWAB=v=>{WAB=v};this.setCREW=v=>{CREW=v};', ctx);
 const runs = [{ id: 5, agent: 'pl', agent_name: 'Pl', phase: 'plan', status: 'fertig', gate: '', ticket: 'T', project_id: 7 }];
 ctx.AG = () => ({ runs, agents: [{ id: 'dev', name: 'Dev' }] }); ctx.fEntry = () => e; ctx.WSEL = 'T';
 const e = { id: 'T', t: 'card', c: { id: 'T', key: 'T-1', title: 'x', items: [] }, d: { next: {} } };
 ctx.setCREW({ T: { plan: ['pl'], develop: ['dev'] } });
 const o = {};
-let h = ctx.wAblauf(e); o.gateBtn = h.includes('data-wgate="5"'); o.off = h.includes('Einschalten');
+let h = ctx.wAblauf(e); o.gateBtn = ctx.stDecision(e).includes('data-wgate="5"') && !h.includes('data-wgate'); o.off = h.includes('Einschalten');
 let dlg = null; ctx.openAgentDlg = x => { dlg = x; }; ctx.agentRow = () => {}; ctx.toast = () => {};
 ctx.wGo('develop'); o.noPlanAsked = dlg === null;                         // nicht freigegeben, «Abbrechen» → kein Dialog
 runs[0].gate = 'ok'; ctx.wGo('develop'); o.parent = dlg && dlg.parent;
@@ -206,7 +206,7 @@ ctx.setWAB({ T: { on: true, rounds: 2, next: { do: 'start', why: 'Entwickelt: Re
 h = ctx.wAblauf(e); o.hand = h.includes('mit freigegebenem Plan'); o.on = h.includes('Ausschalten') && h.includes('Entwickelt: Review');
 console.log(JSON.stringify(o));
 """
-        r = subprocess.run(["node", "-e", harness, str(ROOT / "static" / "js" / "weiche.js")], capture_output=True, text=True)
+        r = subprocess.run(["node", "-e", harness, str(ROOT / "static" / "js" / "weiche.js"), str(ROOT / "static" / "js" / "stages.js")], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), {"gateBtn": True, "off": True, "noPlanAsked": True, "parent": 5, "hand": True, "on": True})
 

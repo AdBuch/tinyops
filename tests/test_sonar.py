@@ -289,6 +289,9 @@ class SyncTests(WithMock):
         r = a.sonar_report(1, iid=8)
         self.assertEqual((r["issues"], r["total"], r["truncated"], r["hotspots"]), (50, 251, True, 1))
         self.assertIn("MR !8", r["text"])
+        f = r["findings"]                       # 2026.53.9: dieselben Findings als Zeilen für die Ansicht, Hotspots am Schluss
+        self.assertEqual((len(f), f[-1]["severity"], set(f[0])), (51, "HOTSPOT", {"severity", "kind", "path", "line", "text", "rule"}))
+        self.assertFalse(any(x["path"].startswith("dlp-core:") for x in f))
         self.assertIn("## Verlauf (Sonar-Verlauf)", r["text"])
         self.assertIn("dlp-core, MR !8", r["text"])
         a.sonar_report(1, branch="feature-b")
