@@ -1,5 +1,6 @@
 """2026.53.10, Endspurt A (achter Teil): die Rolle Koordinator (`/coordinator`, E27). Er richtet eine Aufgabe ein und ändert keinen
 Code; mit Ablauf startet tinyops danach Planen oder Entwickeln mit seinem Bericht. Hat er Code geändert, hält der Ablauf an."""
+import json
 import os
 import sys
 import tempfile
@@ -21,7 +22,7 @@ from common import UserError  # noqa: E402
 
 def R(i, phase, status="fertig", **kw):
     return dict({"id": i, "agent": phase[0], "phase": phase, "status": status, "active": status == "läuft", "gate": "", "parent": "", "findings": 0,
-                 "open": [], "dirty": 0, "commits": 0}, **kw)
+                 "open": [], "dirty": 0, "commits": 0, "mode": "worktree", "git": True}, **kw)
 
 
 class Rules(unittest.TestCase):
@@ -94,6 +95,18 @@ class Decide(unittest.TestCase):
         self.assertIn("1 Commit", s["why"])
         self.assertIn("nicht committete", self.d([R(1, "coordinate", dirty=2)], {"develop": ["d"]})["why"])
 
+    def test_without_git_proof_stops(self):
+        """Review vom 30.12.: im gemeinsamen Ordner oder ohne Git-Ergebnis gibt es keinen Nachweis, dass nichts geändert wurde."""
+        roles = {"coordinate": ["c"], "develop": ["d"]}
+        for run, word in ((R(1, "coordinate", mode="shared", git=False), "gemeinsamen Ordner"), (R(1, "coordinate", mode="", git=False), "ohne eigenen Worktree"),
+                          (R(1, "coordinate", git=False), "kein Git-Ergebnis")):
+            s = self.d([run], roles)
+            self.assertEqual((s["do"], s["who"], s["run"]), ("stop", "du", 1), word)
+            self.assertIn(word, s["why"])
+        self.assertEqual(self.d([R(1, "coordinate", mode="export")], roles)["do"], "start")
+        n = ablauf.norm({"id": 1, "phase": "coordinate", "mode": "shared"})
+        self.assertEqual((n["git"], coordinator.unchecked(n)), (False, "arbeitete im gemeinsamen Ordner"))
+
     def test_wait_failed_and_hint(self):
         self.assertEqual(self.d([R(1, "coordinate", "läuft")], {"develop": ["d"]})["who"], "agent")
         self.assertIn("Koordinieren", self.d([R(1, "coordinate", "fehlgeschlagen")], {"develop": ["d"]})["why"])
@@ -122,7 +135,8 @@ class InApp(unittest.TestCase):
         self.app.crew_set({"task": "T-1", "roles": {"coordinate": ["ko"], "develop": ["dev"]}})
         st = self.app.store
         self.co = st.agent_run_add("ko", "T-1", 7, "feature/T-1", "Titel")
-        st.agent_run_update(self.co, status="fertig", phase="coordinate", summary="Universum t-1 angelegt, Umsysteme laufen",
+        st.agent_run_update(self.co, status="fertig", phase="coordinate", summary="Universum t-1 angelegt, Umsysteme laufen", mode="worktree",
+                            result=json.dumps({"commits": [], "files": [], "stat": "", "dirty": 0}),
                             started=time.time() - 9, finished=time.time())
 
     def test_flow_starts_developer_after_coordinator(self):
@@ -141,6 +155,14 @@ class InApp(unittest.TestCase):
         self.assertEqual((seen["b"]["agent"], seen["b"]["phase"], seen["b"]["parent"], seen["b"]["branch"]), ("dev", "develop", self.co, "feature/T-1"))
         self.assertEqual(seen["start"], ("AUFTRAG", 7, "feature/T-1", "develop", self.co))
         self.assertIn("Eingerichtet", ablauf.load(self.app.store)["T-1"]["log"][-1]["text"])
+
+    def test_shared_folder_starts_nothing(self):
+        self.app.store.agent_run_update(self.co, mode="shared", result="")
+        started = []
+        self.app.agents.assign = lambda *a: started.append(a) or 42
+        self.app.ablauf_set({"task": "T-1", "on": True, "key": "T-1"})
+        self.assertEqual(started, [])
+        self.assertIn("gemeinsamen Ordner", ablauf.load(self.app.store)["T-1"]["stop"])
 
     def test_prompt_carries_report(self):
         svc, got = self.app.agents, {}

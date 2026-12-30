@@ -32,8 +32,23 @@ def next_role(roles):
     return "plan" if roles.get("plan") else "develop" if roles.get("develop") else None
 
 
+CHECKED = ("worktree", "export")    # nur hier liest tinyops nach dem Lauf Commits und offene Dateien aus
+
+
+def unchecked(run):
+    """Warum sich nicht prüfen lässt, dass ein Koordinator-Lauf nichts geändert hat, sonst ''. Ohne Nachweis geht nichts von selbst weiter
+    (Review vom 30.12.: im gemeinsamen Ordner zählte ein fehlendes Ergebnis als «nichts geändert»)."""
+    if run.get("mode") not in CHECKED:
+        return "arbeitete %s" % ("im gemeinsamen Ordner" if run.get("mode") == "shared" else "ohne eigenen Worktree")
+    return "" if run.get("git") else "hat kein Git-Ergebnis (Ordner nicht lesbar)"
+
+
 def decide(roles, run, step):
     """Nächster Schritt nach einem fertigen Koordinator-Lauf. step(do, why, **kw) baut den Schritt (ablauf._step)."""
+    blind = unchecked(run)
+    if blind:
+        return step("stop", "Lauf %d %s: tinyops kann nicht prüfen, ob der Koordinator Code geändert hat. Sieh selbst nach und starte den nächsten Schritt im Dialog." % (
+            run["id"], blind), who="du", run=run["id"])
     why = changed(run)
     if why:
         return step("stop", "Der Koordinator ändert keinen Code, Lauf %d hat aber %s. Sieh nach (übernehmen oder verwerfen machst du), dann «Weiter»." % (
