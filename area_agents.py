@@ -439,7 +439,7 @@ class AgentArea:
             except agents.AgentError:
                 return True                       # entfernt: das meldet die Zustellung selbst
             return talk.has_room(a.get("quota") or agents.QUOTA_DEFAULT.get(a["kind"], ""), items)
-        items = (self._usage_cache or {}).get("items") or []         # der letzte bekannte Stand, keine neue Abfrage
+        items = self.usage_known()
         return talk.Desk(svc.store, lambda task: crew.load(self.store).get(task) or {}, self._ablauf_busy, room,
                          lambda rid, text: self._relay_send(svc, rid, text, True), self._agent_name, self.audit)
 

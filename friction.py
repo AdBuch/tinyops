@@ -62,7 +62,7 @@ def collect(runs, audit_rows, since, labels=None):
                 if not checks and not answer:
                     hit("run.unproven", who)
                 last = {str(c.get("cmd")): c for c in checks if isinstance(c, dict)}        # nur der jüngste Stand je Befehl
-                if any(c.get("rc") not in (0, "0", None) for c in last.values()):
+                if any(c.get("exit") not in (0, "0", None) for c in last.values()):
                     hit("run.red", who)
                 if any(isinstance(c, dict) and c.get("state") in ("open", "unclear") for c in crit):
                     hit("run.open_ak", who)

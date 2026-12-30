@@ -267,6 +267,9 @@ class Friction(unittest.TestCase):
     def test_counts_and_stays_anonymous(self):
         st = Store(("develop", []), ("review", [S("develop", "GEHEIM-7 im Kundenportal?", kind="frage", sent=[1]), S("?", "unbekannte Rolle")]))
         st.r[1].update(result=json.dumps({"dirty": 2}), checks="[]", ak=json.dumps([{"n": 1, "state": "open"}]), summary="Kundenportal fertig", qa=json.dumps([{"q": "x", "a": "y", "ts_q": 10, "ts_a": 5000}]))
+        red = agent_scripts.parse_checks('{"cmd": "mvn test", "exit": 1, "secs": 3}\n{"cmd": "npm test", "exit": 1, "secs": 3}\n{"cmd": "npm test", "exit": 0, "secs": 3}')
+        self.assertFalse([x for x in friction.collect([dict(st.r[1], checks=json.dumps(red[1:]))], [], 100) if x["id"] == "run.red"], "der jüngste Stand je Befehl zählt")
+        self.assertTrue([x for x in friction.collect([dict(st.r[1], checks=json.dumps(red))], [], 100) if x["id"] == "run.red"])
         st.add("test", status="fehlgeschlagen", note="GEHEIM-7: Port 8081 belegt")
         audits = [{"action": "ablauf.step", "ok": True, "ts": 150, "detail": {"do": "stop", "why": "Lauf 12 (Test) endete"}}, {"action": "ablauf.step", "ok": True, "ts": 150, "detail": {"do": "start"}},
                   {"action": "te.start", "ok": False, "ts": 150, "detail": {"error": "Port 8081 belegt"}}, {"action": "te.start", "ok": False, "ts": 50, "detail": {}}]
@@ -322,6 +325,17 @@ class InApp(unittest.TestCase):
         self.assertEqual(self.sent[1][1], {"same_only": True}, "der Reviewer nur in seiner Sitzung")
         self.assertEqual(self.app.ablauf_view()["talks"]["T-1"][0]["du"], "So lassen")
         self.assertIn("## Was nicht lief, wie es sollte", self.app.ux_report(7)["text"])
+
+    def test_quota_covers_pushed_providers_without_asking(self):
+        import aiquota
+        self.app.uc = dict(self.app.uc, mistral=True)
+        self.app._usage_cache = {"items": [{"id": "claude", "windows": [{"used_pct": 10}]}]}
+        for name, new in (("load_push", lambda d: {}), ("mistral_item", lambda p: {"id": "mistral", "windows": [{"used_pct": 97}]})):
+            self.addCleanup(setattr, aiquota, name, getattr(aiquota, name))
+            setattr(aiquota, name, new)
+        self.app.agents.agent("rev")["quota"] = "mistral"
+        desk = self.app._talk_desk()
+        self.assertEqual((desk.room("dev"), desk.room("rev"), desk.room("weg")), (True, False, True))
 
     def test_flow_delivers_by_itself(self):
         crew_ = {"T-1": {"develop": ["dev"], "review": ["rev"]}}
