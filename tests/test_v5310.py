@@ -220,6 +220,25 @@ class InApp(unittest.TestCase):
         self.assertEqual(started, [])
         self.assertIn("gemeinsamen Ordner", ablauf.load(self.app.store)["T-1"]["stop"])
 
+    def test_retry_reads_coordinator_again(self):
+        """Review vom 30.12.: hast du die Änderungen des Koordinators verworfen, liest «Weiter» seinen Worktree neu ein."""
+        st, svc, seen = self.app.store, self.app.agents, []
+        st.agent_run_update(self.co, wt="/tmp/wt-ko", result=json.dumps({"commits": [], "files": [{"st": "M", "path": "a.py"}], "dirty": 1, "git": True}))
+        svc.collect = lambda r: seen.append(r["id"]) or st.agent_run_update(r["id"], result=json.dumps({"commits": [], "files": [], "dirty": 0, "git": True}))
+        svc.assign = lambda *a: 42
+        svc.start = lambda rid, *a, **k: seen.append("start") or rid
+        self.app.agent_action = lambda a, b: {"prompt": "P", "allowed": True, "phase": "develop", "parent": b["parent"]}
+        self.app.ablauf_set({"task": "T-1", "on": True, "key": "T-1"})
+        self.assertIn("nicht committete", ablauf.load(st)["T-1"]["stop"])
+        self.assertEqual(seen, [])
+        self.app.ablauf_set({"task": "T-1", "retry": True})
+        self.assertEqual(seen, [self.co, "start"])
+        self.assertNotIn("stop", ablauf.load(st)["T-1"])
+
+    def test_recollect_picks_newest_per_phase(self):
+        rows = [{"id": 1, "phase": "coordinate"}, {"id": 2, "phase": "develop"}, {"id": 3, "phase": "review"}, {"id": 4, "phase": "develop"}, {"id": 5}]
+        self.assertEqual([r["id"] for r in ablauf.recollect(rows)], [5, 1])
+
     def test_prompt_carries_report(self):
         svc, got = self.app.agents, {}
 

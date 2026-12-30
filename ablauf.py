@@ -95,6 +95,19 @@ def set_on(store, body, audit):
 
 
 # -- Regeln
+RECOLLECT = ("develop", coordinator.PHASE)      # nach «Weiter» liest tinyops ihren Worktree neu: vielleicht hast du inzwischen committet oder verworfen
+
+
+def recollect(rows):
+    """Je Phase aus RECOLLECT der jüngste der übergebenen Läufe (fertig, mit Worktree): diese liest «Weiter» neu ein."""
+    out = {}
+    for r in rows:
+        ph = r.get("phase") or "develop"
+        if ph in RECOLLECT and (ph not in out or r["id"] > out[ph]["id"]):
+            out[ph] = r
+    return [out[p] for p in RECOLLECT if p in out]
+
+
 def norm(v):
     """Was der Ablauf von einem Lauf braucht (aus run_view)."""
     crit = v.get("criteria") or []

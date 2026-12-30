@@ -309,9 +309,9 @@ class AgentArea:
     def ablauf_set(self, b):
         ablauf.set_on(self.store, b, self.audit)
         if (b or {}).get("retry") and self.agents:      # 2026.53.5: vielleicht hast du inzwischen selbst committet: den Worktree neu ansehen
-            devs = [r for r in self.agents.store.agent_runs(ticket=str(b.get("task") or "")) if (r.get("phase") or "develop") == "develop" and r.get("wt") and r["status"] == "fertig"]
-            if devs:
-                self.agents.collect(max(devs, key=lambda r: r["id"]))
+            rows = [r for r in self.agents.store.agent_runs(ticket=str(b.get("task") or "")) if r.get("wt") and r["status"] == "fertig"]
+            for r in ablauf.recollect(rows):           # 2026.53.10: auch der Koordinator (Review vom 30.12.)
+                self.agents.collect(r)
         self.ablauf_tick(only=str((b or {}).get("task") or ""))
         return self.ablauf_view()
 
