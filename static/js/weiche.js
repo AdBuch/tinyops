@@ -58,6 +58,7 @@ function wIsStep(r) {
   if (r.mr) return false;
   if (!r.talk || r.active || (r.findings || []).length) return true;
   const p = wBefore(r), sha = x => ((x || {}).tree || {}).sha || '', dirty = x => ((x || {}).result || {}).dirty || 0, ph = r.phase || 'develop';
+  if (ph === 'plan') return !!r.summary && r.summary !== (p || {}).summary && (r.says || []).some(m => m.end);
   if (ph === 'review') return ((p || {}).findings || []).length > 0 && (r.says || []).some(m => m.end);      // einem Einwand zugestimmt: Befunde zurückgezogen
   if (ph === 'test' && (r.criteria || []).some(c => c.state && c.state !== (wMarks(p).find(x => x.n === c.n) || {}).state)) return true;
   return ['develop', 'test'].includes(ph) && sha(r) !== sha(p) || ph === 'develop' && dirty(r) !== dirty(p);

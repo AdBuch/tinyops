@@ -209,6 +209,22 @@ class Rules(unittest.TestCase):
         late = dict(ans, id=3, resume_of="2", says=[S("all", "stimmt", end=True)])
         self.assertEqual([r["id"] for r in talk.steps([rev, ans, late], lambda r: "")], [1, 3], "erst abgelehnt, dann zugestimmt")
 
+    def test_agreed_objection_to_the_plan_brings_the_new_plan_back(self):
+        self.st = Store(("plan", []), ("develop", [S("plan", "Schritt 3 bricht AK2", kind="einwand")]))
+        n = self.deliver(self.step())
+        self.answer(n, S("all", "stimmt, Schritt 3 neu", re="2.0", end=True))
+        self.st.r[n].update(summary="Plan\n\nSchritt 3: Pool")
+        self.assertEqual(self.st.state("2.0"), "antwort")
+        got = talk.steps([dict(r, says=relay.load(r["says"])) for r in self.st.agent_runs()], lambda r: "")
+        self.assertEqual(sorted(r["id"] for r in got), [1, 2, 3], "der neue Plan ersetzt den alten")
+        n = self.deliver(self.step())
+        self.assertEqual(self.st.r[n]["resume_of"], "2")
+        self.assertIn("> Schritt 3: Pool", self.st.r[n]["ask"])
+        self.assertEqual([m["text"].split("\n")[0] for m in talk.parse(self.st.r[n]["ask"])], ["stimmt, Schritt 3 neu"])
+        self.answer(n)
+        self.assertEqual(self.st.state("2.0"), "einig")
+        self.assertIsNone(self.step())
+
     def test_one_text_answers_the_whole_bundle(self):
         self.st.add("test", [S("develop", "Port?", kind="frage")])
         n = self.deliver(self.step())

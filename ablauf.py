@@ -293,8 +293,8 @@ def tick(store, crew, runs_of, ops, audit, only=None, now_of=None, busy_of=None,
             try:
                 if s["do"] == "talk":
                     new = talks.do(task, s)
-                    if s.get("from") == "review" and s.get("to") == "develop":
-                        st["from"] = "review"        # ändert der Entwickler dabei etwas, prüft derselbe Reviewer erneut
+                    if s.get("from") in ("review", "test") and s.get("to") == "develop":
+                        st["from"] = s["from"]       # ändert der Entwickler dabei etwas, prüft dieselbe Rolle erneut
                 elif s["do"] == "reviewers":
                     new = ops["reviewers"](task, st, s.get("parent"), s["agents"])
                     st.pop("from", None)

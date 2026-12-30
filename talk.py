@@ -22,6 +22,7 @@ KINDS = {"frage": "Frage", "einwand": "Einwand", "hinweis": "Hinweis"}
 MAX_DELIVER, MAX_TURNS, MAX_MSG, MAX_BODY = 6, 4, 2500, 7500
 HEAD_ONLY = "[tinyops] Gespräch, nur antworten:\n"
 HEAD_BACK = "[tinyops] Antwort auf deine Frage:\n"
+PLAN_NEW = "\n\n## Angepasster Plan\n"
 HEAD_PLANS = "[tinyops] Pläne abgleichen:\n"
 ID = re.compile(r"^[0-9]{1,9}\.[0-9]{1,3}$")
 _SEC = re.compile(r"^### Nr\. ([0-9]+\.[0-9]+) · (\S+) von (.+?) \(([^,()]+), Lauf ([0-9]+)\)$", re.M)
@@ -54,9 +55,12 @@ def _changed(r, prev, head_of):
     phase, prev = r.get("phase") or "develop", prev or {}
     if r.get("findings"):
         return True
+    says = r["says"] if isinstance(r.get("says"), list) else relay.load(r.get("says"))
+    agreed = any(m.get("end") for m in says)
+    if phase == "plan":                           # zugestimmt und den Plan neu geschrieben: der alte gilt nicht mehr
+        return agreed and bool(str(r.get("summary") or "").strip()) and r.get("summary") != prev.get("summary")
     if phase == "review":
-        says = r["says"] if isinstance(r.get("says"), list) else relay.load(r.get("says"))
-        return bool(prev.get("findings")) and any(m.get("end") for m in says)
+        return bool(prev.get("findings")) and agreed
     if phase == "test" and any(_marks(prev).get(n) != st for n, st in _marks(r).items()):
         return True
     dirty = lambda x: (x.get("result") or {}).get("dirty") or 0
@@ -90,8 +94,10 @@ def _state(t, status):
         return "zu", ""
     if root["du"]:
         return "geklärt", ""
-    if last["end"]:
-        return "einig", ""
+    if last["end"]:                               # wer auf Plan, Review oder Test einwandte, wartet auf das Ergebnis; ein Entwickler zeigt es im Code
+        back = t["kind"] == "einwand" and t["to"] != "develop" and len(t["items"]) > 1 and last["agent"] != root["agent"]
+        got = [status.get(x) for x in last["sent"]]
+        return ("antwort" if back and not got else "unterwegs" if any(r and r.get("status") in relay.BUSY for r in got) else "einig"), ""
     if t["kind"] == "hinweis":
         return ("zugestellt" if root["sent"] else "wartet"), ""
     if last["sent"]:
@@ -219,7 +225,7 @@ def compose(ts, name_of, back):
            "Antworte auf jede Nummer, kurz und mit Fundstelle: `tinyops-say --antwort NR \"…\"`. Bei einem Einwand: `tinyops-say --einig NR \"…\"`, wenn er stimmt, sonst `--antwort` mit dem Grund. "
            "Mach sonst keine neue Arbeit. Als Entwickler änderst und committest du nur, was aus einem Einwand folgt, dem du zustimmst. Als Reviewer bleiben deine Befunde gültig; "
            "stimmst du einem Einwand zu, melde alle, die noch gelten, erneut mit `tinyops-finding`: was du nicht meldest, ist zurückgezogen. "
-           "Als Tester melde ein Kriterium, das du jetzt anders beurteilst, mit `tinyops-ak`.")
+           "Als Planer schreib dann den ganzen angepassten Plan in den Bericht (`tinyops-report`). Als Tester melde ein Kriterium, das du jetzt anders beurteilst, mit `tinyops-ak`.")
     return (HEAD_BACK if back else HEAD_ONLY) + "\n\n".join(out) + "\n\n" + how, [t["id"] for t in ts[:len(out)]]
 
 
@@ -228,6 +234,7 @@ def parse(ask):
     a = str(ask or "")
     if not a.startswith((HEAD_ONLY, HEAD_BACK)):
         return None
+    a = a.partition(PLAN_NEW)[0]
     hits = list(_SEC.finditer(a))
     out = []
     for h, nxt in zip(hits, hits[1:] + [None]):
@@ -311,6 +318,11 @@ def deliver(store, ticket, step, send, name_of, audit):
     text, ids = compose([ts[i] for i in step["ids"] if i in ts], name_of, step["back"])
     if not ids:
         raise UserError("Nichts mehr zuzustellen.")
+    for i in ids:                                 # der Planer hat zugestimmt: wer einwandte, arbeitet mit dem neuen Plan weiter
+        m = ts[i]["items"][-1]
+        plan = str((store.agent_run(m["run"]) or {}).get("summary") or "").strip() if m["end"] and m["role"] == "plan" else ""
+        if plan and PLAN_NEW not in text:
+            text += PLAN_NEW + "\n" + _quote(plan, 6000)
     new = send(step["run"], text)["id"]
     for i in ids:
         _sent(store, ts[i]["items"][-1]["id"], new)

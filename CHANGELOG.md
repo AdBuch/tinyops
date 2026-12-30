@@ -28,6 +28,7 @@ Direkt gewünscht am 30.12.: Die Agenten sollen richtig miteinander reden, und w
 
 ### Grenzen
 - Das Kontingent ist der zuletzt abgefragte Stand; ohne Stand wird zugestellt.
+- Stimmt der Planer einem Einwand zu, arbeitet der Absender mit dem angepassten Plan weiter, auch wenn du den alten freigegeben hattest. Der neue steht in «Planen» als noch nicht freigegeben.
 - Antwortet ein Agent nur im Text statt mit `tinyops-say --antwort`, nimmt der Ablauf seinen Text als Antwort. Das zählt im Bericht.
 
 ## [2026.53.9]
