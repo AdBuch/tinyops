@@ -10,6 +10,7 @@ from pathlib import Path
 
 import branchmap
 import secretscan
+import testspot
 import unicreate
 import unienv
 from agent_cmd import _sh_path, clean_text, remote_cmdline
@@ -178,6 +179,7 @@ esac
 # tinyops-env starten [-u NAME] [-t SEK] ["Grund"]   bittet tinyops, die Umsysteme zu starten, und wartet auf die Antwort (2026.52.4)
 # tinyops-env starten --wait K [-t SEK]   wartet weiter auf die Antwort zu Bitte K. Exit 0 ok, 1 abgelehnt oder Fehler, 3 noch keine Antwort.
 # tinyops-env anlegen [-v VORLAGE] [-t SEK] ["Grund"]   bittet tinyops, das Universum dieser Aufgabe anzulegen (2026.53.3); --wait K wie oben.
+# tinyops-env test start|status|logs|stop   Testumgebung dieses Laufs auf diesem Rechner (Helm, Compose …), Befehle aus den Einstellungen (2026.53.8)
 #   Exit 0 ok (tinyops-env zeigt es dann), 1 abgelehnt oder Fehler, 3 noch keine Antwort, 4 unklar (nicht nochmals anlegen), 5 nicht hier.
 # Sonst liest es nur: stoppen, entfernen und bearbeiten macht tinyops (Universen). Es läuft mit deinen Rechten, ohne Zugangsdaten von tinyops.
 F="$R/$N.@@FILE@@"; T=$(printf '\t')
@@ -276,7 +278,15 @@ case "${1:-zeigen}" in
     fi
     answer anlegen "$K" "$to"
     ;;
-  *) echo 'Aufruf: tinyops-env [zeigen] | tinyops-env logs [-u NAME] [-n ZEILEN] [DIENST ...] | tinyops-env starten [-u NAME] ["Grund"] | tinyops-env anlegen [-v VORLAGE] ["Grund"]' >&2; exit 2;;
+  test)
+    T="$R/$N.@@TEST@@"
+    case "${3:-}" in "") z=;; k8s|cluster) z=cluster;; compose) z=compose;; *) echo "Ziel: k8s oder compose" >&2; exit 2;; esac
+    if [ -n "$z" ] && ! grep -qx "# Ziel: $z" "$T" 2>/dev/null; then T="$R/$N.test$z"; [ -s "$T" ] || { echo "tinyops-env: Dieses Ziel ist für das Projekt oder diesen Rechner nicht eingerichtet." >&2; exit 5; }; fi
+    [ -s "$T" ] || { echo "tinyops-env: Für diesen Lauf ist keine Testumgebung eingerichtet (kein Arbeitsordner mit Repository, oder in tinyops fehlen Befehle oder Namespace). Schreib in den Bericht, was du deshalb nicht prüfen konntest." >&2; exit 5; }
+    case "${2:-status}" in start|starten|up) a=up;; stop|stoppen|down) a=down;; logs|log) a=logs;; status) a=status;; *) echo "Aufruf: tinyops-env test start|status|logs|stop" >&2; exit 2;; esac
+    TINYOPS_RUN_DIR="$R" exec sh "$T" "$a"
+    ;;
+  *) echo 'Aufruf: tinyops-env test start [k8s|compose] | tinyops-env test status|logs|stop | tinyops-env [zeigen] | tinyops-env logs [-u NAME] [-n ZEILEN] [DIENST ...] | tinyops-env starten [-u NAME] ["Grund"] | tinyops-env anlegen [-v VORLAGE] ["Grund"]' >&2; exit 2;;
 esac
 ''',
     "tinyops-report": _HELPER_HEAD + r'''# tinyops-report < bericht.md   oder   tinyops-report "Text"   speichert den Ergebnisbericht (Markdown, höchstens 20 KB)
@@ -292,7 +302,7 @@ HELPERS["tinyops-branch"] = (HELPERS["tinyops-branch"].replace("@@BAD@@", branch
 HELPERS["tinyops-env"] = (HELPERS["tinyops-env"].replace("@@FILE@@", unienv.FILE).replace("@@TAIL@@", str(unienv.DEFAULT_TAIL))
                           .replace("@@MAX@@", str(unienv.MAX_TAIL)).replace("@@SVC@@", unienv.SERVICE_ERE).replace("@@NAME@@", unienv.NAME_ERE)
                           .replace("@@REQ@@", unienv.REQ).replace("@@RES@@", unienv.RES).replace("@@MAXID@@", str(unienv.MAX_ID))
-                          .replace("@@LOCAL@@", unienv.LOCAL).replace("@@VAR@@", unicreate.VARIANT_ERE))
+                          .replace("@@LOCAL@@", unienv.LOCAL).replace("@@TEST@@", testspot.FILE).replace("@@VAR@@", unicreate.VARIANT_ERE))
 
 
 # ------------------------------------------------------------------ Dateien zum Lauf (2026.52.3): was die App dem Lauf beim Start mitgibt
@@ -307,7 +317,7 @@ def run_files(port, r):
         got = port(r) or {}
     except Exception:          # noqa: BLE001  (eine Zugabe: der Lauf startet trotzdem, nur ohne die Datei)
         return {}
-    return {k: str(v)[:20000] for k, v in got.items() if isinstance(k, str) and RUN_FILE_RE.fullmatch(k) and k not in _RESERVED} if isinstance(got, dict) else {}
+    return {k: str(v)[:40000] for k, v in got.items() if isinstance(k, str) and RUN_FILE_RE.fullmatch(k) and k not in _RESERVED} if isinstance(got, dict) else {}
 
 
 def run_files_script(files):
@@ -464,7 +474,7 @@ def prepare_script(mode, repo_sh, root_sh, rid, branch, base, paths=(), need=Non
     s += ('mkdir -p "$WD"\n'
           'git -C "$REPO" archive --format=tar "$BASE" -- %s | tar -x -C "$WD" || { echo "Export der freigegebenen Pfade fehlgeschlagen (gibt es sie im Branch?)" >&2; exit 45; }\n'
           'git -C "$REPO" rev-parse "$BASE^{commit}" > "$R/$ID.base"\n'
-          '( cd "$WD" && git init -q && git add -A && git -c user.name=tinyops -c user.email=tinyops@localhost commit -qm "tinyops: freigegebene Pfade" '
+          '( cd "$WD" && git init -q && git config tinyops.repo "$REPO" && git add -A && git -c user.name=tinyops -c user.email=tinyops@localhost commit -qm "tinyops: freigegebene Pfade" '
           '&& git rev-parse HEAD > "$R/$ID.init" ) >&2 || { echo "Export-Repository konnte nicht angelegt werden" >&2; exit 45; }\n') % q
     return s
 

@@ -18,6 +18,8 @@ import links
 import integrate
 import reviewenv
 import reviewproc
+import buildplan
+import testspot
 import tlog
 from common import UserError
 from secretstore import scrub
@@ -27,7 +29,59 @@ log = tlog.get("app")
 
 class IdeArea:
     # Aufrufe in andere Bereiche (tests/test_areas.py prüft, dass genau diese benutzt werden)
-    USES = {"area_agents": ("_find_mr",), "area_workspaces": ("_ws_repo_for",)}
+    USES = {"area_agents": ("_find_mr",), "area_workspaces": ("_ws_repo_for",), "area_universe": ("universe_run_files",)}
+
+    # -- 2026.53.8: Testen auf dem Agenten-Rechner. Regeln und Ablauf in testspot; hier nur Läufe, Einstellungen und Shell.
+    def _spot(self):
+        svc = self.agents
+
+        def kube(run):
+            a = svc.agent(run["agent"])
+            return (self.cfg.get("kube") if a["connection"] == "local" else (svc.conns().get(a["connection"]) or {}).get("kube")) or {}
+
+        def shell(run, sc, timeout):
+            try:
+                a = svc.agent(run["agent"])
+                return svc._sh(a, svc.conn_of(a), sc, run["id"], timeout=timeout)
+            except agents.AgentError as e:
+                raise UserError(str(e))
+        return testspot.Spot(svc.store.agent_run, svc.chain, lambda r: (svc.project(r.get("project_id")) or {}).get("agent_env"), kube, shell, self.audit, scrub, self.store.kv_get, self.store.kv_set)
+
+    def testenv(self, rid, do="state", target=""):
+        try:
+            rid = int(rid)
+        except (TypeError, ValueError):
+            raise UserError("Welcher Lauf?")
+        if self.demo or not self.agents:
+            return {"ok": False, "why": "In der Demo gibt es keinen Agenten-Rechner."}
+        return self._spot().state(rid) if do == "state" else self._spot().do(rid, do, target)
+
+    def testplan(self, text=None):
+        """Bauplan (buildplan.py): ohne Text der Prompt für die Analyse, mit Text die geprüfte Antwort als Vorschau."""
+        if text is None:
+            names = [str(p.get("path") or p.get("name") or p.get("id")) for p in self.agents.projects()] if self.agents else []
+            return {"prompt": (self.base / "prompts" / "build-analysis.md").read_text(encoding="utf-8").replace("{projects}", "\n".join("- " + n for n in names) or "- (alle Repos im Ordner)")}
+        got = buildplan.read_answer(text)
+        return dict(got, projects=[dict(p, summary=buildplan.summary(p["plan"]) if p["plan"] else []) for p in got["projects"]])
+
+    def testenv_blocks(self, r):
+        """Vor dem Entfernen eines Laufs: steht seine Testumgebung noch, bliebe sie sonst im Namespace liegen."""
+        try:
+            left = not self.demo and self._spot().left(r)
+        except (UserError, agents.AgentError):
+            left = False
+        return "Die Testumgebung dieses Laufs steht noch. Zuerst stoppen, sonst bleibt sie auf dem Agenten-Rechner liegen." if left else ""
+
+    def lauf_dateien(self, r):
+        """Port für agents.Service.run_files: was ein Lauf beim Start mitbekommt. Fehler halten keinen Start auf."""
+        out = self.universe_run_files(r)
+        try:
+            run = self.store.agent_run(r["id"]) if r and not self.demo else None
+            if run and not testspot.why_not(run, (self.agents.project(run.get("project_id")) or {}).get("agent_env")):
+                out = dict(out, **self._spot().files(run))
+        except (UserError, agents.AgentError) as e:
+            log.info("Lauf %s ohne Testumgebung: %s", r.get("id"), e)
+        return out
 
     # -- IntelliJ auf dem MR-Commit (0.20)
     def _repo_of(self, host, pid):
@@ -250,10 +304,22 @@ class IdeArea:
             st["state"] = "unklar"                      # tinyops wurde neu gestartet, während der Befehl lief
         return st
 
-    def _renv_vals(self, pe, key, vals, path):
+    def _kube_here(self, resolve=False):
+        """Kontext und Namespace dieses Rechners; resolve: ein leerer Kontext wird durch den gerade gültigen ersetzt (beim Starten)."""
+        kube = dict(self.cfg.get("kube") or {})
+        if resolve and kube.get("namespace") and not kube.get("context") and not self.demo:
+            rc, out = reviewproc.run(reviewproc.Job(cmd="kubectl config current-context 2>/dev/null", cwd=str(Path.home()), env={}))
+            kube["context"] = (out.strip().splitlines() or [""])[-1] if rc == 0 else ""
+        return kube
+
+    def _renv_vals(self, pe, key, vals, path, kube=None):
         """Docker Compose: Compose-Dateien des Repos plus erzeugte Datei für Umsysteme (liegt im Datenordner, nie im Repo).
         Gibt (vals, fehler) zurück."""
-        vals = dict(vals, compose_files="")
+        kube = self._kube_here() if kube is None else kube  # 2026.53.8: Kontext und Namespace dieses Rechners, für {helm} und {kubectl}
+        vals = dict(vals, compose_files="", **({"context": kube.get("context") or "", "namespace": kube["namespace"],
+                                                **{k: v for k, v in testspot.tools(kube).items() if k in ("helm", "kubectl")}} if kube.get("namespace") else {}))
+        if not kube.get("namespace") and testspot.needs_kube(pe.get("up"), pe.get("down")):
+            return vals, "Für diesen Rechner fehlt der Kubernetes-Namespace (Einstellungen → Coding-Agenten → Testen)."
         if pe.get("kind") != "compose" or not path:
             return vals, ""
         if self.demo and not Path(path).exists():
@@ -270,15 +336,21 @@ class IdeArea:
     def _renv_start(self, key, target, pe, path, vals, action, run=None):
         if key in self._renv_live:
             raise UserError("Dafür läuft schon ein Befehl. Kurz warten.")
-        vals, err = self._renv_vals(pe, key, vals, path)
-        if err and action == "up":
+        prev, kube = self._renv_state(key), self._kube_here(resolve=action == "up" and testspot.needs_kube(pe.get("up"), pe.get("down")))
+        vals, err = self._renv_vals(pe, key, vals, path, kube)
+        saved = reviewenv.down_of(prev, "")
+        if err and (action == "up" or not saved and testspot.needs_kube(pe.get("down"))):
             raise UserError(err)
+        target = testspot.target_of(kube) if testspot.needs_kube(pe.get("up"), pe.get("down")) else ""
+        if action == "up" and reviewenv.target_changed(prev, target):
+            raise UserError("Namespace oder Kontext haben sich geändert, und die Review-Umgebung steht noch am alten Ort. Zuerst stoppen, dann neu starten.")
         tmpl = pe.get("up" if action == "up" else "down") or ""
         if not tmpl:
             raise UserError("Für «Stoppen» ist kein Befehl eingetragen.")
-        cmd = reviewenv.fill(tmpl, vals)
+        cmd = reviewenv.fill(tmpl, vals) if action == "up" else reviewenv.down_of(prev, reviewenv.fill(tmpl, vals))
         url = reviewenv.fill(pe.get("url"), vals, quote=False)
-        st = {"state": "startet" if action == "up" else "stoppt", "action": action, "cmd": cmd, "url": url, "ts": time.time(), "log": ""}
+        st = {"state": "startet" if action == "up" else "stoppt", "action": action, "cmd": cmd, "url": url, "ts": time.time(), "log": "",
+              "down": reviewenv.fill(pe.get("down"), vals) if action == "up" else cmd, "target": target if action == "up" else (prev or {}).get("target", target)}
         self.store.renv_set(key, st)
         self.audit("review.env." + action, target, run=run, key=key, kind=pe["kind"], name=vals["name"], cmd=cmd[:300])
         self._renv_live.add(key)

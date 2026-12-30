@@ -27,10 +27,11 @@ import workspaces
 import timesheet
 import tlog
 import reviewenv
+import testspot
 import settings_schema as S
 import listen
 from settings_schema import int_ as _int, lst as _lst
-from conntest import (JQL_DEFAULT, _base, search_github, search_projects, suggest_identity, test_agent,  # noqa: F401
+from conntest import (JQL_DEFAULT, _base, search_github, search_projects, suggest_identity, test_agent, test_kube,  # noqa: F401
                       test_github, test_gitlab, test_llm, test_sonar, test_voice)
 from conntest_jira import test_helpdesk, test_jira  # noqa: F401
 
@@ -61,9 +62,11 @@ def view(cfg, config_path, features_default=None):
         "gitlab": {"url": cfg.get("gitlab_url", ""), "ca_bundle": cfg.get("ca_bundle", ""), "review_language": gitlab_review.lang_of(cfg)},
         "projects": [{"id": p["id"], "name": p.get("name", str(p["id"])), "sonar_key": p.get("sonar_key", ""),
                       "agent_dir": p.get("agent_dir", ""), "data_class": agents.data_class(p), "cloud_paths": list(p.get("cloud_paths") or []),
-                      "repo_path": p.get("repo_path", ""), "review_env": p.get("review_env")}
+                      "repo_path": p.get("repo_path", ""), "review_env": p.get("review_env"), "agent_env": p.get("agent_env")}
                      for p in cfg.get("projects", [])],
         "review_kinds": [{"id": k, **v} for k, v in reviewenv.KINDS.items()],
+        "test_kinds": [{"id": k, **v} for k, v in testspot.KINDS.items()],
+        "kube": dict(cfg.get("kube") or {}),
         "connections": [dict(c) for c in cfg.get("connections") or []],
         "github": {"enabled": bool((cfg.get("github") or {}).get("enabled", False)), "api_url": (cfg.get("github") or {}).get("api_url") or github.API_DEFAULT,
                    "repos": [dict(r, data_class=agents.data_class(r), cloud_paths=list(r.get("cloud_paths") or []))
@@ -202,6 +205,19 @@ def _clean_review_env(item, entry, errors, errkey):
         entry.pop("review_env", None)
 
 
+def _clean_agent_env(item, entry, errors, errkey):
+    """Testen auf dem Agenten-Rechner je Projekt (2026.53.8). Leer = nicht eingerichtet."""
+    if "agent_env" not in item:
+        return
+    env, err = testspot.clean(item.get("agent_env"))
+    if err:
+        errors[errkey] = "%s: %s" % (entry.get("name"), err)
+    elif env:
+        entry["agent_env"] = env
+    else:
+        entry.pop("agent_env", None)
+
+
 def _clean_repo_path(item, entry, errors, errkey):
     """Lokaler Checkout für «In IntelliJ öffnen» (0.20). Absolut oder mit ~, ohne Zeilenumbruch."""
     if "repo_path" not in item:
@@ -263,6 +279,7 @@ def build_config(current, p):
                 entry.pop("agent_dir", None)
         _clean_repo_path(item, entry, errors, "projects")
         _clean_review_env(item, entry, errors, "projects")
+        _clean_agent_env(item, entry, errors, "projects")
         _clean_class(item, entry, errors, "projects")
         if pid not in [x["id"] for x in projects]:
             projects.append(entry)
@@ -563,6 +580,14 @@ def build_config(current, p):
             cfg["agent_guards"] = out
     if "agent_log_days" in p:
         cfg["agent_log_days"] = S.number("agent_log_days", p.get("agent_log_days"), errors, S.get(cfg, "agent_log_days"))
+    if "kube" in p:                          # 2026.53.8: Kubernetes auf diesem Rechner (auch für lokale Agenten)
+        kube, err = testspot.clean_kube(p.get("kube"))
+        if err:
+            errors["kube"] = err
+        elif kube:
+            cfg["kube"] = kube
+        else:
+            cfg.pop("kube", None)
     if "connections" in p or "agents" in p:
         conns = agents.clean_connections(p.get("connections") if "connections" in p else cfg.get("connections"), errors)
         cfg["connections"] = conns

@@ -935,6 +935,65 @@ class ReviewTeam(UiCase):
         self.assertEqual(sent[0]["agents"], ["bert"])
 
 
+class TestSpot(UiCase):
+    """2026.53.8: Testen auf dem Agenten-Rechner: Einstellungen und Kasten zum Lauf."""
+    def test_settings(self):
+        pg, sent = self.pg, []
+        pg.route("**/api/settings/test/kube", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"ok": True, "contexts": ["dev"], "steps": [{"id": "k", "title": "Grenze", "status": "warn", "detail": "<b>mehr</b>", "hint": ""}]})))
+        self.tab("Einstellungen")
+        self.wait_js("!!document.querySelector('#te-setup [data-kube]')")
+        pg.evaluate("document.querySelector('#te-setup').closest('details') && (document.querySelector('#te-setup').closest('details').open = true)")
+        pg.locator("#te-setup [data-kube=local][data-kf=context]").fill("dev")
+        pg.locator("#te-setup [data-kube=local][data-kf=namespace]").fill("ich")
+        pg.locator("#te-setup [data-kubetest=local]").click()
+        self.wait_js("document.querySelector('#kube-res-local').innerText.includes('Grenze')")
+        self.assertEqual(sent[0]["kube"], {"context": "dev", "namespace": "ich"})
+        self.assertEqual(pg.locator("#kube-res-local b", has_text="mehr").count(), 0)
+        self.assertEqual(pg.evaluate("collect().kube.namespace"), "ich")
+        pg.evaluate("P.length || (P.push({ id: 1, name: 'core' }), renderTestSetup())")
+        pg.locator("[data-tek='0']").select_option("helm")
+        pg.locator("[data-tef='0:up']").fill("{helm} upgrade x")
+        self.assertEqual(pg.evaluate("collect().projects[0].agent_env.up"), "{helm} upgrade x")
+
+    def test_plan_from_an_analysis(self):
+        """Antwort des Agenten einfügen, prüfen, übernehmen; zwei Ziele im Kasten."""
+        pg, text = self.pg, (Path(__file__).resolve().parent.parent / "prompts" / "build-analysis.md").read_text(encoding="utf-8")
+        self.tab("Einstellungen")
+        self.wait_js("!!document.querySelector('#te-setup')")
+        pg.evaluate("P.push({ id: 9901, name: 'shop-app' }); renderTestSetup(); for (let e = document.querySelector('#te-plan'); e; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true")
+        pg.locator("#te-answer").fill("kaputt")
+        pg.locator("[data-teparse]").click()
+        self.wait_js("document.querySelector('#te-found').innerText.includes('JSON')")
+        pg.locator("#te-answer").fill(text.replace("shop-legacy hat", "<b>x</b> hat"))
+        pg.locator("[data-teparse]").click()
+        self.wait_js("document.querySelector('#te-found').innerText.includes('<Ticket>-SNAPSHOT')")
+        self.assertIn("<b>x</b>", pg.locator("#te-found").inner_text())
+        pg.locator("[data-teapply]").click()
+        self.assertEqual(pg.evaluate("collect().projects.find(p => p.name === 'shop-app').agent_env.plan.images.length"), 2)
+        sent, st = [], {"ok": True, "kind": "Bauplan", "name": "ti-x-1", "port": 1, "logs": True, "url": "", "state": "gestoppt", "rc": "", "sha": "", "dirty": 0, "ts": 0, "log": "",
+                        "targets": [{"id": "cluster", "label": "Harbor und Kubernetes"}, {"id": "compose", "label": "Compose, ohne Pushen"}], "images": ["reg.ch/t/web"], "tag": "X-1-SNAPSHOT"}
+        pg.route("**/api/testenv**", lambda r: r.fulfill(json=dict(st)) if r.request.method == "GET" else (sent.append(r.request.post_data_json), r.fulfill(json={"ok": True})))
+        pg.evaluate("setView('dashboard'); document.querySelector('main, body').insertAdjacentHTML('afterbegin', teBox(1))")
+        self.wait_js("document.querySelector('[data-te=\"1\"]').innerText.includes('web:X-1-SNAPSHOT')")
+        pg.locator("[data-te='1'] [data-tetarget=compose]").click()
+        self.wait_js("true")
+        pg.wait_for_timeout(300)
+        self.assertEqual(sent, [{"run": 1, "do": "up", "target": "compose"}])
+
+    def test_box_follows_the_state(self):
+        pg, sent, st = self.pg, [], {"ok": True, "kind": "Helm", "name": "ti-x-1", "port": 18001, "logs": True, "url": "http://localhost:18001", "state": "gestoppt", "rc": "", "sha": "", "dirty": 0, "ts": 0, "log": "", "kube": {"context": "", "namespace": "ns"}}
+        pg.route("**/api/testenv**", lambda r: r.fulfill(json=dict(st)) if r.request.method == "GET" else (sent.append(r.request.post_data_json), st.update(state="läuft", sha="abcdef123456", log="<i>x</i>"), r.fulfill(json={"ok": True})))
+        self.wait_js("!!(state && state.flow)", 15000)
+        pg.evaluate("setView('dashboard' in window ? 'dashboard' : 'reviews'); document.querySelector('main, body').insertAdjacentHTML('afterbegin', teBox(1))")
+        self.wait_js("document.querySelector('[data-te=\"1\"]').innerText.includes('nicht gestartet')")
+        self.assertEqual(pg.locator("[data-te='1'] [data-tedo=down]").count(), 0)
+        pg.locator("[data-te='1'] [data-tedo=up]").click()
+        self.wait_js("document.querySelector('[data-te=\"1\"]').innerText.includes('abcdef12')")
+        self.assertEqual(sent, [{"run": 1, "do": "up"}])
+        self.assertEqual(pg.locator("[data-te='1'] pre i").count(), 0)
+        self.assertEqual(pg.locator("[data-te='1'] [data-tedo=down]").count(), 1)
+
+
 class PhoneOutside(UiCase):
     """2026.53.2: von aussen mit dem Handy: eigene Startansicht, Einstellungen fehlen, Antworten überleben den Abgleich."""
     width, height = 390, 844

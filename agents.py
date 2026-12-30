@@ -29,6 +29,7 @@ import handover
 import outside
 import prompt_log
 import relay
+import testspot
 import review_findings
 import secretscan
 import secretstore as store
@@ -70,6 +71,7 @@ class Service(ConversationMixin):
         self._access, self._clones = {}, {}       # Zugriff je Agent (kurz gemerkt) und laufende Klone
         self.poll_t = 0.0
         self.audit = lambda *a, **k: None          # setzt die App: audit(action, target, ok, actor, **detail)
+        self.blocks_remove = lambda r: ""          # 2026.53.8, setzt die App: Grund, warum ein Lauf noch nicht entfernt werden soll
         self.run_files = lambda r: {}              # 2026.52.3, setzt die App: {Name: Text} für $R/<nr>.<Name>, z. B. das Universum für tinyops-env
 
     def _ev(self, action, r, ok=True, actor="du", **kw):
@@ -240,7 +242,7 @@ class Service(ConversationMixin):
             raise AgentError("Für die Isolation braucht tinyops «sh» (Windows: den Ordner Git\\bin von Git for Windows in den PATH) oder beim Agenten «gemeinsamer Ordner».")
         self.run_dir.mkdir(parents=True, exist_ok=True)
         try:
-            r = subprocess.run([shx, "-c", script], capture_output=True, timeout=timeout, env=dict(os.environ, R=str(self.run_dir), ID=str(int(rid))),
+            r = subprocess.run([shx, "-c", script], capture_output=True, timeout=timeout, env=store.child_env(R=self.run_dir, ID=int(rid)),
                                **({"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}))
         except subprocess.TimeoutExpired:
             raise AgentError("Zeitüberschreitung bei der Vorbereitung.")
@@ -897,6 +899,8 @@ class Service(ConversationMixin):
                 return
             if r["status"] == "läuft":
                 raise AgentError("Der Lauf läuft noch. Erst stoppen.")
+            if not force and (why := self.blocks_remove(r)):
+                raise AgentError(why)
             if r.get("mode") == "export" and r.get("wt") and not r.get("taken") and not force:
                 try:
                     files = self.changes(run_id)
@@ -953,7 +957,7 @@ class Service(ConversationMixin):
             conn = self.conns().get(cid)
             if not conn:
                 continue
-            keep = " ".join("! -name '%d.*'" % i for i in sorted(active))
+            keep = " ".join(["! -name '%s'" % testspot.KEEP] + ["! -name '%d.*'" % i for i in sorted(active)])      # Testumgebungen behalten Zustand und Stopp-Befehl
             script = ('R="$HOME/.tinyops/runs"; [ -d "$R" ] || { echo 0; exit 0; }\n'
                       'find "$R" -maxdepth 1 -type f -mtime +%d %s -print -delete 2>/dev/null | wc -l\n' % (max(0, days - 1), keep))
             try:

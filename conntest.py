@@ -6,6 +6,7 @@ und zeigen pro Schritt, was geklappt hat und woran es hängt. Ein Fehler stoppt 
 darauf aufbauen. Secrets werden nie zurückgegeben. Jeder Aufruf geht über `net` und steht in `apicalls.CALLS`.
 """
 import json
+import subprocess
 import urllib.parse
 
 import agents
@@ -14,7 +15,9 @@ import llm
 import net
 import secretstore as store
 import sonar
+import testspot
 import voice
+from common import UserError
 from settings_schema import int_ as _int
 
 _cool = {}   # (Jira-Adresse, Benutzer) → Zeitpunkt, bis zu dem nach einem Fehlversuch nicht erneut getestet wird
@@ -525,6 +528,32 @@ def test_sonar(form, stored):
     else:
         r.skip("prs", "Pull-Request-Analyse")
     return r.result()
+
+
+def test_kube(form, stored):
+    """2026.53.8: Kubernetes auf einem Rechner prüfen (nur lesend): Programme, Kontext, Rechte im Namespace und darüber hinaus."""
+    r, errs = Report(), {}
+    conns = agents.clean_connections([dict(form["connection"], kube=None)] if form.get("connection") else [], errs)
+    if form.get("connection") and (errs or not conns):
+        r.add("conn", "Verbindung", "fail", "; ".join(errs.values()) or "Angaben unvollständig.")
+        return r.result(contexts=[])
+
+    def shell(script):
+        if conns:
+            return agents.run_remote(conns[0], script, timeout=75)
+        try:
+            x = subprocess.run(["sh", "-c", script], capture_output=True, timeout=75, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise UserError("Prüfung liess sich nicht ausführen: %s" % e)
+        return x.returncode, x.stdout.decode("utf-8", "replace"), x.stderr.decode("utf-8", "replace")
+    try:
+        res = testspot.check(form.get("kube"), shell)
+    except (UserError, agents.AgentError) as e:
+        r.add("kube", "Kubernetes", "fail", str(e))
+        return r.result(contexts=[])
+    for i, s in enumerate(res["steps"]):
+        r.add("k%d" % i, s["name"], {"bad": "fail"}.get(s["state"], s["state"]), s["text"])
+    return r.result(contexts=res["contexts"])
 
 
 def test_agent(form, stored):

@@ -197,7 +197,7 @@ def counts(rows):
     return {"total": len(rows), "ok": sum(1 for r in rows if r["state"] == "ok"), "open": sum(1 for r in rows if r["state"] != "ok")}
 
 
-PROMPT_LIMIT, PROMPT_FRAME = 20000, 8000      # agent_rules.MAX_PROMPT; Vorlage, Werkzeug-Hinweise, Leitplanken und Rolle
+PROMPT_LIMIT, PROMPT_FRAME = 20000, 8700      # agent_rules.MAX_PROMPT; Vorlage, Werkzeug-Hinweise, Leitplanken und Rolle
 MAX_AK_NOTES = 1600                            # Notizen zu offenen Kriterien zusammen; der Text der Kriterien bleibt immer ganz
 
 

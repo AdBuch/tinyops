@@ -47,7 +47,6 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 
 ## Grundprüfung: Agenten
 
-- [ ] `b-40` Einstellungen → Agent «Test» → Verbindung, tmux, Arbeitsordner, Programm, git, Rechte geprüft
 - [ ] `b-41` restricted-Projekt: Cloud-Agent zuweisen → ausgegraut bzw. abgelehnt [auto: test_agents.Gate]
 - [ ] `b-42` Lokalen Agenten zuweisen und starten → läuft im Worktree `.tinyops-wt/<nr>`, dein Checkout bleibt sauber [auto: test_agents.Isolation]
 - [ ] `b-43` Lauf öffnen → Log live, «Befehl zum Mitlesen kopieren» funktioniert im Terminal
@@ -101,6 +100,12 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-03` Launcher für dein System herunterladen und starten (ohne bestehende Installation) → lädt nach `~/.local/share/tinyops/app` bzw. `%LOCALAPPDATA%\tinyops\app`, Browser geht auf; unter Windows auch Doppelklick auf `start.cmd`, SmartScreen mit «Weitere Informationen → Trotzdem ausführen» übergehen (früher `r21-06`)
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
+
+## 2026.53.8
+
+- [ ] `r5308-01` Einstellungen → Agent «Testen» prüft Verbindung, tmux, Arbeitsordner und Programm (bisher `b-40`); bei der Verbindung Kontext und Namespace eintragen, «Kubernetes prüfen» ist grün, ein falscher Kontext rot. Analyse-Prompt laufen lassen, Bauplan übernehmen, dort einmal `docker login` → der Agent baut mit Maven, pusht (Tag `<Ticket>-SNAPSHOT`) und startet seinen Stand, du siehst, öffnest und stoppst ihn, im Namespace bleibt nichts liegen
+- [ ] `r5308-03` Agent und tinyops steuern dieselbe Testumgebung, Fehler und Abbrüche sind sichtbar [auto: test_v5308.OnTheAgent]
+- [ ] `r5308-04` Bauplan: Reihenfolge, Tag, Digest, Compose ohne Pushen, Fehler lassen den alten Stand laufen [auto: test_buildplan.Runs]
 
 ## 2026.53.7
 

@@ -15,13 +15,13 @@ from pathlib import Path
 KINDS = {
     "compose": {"label": "Docker Compose", "up": "docker compose {compose_files} -p {name} up -d --build", "down": "docker compose {compose_files} -p {name} down -v",
                 "url": "http://localhost:{port}"},
-    "k8s": {"label": "Kubernetes", "up": "kubectl create namespace {name} --dry-run=client -o yaml | kubectl apply -f - && kubectl -n {name} apply -k deploy/review",
-            "down": "kubectl delete namespace {name} --wait=false", "url": "https://{name}.review.example"},
+    "k8s": {"label": "Kubernetes", "up": "{helm} upgrade --install {name} ./helm --wait --timeout 10m",      # 2026.53.8: dein fester Namespace
+            "down": "{helm} uninstall {name}", "url": ""},
     "custom": {"label": "Eigene Befehle", "up": "", "down": "", "url": ""},
 }
 PORT_BASE = 20000
-PLACEHOLDERS = ("name", "port", "path", "branch", "sha", "ticket", "compose_files")
-RAW = ("compose_files",)          # schon für die Shell zusammengesetzt, nicht nochmals quoten
+PLACEHOLDERS = ("name", "port", "path", "branch", "sha", "ticket", "compose_files", "helm", "kubectl", "context", "namespace")
+RAW = ("compose_files", "helm", "kubectl")          # schon für die Shell zusammengesetzt, nicht nochmals quoten
 COMPOSE_NAMES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 # Umsysteme zum Zusammenklicken. Nur Standard-Images, Zugangsdaten nur für die Review-Umgebung, Ports nicht nach aussen.
 INFRA = {
@@ -67,6 +67,16 @@ def fill(tmpl, vals, quote=True):
             return v if m.group(1) in vals else ""
         return shlex.quote(v) if quote and m.group(1) in vals and not re.fullmatch(r"[A-Za-z0-9._/:@+-]+", v or "-") else v
     return re.sub(r"\{(%s)\}" % "|".join(PLACEHOLDERS), rep, tmpl or "")
+
+
+def target_changed(prev, target):
+    """Läuft die Umgebung noch woanders (Namespace oder Kontext seither geändert)? Dann zuerst stoppen. prev: gemerkter Zustand."""
+    return bool(prev) and prev.get("state") not in (None, "", "gestoppt") and "target" in prev and prev["target"] != target
+
+
+def down_of(prev, cmd):
+    """Befehl zum Stoppen: der beim Starten festgehaltene, solange die Umgebung nicht gestoppt ist (Review vom 29.12.)."""
+    return prev["down"] if prev and prev.get("down") and prev.get("state") != "gestoppt" else cmd
 
 
 def clean(item):

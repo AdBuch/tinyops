@@ -139,6 +139,9 @@ async function loadSettings() {
     <h3>Agenten</h3>
     <div id="ag-list"></div><div class="row"><button id="ag-add">Agent hinzufügen</button></div>
     ${field('ag-days', 'Logs, Prompts und Patches der Läufe aufbewahren (Tage, 0 = nie löschen)', S.agent_log_days ?? 30, { type: 'number', err: 'agent_log_days' })}
+    <h3>Testen</h3>
+    <div class="hint">Agenten starten ihren Stand auf ihrem Rechner und prüfen dagegen, beim Entwickeln, Testen und im Review mit ganzem Repository. Du siehst denselben Stand in der Weiche und im Lauf.</div>
+    <div id="te-setup"></div>
     <h3>Vorlagen</h3>
     <div class="small quiet">Aus diesen Vorlagen baut tinyops den Auftrag je Phase (Planen, Entwickeln, Review, Test, Review eines MR). Deine Fassung gilt für alle Tickets. <button type="button" data-tplopen="develop">Vorlagen ansehen und bearbeiten</button></div>
     <h3>Leitplanken</h3>
@@ -329,7 +332,7 @@ async function loadSettings() {
   </div>
   <div class="savebar"><button class="primary" id="st-save" ${S.demo ? 'disabled' : ''}>Speichern</button>
     ${accRestart() ? '<span class="small" id="st-msg"><b class="warn-t">Die Adresse fürs Netz gilt erst nach einem Neustart.</b> <button type="button" data-accrestart="1">Jetzt neu starten</button></span>' : '<span class="quiet small" id="st-msg">Änderungen gelten sofort nach dem Speichern. Nur «Zugriff aus dem Netz» braucht einen Neustart.</span>'}</div>`;
-  CN = (S.connections || []).map(c => ({ ...c })); AGC = (S.agents || []).map(a => ({ ...a })); renderAgentCfg();
+  CN = (S.connections || []).map(c => ({ ...c })); AGC = (S.agents || []).map(a => ({ ...a })); CN.forEach(c => { if (c.kube) c.kube = { ...c.kube }; }); renderAgentCfg(); renderTestSetup();
   GH = ((S.github || {}).repos || []).map(r => ({ ...r })); renderGhRepos();
   $('gh-test').onclick = testGithub; $('gh-search').onclick = searchGithub; $('gh-q').onkeydown = ev => { if (ev.key === 'Enter') searchGithub(); };
   if ($('gh-del')) $('gh-del').onclick = () => delSecrets(['github_token'], 'GitHub-Token');
@@ -623,7 +626,7 @@ function renderProjects() {
     <input type="text" data-pcp="${i}" value="${esc(pathsStr(p.cloud_paths))}" placeholder="${p.data_class === 'internal' ? 'ganzes Repo' : '—'}" ${p.data_class === 'internal' ? '' : 'disabled'} aria-label="Freigegebene Pfade für Cloud-Agenten">
     <button class="quiet-btn" data-pdel="${i}" title="Projekt entfernen" aria-label="Projekt entfernen">×</button></div>`).join('') + '</div>'
     : '<div class="empty">Noch kein Projekt.</div>';
-  renderIdeRepos(); renderReviewEnvs();
+  renderIdeRepos(); renderReviewEnvs(); renderTestSetup();
 }
 $('viewSettings').addEventListener('input', ev => { const i = ev.target.dataset.pn; if (i !== undefined) P[+i].name = ev.target.value; const k = ev.target.dataset.pk; if (k !== undefined) P[+k].sonar_key = ev.target.value; const a = ev.target.dataset.pa; if (a !== undefined) P[+a].agent_dir = ev.target.value; });
 const pathsStr = x => Array.isArray(x) ? x.join(', ') : (x || '');
@@ -744,7 +747,7 @@ function renderAgentCfg() {
       <label class="sm">Port<input type="number" data-cn="${i}" data-f="port" value="${esc(c.port || 22)}"></label>
       <label class="sm">Schlüsseldatei (optional)<input type="text" data-cn="${i}" data-f="identity_file" value="${esc(c.identity_file || '')}" placeholder="~/.ssh/id_ed25519"></label>
       <label class="sm">Host-Schlüssel<select data-cn="${i}" data-f="host_key"><option value="strict" ${c.host_key !== 'accept-new' ? 'selected' : ''}>streng (muss bekannt sein)</option><option value="accept-new" ${c.host_key === 'accept-new' ? 'selected' : ''}>beim ersten Mal vertrauen</option></select></label>
-    </div><div class="row"><button data-cndel="${i}">Entfernen</button></div>
+    </div>${kubeFields(i)}<div class="row"><button data-cndel="${i}">Entfernen</button></div>
     <div class="ferr" data-err="connections.${i}.name"></div><div class="ferr" data-err="connections.${i}.host"></div><div class="ferr" data-err="connections.${i}.user"></div><div class="ferr" data-err="connections.${i}.port"></div><div class="ferr" data-err="connections.${i}.identity_file"></div></div>`).join('')
     : '<div class="quiet small" style="margin-bottom:8px">Noch keine SSH-Verbindung. Für Agenten auf diesem Rechner ist keine nötig.</div>';
   const conOpts = connOptions;
@@ -818,7 +821,7 @@ function collect() {
   if ($('hd-secret') && $('hd-secret').value.trim()) secrets[val('hd-auth') === 'bearer' ? 'helpdesk_token' : 'helpdesk_password'] = $('hd-secret').value;
   return {
     gitlab: { url: val('gl-url'), ca_bundle: val('gl-ca'), review_language: val('gl-rlang') },
-    projects: P, connections: CN, agents: AGC, agent_log_days: val('ag-days'), agent_guards: { max_files: val('ag-gf'), max_lines: val('ag-gl'), extra: val('ag-gx') }, ide_command: val('ide-cmd'),
+    projects: P, kube: S.kube || {}, connections: CN, agents: AGC, agent_log_days: val('ag-days'), agent_guards: { max_files: val('ag-gf'), max_lines: val('ag-gl'), extra: val('ag-gx') }, ide_command: val('ide-cmd'),
     time: { enabled: $('tm-on').checked, round_minutes: val('tm-round'), min_minutes: val('tm-min'), idle_minutes: val('tm-idle'), 
       bcs: { enabled: $('bc-on').checked, url: val('bc-url'), apprentices: $('bc-appr').checked, allow_lan: $('bc-lan').checked } },
     github: { enabled: $('gh-on').checked, api_url: val('gh-api'), repos: GH },

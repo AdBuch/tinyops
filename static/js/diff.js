@@ -128,7 +128,7 @@ function dfDraw() {
   const isOpen = (f, i) => open[i] !== undefined ? open[i] : cnt(i) > 0 || (f.group !== 'deps' && f.add + f.del <= 400);      // Lockfiles und Generiertes bleiben zu
   const ord = id => d.files.map((f, i) => [f, i]).filter(([f]) => f.group === id);
   DF.p = p;
-  box.innerHTML = `<div class="df">${dfHead()}${dfGrade()}${p.top.map(dfNote).join('')}${dfTests()}
+  box.innerHTML = `<div class="df">${dfHead()}${teRuns(dfRuns())}${dfGrade()}${p.top.map(dfNote).join('')}${dfTests()}
     <div class="dfbar"><b>${d.files.length} ${d.files.length === 1 ? 'Datei' : 'Dateien'}</b>${num(d)}<span class="sp"></span><span class="seg" role="group" aria-label="Darstellung"><button type="button" data-dfsplit="0" class="${dfSplit() ? '' : 'on'}">Untereinander</button><button type="button" data-dfsplit="1" class="${dfSplit() ? 'on' : ''}">Nebeneinander</button></span></div>
     ${d.more ? `<p class="rvpw">${d.more} weitere Dateien stehen nur im MR.</p>` : ''}
     <div class="dfcols"><nav class="dffiles" aria-label="Dateien">${(d.groups || []).map(g => `<h4>${esc(g.label)} <span>${g.files}</span></h4>${ord(g.id).map(([f, i]) => `<button type="button" data-dfgo="${i}" title="${esc(f.path)}"><span>${esc(f.path.split('/').pop())}</span>${cnt(i) ? `<em title="Befunde und Kommentare">${cnt(i)}</em>` : ''}${num(f)}</button>`).join('')}`).join('')}</nav>

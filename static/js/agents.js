@@ -287,7 +287,7 @@ function agBriefHtml(r, b) {
     ${files ? `<ul class="bfiles">${files}</ul>` : ''}
     ${b.first ? `<div class="small"><b>Zuerst ansehen</b><div class="mdv">${mdHtml(b.first)}</div></div>` : ''}
     ${b.notdone ? `<details class="small"><summary><b>Bewusst nicht gemacht</b></summary><div class="mdv">${mdHtml(b.notdone)}</div></details>` : ''}
-    <div id="agTry" class="trybox" aria-live="polite"></div></section>`;
+    <div id="agTry" class="trybox" aria-live="polite"></div>${r.wt && !r.active ? teBox(r.id) : ''}</section>`;
 }
 async function agTryLoad(id) {
   const box = $('agTry'); if (!box) return;

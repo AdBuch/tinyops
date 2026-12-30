@@ -83,7 +83,7 @@ class Req:
 
 SETTINGS_TESTS = {"gitlab": ("GitLab", settings.test_gitlab), "jira": ("Jira", settings.test_jira), "helpdesk": ("Helpdesk", settings.test_helpdesk),
                   "sonar": ("Sonar", settings.test_sonar), "github": ("GitHub", settings.test_github), "agent": ("Agent", settings.test_agent),
-                  "llm": ("KI", settings.test_llm), "voice": ("Spracherkennung", settings.test_voice)}
+                  "llm": ("KI", settings.test_llm), "voice": ("Spracherkennung", settings.test_voice), "kube": ("Testen auf dem Agenten-Rechner", settings.test_kube)}
 
 
 def _m365_callback(app, cfg, r):          # Rückleitung von Microsoft: einfache Seite, dann zurück ins Panel
@@ -177,6 +177,10 @@ EXACT = {
     ("GET", "/api/usage"): _usage,
     ("GET", "/api/crew"): lambda app, cfg, r: {"crew": app.crew_view()},       # 2026.50.2: Rollen je Aufgabe (Weiche)
     ("POST", "/api/crew"): lambda app, cfg, r: app.crew_set(r.body()),
+    ("GET", "/api/testenv"): lambda app, cfg, r: app.testenv(r.q("run")),               # 2026.53.8: Testumgebung eines Laufs auf dem Agenten-Rechner
+    ("POST", "/api/testenv"): lambda app, cfg, r: app.testenv(r.body().get("run"), str(r.body().get("do") or ""), str(r.body().get("target") or "")),
+    ("GET", "/api/testenv/plan"): lambda app, cfg, r: app.testplan(),                       # 2026.53.8: Prompt für die Analyse
+    ("POST", "/api/testenv/plan"): lambda app, cfg, r: app.testplan(str(r.body().get("text") or "")),
     ("GET", "/api/ablauf"): lambda app, cfg, r: app.ablauf_view(),                     # 2026.51.3: Ablauf je Aufgabe (Weiche)
     ("POST", "/api/ablauf"): lambda app, cfg, r: app.ablauf_set(r.body()),
     ("GET", "/api/overview"): _overview,
@@ -314,7 +318,7 @@ def allowed_hosts(cfg_hosts, phone_host, sock_ip):
 
 def machine_only(method, path):
     """Schreibende Aktionen, die nur am Rechner selbst gehen (nicht vom gekoppelten Gerät, nicht mit Zugangsschlüssel von aussen)."""
-    return method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/worktrees/closed", "/api/prompts/template") or path.startswith("/api/branch/") or path.startswith("/api/universes/") or path == "/api/feedback/send" or path == "/api/review/level")
+    return method != "GET" and (path.startswith("/api/settings") or path.startswith("/api/m365/") or path in ("/api/update/run", "/api/update/service", "/api/test/start", "/api/voice/kit", "/api/worktrees/clean", "/api/worktrees/closed", "/api/prompts/template") or path.startswith("/api/branch/") or path.startswith("/api/universes/") or path == "/api/feedback/send" or path in ("/api/review/level", "/api/testenv", "/api/testenv/plan"))
 
 
 def decide(method, path, query, headers, client_ip, allowed, token, session, check_device):

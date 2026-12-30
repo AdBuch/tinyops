@@ -5,6 +5,42 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.53.8]
+
+Dein Wunsch vom 29.12.: den eigenen Platz auf dem Agenten-Rechner zum Testen benutzen, fürs Review und für die Entwicklung, mit einer Einstellung für den Kubernetes-Kontext. Dazu vom 30.12.: mit Maven bauen, Images mit Ticketnummer und SNAPSHOT, dann Harbor und Kubernetes oder Compose ohne Pushen. Erster Teil von `f-k8s`.
+
+### Neu
+- **Kubernetes je Rechner:** Kontext und Namespace stehen bei jeder Agenten-Verbindung und für diesen Rechner (Einstellungen → Coding-Agenten). «Kubernetes prüfen» zeigt Programme, Kontext und Rechte im Namespace und warnt, wenn der Zugang auch ausserhalb etwas ändern darf. Der Zugang selbst bleibt auf jenem Rechner.
+- **Testen je Projekt:** Starten, Stoppen, Logs und Adresse, vorbefüllt für Helm oder Docker Compose, oder eigene Befehle. `{helm}` und `{kubectl}` tragen Kontext und Namespace immer mit.
+- **Bauplan für Maven-Projekte:** Maven baut, Docker macht daraus die Images mit dem Tag `<Ticket>-SNAPSHOT`, dann entweder pushen und mit Helm ausrollen, oder ohne Pushen mit Docker Compose starten. Beide Ziele stehen als Knopf beim Lauf; der Agent nimmt `tinyops-env test start k8s` oder `start compose`.
+  - Im Cluster zeigt `{pin:…}` auf Tag und Digest, damit trotz gleichem Tag sicher das eben Gebaute läuft.
+  - Teilen sich mehrere Images im Chart einen Tag, gibt `{build}` jedem Bau einen eigenen (`<Ticket>-SNAPSHOT-<Zeit>`).
+  - `files` legt vor dem Docker-Bau bereit, was sonst die CI umkopiert oder auspackt, in einer Kopie des Kontexts.
+  - Charts: Maven-Eigenschaften aus dem POM daneben und lokale Abhängigkeiten setzt tinyops ein. Schreibt ein Chart fest in einen anderen Namespace, bricht der Lauf ab, bevor etwas startet.
+  - Repos daneben (Parent, Framework, Charts) nimmt tinyops vom Branch mit derselben Ticketnummer, sonst vom Standard-Branch, als eigene Worktrees. Deine Checkouts und `~/.m2` bleiben, wie sie sind.
+  - Compose bekommt eigene Ports auf 127.0.0.1 und keine festen Containernamen, damit mehrere Stände nebeneinander laufen.
+- **Prompt für die Analyse** (Einstellungen → Coding-Agenten → Testen): kopieren, einem Agenten bei deinen Repos geben, Antwort einfügen, ansehen, übernehmen. Die Antwort enthält nur Namen, Pfade und Werte; die Befehle schreibt tinyops. Zugangsdaten lehnt es ab.
+- **Image bauen und pushen mit eigenen Befehlen** (E37): Trägst du je Projekt einen Image-Namen ein, baut der Agenten-Rechner das Image aus dem Worktree, pusht es in eure Registry und startet es dann. Den Tag setzt tinyops je Stand (`ti-<ticket>-<lauf>-<commit>`), `latest` und Versionen bleiben unberührt. Angemeldet ist der Agenten-Rechner selbst (`docker login`). Ohne Registry im Namen wird nicht gepusht, damit nichts aus Versehen auf Docker Hub landet. Nach dem Stoppen verschwinden die lokalen Images.
+- **Der Agent testet selbst:** `tinyops-env test start|status|logs|stop` startet seinen Stand auf seinem Rechner, beim Entwickeln, Testen und im Review mit ganzem Repository.
+- **Du siehst denselben Stand:** in der Weiche, im Lauf, in den Review-Befunden und im Diff. Starten, neu ausrollen, stoppen, Logs und öffnen gehen mit einem Klick, nur am Rechner. Es ist dieselbe Testumgebung wie die des Agenten; eine Fortsetzung in derselben Sitzung behält sie.
+- Mehrere Stände stehen nebeneinander, je Sitzung mit eigenem Namen `ti-<ticket>-<lauf>`.
+
+### Geändert
+- Die Kubernetes-Vorlage der Review-Umgebung nimmt Helm in deinem festen Namespace, statt je Lauf einen Namespace anzulegen und zu löschen. Schon eingetragene Befehle bleiben, wie sie sind.
+- Ein Lauf lässt sich erst entfernen, wenn seine Testumgebung gestoppt ist. Mit «Trotzdem entfernen» geht es weiterhin.
+
+### Intern
+- `testspot.py` (Fachbereich Agentenläufe): Regeln, Skript je Lauf (`<nr>.testenv`) und Ablauf mit übergebenen Ports, ohne App; `buildplan.py`: Prüfung des Bauplans und die Befehle daraus. `area_ide` reicht durch. Neue Routen `GET` und `POST /api/testenv` und `/api/testenv/plan`. Keine Migration.
+- Tests: `test_buildplan` (echte Git-Repos, Ersatz für Maven, Docker, Helm), `test_v5308` (mit echtem Worktree, Login-Shell und SSH-Ersatz), `test_ui.TestSpot`.
+
+### Grenzen
+- In der Registry löscht tinyops nichts. Eine Aufräumregel für Tags `*-SNAPSHOT` und `ti-*` hält sie klein.
+- Zwei Läufe desselben Tickets teilen sich den Tag `<Ticket>-SNAPSHOT`. Sie bauen darum nacheinander, und im Cluster trennt sie der Digest.
+- Abhängigkeiten mit eigenem Ticket-Branch und das Ziel `install` brauchen Maven 3.9, Compose braucht 2.24.4. Mit echtem Harbor und Cluster ist das noch nicht geprüft.
+- Der Cluster muss im Namespace auf die Registry zugreifen dürfen (Pull-Secret); das richtet tinyops nicht ein.
+- Reviews mit «Nur die Änderungen» haben kein Repository und deshalb keine Testumgebung.
+- Port-Forward und Remote Debug folgen. Testumgebungen abgeschlossener Tickets stoppst du selbst.
+
 ## [2026.53.7]
 
 Refactoring der Woche: **Slot 4 · GitLab-Entwürfe als eigener Ablauf** (Wartungsroadmap). Gebaut von der Pipeline im Dienstagslauf; das Stück ist das oberste offene der Lane «refactoring» in `docs/roadmap.json`, es gab keinen offenen PR dieser Lane. Die Laufnummer 6 trägt der offene PR für das Testen auf dem Agenten-Rechner. Für dich ändert sich nichts: «Entwürfe in GitLab» legt dieselben Entwürfe an derselben Stelle an, ersetzt nur die eigenen und zeigt dieselbe Rückmeldung.
