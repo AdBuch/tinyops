@@ -1,7 +1,7 @@
 """Agenten sprechen über tinyops miteinander (2026.51.2, Wunsch vom 16.12.).
 
 Fachbereich Agentenläufe. Ein Agent schreibt mit `tinyops-say ROLLE "Nachricht"` an eine andere Rolle derselben Aufgabe
-(Planer, Entwickler, Reviewer, Tester oder alle). tinyops sammelt das mit dem Bericht ein und zeigt es in der Runde; zugestellt wird
+(Koordinator, Planer, Entwickler, Reviewer, Tester oder alle). tinyops sammelt das mit dem Bericht ein und zeigt es in der Runde; zugestellt wird
 auf deinen Klick (Mensch im Loop, keine Token-Kaskade zwischen Agenten). Zustellen heisst: in die Sitzung des Empfängers, wie
 «Weiterführen», mit Absender im Text. Dasselbe für die letzte Antwort eines Agenten («weitergeben») und für deine Nachricht an alle.
 
@@ -12,8 +12,8 @@ import json
 
 from common import UserError
 
-LABEL = {"plan": "Planer", "develop": "Entwickler", "review": "Reviewer", "test": "Tester", "all": "alle"}
-_WORDS = {"planer": "plan", "plan": "plan", "planen": "plan", "entwickler": "develop", "develop": "develop", "dev": "develop",
+LABEL = {"coordinate": "Koordinator", "plan": "Planer", "develop": "Entwickler", "review": "Reviewer", "test": "Tester", "all": "alle"}
+_WORDS = {"koordinator": "coordinate", "coordinator": "coordinate", "coordinate": "coordinate", "planer": "plan", "plan": "plan", "planen": "plan", "entwickler": "develop", "develop": "develop", "dev": "develop",
           "entwickeln": "develop", "reviewer": "review", "review": "review", "tester": "test", "test": "test", "alle": "all", "all": "all"}
 BUSY = ("zugewiesen", "läuft")
 MAX_TEXT = 4000
@@ -80,7 +80,7 @@ def targets(runs, to, exclude_agent=""):
     """Empfänger für eine Rolle: (Läufe zum Weiterführen, übersprungen mit Grund). Bei einer Rolle der Agent mit dem jüngsten Lauf in
     dieser Rolle, bei «alle» jeder Agent der Aufgabe ausser dem Absender. Arbeitet ein Empfänger noch, wird er übersprungen."""
     if to not in LABEL:
-        raise UserError("An wen? Planer, Entwickler, Reviewer, Tester oder alle.")
+        raise UserError("An wen? Koordinator, Planer, Entwickler, Reviewer, Tester oder alle.")
     hs = [r for r in heads(runs) if r["agent"] != exclude_agent]
     if to != "all":
         mine = [r for r in heads([r for r in runs if (r.get("phase") or "develop") == to]) if r["agent"] != exclude_agent]
@@ -172,7 +172,7 @@ def handle(store, body, name_of, send, audit):
     else:
         to, text = role_of(b.get("to")), str(b.get("text") or "").strip()
         if not to:
-            raise UserError("An wen? Planer, Entwickler, Reviewer, Tester oder alle.")
+            raise UserError("An wen? Koordinator, Planer, Entwickler, Reviewer, Tester oder alle.")
         if not text:
             raise UserError("Was soll weitergegeben werden? Der Text fehlt.")
         done, skipped = deliver(runs, to, compose(name_of(src["agent"]), role, src["id"], text[:MAX_TEXT]), send, src["agent"])

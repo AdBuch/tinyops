@@ -966,6 +966,38 @@ class ReviewTeam(UiCase):
         self.assertIn("noch nicht geprüft", pg.locator(".stnav [data-stv=review]").inner_text())
         self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), self.width)
 
+    def test_coordinator_belongs_to_planning(self):
+        """2026.53.12: der Koordinator steht in «Planen», und ein spätes Gespräch mit ihm wirft die Aufgabe nicht zurück."""
+        pg, co, dev = self.pg, {"id": 1, "phase": "coordinate", "agent": "cara", "summary": "Universum **läuft**"}, {"id": 2, "phase": "develop", "agent": "bert"}
+        nav = lambda: pg.locator(".stnav [data-stv=plan]").inner_text()
+        self.assertEqual(self.stages(dict(co, active=True, status="läuft")), "plan")
+        self.assertIn("richtet ein", nav())
+        self.assertEqual(self.stages(co, crew={"plan": ["anna"], "develop": ["bert"]}), "plan")
+        self.assertIn("eingerichtet", nav())
+        self.assertEqual(pg.locator("[aria-label=Einrichtung] .strep b").filter(has_text="läuft").count() + pg.locator("[aria-label=Einrichtung] strong").count(), 1)
+        self.assertEqual(self.stages(co, crew={"develop": ["bert"]}), "develop")
+        self.assertEqual(self.stages(dict(co, status="fehlgeschlagen")), "plan")
+        self.assertIn("wurde nicht fertig", pg.locator("#wMain .wdec").first.inner_text())
+        self.assertEqual(self.stages(co, dev, dict(co, id=3, ask="[tinyops] Antwort auf deine Frage:\nx", resume_of="1")), "review")
+
+    def test_coordinator_gets_his_run_back(self):
+        """2026.53.12: «Zurückgeben» geht beim Koordinator in seine Sitzung, nicht zu einem Entwickler."""
+        pg, sent = self.pg, []
+        html = lambda ph: pg.evaluate("p => agGateHtml({ id: 1, phase: p, phase_label: p, status: 'fertig', gate: 'back', gate_note: 'Port fehlt', manual: [], agent: 'cara' })", ph)
+        self.wait_js("!!(state && state.flow)", 15000)
+        self.assertIn("Zurück an den Koordinator", html("coordinate"))
+        self.assertIn("Zurück ans Entwickeln", html("review"))
+        pg.route("**/api/agents/tail", lambda r: r.fulfill(json={"text": ""}))
+        pg.route("**/api/agents/continue", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"id": 2, "session": True})))
+        self.stages({"id": 1, "phase": "coordinate", "agent": "cara", "gate": "back", "gate_note": "Port fehlt", "qa": [], "checks": []})
+        pg.evaluate("AG().agents.forEach(a => Object.assign(a, { roles: [], active: 0, kind: 'custom' })); openRunDlg(1)")
+        pg.locator("#agBackGo").click()
+        pg.wait_for_timeout(400)
+        self.assertEqual(sent, [{"run": 1, "text": "Port fehlt"}])
+        pg.unroute("**/api/agents/tail")
+        pg.unroute("**/api/agents/continue")
+        pg.evaluate("agClose()")
+
     def test_talks_of_agents(self):
         """2026.53.11: die Runde zeigt Gespräche mit Nummer, Art und Stand; was sich nicht klärt, steht bei «Du bist dran»."""
         pg = self.pg

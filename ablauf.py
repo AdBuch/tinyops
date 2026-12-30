@@ -23,14 +23,16 @@ import json
 import threading
 import time
 
+import coordinator
 import crew as crew_rules
 import handover
 import reviewteam
+import talk
 from common import UserError
 
 KEY = "ablauf"
 ROUNDS = 2                       # Standard: so oft zurück ans Entwickeln, dann fragt der Ablauf dich
-LABEL = {"plan": "Plan", "develop": "Entwickeln", "review": "Review", "test": "Test"}
+LABEL = {coordinator.PHASE: coordinator.LABEL, "plan": "Plan", "develop": "Entwickeln", "review": "Review", "test": "Test"}
 KEEP = 300
 _LOCK = threading.Lock()         # Wächter und Klicks dürfen nicht gleichzeitig denselben Schritt auslösen
 
@@ -94,12 +96,28 @@ def set_on(store, body, audit):
 
 
 # -- Regeln
+EARLY = (coordinator.PHASE, "plan")              # vor dem Entwickeln
+RECOLLECT = ("develop", coordinator.PHASE)      # nach «Weiter» liest tinyops ihren Worktree neu: vielleicht hast du inzwischen committet oder verworfen
+
+
+def recollect(rows):
+    """Der jüngste Entwickeln-Lauf und je Arbeitsordner der jüngste Lauf des Koordinators (fertig, mit Worktree): diese liest «Weiter» neu ein."""
+    out = {}
+    for r in rows:
+        ph = r.get("phase") or "develop"
+        k = (RECOLLECT.index(ph), coordinator.place(r) if ph == coordinator.PHASE else "") if ph in RECOLLECT else None
+        if k and (k not in out or r["id"] > out[k]["id"]):
+            out[k] = r
+    return [out[k] for k in sorted(out)]
+
+
 def norm(v):
     """Was der Ablauf von einem Lauf braucht (aus run_view)."""
     crit = v.get("criteria") or []
     return {"id": v["id"], "agent": v.get("agent"), "phase": v.get("phase") or "develop", "status": v.get("status"), "active": bool(v.get("active")),
-            "mode": v.get("mode") or "", "dirty": int((v.get("result") or {}).get("dirty") or 0), "resumes": bool(v.get("same_session")), "wt": v.get("wt") or "",
-            "gate": v.get("gate") or "", "parent": str(v.get("parent") or ""),
+            "mode": v.get("mode") or "", "dirty": int((v.get("result") or {}).get("dirty") or 0), "commits": len((v.get("result") or {}).get("commits") or []), "files": len((v.get("result") or {}).get("files") or []),
+            "git": (v.get("result") or {}).get("git") is True, "resumes": bool(v.get("same_session")), "wt": v.get("wt") or "",
+            "aside": talk.aside(v), "gate": v.get("gate") or "", "parent": str(v.get("parent") or ""),
             "findings": sum(1 for f in (v.get("findings") or []) if f.get("severity") in ("hoch", "mittel")),
             "open": [c for c in crit if c.get("state") in ("open", "unclear")], "sha": ((v.get("mr") or {}).get("sha") or "")}
 
@@ -150,9 +168,12 @@ def decide(roles, runs, st, busy=()):
     """Nächster Schritt für eine Aufgabe. roles: Besetzung (Rolle → Agenten), runs: norm() aller Läufe der Aufgabe, st: Stand des Ablaufs,
     busy: Agenten, die gerade arbeiten. do: start (role, parent), reviewers (agents, parent), back (run oder runs, note), again (run = Entwickeln-Lauf), gate (du gibst den Plan frei), wait, stop, done."""
     roles = roles or {}
-    runs = sorted(runs, key=lambda r: r["id"])
+    runs = coordinator.steering(sorted(runs, key=lambda r: r["id"]))      # 2026.53.12: nach der Übergabe steuert der Koordinator nichts mehr
     if not runs:
-        return _step("wait", "Starte den ersten Schritt im Dialog; danach reicht der Ablauf weiter.", who="du")
+        first = "den Koordinator" if roles.get(coordinator.PHASE) else "den ersten Schritt"      # 2026.53.12 (E27)
+        return _step("wait", "Starte %s im Dialog; danach reicht der Ablauf weiter." % first, who="du")
+    while (back := runs[-1]).get("aside") and back["phase"] == "plan" and not back["active"] and any(r["phase"] not in EARLY for r in runs[:-1]):
+        runs = runs[:-1]                             # 2026.53.12: ein Gespräch mit dem Planer wirft die Aufgabe nicht zurück (Koordinator: steering)
     last, used, most = runs[-1], int(st.get("rounds_used") or 0), int(st.get("rounds", ROUNDS))
     team = _team(roles, runs, st, busy)
     if team and team[1]["start"] and not st.get("stop"):
@@ -182,6 +203,8 @@ def decide(roles, runs, st, busy=()):
     if last["status"] != "fertig":
         return _step("stop", "Lauf %d (%s) endete mit «%s». Sieh ihn dir an, dann «Weiter»." % (last["id"], LABEL[ph], last["status"]), who="du", run=last["id"])
     dev = next((r for r in reversed(runs) if r["phase"] == "develop" and r["status"] == "fertig"), None)
+    if ph == coordinator.PHASE:                      # 2026.53.12 (E27): eingerichtet, dann der erste Arbeitsschritt
+        return coordinator.decide(roles, last, _step)
     if ph == "plan":
         if not roles.get("develop"):
             return _step("stop", "Plan fertig, aber kein Entwickler besetzt.", who="du", run=last["id"])

@@ -101,6 +101,17 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.53.12
+
+Endspurt A, achter Teil: die Rolle Koordinator (E27). `r5303-01` geht in `r5310-01` auf.
+
+- [ ] `r5310-01` Unter Universen eine Vorlage speichern. In der Weiche für eine Aufgabe ohne Universum einen lokalen Agenten als Koordinator und einen als Entwickler besetzen, «Ablauf» einschalten, beim Koordinator «Starten» → im Dialog steht die Phase «Koordinieren», der Prompt beginnt mit «# Koordinieren» und sagt «Du änderst keinen Code». Starten → spätestens etwa eine Minute nach seiner Bitte steht unter Universen ein Universum mit dem Ticket als Namen (IntelliJ bleibt zu), im Audit `universe.create_request` und `universe.up` mit «agent»; ein zweites `tinyops-env anlegen` im selben Lauf wird abgelehnt. Ist er fertig, startet der Ablauf von selbst den Entwickler auf demselben Branch; in dessen Auftrag steht «Eingerichtet vom Koordinator» mit seinem Bericht. Einmal im Worktree des Koordinators eine Datei ändern und committen lassen → der Ablauf hält an mit «Der Koordinator ändert keinen Code … 1 Commit». Spätestens 30 s nach «fertig» des Entwicklers zeigt die Karte «<Repo>: Lauf <neu> … nachgezogen»
+- [ ] `r5310-02` Rolle, Phase, Vorlage, Befehl `/coordinator`, Leitplanken «Nichts ändern», Besetzung mit Ersatz, «ändert keinen Code», Bericht als Zitat [auto: test_v5310.Rules]
+- [ ] `r5310-03` Ablauf: danach Planen oder Entwickeln, Halt bei Commits oder offenen Dateien, Halt ohne Nachweis (gemeinsamer Ordner, kein gelesenes Git-Ergebnis), Halt ohne Planer und Entwickler, spätere Schritte unverändert [auto: test_v5310.Decide]
+- [ ] `r5310-05` Ergebnis mit echtem Git: sauberer Lauf geht weiter, älterer Commit ohne neuen Commit hält an, Git oder Ausgangsstand nicht lesbar hält an [auto: test_v5310.GitProof]
+- [ ] `r5310-06` Koordinator in den Ansichten und in Gesprächen, der Ablauf geht danach nicht zurück [auto: test_v5310.Talks]
+- [ ] `r5310-04` In der App: Entwickler startet auf Projekt und Branch des Koordinators, sein Bericht im Auftrag [auto: test_v5310.InApp]
+
 ## 2026.53.11
 
 - [ ] `r5311-01` Frage, Antwort, Einwand und Hinweis zwischen Agenten, Grenzen und Halt im Ablauf [auto: test_talk.Rules]
@@ -139,9 +150,8 @@ Refactoring: Ersetzen der GitLab-Entwürfe als eigener Ablauf, Verhalten unverä
 
 ## 2026.53.3
 
-Endspurt A, siebter Teil: `tinyops-env anlegen` im Lauf (E27). `r5204-01` geht in `r5303-01` auf.
+Endspurt A, siebter Teil: `tinyops-env anlegen` im Lauf (E27). `r5204-01` ging in `r5303-01` auf, das seit 2026.53.12 in `r5310-01` aufgeht.
 
-- [ ] `r5303-01` Unter Universen eine Vorlage speichern, für eine Aufgabe ohne Universum einen lokalen Entwickler-Lauf beauftragen, `tinyops-env anlegen "Integrationstests"`, danach `tinyops-env` und `tinyops-env starten` aufzurufen und die Ausgaben in den Bericht zu schreiben → spätestens etwa eine Minute nach der Bitte steht unter Universen ein Universum mit dem Ticket als Namen, das Repo des Laufs mit «Lauf <nr>», IntelliJ bleibt zu; im Bericht stehen «ok … angelegt», das Universum mit Ordner und Ports und danach «Umsysteme laufen»; im Audit `universe.create_request` und `universe.up` mit «agent». Ein zweites `tinyops-env anlegen` im selben Lauf wird abgelehnt; ein Lauf auf einem Agenten-Rechner bekommt bei `anlegen`, `starten` und `logs` «nur auf dem Rechner von tinyops» bzw. «liegt nicht auf diesem Rechner». `tinyops-env logs -n 20` zeigt die letzten Log-Zeilen. Spätestens 30 s nach «fertig» zeigt die Karte «<Repo>: Lauf <neu> … nachgezogen»; eine Datei im Worktree von Hand ändern, nächsten Lauf abwarten → «nicht nachgezogen: 1 geänderte Dateien», deine Änderung ist noch da. In Prüfen → Roadmap auf den Text einer Frage klicken → der Cursor steht im Antwortfeld
 - [ ] `r5303-02` Regeln: Bitte lesen (Vorlage), Name aus dem Ticket, welche Vorlage, abgelehnt (Agenten-Rechner, schon ein Universum, einmal je Lauf, gerade am Anlegen, drei Universen), ok erst mit Universum im Store, fehler nur, wenn noch nichts geschrieben war, sonst unklar, Auftrag mit Ersatzadaptern [auto: test_v5303.Rules]
 - [ ] `r5303-03` Skript: Bitte mit gemeinsamer Nummer, Exit 0, 1, 3, 4, `--wait`, auf einem Agenten-Rechner keine Bitte, falsche Eingaben schreiben keine Bitte [auto: test_v5303.Helper]
 - [ ] `r5303-04` In der App: festhalten vor dem Anlegen, Lauf als Quelle, `<nr>.universe` neu vor der Antwort, zweiter Lauf wartet, Fehler und Neustart, nur lokal [auto: test_v5303.InApp]

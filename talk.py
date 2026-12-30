@@ -22,7 +22,7 @@ KINDS = {"frage": "Frage", "einwand": "Einwand", "hinweis": "Hinweis"}
 MAX_DELIVER, MAX_TURNS, MAX_MSG, MAX_BODY = 6, 4, 2500, 7500
 HEAD_ONLY = "[tinyops] Gespräch, nur antworten:\n"
 HEAD_BACK = "[tinyops] Antwort auf deine Frage:\n"
-ORDER = {"plan": 1, "develop": 2, "review": 3, "test": 4}      # so startet der Ablauf die Rollen; rückwärts nur, wer schon einen Lauf hat
+ORDER = {"coordinate": 0, "plan": 1, "develop": 2, "review": 3, "test": 4}      # so startet der Ablauf die Rollen; rückwärts nur, wer schon einen Lauf hat
 PLAN_NEW = "\n\n## Angepasster Plan\n"
 HEAD_PLANS = "[tinyops] Pläne abgleichen:\n"
 ID = re.compile(r"^[0-9]{1,9}\.[0-9]{1,3}$")
@@ -34,6 +34,15 @@ OPEN = ("offen", "antwort")                       # hier ist eine Zustellung fä
 def only_talk(ask):
     """Dieser Lauf wurde nur gestartet, um zu antworten."""
     return str(ask or "").startswith(HEAD_ONLY)
+
+
+def aside(r):
+    """Dieser Lauf gehört zu einem Gespräch: er antwortet nur, oder er nimmt eine Antwort auf."""
+    return str(r.get("ask") or "").startswith((HEAD_ONLY, HEAD_BACK))
+
+
+def plain(r):
+    return bool(r) and "ask" in r and not aside(r)
 
 
 def _items(runs):
@@ -50,7 +59,7 @@ def _marks(r):
 
 
 def _changed(r, prev, head_of):
-    """Hat eine reine Antwort am Stand ihrer Rolle etwas geändert? Entwickler: neuer Commit oder anderes Offenes. Reviewer: neue Befunde, oder
+    """Hat eine reine Antwort am Stand ihrer Rolle etwas geändert? Entwickler und Koordinator: neuer Commit oder anderes Offenes. Reviewer: neue Befunde, oder
     er stimmt einem Einwand zu (`--einig`) und zieht zurück, was er nicht erneut meldet; sonst bleiben seine Befunde gültig, egal was in
     seinem Ordner liegt. Tester: neuer Commit oder ein Kriterium anders beurteilt."""
     phase, prev = r.get("phase") or "develop", prev or {}
@@ -64,8 +73,11 @@ def _changed(r, prev, head_of):
         return bool(prev.get("findings")) and agreed
     if phase == "test" and any(_marks(prev).get(n) != st for n, st in _marks(r).items()):
         return True
+    files = lambda x: (x.get("result") or {}).get("files") or []
+    if phase == "coordinate" and files(r) != files(prev):      # auch ein älterer Commit ohne neuen: ob das geht, entscheidet coordinator.decide
+        return True
     dirty = lambda x: (x.get("result") or {}).get("dirty") or 0
-    return phase in ("develop", "test") and head_of(r) != head_of(prev) or phase == "develop" and dirty(r) != dirty(prev)
+    return phase in ("develop", "test", "coordinate") and head_of(r) != head_of(prev) or phase in ("develop", "coordinate") and dirty(r) != dirty(prev)
 
 
 def threads(runs):
@@ -99,6 +111,8 @@ def _state(t, status):
         back = (t["kind"] == "frage" or t["kind"] == "einwand" and t["to"] != "develop") and len(t["items"]) > 1 and last["agent"] != root["agent"]
         got = [status.get(x) for x in last["sent"]]
         return ("antwort" if back and not got else "unterwegs" if any(r and r.get("status") in relay.BUSY for r in got) else "einig"), ""
+    if t["kind"] == "frage" and len(t["items"]) > 1 and last["agent"] != root["agent"] and plain(status.get(last["run"])):
+        return "geklärt", ""                      # beim eigenen Schritt beantwortet: der Frager ist längst fertig, die Arbeit läuft damit weiter
     if t["kind"] == "hinweis":
         return ("zugestellt" if root["sent"] else "wartet"), ""
     if last["sent"]:
@@ -132,7 +146,7 @@ def has_room(kind, items, most=95.0):
 # -- Ablauf
 def spent(runs):
     """Zustellungen seit dem letzten Schritt des Entwicklers: die Grenze gilt je Runde."""
-    talk = [r for r in runs if only_talk(r.get("ask")) or str(r.get("ask") or "").startswith(HEAD_BACK)]
+    talk = [r for r in runs if aside(r)]
     dev = max([r["id"] for r in runs if (r.get("phase") or "develop") == "develop" and r not in talk] or [0])
     return sum(1 for r in talk if r["id"] > dev)
 
@@ -181,8 +195,9 @@ def steps(runs, head_of):
     return [out[r["id"]] for r in runs if r["id"] in out]
 
 
-def to_compare(runs, done=()):
+def to_compare(runs):
     """Zwei Planer sind fertig und haben sich noch nicht abgeglichen: (Empfänger, anderer Plan) oder None. runs: run_view der Schritte."""
+    runs = [r for r in runs if r.get("phase") != "coordinate"]
     if any((r.get("phase") or "develop") != "plan" for r in runs):
         return None
     last = {}

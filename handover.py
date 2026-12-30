@@ -7,7 +7,7 @@ Fachbereich Agentenläufe, nur Regeln, ohne App. Der Vertrag:
   seinem Ort, startet nichts (früher prüfte er dann still den HEAD des Ordners).
 * Auf den Feature-Branch kommt etwas nur durch dich («Übernehmen in …»)."""
 
-READ = ("plan", "review")
+READ = ("plan", "review", "coordinate")      # 2026.53.12: der Koordinator ändert keinen Code (E27)
 WORKSPACE_LINES = {
     "worktree": "Du arbeitest in einem eigenen Worktree auf dem Branch agent/<key>-<nr> (abgezweigt von {branch}). Committe dort; {pusher}.",
     "read": "Du arbeitest in einem eigenen Worktree nur zum Lesen, auf dem Stand von {branch}. Was du darin änderst, übernimmt niemand; nichts committen, nichts pushen.",

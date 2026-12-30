@@ -5,7 +5,7 @@ const AG_ST = { 'zugewiesen': 'tk', 'läuft': 'agent', 'fertig': 'sq-ok', 'fehlg
 const agCtx = {};
 // 0.36: Rollen und Kontingent der Agenten
 const QUOTA_DEF = { claude: 'claude', codex: 'codex', vibe: 'mistral' };
-const ROLE_L = { plan: 'Planer', develop: 'Entwickler', review: 'Reviewer', test: 'Tester' };
+const ROLE_L = { coordinate: 'Koordinator', plan: 'Planer', develop: 'Entwickler', review: 'Reviewer', test: 'Tester' };
 function rolesText(r) { return r && typeof r === 'object' ? Object.entries(r).map(([k, v]) => k + '=' + v).join(', ') : (r || ''); }
 function agQuota(a) {          // freier Anteil des Abos, das der Agent verbraucht: { pct, text, cls }
   const q = a.quota; if (!q || !usageData) return null;
@@ -16,7 +16,7 @@ function agQuota(a) {          // freier Anteil des Abos, das der Agent verbrauc
   return { pct, text: pct <= 0 ? 'Kontingent leer' : pct + ' % frei', cls: pct <= 0 ? 'empty' : pct < 20 ? 'low' : '' };
 }
 function agOptLabel(a, phase) {
-  const q = agQuota(a), role = phase && a.roles && a.roles.length < 4 ? (a.roles.includes(phase) ? ROLE_L[phase] : 'nicht als ' + ROLE_L[phase]) : '';
+  const q = agQuota(a), role = phase && a.roles && a.roles.length < 5 ? (a.roles.includes(phase) ? ROLE_L[phase] : 'nicht als ' + ROLE_L[phase]) : '';
   return [a.name + (a.where ? ' (' + a.where + ')' : ''), role, q ? q.text : ''].filter(Boolean).join(' · ');
 }
 function agBest(phase, prefer) {   // passender Agent für eine Phase: Rolle passt, Kontingent nicht leer, sonst der bisherige
@@ -113,10 +113,11 @@ async function openAgentDlg(o) {
       ${bf.masked ? `<div class="small quiet">${bf.masked} mögliche${bf.masked === 1 ? 's Geheimnis' : ' Geheimnisse'} (Passwort, Token) geschwärzt. Lies den Prompt trotzdem durch.</div>` : ''}`}</div>`;
     const projSel = ag.projects.length > 1 && !o.review ? `<label class="sm">Projekt<select id="agProj">${ag.projects.map(p => { const st = (info.access || {})[p.id]; return `<option value="${p.id}" ${p.id === pid ? 'selected' : ''}>${esc(p.name)}${st === 'missing' ? ' · fehlt beim Agenten' : st === 'dir' ? ' · kein Git-Repo' : ''}</option>`; }).join('')}</select></label>` : '';
     const canPick = !o.review && !info.followup && !info.review_of && !o.parent;
-    const phaseSel = canPick ? `<div class="row small" style="margin:0 0 8px"><span class="quiet">Phase:</span><span class="seg" role="group" aria-label="Phase">${['plan', 'develop'].map(p => `<button type="button" data-aph="${p}" class="${(info.phase || 'develop') === p ? 'on' : ''}" title="${p === 'plan' ? 'Der Agent liest nur und schreibt einen Plan. Du gibst ihn frei, dann wird umgesetzt.' : 'Der Agent ändert Code auf einem eigenen Branch.'}">${PH_L[p]}</button>`).join('')}</span>
-      <span class="quiet">${(info.phase || 'develop') === 'plan' ? 'Erst planen: kleiner Plan, den du in fünf Minuten prüfst.' : 'Direkt umsetzen. Bei grösseren Aufgaben lieber zuerst planen.'}</span></div>` : '';
+    const phaseSel = canPick ? `<div class="row small" style="margin:0 0 8px"><span class="quiet">Phase:</span><span class="seg" role="group" aria-label="Phase">${['coordinate', 'plan', 'develop'].map(p => `<button type="button" data-aph="${p}" class="${(info.phase || 'develop') === p ? 'on' : ''}" title="${p === 'coordinate' ? 'Der Koordinator richtet die Aufgabe ein (Branch-Karte, Universum) und ändert keinen Code. Mit Ablauf geht es danach von selbst mit Planen oder Entwickeln weiter.' : p === 'plan' ? 'Der Agent liest nur und schreibt einen Plan. Du gibst ihn frei, dann wird umgesetzt.' : 'Der Agent ändert Code auf einem eigenen Branch.'}">${PH_L[p]}</button>`).join('')}</span>
+      <span class="quiet">${info.phase === 'coordinate' ? 'Erst einrichten: Branch-Karte und Universum, ohne Code.' : (info.phase || 'develop') === 'plan' ? 'Erst planen: kleiner Plan, den du in fünf Minuten prüfst.' : 'Direkt umsetzen. Bei grösseren Aufgaben lieber zuerst planen.'}</span></div>` : '';
     const plab = o.review ? `Prompt: ${o.review.count} offene Review-Punkte auf <code>${esc(branch)}</code>` : info.followup ? `Prompt: Nachbessern von Lauf ${info.followup} auf <code>${esc(info.branch || 'Hauptbranch')}</code>`
       : info.phase === 'review' ? `Prompt: Review von Lauf ${info.parent} auf <code>${esc(info.branch)}</code> (der Agent ändert nichts)` : info.phase === 'test' ? `Prompt: Test von Lauf ${info.parent} auf <code>${esc(info.branch)}</code>`
+      : info.coord ? `Prompt: ${PH_L[info.phase] || 'Entwickeln'} nach dem Koordinator (Lauf ${info.coord})` : info.phase === 'coordinate' ? 'Prompt: Koordinieren (der Agent ändert keinen Code)'
       : info.phase === 'plan' ? 'Prompt: Plan (der Agent ändert nichts)' : info.parent ? `Prompt: Umsetzen nach Plan aus Lauf ${info.parent}` : 'Prompt';
     AG_REDRAW = () => { if (!dirty || confirm('Der Prompt wird mit der neuen Vorlage neu aufgebaut. Deine Änderungen am Text gehen verloren.')) draw(); };
     box.innerHTML = `<div class="row" style="justify-content:space-between"><strong>${esc(ctx.key || 'Aufgabe')} an ${esc(a.name)}</strong><span class="row small" style="gap:8px"><span class="quiet">${esc(info.kind)}</span><button type="button" class="quiet-btn" data-tplopen="${esc(info.phase || 'develop')}" title="Die Vorlage dieser Phase für alle Tickets ansehen und ändern">Vorlage «${esc(PH_L[info.phase || 'develop'] || 'Entwickeln')}» bearbeiten</button></span></div>
@@ -163,15 +164,15 @@ async function openAgentDlg(o) {
   await draw();
   agShow();
 }
-const PH_ORDER = ['plan', 'develop', 'review', 'test'], PH_L = { plan: 'Planen', develop: 'Entwickeln', review: 'Review', test: 'Test' };
-const NEXT_PH = { plan: 'develop', develop: 'review', review: 'test' };
+const PH_ORDER = ['coordinate', 'plan', 'develop', 'review', 'test'], PH_L = { coordinate: 'Koordinieren', plan: 'Planen', develop: 'Entwickeln', review: 'Review', test: 'Test' };
+const NEXT_PH = { coordinate: 'plan', plan: 'develop', develop: 'review', review: 'test' };
 // Zyklus eines Tickets (0.40: die vier Rollen klar): je Rolle der Agent, der jüngste Lauf und wo er steht, dazu die Runde.
 // Review und Test schicken Befunde mit einem Klick zurück ans Entwickeln (↺), in die Sitzung des Entwicklers.
 function agCycleHtml(ticket, curId) {
   const runs = AG().runs.filter(x => x.ticket === ticket);
   const dev = runs.find(x => (x.phase || 'develop') === 'develop');
   const round = dev && dev.round > 1 ? `<span class="cyround" title="So oft hat der Entwickler in dieser Sitzung gearbeitet">Runde ${dev.round}</span>` : '';
-  return `<div class="cycle" aria-label="Rollen und Kreislauf">${PH_ORDER.map(p => {
+  return `<div class="cycle" aria-label="Rollen und Kreislauf">${PH_ORDER.filter(p => p !== 'coordinate' || runs.some(x => x.phase === p)).map(p => {
     const r = runs.find(x => (x.phase || 'develop') === p);
     const [cls, txt] = !r ? ['', 'noch nicht'] : r.active ? ['wait', 'läuft'] : r.status === 'zugewiesen' ? ['', 'zugewiesen']
       : r.gate === 'ok' ? ['ok', 'freigegeben'] : r.gate === 'back' ? ['back', p === 'develop' ? 'zurückgegeben' : '↺ ans Entwickeln'] : ['wait', r.status === 'fertig' ? 'wartet auf dich' : r.status];
@@ -209,8 +210,8 @@ function agGateHtml(r) {
       <button class="quiet-btn" id="agGateReset" title="Freigabe zurücknehmen">Zurücknehmen</button></div></div>`;
   }
   if (r.gate === 'back') return `<div class="gatebox back"><h3>${esc(lab)} zurückgegeben</h3><div class="small mdv mdn">${mdHtml(r.gate_note)}</div>
-      <div class="row" style="margin-top:6px">${r.next_run ? `<span class="small">Ging an den Entwickler: <button type="button" class="linkish" data-arun="${esc(r.next_run)}">Lauf ${esc(r.next_run)}</button></span>` : '<button class="primary" id="agBackGo" title="Deine Notiz (bei Review und Test mit dem Befund) geht in die Sitzung des Entwicklers">Zurück ans Entwickeln</button>'}<button class="quiet-btn" id="agGateReset">Zurücknehmen</button></div></div>`;
-  const what = r.phase === 'plan' ? 'Ist der Plan klein, klar und richtig? Erst dann wird entwickelt.' : r.phase === 'review' ? 'Gibt es etwas zu verbessern? Dann geht der Befund zurück ans Entwickeln. Sonst freigeben, dann folgt der Test.'
+      <div class="row" style="margin-top:6px">${r.next_run ? `<span class="small">Ging an den ${r.phase === 'coordinate' ? 'Koordinator' : 'Entwickler'}: <button type="button" class="linkish" data-arun="${esc(r.next_run)}">Lauf ${esc(r.next_run)}</button></span>` : r.phase === 'coordinate' ? '<button class="primary" id="agBackGo" title="Deine Notiz geht in die Sitzung des Koordinators; er richtet nach und ändert weiter keinen Code">Zurück an den Koordinator</button>' : '<button class="primary" id="agBackGo" title="Deine Notiz (bei Review und Test mit dem Befund) geht in die Sitzung des Entwicklers">Zurück ans Entwickeln</button>'}<button class="quiet-btn" id="agGateReset">Zurücknehmen</button></div></div>`;
+  const what = r.phase === 'coordinate' ? 'Steht die Aufgabe so, wie der Koordinator berichtet (Branch-Karte, Universum)? Dann geht es mit Planen weiter.' : r.phase === 'plan' ? 'Ist der Plan klein, klar und richtig? Erst dann wird entwickelt.' : r.phase === 'review' ? 'Gibt es etwas zu verbessern? Dann geht der Befund zurück ans Entwickeln. Sonst freigeben, dann folgt der Test.'
     : r.phase === 'test' ? 'Ist es im laufenden System wirklich erfüllt? Wenn nicht: zurück ans Entwickeln.' : 'Hast du den Code gelesen und verstanden? Dann prüft ein Review. Sonst zurück ans Entwickeln, in derselben Sitzung.';
   const toDev = r.phase === 'review' || r.phase === 'test';
   const goCrit = left > 0 ? `<div class="small" style="margin-top:4px">Noch ${left} Prüfpunkt${left === 1 ? '' : 'e'} von Hand: <button type="button" class="linkish" data-rtab="crit">im Reiter «Kriterien» abhaken</button></div>` : '';
@@ -218,7 +219,7 @@ function agGateHtml(r) {
   return `<div class="gatebox"><h3>${esc(lab)}: deine Freigabe</h3><div class="small">${what}</div>${warn}${goCrit}${goFind}
     <textarea id="agGateNote" maxlength="1000" placeholder="${toDev ? 'Notiz an den Entwickler (optional, der Befund geht ohnehin mit)' : r.phase === 'plan' ? 'Notiz. Bei «Zurückgeben» Pflicht: was soll anders werden?' : 'Notiz. Für «Zurück ans Entwickeln» Pflicht: was soll anders werden?'}" aria-label="Notiz zur Freigabe"></textarea>
     <div class="row"><button class="primary" id="agGateOk" ${left > 0 || r.status !== 'fertig' ? 'disabled' : ''} title="${r.status !== 'fertig' ? 'Nur ein fertiger Lauf lässt sich freigeben' : left > 0 ? 'Erst alle Prüfpunkte abhaken' : 'Phase freigeben'}">${ic('check')} Freigeben${left > 0 ? ` (noch ${left} Prüfpunkt${left === 1 ? '' : 'e'})` : ''}</button>
-      ${r.phase === 'plan' ? '<button id="agGateBack">Zurückgeben</button>' : `<button id="agToDev" title="${toDev ? 'Befund und deine Notiz gehen in die Sitzung des Entwicklers' : 'Deine Notiz geht in die Sitzung des Entwicklers'}">↺ Zurück ans Entwickeln</button>`}</div></div>`;
+      ${r.phase === 'plan' || r.phase === 'coordinate' ? '<button id="agGateBack">Zurückgeben</button>' : `<button id="agToDev" title="${toDev ? 'Befund und deine Notiz gehen in die Sitzung des Entwicklers' : 'Deine Notiz geht in die Sitzung des Entwicklers'}">↺ Zurück ans Entwickeln</button>`}</div></div>`;
 }
 // «Ausprobieren …» für einen MR (0.34, E2): direkt ausführen über die Review-Umgebung, alles auch zum Kopieren,
 // falls kein Agent da ist oder du es lieber selbst machst.
@@ -370,7 +371,7 @@ function agTalkHtml(r) {
   if (qa) parts.push(`<details class="small"><summary>Rückfragen (${r.qa.length})</summary><ul class="agchk">${qa}</ul></details>`);
   if (!r.active && r.status !== 'zugewiesen') {
     parts.push(agContinueHtml(r));
-    parts.push('<div class="agfollow"><button id="agFollow" title="Wie «Senden», aber zuerst mit Vorschau und Bearbeiten des ganzen Prompts">Mit Vorschau …</button></div>');
+    if (r.phase !== 'coordinate') parts.push('<div class="agfollow"><button id="agFollow" title="Wie «Senden», aber zuerst mit Vorschau und Bearbeiten des ganzen Prompts">Mit Vorschau …</button></div>');
   }
   return parts.join('');
 }
@@ -493,7 +494,8 @@ async function openRunDlg(id) {
     if ($('agGateReset')) $('agGateReset').onclick = () => gate('', '');
     if ($('agNext')) $('agNext').onclick = () => { const nx = $('agNext').dataset.ph, aid = $('agNxA').value; agClose(); openAgentDlg({ ticket: r.ticket, agent: aid, phase: nx, parent: r.id, pid: r.project_id }); };
     const toDev = async (btn, note) => busy(btn, 'Sende …', async () => {
-      try { const x = await post('/api/agents/back', { run: id, note }); toast(x.session ? `Zurück ans Entwickeln: Lauf ${x.id}, gleiche Sitzung` : `Zurück ans Entwickeln: Lauf ${x.id}, neue Sitzung`); RUNTAB[x.id] = 'talk'; await load(); openRunDlg(x.id); }
+      const co = r.phase === 'coordinate', to = co ? 'Zurück an den Koordinator' : 'Zurück ans Entwickeln';      // 2026.53.12: vor dem Koordinator gibt es keinen Entwickler
+      try { const x = await post(co ? '/api/agents/continue' : '/api/agents/back', co ? { run: id, text: note } : { run: id, note }); toast(`${to}: Lauf ${x.id}, ${x.session ? 'gleiche' : 'neue'} Sitzung`); RUNTAB[x.id] = 'talk'; await load(); openRunDlg(x.id); }
       catch (e) { toast(e.message); }
     });
     if ($('agBackGo')) $('agBackGo').onclick = () => toDev($('agBackGo'), r.gate_note);

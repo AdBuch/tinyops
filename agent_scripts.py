@@ -95,8 +95,8 @@ echo "[tinyops] Befund notiert: $1:$2 ($s)" >&2
 ''',
     "tinyops-say": _HELPER_HEAD + r'''# tinyops-say [--frage|--einwand] ROLLE "Nachricht"   schreibt über tinyops an einen anderen Agenten dieser Aufgabe (2026.51.2, 2026.53.11)
 # tinyops-say --antwort NR "Text"   antwortet auf eine Nachricht; --einig NR "Text" stimmt zu und schliesst das Gespräch.
-# ROLLE: planer, entwickler, reviewer, tester oder alle (nur Hinweise). Ohne Angabe ist es ein Hinweis.
-bad() { echo "tinyops-say: $1" >&2; echo 'Aufruf: tinyops-say [--frage|--einwand] planer|entwickler|reviewer|tester|alle "Nachricht"  oder  tinyops-say --antwort|--einig NR "Text"' >&2
+# ROLLE: koordinator, planer, entwickler, reviewer, tester oder alle (nur Hinweise). Ohne Angabe ist es ein Hinweis.
+bad() { echo "tinyops-say: $1" >&2; echo 'Aufruf: tinyops-say [--frage|--einwand] koordinator|planer|entwickler|reviewer|tester|alle "Nachricht"  oder  tinyops-say --antwort|--einig NR "Text"' >&2
   printf '{"to": "?", "text": "%s", "ts": %s}\n' "$(j "$1")" "$(date +%s)" >> "$R/$N.say"; exit 2; }
 k=hinweis; re=; end=false
 case "$1" in --frage|-f) k=frage; shift;; --einwand|-e) k=einwand; shift;; --hinweis) shift;; --antwort|-a) re=1; shift;; --einig) re=1; end=true; shift;; -*) bad "unbekannte Option";; esac
@@ -106,7 +106,7 @@ if [ -n "$re" ]; then
   printf '{"to": "alle", "re": "%s", "end": %s, "text": "%s", "ts": %s}\n' "$re" "$end" "$(j "${2:-einverstanden}" | cut -c1-4000)" "$(date +%s)" >> "$R/$N.say"
   echo "[tinyops] Antwort auf Nr. $re notiert." >&2; exit 0
 fi
-case "$1" in planer|plan|entwickler|develop|dev|reviewer|review|tester|test|alle|all|Planer|Entwickler|Reviewer|Tester|Alle) ;; *) bad "unbekannte Rolle";; esac
+case "$1" in koordinator|coordinator|Koordinator|planer|plan|entwickler|develop|dev|reviewer|review|tester|test|alle|all|Planer|Entwickler|Reviewer|Tester|Alle) ;; *) bad "unbekannte Rolle";; esac
 [ -n "$2" ] || bad "Nachricht fehlt"
 case "$k:$1" in hinweis:*) ;; *:alle|*:all|*:Alle) bad "eine Frage oder ein Einwand geht an genau eine Rolle";; esac
 printf '{"to": "%s", "kind": "%s", "text": "%s", "ts": %s}\n' "$1" "$k" "$(j "$2" | cut -c1-4000)" "$(date +%s)" >> "$R/$N.say"
@@ -635,6 +635,7 @@ def result_script(wt, mode):
     """Was der Lauf am Code geändert hat, gegen den Ausgangsstand: Commits, Dateien, Umfang, offene Änderungen. Nur lesend. Erwartet R und ID."""
     base = "init" if mode == "export" else "base"
     return ('cd %s 2>/dev/null || exit 0; B=$(cat "$R/$ID.%s" 2>/dev/null); [ -n "$B" ] || exit 0; export GIT_OPTIONAL_LOCKS=0; '
+            'echo "@@GIT"; git rev-parse -q --verify "$B^{commit}" >/dev/null 2>&1 && git rev-parse -q --verify HEAD >/dev/null 2>&1 && git status --porcelain >/dev/null 2>&1 && echo ja; '
             'echo "@@COMMITS"; git log --format="%%h %%s" "$B..HEAD" 2>/dev/null | head -n 30; '
             'echo "@@STAT"; git diff --shortstat "$B" 2>/dev/null; '
             'echo "@@FILES"; git diff --name-status "$B" 2>/dev/null | head -n 80; '
@@ -669,7 +670,8 @@ def parse_result(out):
     counts = diff_counts(sec.get("DIFF") or [])
     for f in files:
         f.update(counts.get(f["path"]) or {})
-    return {"commits": commits, "files": files, "stat": clean_text(stat, 200), "dirty": dirty, "secrets": secrets}
+    git = "ja" in [x.strip() for x in sec.get("GIT") or []]      # 2026.53.12: Ausgangsstand, HEAD und Status waren lesbar (Review vom 30.12.)
+    return {"commits": commits, "files": files, "stat": clean_text(stat, 200), "dirty": dirty, "secrets": secrets, "git": git}
 
 
 def answer_script(rid, qid, text):

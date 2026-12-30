@@ -529,7 +529,7 @@ Bei restricted-Projekten erinnert der Dialog daran, dass Kommentare Code oder Ku
 
 **Testen auf dem Agenten-Rechner (seit 2026.53.8):** Unter Einstellungen → Coding-Agenten trägst du je Verbindung Kubernetes-Kontext und Namespace ein und unter «Testen» je Projekt die Befehle (Helm, Compose oder eigene). Der Agent startet damit seinen Stand selbst (`tinyops-env test start`), und du siehst, startest und stoppst denselben Stand in der Weiche, im Lauf und im Review. Der Zugang zum Cluster bleibt auf dem Agenten-Rechner; tinyops legt keine Namespaces an. Mit einem Image-Namen baut der Agenten-Rechner das Image aus dem Stand des Laufs, pusht es mit eigenem Tag `ti-…` in eure Registry und startet es; dort einmal `docker login` ausführen.
 
-**Wer darf was:** Der Entwickler schreibt auf seinem Branch `agent/…` in seinem Worktree. Planer und Reviewer lesen, jeder in einem eigenen Ordner; was dort entsteht, geht nicht weiter. Weitergegeben wird nur, was committet ist, und der Nächste startet auf genau diesem Branch und Commit oder gar nicht. Auf deinen Feature-Branch kommt etwas nur durch dich. «Wer arbeitet wo» in der Weiche zeigt das je Agent.
+**Wer darf was:** Der Entwickler schreibt auf seinem Branch `agent/…` in seinem Worktree. Planer, Reviewer und der Koordinator lesen, jeder in einem eigenen Ordner; was dort entsteht, geht nicht weiter. Der Koordinator (seit 2026.53.12) richtet eine Aufgabe ein (Branch-Karte, Universum anlegen und starten) und ändert keinen Code; mit Ablauf startet danach Planen oder Entwickeln von selbst, mit seinem Bericht im Auftrag. Weitergegeben wird nur, was committet ist, und der Nächste startet auf genau diesem Branch und Commit oder gar nicht. Auf deinen Feature-Branch kommt etwas nur durch dich. «Wer arbeitet wo» in der Weiche zeigt das je Agent.
 
 **Handy (seit 2026.53.2):** Von aussen und auf einem schmalen Bildschirm startet tinyops mit «Für dich»: Fragen der Agenten zum Beantworten, offene Reviews, deine nächsten Schritte und was gerade läuft. Reviews und Diff sind dieselben wie am Rechner. Einstellungen gehen weiter nur am Rechner.
 
@@ -610,7 +610,7 @@ tinyops holt vorher beide Branches, arbeitet in einem eigenen Worktree neben dei
 **Entscheidungen.** Ein Agent fragt mit `tinyops-ask -d "Frage" "Option A" "Option B"` und wartet auf dich. Was er im Bericht unter `## Offene Entscheidungen` auflistet, erscheint im Lauf mit Antwortfeldern. Deine Antworten stehen später im Review und in der MR-Beschreibung.
 
 **Agenten** (Einstellungen → Agenten):
-- *Rollen:* `plan=/planner, develop=/developer, review=/reviewer, test=/tester`. Der Befehl steht am Anfang des Prompts, passend für eigene Slash-Befehle auf dem Agenten-Rechner. Ohne Rollen ist der Agent für alle Phasen da.
+- *Rollen:* `coordinate=/coordinator, plan=/planner, develop=/developer, review=/reviewer, test=/tester`. Der Befehl steht am Anfang des Prompts, passend für eigene Slash-Befehle auf dem Agenten-Rechner. Ohne Rollen ist der Agent für alle Phasen da.
 - *Kontingent:* welches Abo der Agent verbraucht. Die Auswahl beim Zuweisen zeigt den freien Anteil.
 - *pusht seinen Branch:* Der Agent pusht am Ende nur seinen Lauf-Branch. tinyops selbst pusht nie.
 - In der Seitenleiste lassen sich Agenten auf eine Aufgabe ziehen.

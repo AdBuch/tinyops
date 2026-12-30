@@ -8,6 +8,7 @@ import time
 
 import agents
 import ablauf
+import coordinator
 import crew
 import relay
 import talk
@@ -111,6 +112,8 @@ class AgentArea:
                     raise UserError("Test braucht einen beendeten Lauf, dessen Ergebnis getestet wird.")
                 if b.get("followup") not in (None, ""):     # Nachbesserung: offene Kriterien des alten Laufs, Ausgang ist sein Branch
                     old = svc.store.agent_run(self._rid({"run": b.get("followup")}))
+                    if refused := coordinator.fresh_refused(old):      # 2026.53.12: auch «Mit Vorschau» macht aus ihm keinen Entwickler
+                        raise UserError(refused)
                     if not old or old["status"] in ("zugewiesen", "läuft"):
                         raise UserError("Nachbessern geht erst, wenn der Lauf beendet ist.")
                     ov = svc.run_view(old)
@@ -125,7 +128,10 @@ class AgentArea:
                 opts = briefing.options(br, b.get("brief"), bool(svc.agent(aid).get("cloud", True)))
                 phase = phase or "develop"
                 text, plan = briefing.block(br, opts), None
-                if phase == "develop" and b.get("parent") not in (None, ""):      # Umsetzen nach einem freigegebenen Plan
+                coord = self._coord_parent(svc, phase, b.get("parent"))
+                if coord:                                  # 2026.53.12 (E27): erster Schritt nach dem Koordinator, mit seinem Bericht
+                    text += coordinator.handoff(svc.run_view(coord))
+                elif phase == "develop" and b.get("parent") not in (None, ""):      # Umsetzen nach einem freigegebenen Plan
                     plan = svc.store.agent_run(self._rid({"run": b.get("parent")}))
                     if not plan or (plan.get("phase") or "develop") != "plan":
                         raise UserError("Der Plan-Lauf ist nicht mehr da.")
@@ -134,7 +140,7 @@ class AgentArea:
                     text += briefing.plan_block(svc.run_view(plan))
                 info = svc.prompt_info(aid, b.get("ticket"), self._pid(b.get("project_id")), b.get("branch") or "",
                                        b.get("title") or "", key, b.get("url") or "", template=agents.PHASE_TEMPLATE[phase], extra={"brief": text})
-                info.update(phase=phase, parent=plan["id"] if plan else None)
+                info.update(phase=phase, parent=(plan or coord)["id"] if (plan or coord) else None, coord=coord["id"] if coord else None)
                 info["brief"] = briefing.view(br, opts)
                 info["repo"] = self._repo_access(svc, aid, self._pid(b.get("project_id")))
                 try:                               # für die Projektauswahl: was liegt beim Agenten, was fehlt (derselbe kurz gemerkte Blick)
@@ -273,6 +279,8 @@ class AgentArea:
             return {"id": rid, "session": True}
         if sync or same_only:
             raise UserError(why)
+        if refused := coordinator.fresh_refused(old, why):        # 2026.53.12: kein Entwickeln-Auftrag für den Koordinator
+            raise UserError(refused)
         info = self.agent_action("prompt", {"agent": aid, "followup": old["id"], "note": text, "answers": answers, "key": old["ticket"]})
         rid = svc.assign(aid, old["ticket"], info["project_id"], info["branch"], old.get("title") or "")
         try:
@@ -319,9 +327,9 @@ class AgentArea:
     def ablauf_set(self, b):
         ablauf.set_on(self.store, b, self.audit)
         if (b or {}).get("retry") and self.agents:      # 2026.53.5: vielleicht hast du inzwischen selbst committet: den Worktree neu ansehen
-            devs = [r for r in self.agents.store.agent_runs(ticket=str(b.get("task") or "")) if (r.get("phase") or "develop") == "develop" and r.get("wt") and r["status"] == "fertig"]
-            if devs:
-                self.agents.collect(max(devs, key=lambda r: r["id"]))
+            rows = [r for r in self.agents.store.agent_runs(ticket=str(b.get("task") or "")) if r.get("wt") and r["status"] == "fertig"]
+            for r in ablauf.recollect(rows):           # 2026.53.12: auch der Koordinator (Review vom 30.12.)
+                self.agents.collect(r)
         self.ablauf_tick(only=str((b or {}).get("task") or ""))
         return self.ablauf_view()
 
@@ -512,6 +520,10 @@ class AgentArea:
             return {"fallback": True, "why": str(e)}
         self.audit("agent.again", dev["ticket"], dev=dev["id"], review=rv["id"], new_run=out["id"])
         return out
+
+    def _coord_parent(self, svc, phase, parent):
+        """Der Koordinator-Lauf, auf den dieser Schritt folgt, sonst None (Regel in coordinator.follows)."""
+        return coordinator.follows(phase, svc.store.agent_run(self._rid({"run": parent})) if parent not in (None, "") else None)
 
     def _phase_prompt(self, svc, aid, phase, b):
         """Review oder Test auf dem Ergebnis eines beendeten Laufs: derselbe Branch, Kriterien und Bericht als Grundlage."""

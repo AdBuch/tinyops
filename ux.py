@@ -367,12 +367,12 @@ def agents_md(runs, since, now=None):
             p["wait"].append(max(0, nxt["created"] - r["finished"]))
         elif r.get("status") == "fertig" and not r.get("gate") and not nxt:
             waiting += 1
-    lab = {"plan": "Planen", "develop": "Entwickeln", "review": "Review", "test": "Test"}
+    lab = {"coordinate": "Koordinieren", "plan": "Planen", "develop": "Entwickeln", "review": "Review", "test": "Test"}
 
     def fm(x):
         return "–" if x is None else ("%d min" % round(x / 60) if x < 5400 else "%.1f h" % (x / 3600.0))
     L = ["## Agenten-Läufe (aus tinyops)", "| Phase | Läufe | Dauer Median | fehlgeschlagen | wartete auf dich (Median) |", "|---|---|---|---|---|"]
-    for k in ("plan", "develop", "review", "test"):
+    for k in lab:
         if k in ph:
             x = ph[k]
             L.append("| %s | %d | %s | %d | %s |" % (lab[k], x["n"], fm(_median(x["secs"])), x["bad"], fm(_median(x["wait"]))))

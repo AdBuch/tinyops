@@ -12,6 +12,10 @@ const stOwn = e => !!e && e.t === 'card' && !e.c.idea_id;
 const stForget = id => { delete STV[id]; delete WCHAT[id]; };
 const stRuns = (e, ph) => wRuns(e).filter(r => wIsStep(r) && (!ph || (r.phase || 'develop') === ph)).sort((a, b) => a.id - b.id);
 const stLast = (e, ph) => { const l = stRuns(e, ph); return l[l.length - 1]; };
+const stSetup = e => stLast(e, 'coordinate');       // 2026.53.12: der Koordinator richtet ein, das gehört zu «Planen»
+// Gespräche mit Planer oder Koordinator nach dem Entwickeln werfen die Aufgabe nicht zurück (wie ablauf.EARLY)
+const stEarly = r => ['coordinate', 'plan'].includes(r.phase), stAside = r => r.talk || String(r.ask || '').startsWith('[tinyops] Antwort auf deine Frage');
+function stSteps(e) { const l = stRuns(e).slice(); while (l.length > 1 && !l[l.length - 1].active && stEarly(l[l.length - 1]) && stAside(l[l.length - 1]) && l.slice(0, -1).some(r => !stEarly(r))) l.pop(); return l; }
 const stDev = e => stRuns(e, 'develop').filter(r => r.status === 'fertig').pop();
 // Läufe einer Rolle zum jetzigen Stand: je Agent der jüngste, bei Review und Test nur nach dem letzten fertigen Entwickeln
 function stRound(e, ph) {
@@ -31,10 +35,11 @@ function stTested(e) {
 }
 // Wo die Aufgabe steht: der laufende Lauf, sonst was als Nächstes kommt; ohne Läufe die Station aus Jira und GitLab
 function stNow(e) {
-  const all = stRuns(e), live = all.filter(r => r.active).pop(), last = all[all.length - 1];
+  const all = stSteps(e), live = all.filter(r => r.active).pop(), last = all[all.length - 1];
   if (!live && stTested(e)) return 'peers';
-  if (live) return live.phase || 'develop';
+  if (live) return live.phase === 'coordinate' ? 'plan' : live.phase || 'develop';
   if (last) {
+    if (last.phase === 'coordinate') { const c = wCrew(e); return last.status === 'fertig' && !(c.plan || []).length && (c.develop || []).length ? 'develop' : 'plan'; }
     if (last.status !== 'fertig') return last.phase;
     if (last.phase === 'plan') return stRuns(e, 'plan').some(r => r.gate === 'ok') ? 'develop' : 'plan';
     if (last.phase === 'develop') { const c = wCrew(e); return (c.develop || []).length && !(c.review || []).length ? 'test' : 'review'; }      // besetzt, aber ohne Reviewer: gleich testen
@@ -49,6 +54,10 @@ function stState(e, ph) {
   if (ph === 'peers') return xPeers(e);
   const rs = stRound(e, ph), last = stLast(e, ph), names = Object.fromEntries(AG().agents.map(a => [a.id, a.name]));
   const crew = (wCrew(e)[ph] || []).map(a => names[a] || a), who = l => [...new Set(l)].join(', ');
+  const co = ph === 'plan' && stSetup(e);
+  if (co && co.question) return { cls: 'you', who: co.agent_name, text: 'fragt dich' };
+  if (co && co.active) return { cls: 'ag', who: co.agent_name, text: 'richtet ein' };
+  if (co && !last) return { cls: co.status === 'fertig' ? 'ok' : 'you', who: co.agent_name, text: co.status === 'fertig' ? 'eingerichtet' : co.status };
   if (!last) return { cls: '', who: who(crew.slice(0, ph === 'plan' || wCrew(e).review_mode === 'all' ? 3 : 1)), text: crew.length ? 'bereit' : 'noch niemand' };
   if (!rs.length) return { cls: 'old', who: last.agent_name, text: 'neuer Stand, noch nicht geprüft' };
   const ask = rs.find(r => r.question), run = rs.filter(r => r.active), bad = rs.find(r => !r.active && r.status !== 'fertig'), w = who(rs.map(r => r.agent_name));
@@ -76,7 +85,7 @@ const stGate = (r, l, big) => `<button type="button" class="primary ${big || ''}
 // Wartet ein Lauf auf dich, geht das vor dem, was Jira und GitLab sagen: Plan freigeben, Frage beantworten, Befunde weitergeben
 function stDecision(e) {
   const all = stRuns(e); if (!all.length) return '';
-  const now = stNow(e), s = stState(e, now), on = !!(WAB[e.id] || {}).on, rs = stRound(e, now), ask = all.find(r => r.question), bad = rs.find(r => !r.active && r.status !== 'fertig');
+  const now = stNow(e), s = stState(e, now), on = !!(WAB[e.id] || {}).on, rs = stRound(e, now), ask = all.find(r => r.question), bad = rs.find(r => !r.active && r.status !== 'fertig') || [all[all.length - 1]].find(r => r.phase === 'coordinate' && !r.active && r.status !== 'fertig');
   const go = (id, l) => stView(e) === id ? '' : `<button type="button" class="primary big" data-stv="${id}">${l}</button>`;
   const box = (h, p, b) => `<section class="wdec"><div class="wlab">Du bist dran</div><h2>${h}</h2><p>${p}</p><div class="wbtns">${b}<button type="button" data-fopen="${esc(e.id)}">${ic('list')} Details</button></div></section>`;
   if (ask) return box(`${esc(ask.agent_name)} fragt dich`, mdInl(short(ask.question.question, 240)), `<button type="button" class="primary big" data-wtab="${esc(ask.agent)}">${ic('chat')} Antworten</button>`);
@@ -91,7 +100,7 @@ function stDecision(e) {
   if (hot) { const n = parseInt(s.text, 10);
     return box(now === 'review' ? `${esc(s.text)} aus dem Review` : `${n} ${n === 1 ? 'Kriterium' : 'Kriterien'} vom Tester nicht bestätigt`, 'Lesen und an den Entwickler zurückgeben, oder selbst entscheiden.', go(now, now === 'review' ? 'Zu den Befunden' : 'Zum Testen') || back); }
   // Agenten sind durch: jetzt testest du selbst, erst danach geht es zu den Kollegen
-  const last = all[all.length - 1], doneBy = stOwnRun(e), left = doneBy ? stLeft(doneBy) : 0;
+  const steps = stSteps(e), last = steps[steps.length - 1], doneBy = stOwnRun(e), left = doneBy ? stLeft(doneBy) : 0;
   if (now === 'test' && doneBy && last.status === 'fertig' && (!on || stAbDone(e))) return box('Selbst testen', (stRound(e, 'test').length ? 'Der Tester ist durch. Probier es aus, dann geht es zu den Kollegen.' : 'Probier es aus. Danach geht es zu den Kollegen.') + (left ? ` Unten ${left === 1 ? 'ist noch ein Punkt' : `sind noch ${left} Punkte`} abzuhaken.` : ''),
     go('test', 'Zum Testen') || stGate(doneBy, 'Selbst getestet, weiter zu den Kollegen', 'big'));
   if (now === 'peers') { const m = xMrs(e).find(x => x.draft) || xMrs(e).find(x => !(x.reviewers || []).length && !(x.approved_by || []).length);
@@ -114,7 +123,8 @@ function stPlan(e) {
   const rs = stRound(e, 'plan'), free = rs.some(r => r.gate === 'ok');
   const reps = rs.length ? `<section class="strs" aria-label="Pläne"><h3>${rs.length > 1 ? 'Pläne' : 'Plan'} <small>${free ? 'freigegeben, geht an den Entwickler' : 'lesen, dann freigeben'}</small></h3><div class="stgrid">${rs.map(r => `<div>${stReport(r)}${
     r.status === 'fertig' && !free && rs.length > 1 ? `<div class="wbtns">${stGate(r, 'Diesen Plan freigeben')}</div>` : ''}</div>`).join('')}</div></section>` : '';
-  return reps + wSetup(e) + wAblauf(e, true);
+  const co = stSetup(e), set = co ? `<section class="strs" aria-label="Einrichtung"><h3>Einrichtung <small>vom Koordinator: Branches und Umgebung, ohne Code</small></h3>${stReport(co)}</section>` : '';
+  return reps + set + wSetup(e) + wAblauf(e, true);
 }
 function stDevelop(e) {
   const r = stLast(e, 'develop');
