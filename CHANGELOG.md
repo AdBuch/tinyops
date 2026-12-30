@@ -5,7 +5,7 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
-## [2026.53.6]
+## [2026.53.8]
 
 Dein Wunsch vom 29.12.: den eigenen Platz auf dem Agenten-Rechner zum Testen benutzen, fürs Review und für die Entwicklung, mit einer Einstellung für den Kubernetes-Kontext. Erster Teil von `f-k8s`.
 
@@ -23,13 +23,25 @@ Dein Wunsch vom 29.12.: den eigenen Platz auf dem Agenten-Rechner zum Testen ben
 
 ### Intern
 - `testspot.py` (Fachbereich Agentenläufe): Regeln, Skript je Lauf (`<nr>.testenv`) und Ablauf mit übergebenen Ports, ohne App. `area_ide` reicht durch. Neue Routen `GET` und `POST /api/testenv`. Keine Migration.
-- Tests: `test_v5306` (mit echtem Worktree, Login-Shell und SSH-Ersatz), `test_ui.TestSpot`.
+- Tests: `test_v5308` (mit echtem Worktree, Login-Shell und SSH-Ersatz), `test_ui.TestSpot`.
 
 ### Grenzen
 - In der Registry löscht tinyops nichts. Eine Aufräumregel für Tags `ti-*` hält sie klein.
 - Der Cluster muss im Namespace auf die Registry zugreifen dürfen (Pull-Secret); das richtet tinyops nicht ein.
 - Reviews mit «Nur die Änderungen» haben kein Repository und deshalb keine Testumgebung.
 - Port-Forward und Remote Debug folgen. Testumgebungen abgeschlossener Tickets stoppst du selbst.
+
+## [2026.53.7]
+
+Refactoring der Woche: **Slot 4 · GitLab-Entwürfe als eigener Ablauf** (Wartungsroadmap). Gebaut von der Pipeline im Dienstagslauf; das Stück ist das oberste offene der Lane «refactoring» in `docs/roadmap.json`, es gab keinen offenen PR dieser Lane. Die Laufnummer 6 trägt der offene PR für das Testen auf dem Agenten-Rechner. Für dich ändert sich nichts: «Entwürfe in GitLab» legt dieselben Entwürfe an derselben Stelle an, ersetzt nur die eigenen und zeigt dieselbe Rückmeldung.
+
+### Intern
+- **Ersetzen der Entwürfe als Ablauf** (neues Modul `draftflow.py`, Fachbereich Review): Diff-Version und Plan, eigene Entwürfe in GitLab löschen, lokale Zuordnung vergessen, neu anlegen und vermerken, je Lauf festhalten, wo die Befunde gelandet sind, Log und Audit stehen in dieser Reihenfolge in `draftflow.replace`. GitLab-Client, Store, Läufe und Audit kommen als Adapter (`draftflow.Ports`) aus `area_review.py`, das nur noch Auswahl, Token, Demo und Adapter übernimmt. Der Rückfall Bereich → erste Zeile → allgemein heisst jetzt `draftflow.create_one`. Warum: bisher lag der Ablauf mitten in der App; jetzt lässt er sich mit Ersatzclient und Ersatz-Store ohne App und GitLab prüfen.
+- **Vertrag festgehalten** (`tests/test_draftflow.py`, `Contract` vor dem Umbau gegen den alten Code geschrieben): Reihenfolge der Aufrufe an GitLab und Store, Antwort, Hinweis auf eine ältere Fassung, fremde, unmarkierte und nicht vermerkte Entwürfe bleiben in GitLab, Audit, Rückfall bei abgelehnter Position und der Ist-Stand nach einem Teilfehler. `Flow` prüft den Ablauf ohne App, `Progress` nennt die abgeschlossenen Schritte und den, an dem ein Fehler kam.
+
+### Grenzen
+- Kein Verhalten geändert, auch nicht bei einem Teilfehler: Bricht GitLab mitten im Anlegen ab, sind die alten eigenen Entwürfe weg und die schon neu angelegten vermerkt, die Liste in tinyops und das Audit fehlen. Ein anderes Verfahren ist die eigene Fix-Entscheidung AUD-05.
+- Die Grenze für GitLab (`gitlab_review.ALLOWED`, nie abschicken) ist unverändert.
 
 ## [2026.53.5]
 

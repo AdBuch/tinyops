@@ -101,10 +101,17 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
-## 2026.53.6
+## 2026.53.8
 
-- [ ] `r5306-01` Einstellungen → Agent «Testen» prüft Verbindung, tmux, Arbeitsordner und Programm (bisher `b-40`); bei der Verbindung Kontext und Namespace eintragen, «Kubernetes prüfen» ist grün, ein falscher Kontext rot. Projekt mit Helm und Image-Namen einrichten, dort einmal `docker login` → der Agent baut, pusht (Tag `ti-…`) und startet seinen Stand, du siehst, öffnest und stoppst ihn, im Namespace bleibt nichts liegen
-- [ ] `r5306-03` Agent und tinyops steuern dieselbe Testumgebung, Fehler und Abbrüche sind sichtbar [auto: test_v5306.OnTheAgent]
+- [ ] `r5308-01` Einstellungen → Agent «Testen» prüft Verbindung, tmux, Arbeitsordner und Programm (bisher `b-40`); bei der Verbindung Kontext und Namespace eintragen, «Kubernetes prüfen» ist grün, ein falscher Kontext rot. Projekt mit Helm und Image-Namen einrichten, dort einmal `docker login` → der Agent baut, pusht (Tag `ti-…`) und startet seinen Stand, du siehst, öffnest und stoppst ihn, im Namespace bleibt nichts liegen
+- [ ] `r5308-03` Agent und tinyops steuern dieselbe Testumgebung, Fehler und Abbrüche sind sichtbar [auto: test_v5308.OnTheAgent]
+
+## 2026.53.7
+
+Refactoring: Ersetzen der GitLab-Entwürfe als eigener Ablauf, Verhalten unverändert (von Hand weiter mit den Punkten zu Review-Entwürfen aus 0.42, 2026.49.8 und 2026.51.5).
+
+- [ ] `r5307-01` Entwürfe ersetzen: Reihenfolge der Aufrufe, Antwort, fremde und unmarkierte Entwürfe bleiben, Audit, Rückfall, Ist-Stand nach einem Teilfehler [auto: test_draftflow.Contract]
+- [ ] `r5307-02` Ablauf ohne App mit Ersatzclient und Ersatz-Store: Schritte, Fehler mit Schritt, Rückfall Bereich → Zeile → allgemein [auto: test_draftflow.Flow]
 
 ## 2026.53.5
 

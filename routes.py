@@ -177,7 +177,7 @@ EXACT = {
     ("GET", "/api/usage"): _usage,
     ("GET", "/api/crew"): lambda app, cfg, r: {"crew": app.crew_view()},       # 2026.50.2: Rollen je Aufgabe (Weiche)
     ("POST", "/api/crew"): lambda app, cfg, r: app.crew_set(r.body()),
-    ("GET", "/api/testenv"): lambda app, cfg, r: app.testenv(r.q("run")),               # 2026.53.6: Testumgebung eines Laufs auf dem Agenten-Rechner
+    ("GET", "/api/testenv"): lambda app, cfg, r: app.testenv(r.q("run")),               # 2026.53.8: Testumgebung eines Laufs auf dem Agenten-Rechner
     ("POST", "/api/testenv"): lambda app, cfg, r: app.testenv(r.body().get("run"), str(r.body().get("do") or "")),
     ("GET", "/api/ablauf"): lambda app, cfg, r: app.ablauf_view(),                     # 2026.51.3: Ablauf je Aufgabe (Weiche)
     ("POST", "/api/ablauf"): lambda app, cfg, r: app.ablauf_set(r.body()),

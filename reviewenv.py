@@ -15,7 +15,7 @@ from pathlib import Path
 KINDS = {
     "compose": {"label": "Docker Compose", "up": "docker compose {compose_files} -p {name} up -d --build", "down": "docker compose {compose_files} -p {name} down -v",
                 "url": "http://localhost:{port}"},
-    "k8s": {"label": "Kubernetes", "up": "{helm} upgrade --install {name} ./helm --wait --timeout 10m",      # 2026.53.6: dein fester Namespace
+    "k8s": {"label": "Kubernetes", "up": "{helm} upgrade --install {name} ./helm --wait --timeout 10m",      # 2026.53.8: dein fester Namespace
             "down": "{helm} uninstall {name}", "url": ""},
     "custom": {"label": "Eigene Befehle", "up": "", "down": "", "url": ""},
 }

@@ -64,7 +64,7 @@ from httpclient import Http  # noqa: F401
 from ideas import Ideas, similar  # noqa: F401
 from jira_client import JiraClient, jira_auth_header  # noqa: F401
 
-VERSION = "2026.53.6"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
+VERSION = "2026.53.8"   # Semantic Versioning: neue Funktion = minor, Korrektur = patch. Bei jeder Änderung auch CHANGELOG.md pflegen (ein Test prüft das)
 BASE = Path(__file__).resolve().parent
 
 
@@ -231,7 +231,7 @@ class App(SyncArea, TicketArea, AgentArea, TimeArea, FocusArea, QaArea, Workspac
         self.ssl_ctx = ssl.create_default_context()
         self.agents = agents.Service(cfg, self.store, store.home_dir() / "agent-runs", BASE)
         self.agents.audit = self.audit
-        self.agents.run_files = self.lauf_dateien                # 2026.52.3: Universum der Aufgabe, 2026.53.6: Testumgebung auf dem Agenten-Rechner
+        self.agents.run_files = self.lauf_dateien                # 2026.52.3: Universum der Aufgabe, 2026.53.8: Testumgebung auf dem Agenten-Rechner
         self.agents.blocks_remove = self.testenv_blocks
         if self.demo and not self.store.flow_stats()["total_xp"]:
             t = time.time()      # Demo: ein paar erfundene Erfolge der letzten Tage, damit der Spielstand etwas zeigt

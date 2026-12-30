@@ -145,7 +145,7 @@ def clean_connections(raw, errors):
         hk = c.get("host_key") if c.get("host_key") in ("strict", "accept-new") else "strict"
         out.append({"id": cid, "name": str(c.get("name") or cid).strip()[:40] or cid, "host": host, "user": user, "port": port,
                     "identity_file": ident, "host_key": hk})
-        kube, err = testspot.clean_kube(c.get("kube"))      # 2026.53.6: Kontext und Namespace auf diesem Rechner
+        kube, err = testspot.clean_kube(c.get("kube"))      # 2026.53.8: Kontext und Namespace auf diesem Rechner
         if err:
             errors[k + "kube"] = err
         elif kube:

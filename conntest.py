@@ -531,7 +531,7 @@ def test_sonar(form, stored):
 
 
 def test_kube(form, stored):
-    """2026.53.6: Kubernetes auf einem Rechner prüfen (nur lesend): Programme, Kontext, Rechte im Namespace und darüber hinaus."""
+    """2026.53.8: Kubernetes auf einem Rechner prüfen (nur lesend): Programme, Kontext, Rechte im Namespace und darüber hinaus."""
     r, errs = Report(), {}
     conns = agents.clean_connections([dict(form["connection"], kube=None)] if form.get("connection") else [], errs)
     if form.get("connection") and (errs or not conns):

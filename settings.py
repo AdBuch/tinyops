@@ -206,7 +206,7 @@ def _clean_review_env(item, entry, errors, errkey):
 
 
 def _clean_agent_env(item, entry, errors, errkey):
-    """Testen auf dem Agenten-Rechner je Projekt (2026.53.6). Leer = nicht eingerichtet."""
+    """Testen auf dem Agenten-Rechner je Projekt (2026.53.8). Leer = nicht eingerichtet."""
     if "agent_env" not in item:
         return
     env, err = testspot.clean(item.get("agent_env"))
@@ -580,7 +580,7 @@ def build_config(current, p):
             cfg["agent_guards"] = out
     if "agent_log_days" in p:
         cfg["agent_log_days"] = S.number("agent_log_days", p.get("agent_log_days"), errors, S.get(cfg, "agent_log_days"))
-    if "kube" in p:                          # 2026.53.6: Kubernetes auf diesem Rechner (auch für lokale Agenten)
+    if "kube" in p:                          # 2026.53.8: Kubernetes auf diesem Rechner (auch für lokale Agenten)
         kube, err = testspot.clean_kube(p.get("kube"))
         if err:
             errors["kube"] = err

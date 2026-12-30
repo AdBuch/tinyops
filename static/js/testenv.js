@@ -1,4 +1,4 @@
-// 2026.53.6: Testen auf dem Agenten-Rechner. Der Agent startet seinen Stand dort selbst (tinyops-env test), hier siehst du denselben
+// 2026.53.8: Testen auf dem Agenten-Rechner. Der Agent startet seinen Stand dort selbst (tinyops-env test), hier siehst du denselben
 // Stand und startest, stoppst oder liest Logs. Zustand vom Server (testspot.py); gelesen wird nur, wenn der Kasten zu sehen ist.
 const TE = {};
 const TE_L = { startet: 'startet …', 'läuft': 'läuft', stoppt: 'stoppt …', gestoppt: 'nicht gestartet', fehler: 'Fehler', unklar: 'unklar, der letzte Befehl brach ab' };

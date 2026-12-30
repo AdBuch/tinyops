@@ -11,6 +11,7 @@ import shlex
 import agents
 import briefing
 import crew
+import draftflow
 import github
 import gitlab_review
 import links
@@ -23,7 +24,7 @@ import review_level as rlevel
 import reviewteam
 import secretstore as store
 import tlog
-from common import HttpStatus, UserError, extract_keys
+from common import UserError, extract_keys
 
 rlog = tlog.get("gitlab")
 
@@ -446,58 +447,11 @@ class ReviewArea:
             raise UserError("In der Demo schreibt tinyops nicht nach GitLab.")
         gl = gitlab_review.Drafts(self.cfg["gitlab_url"], tok, self.ssl_ctx)
         store.register(tok)
-        pid, iid = int(mr["project_id"]), int(mr["iid"])
-        ver, old_stand = gitlab_review.pick_version(gl.versions(pid, iid), mr.get("sha") or "")
-        if not ver:
-            raise UserError("GitLab nennt keine Diff-Version für diesen MR.")
-        lang = gitlab_review.lang_of(self.cfg)
-        planned = gitlab_review.plan(f, gl.version(pid, iid, int(ver["id"])), lang=lang)
-        mine = {d["draft_id"] for d in self.store.drafts_of(pid, iid)}
-        removed = 0
-        for d in gl.drafts(pid, iid):                        # nur eigene: in der Datenbank vermerkt UND mit Marke
-            if d.get("id") in mine and gitlab_review.MARK in (d.get("note") or ""):
-                gl.delete(pid, iid, int(d["id"]))
-                removed += 1
-        for did in mine:
-            self.store.draft_forget(pid, iid, did)
-        made, general, why, placed = 0, 0, {}, []
-        sha = mr.get("sha") or ""
-        fix = (lambda n: gitlab_review.checked_note(n, sha, lang)) if old_stand else (lambda n: n)
-        for p in planned:
-            d, p = self._rv_create(gl, pid, iid, p, fix)
-            if d.get("id"):
-                self.store.draft_add(pid, iid, int(d["id"]), p["finding"]["run"], sha)
-                made += 1
-                placed.append({"run": p["finding"]["run"], "at": rfind.where(p["finding"]), "text": p["finding"]["text"][:80], "how": p["how"], "why": p.get("why") or p.get("why_end") or ""})
-                if not p["position"]:
-                    general += 1
-                    why[p.get("why") or "?"] = why.get(p.get("why") or "?", 0) + 1
-        # 2026.51.5: wo jeder Befund gelandet ist (an der Zeile, als Bereich, alte Fassung, allgemein mit Grund), für die Liste in tinyops
-        for w, _ in picks:
-            self.agents.store.agent_run_update(w["id"], mr=json.dumps(dict(w["mr"], placed=[x for x in placed if x["run"] == w["id"]]), ensure_ascii=False))
-        if general:
-            rlog.info("Review-Entwürfe an !%s: %d an der Zeile, %d allgemein (%s)", iid, made - general, general,
-                      ", ".join("%s: %d" % kv for kv in sorted(why.items())))
-        self.audit("review.drafts", self._rv_key(pid, {"branch": v.get("branch")}), run=v["id"], mr=iid, created=made, positioned=made - general,
-                   general=general, replaced=removed, why=why, lang=lang)
-        return {"created": made, "positioned": made - general, "general": general, "why": why, "replaced": removed, "old": old_stand,
-                "url": mr.get("url") or "", "placed": placed}
-
-    @staticmethod
-    def _rv_create(gl, pid, iid, p, fix):
-        """Einen Entwurf anlegen. Lehnt GitLab die Position ab (400/422): Bereich → erste Zeile (2026.51.5) → allgemein (2026.49.8),
-        lieber allgemein als gar nicht. Andere Fehler brechen ab. Ergibt (Antwort, Plan so, wie er angelegt wurde)."""
-        tries = [(p["note"], p["position"], {})]
-        if p.get("single"):
-            tries.append((p["single_note"], p["single"], {"how": "alt" if p["finding"].get("side") == "old" else "zeile",
-                                                          "why": "Bereich von GitLab abgelehnt"}))
-        if p["position"]:
-            tries.append((p.get("general") or p["note"], None, {"how": "allgemein", "why": "von GitLab abgelehnt"}))
-        for n, (note, pos, change) in enumerate(tries):
-            try:
-                return gl.create(pid, iid, fix(note), pos), dict(p, position=pos, **change)
-            except HttpStatus as e:
-                if not pos or e.code not in (400, 422) or n == len(tries) - 1:
-                    raise
-                rlog.info("Review-Entwurf an %s abgelehnt (HTTP %s%s), nächster Versuch", rfind.where(p["finding"]),
-                          e.code, ", Bereich" if pos.get("line_range") else "")
+        # Slot 4 (2026.53.7): der Ablauf selbst steht in draftflow.replace; hier nur die Adapter
+        runs = self.agents.store
+        ports = draftflow.Ports(
+            gitlab=gl, drafts_of=self.store.drafts_of, draft_forget=self.store.draft_forget, draft_add=self.store.draft_add,
+            save_placed=lambda w, placed: runs.agent_run_update(w["id"], mr=json.dumps(dict(w["mr"], placed=placed), ensure_ascii=False)),
+            audit=lambda **d: self.audit("review.drafts", self._rv_key(int(mr["project_id"]), {"branch": v.get("branch")}), run=v["id"], **d),
+            log=rlog)
+        return draftflow.replace(mr, f, [w for w, _ in picks], gitlab_review.lang_of(self.cfg), ports)

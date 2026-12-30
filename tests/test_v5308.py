@@ -1,4 +1,4 @@
-"""2026.53.6: Testen auf dem Agenten-Rechner: Kontext und Namespace je Rechner, Befehle je Projekt, dieselbe Testumgebung für Agent und dich."""
+"""2026.53.8: Testen auf dem Agenten-Rechner: Kontext und Namespace je Rechner, Befehle je Projekt, dieselbe Testumgebung für Agent und dich."""
 import json
 import os
 import shutil

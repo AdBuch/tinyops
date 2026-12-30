@@ -179,7 +179,7 @@ esac
 # tinyops-env starten [-u NAME] [-t SEK] ["Grund"]   bittet tinyops, die Umsysteme zu starten, und wartet auf die Antwort (2026.52.4)
 # tinyops-env starten --wait K [-t SEK]   wartet weiter auf die Antwort zu Bitte K. Exit 0 ok, 1 abgelehnt oder Fehler, 3 noch keine Antwort.
 # tinyops-env anlegen [-v VORLAGE] [-t SEK] ["Grund"]   bittet tinyops, das Universum dieser Aufgabe anzulegen (2026.53.3); --wait K wie oben.
-# tinyops-env test start|status|logs|stop   Testumgebung dieses Laufs auf diesem Rechner (Helm, Compose …), Befehle aus den Einstellungen (2026.53.6)
+# tinyops-env test start|status|logs|stop   Testumgebung dieses Laufs auf diesem Rechner (Helm, Compose …), Befehle aus den Einstellungen (2026.53.8)
 #   Exit 0 ok (tinyops-env zeigt es dann), 1 abgelehnt oder Fehler, 3 noch keine Antwort, 4 unklar (nicht nochmals anlegen), 5 nicht hier.
 # Sonst liest es nur: stoppen, entfernen und bearbeiten macht tinyops (Universen). Es läuft mit deinen Rechten, ohne Zugangsdaten von tinyops.
 F="$R/$N.@@FILE@@"; T=$(printf '\t')

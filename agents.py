@@ -71,7 +71,7 @@ class Service(ConversationMixin):
         self._access, self._clones = {}, {}       # Zugriff je Agent (kurz gemerkt) und laufende Klone
         self.poll_t = 0.0
         self.audit = lambda *a, **k: None          # setzt die App: audit(action, target, ok, actor, **detail)
-        self.blocks_remove = lambda r: ""          # 2026.53.6, setzt die App: Grund, warum ein Lauf noch nicht entfernt werden soll
+        self.blocks_remove = lambda r: ""          # 2026.53.8, setzt die App: Grund, warum ein Lauf noch nicht entfernt werden soll
         self.run_files = lambda r: {}              # 2026.52.3, setzt die App: {Name: Text} für $R/<nr>.<Name>, z. B. das Universum für tinyops-env
 
     def _ev(self, action, r, ok=True, actor="du", **kw):

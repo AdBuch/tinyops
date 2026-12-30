@@ -936,7 +936,7 @@ class ReviewTeam(UiCase):
 
 
 class TestSpot(UiCase):
-    """2026.53.6: Testen auf dem Agenten-Rechner: Einstellungen und Kasten zum Lauf."""
+    """2026.53.8: Testen auf dem Agenten-Rechner: Einstellungen und Kasten zum Lauf."""
     def test_settings(self):
         pg, sent = self.pg, []
         pg.route("**/api/settings/test/kube", lambda r: (sent.append(r.request.post_data_json), r.fulfill(json={"ok": True, "contexts": ["dev"], "steps": [{"id": "k", "title": "Grenze", "status": "warn", "detail": "<b>mehr</b>", "hint": ""}]})))

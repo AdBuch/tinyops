@@ -30,7 +30,7 @@ class IdeArea:
     # Aufrufe in andere Bereiche (tests/test_areas.py prüft, dass genau diese benutzt werden)
     USES = {"area_agents": ("_find_mr",), "area_workspaces": ("_ws_repo_for",), "area_universe": ("universe_run_files",)}
 
-    # -- 2026.53.6: Testen auf dem Agenten-Rechner. Regeln und Ablauf in testspot; hier nur Läufe, Einstellungen und Shell.
+    # -- 2026.53.8: Testen auf dem Agenten-Rechner. Regeln und Ablauf in testspot; hier nur Läufe, Einstellungen und Shell.
     def _spot(self):
         svc = self.agents
 
@@ -306,7 +306,7 @@ class IdeArea:
     def _renv_vals(self, pe, key, vals, path, kube=None):
         """Docker Compose: Compose-Dateien des Repos plus erzeugte Datei für Umsysteme (liegt im Datenordner, nie im Repo).
         Gibt (vals, fehler) zurück."""
-        kube = self._kube_here() if kube is None else kube  # 2026.53.6: Kontext und Namespace dieses Rechners, für {helm} und {kubectl}
+        kube = self._kube_here() if kube is None else kube  # 2026.53.8: Kontext und Namespace dieses Rechners, für {helm} und {kubectl}
         vals = dict(vals, compose_files="", **({"context": kube.get("context") or "", "namespace": kube["namespace"],
                                                 **{k: v for k, v in testspot.tools(kube).items() if k in ("helm", "kubectl")}} if kube.get("namespace") else {}))
         if not kube.get("namespace") and testspot.needs_kube(pe.get("up"), pe.get("down")):

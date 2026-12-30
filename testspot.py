@@ -1,4 +1,4 @@
-"""Testen auf dem Agenten-Rechner (2026.53.6, Wunsch vom 29.12., E17). Fachbereich Agentenläufe, Regeln und Ablauf ohne App.
+"""Testen auf dem Agenten-Rechner (2026.53.8, Wunsch vom 29.12., E17). Fachbereich Agentenläufe, Regeln und Ablauf ohne App.
 
 Je Rechner (jede SSH-Verbindung und dieser hier) stehen Kubernetes-Kontext und Namespace in den Einstellungen, je Projekt die Befehle,
 mit denen ein Stand dort startet (Helm, Compose oder eigene). Daraus wird ein Skript je Lauf, `$R/<nr>.testenv`. Der Agent ruft es im

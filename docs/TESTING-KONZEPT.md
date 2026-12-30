@@ -108,7 +108,7 @@ Die Erhebung selbst liegt nur im Projekt, nicht im Repo, weil sie interne Namen 
 Neben `tinyops-check`, `tinyops-ask` und `tinyops-report` bekommt jeder Lauf ein viertes Hilfsskript:
 
 ```
-tinyops-env test start   # seit 2026.53.6, dazu status, logs, stop. Ursprünglicher Plan:
+tinyops-env test start   # seit 2026.53.8, dazu status, logs, stop. Ursprünglicher Plan:
 tinyops-env up        # sein Universum starten (Compose auf seinem Rechner oder im Agent-Namespace)
 tinyops-env url       # Adresse und Ports
 tinyops-env logs      # Logs der Anwendung
