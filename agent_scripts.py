@@ -474,7 +474,7 @@ def prepare_script(mode, repo_sh, root_sh, rid, branch, base, paths=(), need=Non
     s += ('mkdir -p "$WD"\n'
           'git -C "$REPO" archive --format=tar "$BASE" -- %s | tar -x -C "$WD" || { echo "Export der freigegebenen Pfade fehlgeschlagen (gibt es sie im Branch?)" >&2; exit 45; }\n'
           'git -C "$REPO" rev-parse "$BASE^{commit}" > "$R/$ID.base"\n'
-          '( cd "$WD" && git init -q && git add -A && git -c user.name=tinyops -c user.email=tinyops@localhost commit -qm "tinyops: freigegebene Pfade" '
+          '( cd "$WD" && git init -q && git config tinyops.repo "$REPO" && git add -A && git -c user.name=tinyops -c user.email=tinyops@localhost commit -qm "tinyops: freigegebene Pfade" '
           '&& git rev-parse HEAD > "$R/$ID.init" ) >&2 || { echo "Export-Repository konnte nicht angelegt werden" >&2; exit 45; }\n') % q
     return s
 

@@ -343,12 +343,17 @@ class Spot:
     def text(self, run, target=""):
         """Skript für den Start eines Laufs oder '' (nicht eingerichtet)."""
         e = self.entry_of(run)
-        return script(e, self.kube_of(run), run.get("ticket"), self._root(run), target=target) if e else ""
+        return script(e, self.kube_of(run), run.get("ticket"), self._root(run), target=target or (self.usable(run) or [""])[0]) if e else ""
+
+    def usable(self, run):
+        """Ziele des Bauplans, die auf diesem Rechner gehen: ohne Namespace bleibt nur Compose."""
+        have = targets(self.entry_of(run))
+        return have if (self.kube_of(run) or {}).get("namespace") else [t for t in have if t != "cluster"]
 
     def files(self, run):
-        """Dateien, die ein Lauf beim Start bekommt: {Name: Skript}. Ein Ziel, das hier nicht geht (kein Namespace), fehlt einfach."""
+        """Dateien, die ein Lauf beim Start bekommt: {Name: Skript}. Ohne nutzbares Ziel keine."""
         out, e = {}, self.entry_of(run)
-        for t in targets(e) or ([""] if e else []):
+        for t in self.usable(run) or ([""] if e else []):
             try:
                 body = self.text(run, t)
             except UserError:
@@ -394,7 +399,7 @@ class Spot:
         run = self._ready(rid)
         out = {"ok": True, "kind": KINDS[e["kind"]]["label"] if e else "Frühere Einstellung", "logs": bool(e.get("logs")) if e else True}
         if e and e["kind"] == "plan":
-            out.update(targets=[{"id": t, "label": buildplan.TARGETS[t]} for t in targets(e)], images=[i["image"] for i in e["plan"]["images"]], logs=True)
+            out.update(targets=[{"id": t, "label": buildplan.TARGETS[t]} for t in self.usable(run)], images=[i["image"] for i in e["plan"]["images"]], logs=True)
         if e and (e.get("build") or e.get("push")):
             out.update(repo=e.get("image") or "", build=bool(e.get("build")), push=bool(e.get("push")))
         try:

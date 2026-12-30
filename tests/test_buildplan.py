@@ -221,6 +221,17 @@ class Runs(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn("docker compose -p ti-dlp-12-7-dc down -v --remove-orphans", calls)
 
+    def test_export_finds_the_neighbours(self):
+        """Ein Export hat ein eigenes Git unter .tinyops-wt; die Repos daneben liegen neben dem ursprünglichen Repo."""
+        import agent_scripts
+        sc = agent_scripts.prepare_script("export", '"%s/ws/app"' % self.t, '"%s/ws"' % self.t, 9, "x", "main", ["."])
+        r = subprocess.run(["sh", "-c", 'R="%s/runs"; ID=9; %s' % (self.t, sc)], capture_output=True, text=True, env=self.env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.env["TE_WD"] = str(self.t / "ws" / ".tinyops-wt" / "9")
+        rc, out, calls = self.do("up")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("mvn [parent]", calls)
+
     def test_missing_neighbour_is_named(self):
         shutil.rmtree(self.t / "ws" / "env")
         rc, out, calls = self.do("up")

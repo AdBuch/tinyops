@@ -404,6 +404,8 @@ class OnTheAgent(unittest.TestCase):
         p["agent_env"] = testspot.clean({"kind": "plan", "plan": test_buildplan.PLAN})[0]
         run = self.app._spot().run_of(self.rid)
         self.assertEqual([(k, "# Ziel: compose" in v) for k, v in self.app._spot().files(run).items()], [("testenv", True)], "ohne Namespace bleibt Compose")
+        st = self.app.testenv(self.rid)
+        self.assertEqual((st["ok"], [t["id"] for t in st["targets"]]), (True, ["compose"]))
         self.app.cfg["kube"] = KUBE
         files = self.app._spot().files(run)
         self.assertEqual(sorted(files), ["testcompose", "testenv"])

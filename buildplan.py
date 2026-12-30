@@ -280,7 +280,9 @@ def _ticket_re(ticket):
 
 _HEAD = r'''fail() { echo "[tinyops] $1 fehlgeschlagen.${2:+ $2}${TE_OLD:+ Der bisherige Stand läuft weiter.}"; exit 1; }
 say() { echo "[tinyops] $*"; }
-WT=$(pwd); SIB=$(cd "$(git rev-parse --git-common-dir 2>/dev/null)/../.." 2>/dev/null && pwd); mkdir -p "$TE_FILES.src"; OWN=
+# Ein Export hat ein eigenes Git; welches Repo dahinter steht, hat der Start vermerkt (tinyops.repo)
+WT=$(pwd); O=$(git config --local tinyops.repo 2>/dev/null); [ -n "$O" ] || O="$(git rev-parse --git-common-dir 2>/dev/null)/.."
+SIB=$(cd "$O/.." 2>/dev/null && pwd); mkdir -p "$TE_FILES.src"; OWN=
 # Repo daneben als eigener Worktree: Branch des Tickets, sonst Standard-Branch. Setzt D (Ordner) und T (gehört zum Ticket)
 src() {
   o="$SIB/$1"; [ -n "$SIB" ] && git -C "$o" rev-parse HEAD >/dev/null 2>&1 || fail "Repo $1 finden" "Erwartet neben dem Projekt auf diesem Rechner: $o"

@@ -66,7 +66,7 @@ const tePlanFor = f => P.findIndex(p => [p.name, p.path].some(n => String(n || '
 function tePlanBox(plan) {
   if (!plan) return '<div class="small quiet" style="margin-top:6px">Noch kein Bauplan. Oben den Prompt kopieren und die Antwort einfügen.</div>';
   return `<ul class="small tesum">${(plan.shown || []).map(x => `<li>${esc(x)}</li>`).join('') || `<li>${plan.images.length} ${plan.images.length === 1 ? 'Image' : 'Images'}: ${plan.images.map(i => esc(i.name)).join(', ')}</li>`}</ul>
-    ${(plan.hints || []).concat(plan.open || []).length ? `<details class="small"><summary>${(plan.hints || []).concat(plan.open || []).length} offene Punkte</summary><ul>${(plan.hints || []).concat(plan.open || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    ${(plan.hints || []).concat(plan.open || []).length ? `<details class="small"><summary>${(plan.hints || []).concat(plan.open || []).length === 1 ? '1 offener Punkt' : (plan.hints || []).concat(plan.open || []).length + ' offene Punkte'}</summary><ul>${(plan.hints || []).concat(plan.open || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     <details class="small"><summary>Bauplan als JSON</summary><pre class="log">${esc(JSON.stringify({ ...plan, shown: undefined, hints: undefined }, null, 2))}</pre></details>`;
 }
 function tePlanFound() {
