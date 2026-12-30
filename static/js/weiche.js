@@ -437,7 +437,7 @@ function wChat(e) {
     const ask = q ? `<div class="wq"><b>${esc(g.name)} fragt:</b> ${esc(q.question.question)}<div class="wbtns">${(q.question.options || []).map(o => `<button type="button" data-wans="${q.id}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}
       <input id="wAnsIn" maxlength="2000" placeholder="Eigene Antwort …" aria-label="Antwort"><button type="button" class="primary" data-wans="${q.id}">Antworten</button></div></div>` : '';
     const last = [...mine].reverse().find(m => m.who === 'agent' && !m.to && !m.busy);
-    const others = Object.keys(W_ROLE).filter(k => k !== 'all' && d.ags.some(x => x.id !== g.id && x.roles.includes(k)));
+    const others = Object.keys(W_ROLE).filter(k => k !== 'all' && k !== 'coordinate' && d.ags.some(x => x.id !== g.id && x.roles.includes(k)));
     const fwd = last && !g.busy && others.length ? `<div class="wfwd small"><span class="quiet">Letzte Antwort weitergeben an</span>${others.map(k => `<button type="button" class="quiet-btn" data-wfwd="${h.id}:${k}">${esc(W_ROLE[k])}</button>`).join('')}</div>` : '';
     const comp = g.busy ? `<div class="small quiet wcomp">${esc(g.name)} arbeitet (Lauf ${h.id}). Schreiben geht, sobald der Lauf fertig ist.</div>`
       : h.status === 'zugewiesen' ? '' : `<div class="wcomp"><input id="wMsg" data-run="${h.id}" maxlength="4000" placeholder="An ${esc(g.name)}: Frage oder Auftrag, geht in dieselbe Sitzung …" aria-label="Nachricht an ${esc(g.name)}"><button type="button" class="primary" id="wSend">Senden</button></div>`;

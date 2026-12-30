@@ -165,7 +165,7 @@ def decide(roles, runs, st, busy=()):
     """Nächster Schritt für eine Aufgabe. roles: Besetzung (Rolle → Agenten), runs: norm() aller Läufe der Aufgabe, st: Stand des Ablaufs,
     busy: Agenten, die gerade arbeiten. do: start (role, parent), reviewers (agents, parent), back (run oder runs, note), again (run = Entwickeln-Lauf), gate (du gibst den Plan frei), wait, stop, done."""
     roles = roles or {}
-    runs = sorted(runs, key=lambda r: r["id"])
+    runs = coordinator.steering(sorted(runs, key=lambda r: r["id"]))      # 2026.53.10: nach der Übergabe steuert der Koordinator nichts mehr
     if not runs:
         first = "den Koordinator" if roles.get(coordinator.PHASE) else "den ersten Schritt"      # 2026.53.10 (E27)
         return _step("wait", "Starte %s im Dialog; danach reicht der Ablauf weiter." % first, who="du")

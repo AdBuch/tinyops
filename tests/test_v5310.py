@@ -126,6 +126,16 @@ class Decide(unittest.TestCase):
         self.assertEqual(self.d([R(1, "coordinate"), R(2, "plan")], roles)["do"], "gate")
         self.assertEqual(self.d([R(1, "coordinate"), R(2, "plan", gate="ok"), R(3, "develop")], roles)["role"], "review")
 
+    def test_late_coordinator_answer_starts_nothing_twice(self):
+        """Review vom 30.12.: antwortet der Koordinator nach der Übergabe noch einmal, gibt es keinen zweiten ersten Schritt."""
+        roles = {"coordinate": ["c"], "develop": ["d"]}
+        runs = [R(1, "coordinate"), R(2, "develop"), R(3, "coordinate")]
+        s = ablauf.decide(roles, runs, {"acted": 2})
+        self.assertEqual(s["do"], "wait")
+        self.assertIn("Erledigt bis Lauf 2", s["why"])
+        self.assertEqual(ablauf.decide(dict(roles, review=["r"]), runs, {"acted": 1})["role"], "review", "der Entwickler-Lauf geht normal weiter")
+        self.assertEqual([r["id"] for r in coordinator.steering([R(1, "coordinate"), R(2, "coordinate")])], [1, 2])
+
     def test_norm_counts_commits(self):
         n = ablauf.norm({"id": 1, "phase": "coordinate", "result": {"commits": [{"sha": "a"}, {"sha": "b"}], "dirty": 1}})
         self.assertEqual((n["commits"], n["dirty"]), (2, 1))
@@ -261,6 +271,7 @@ class Page(unittest.TestCase):
         ag = (ROOT / "static" / "js" / "agents.js").read_text(encoding="utf-8")
         self.assertIn("['coordinate', 'plan', 'develop'].map", ag)
         self.assertIn("coordinate: 'plan'", ag)
+        self.assertIn("k !== 'all' && k !== 'coordinate'", js, "kein Weitergeben an den Koordinator, solange relay ihn nicht kennt")
 
 
 if __name__ == "__main__":

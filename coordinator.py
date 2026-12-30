@@ -62,6 +62,13 @@ def decide(roles, run, step):
                 role=role, parent=run["id"], after=run["id"])
 
 
+def steering(runs):
+    """Die Läufe, nach denen der Ablauf entscheidet. Hat schon ein Arbeitsschritt begonnen, steuern spätere Antworten des Koordinators
+    (z. B. nach einer Nachricht im Gespräch) nichts mehr: sonst gäbe es den ersten Schritt ein zweites Mal (Review vom 30.12.)."""
+    work = [r for r in runs if r.get("phase") != PHASE]
+    return work if work else list(runs)
+
+
 FOLLOW = ("plan", "develop")    # nur diese Schritte folgen auf den Koordinator; Review und Test brauchen Code
 
 
