@@ -58,6 +58,7 @@ function wIsStep(r) {
   if (r.mr) return false;
   if (!r.talk || r.active || (r.findings || []).length || (r.result || {}).dirty) return true;
   const p = AG().runs.find(x => String(x.id) === String(r.resume_of)), sha = x => ((x || {}).tree || {}).sha || '';
+  if (r.phase === 'review' && ((p || {}).findings || []).length && (r.says || []).some(m => m.end)) return true;      // einem Einwand zugestimmt: Befunde zurückgezogen
   return ['develop', 'test'].includes(r.phase || 'develop') && sha(r) !== sha(p);
 }
 // -- Mitte oben: die eine Entscheidung (oder ausdrücklich: nichts für dich). IntelliJ, Universum und Ausprobieren stehen hier

@@ -977,6 +977,9 @@ class ReviewTeam(UiCase):
         self.stages({"id": 1, "phase": "develop", "agent": "bert"}, {"id": 2, "phase": "review", "agent": "anna", "thread": [{"who": "agent", "to": "develop", "say": 0, "sent": [], "text": "Gilt 503 auch?", "run": 2, "kind": "frage"}]},
                     {"id": 3, "phase": "develop", "agent": "bert", "talk": True, "resume_of": "1"})
         self.assertEqual(pg.evaluate("stNow(fEntry(WSEL))"), "test", "eine reine Antwort ist kein Schritt")
+        self.assertEqual(pg.evaluate("""() => { const o = AG().runs, r = (says, id, x) => Object.assign({}, o[1], { id, says, findings: [] }, x);
+          const f = says => { AG().runs = [o[0], r([], 2, { findings: [{ severity: 'hoch' }] }), r(says, 3, { talk: true, resume_of: '2' })]; return wIsStep(AG().runs[2]); };
+          const out = [f([{ end: false }]), f([{ end: true }])]; AG().runs = o; return out; }"""), [False, True], "zurückgezogen nur mit Zustimmung")
         pg.evaluate("ts => { wAbLoad = () => {}; WTALK = { [WSEL]: ts }; WAB = {}; renderWeiche(); }", ts)
         self.assertIn("brauchen deinen Entscheid", pg.locator("#wMain .wdec").first.inner_text())
         self.assertIn("in der Runde ansehen", pg.evaluate("(WCHAT[WSEL] = 'anna', renderWeiche(), document.querySelector('.wchat').innerText)"))

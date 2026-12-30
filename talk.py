@@ -43,6 +43,10 @@ def _items(runs):
 
 
 def _changed(r, prev, head_of):
+    """Hat eine reine Antwort am Stand etwas geändert? Ein Reviewer, der einem Einwand zustimmt (`--einig`), zieht zurück, was er nicht erneut
+    meldet, auch den letzten Befund. Ohne Zustimmung bleiben seine früheren Befunde gültig."""
+    if (r.get("phase") or "develop") == "review" and (prev or {}).get("findings") and any(m.get("end") for m in (r["says"] if isinstance(r.get("says"), list) else relay.load(r.get("says")))):
+        return True
     return bool(r.get("findings")) or bool((r.get("result") or {}).get("dirty")) or ((r.get("phase") or "develop") in ("develop", "test") and head_of(r) != head_of(prev or {}))
 
 
@@ -195,7 +199,7 @@ def compose(ts, name_of, back):
            if back else
            "Antworte auf jede Nummer, kurz und mit Fundstelle: `tinyops-say --antwort NR \"…\"`. Bei einem Einwand: `tinyops-say --einig NR \"…\"`, wenn er stimmt, sonst `--antwort` mit dem Grund. "
            "Mach sonst keine neue Arbeit. Als Entwickler änderst und committest du nur, was aus einem Einwand folgt, dem du zustimmst. Als Reviewer bleiben deine Befunde gültig; "
-           "ändert die Antwort etwas daran, melde alle, die noch gelten, erneut mit `tinyops-finding`.")
+           "stimmst du einem Einwand zu, melde alle, die noch gelten, erneut mit `tinyops-finding`: was du nicht meldest, ist zurückgezogen.")
     return (HEAD_BACK if back else HEAD_ONLY) + "\n\n".join(out) + "\n\n" + how, [t["id"] for t in ts[:len(out)]]
 
 
@@ -276,8 +280,9 @@ def adopt(store, ticket):
         r = runs.get(last["sent"][-1]) if t["state"] == "du" and last["sent"] else None
         text = str((r or {}).get("reply") or (r or {}).get("summary") or "").strip()
         if r and only_talk(r.get("ask")) and r.get("status") == "fertig" and text and r.get("agent") != last["agent"]:
-            says = relay.load(r.get("says")) + [{"to": last["role"], "text": text[:MAX_MSG], "ts": 0, "sent": [], "re": last["id"], "auto": True}]
-            store.agent_run_update(r["id"], says=relay.dump(says, r.get("says")))
+            raw = store.agent_run(r["id"]).get("says")          # frisch: derselbe Lauf kann auf mehrere Fragen geantwortet haben
+            says = relay.load(raw) + [{"to": last["role"], "text": text[:MAX_MSG], "ts": 0, "sent": [], "re": last["id"], "auto": True}]
+            store.agent_run_update(r["id"], says=relay.dump(says, raw))
 
 
 def deliver(store, ticket, step, send, name_of, audit):

@@ -184,6 +184,21 @@ class Rules(unittest.TestCase):
         for ch in ({"sha": "b"}, {"result": {"dirty": 1}}, {"status": "läuft"}, {"findings": [1]}, {"ask": talk.HEAD_BACK + "x"}):
             self.assertEqual(len(talk.steps(runs[:2] + [dict(runs[2], **ch)], head)), 3, ch)
 
+    def test_reviewer_retracts_only_by_agreeing(self):
+        rev = {"id": 1, "phase": "review", "status": "fertig", "findings": [{"severity": "hoch"}]}
+        ans = {"id": 2, "phase": "review", "status": "fertig", "findings": [], "ask": talk.HEAD_ONLY + "x", "resume_of": "1", "says": [S("all", "bleibt dabei", re="3.0")]}
+        self.assertEqual(len(talk.steps([rev, ans], lambda r: "")), 1)
+        ans["says"][0]["end"] = True
+        self.assertEqual(len(talk.steps([rev, ans], lambda r: "")), 2)
+        self.assertEqual(len(talk.steps([dict(rev, findings=[]), ans], lambda r: "")), 1)
+
+    def test_one_text_answers_the_whole_bundle(self):
+        self.st.add("test", [S("develop", "Port?", kind="frage")])
+        n = self.deliver(self.step())
+        self.st.r[n].update(status="fertig", reply="503 ja, Port 8089.")
+        talk.adopt(self.st, "T")
+        self.assertEqual((self.st.state("2.0"), self.st.state("3.0")), ("antwort", "antwort"))
+
     def test_two_plans_are_compared_once(self):
         a, b = (dict(id=i, agent=x, phase="plan", status="fertig", gate="", summary="Plan " + x, ask="") for i, x in ((1, "p"), (2, "q")))
         self.assertEqual([r["id"] for r in talk.to_compare([a, b])], [2, 1])
