@@ -8,6 +8,7 @@ import time
 
 import agents
 import ablauf
+import coordinator
 import crew
 import relay
 import briefing
@@ -119,7 +120,10 @@ class AgentArea:
                 opts = briefing.options(br, b.get("brief"), bool(svc.agent(aid).get("cloud", True)))
                 phase = phase or "develop"
                 text, plan = briefing.block(br, opts), None
-                if phase == "develop" and b.get("parent") not in (None, ""):      # Umsetzen nach einem freigegebenen Plan
+                coord = self._coord_parent(svc, phase, b.get("parent"))
+                if coord:                                  # 2026.53.10 (E27): erster Schritt nach dem Koordinator, mit seinem Bericht
+                    text += coordinator.handoff(svc.run_view(coord))
+                elif phase == "develop" and b.get("parent") not in (None, ""):      # Umsetzen nach einem freigegebenen Plan
                     plan = svc.store.agent_run(self._rid({"run": b.get("parent")}))
                     if not plan or (plan.get("phase") or "develop") != "plan":
                         raise UserError("Der Plan-Lauf ist nicht mehr da.")
@@ -128,7 +132,7 @@ class AgentArea:
                     text += briefing.plan_block(svc.run_view(plan))
                 info = svc.prompt_info(aid, b.get("ticket"), self._pid(b.get("project_id")), b.get("branch") or "",
                                        b.get("title") or "", key, b.get("url") or "", template=agents.PHASE_TEMPLATE[phase], extra={"brief": text})
-                info.update(phase=phase, parent=plan["id"] if plan else None)
+                info.update(phase=phase, parent=(plan or coord)["id"] if (plan or coord) else None, coord=coord["id"] if coord else None)
                 info["brief"] = briefing.view(br, opts)
                 info["repo"] = self._repo_access(svc, aid, self._pid(b.get("project_id")))
                 try:                               # für die Projektauswahl: was liegt beim Agenten, was fehlt (derselbe kurz gemerkte Blick)
@@ -460,6 +464,10 @@ class AgentArea:
             return {"fallback": True, "why": str(e)}
         self.audit("agent.again", dev["ticket"], dev=dev["id"], review=rv["id"], new_run=out["id"])
         return out
+
+    def _coord_parent(self, svc, phase, parent):
+        """Der Koordinator-Lauf, auf den dieser Schritt folgt, sonst None (Regel in coordinator.follows)."""
+        return coordinator.follows(phase, svc.store.agent_run(self._rid({"run": parent})) if parent not in (None, "") else None)
 
     def _phase_prompt(self, svc, aid, phase, b):
         """Review oder Test auf dem Ergebnis eines beendeten Laufs: derselbe Branch, Kriterien und Bericht als Grundlage."""
