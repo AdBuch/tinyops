@@ -18,8 +18,17 @@ function stRound(e, ph) {
   const dev = ph === 'review' || ph === 'test' ? stDev(e) : null;
   return [...new Map(stRuns(e, ph).filter(r => !dev || r.id > dev.id).map(r => [r.agent, r])).values()];
 }
-// Dein eigener Test ist gemacht: du hast den letzten Test-Lauf (oder ohne Tester den Entwickeln-Lauf) dieses Stands abgenommen
-const stTested = e => { const dev = stDev(e), last = stLast(e); return !!dev && !!last && (dev.gate === 'ok' || stRound(e, 'test').some(r => r.gate === 'ok')) && !stRuns(e, 'develop').some(r => r.id > dev.id); };
+// Dein eigener Test ist gemacht: den letzten Test-Lauf abgenommen, oder ohne Tester den Entwickeln-Lauf mit diesem Vermerk. Die
+// gewöhnliche Freigabe eines Entwickeln-Laufs heisst nur «Code gelesen, weiter ins Review» und zählt hier nicht. Kommt danach noch ein
+// Review oder Test mit offenen Punkten, gilt die Abnahme nicht mehr.
+// Der eingeschaltete Ablauf ist durch und wartet auf dich: «done», nach dem Vermerken «wait» mit dir als Nächstem
+const stAbDone = e => { const n = (WAB[e.id] || {}).next || {}; return n.who === 'du' && (n.do === 'done' || n.do === 'wait'); };
+const ST_SELF = 'selbst getestet, weiter zu den Kollegen';
+function stTested(e) {
+  const dev = stDev(e); if (!dev || stRuns(e, 'develop').some(r => r.id > dev.id)) return false;
+  const tests = stRound(e, 'test'), ok = [...tests.filter(r => r.gate === 'ok'), ...(dev.gate === 'ok' && dev.gate_note === ST_SELF ? [dev] : [])].pop();
+  return !!ok && ![...stRound(e, 'review'), ...tests].some(r => r.id > ok.id && (r.status !== 'fertig' || wFind(r) || (r.phase === 'test' && wOpenAk(r))));
+}
 // Wo die Aufgabe steht: der laufende Lauf, sonst was als Nächstes kommt; ohne Läufe die Station aus Jira und GitLab
 function stNow(e) {
   const all = stRuns(e), live = all.filter(r => r.active).pop(), last = all[all.length - 1];
@@ -28,7 +37,7 @@ function stNow(e) {
   if (last) {
     if (last.status !== 'fertig') return last.phase;
     if (last.phase === 'plan') return stRuns(e, 'plan').some(r => r.gate === 'ok') ? 'develop' : 'plan';
-    if (last.phase === 'develop') return 'review';
+    if (last.phase === 'develop') { const c = wCrew(e); return (c.develop || []).length && !(c.review || []).length ? 'test' : 'review'; }      // besetzt, aber ohne Reviewer: gleich testen
     if (last.phase === 'review') return stRound(e, 'review').some(r => r.status !== 'fertig' || wFind(r)) ? 'review' : 'test';
     return 'test';
   }
@@ -78,7 +87,7 @@ function stDecision(e) {
     return box(now === 'review' ? `${esc(s.text)} aus dem Review` : `${n} ${n === 1 ? 'Kriterium' : 'Kriterien'} vom Tester nicht bestätigt`, 'Lesen und an den Entwickler zurückgeben, oder selbst entscheiden.', go(now, now === 'review' ? 'Zu den Befunden' : 'Zum Testen') || back); }
   // Agenten sind durch: jetzt testest du selbst, erst danach geht es zu den Kollegen
   const last = all[all.length - 1], doneBy = stRound(e, 'test').filter(r => r.status === 'fertig').pop() || stDev(e);
-  if (now === 'test' && doneBy && last.status === 'fertig' && !on) return box('Selbst testen', stRound(e, 'test').length ? 'Der Tester ist durch. Probier es aus, dann geht es zu den Kollegen.' : 'Probier es aus. Danach geht es zu den Kollegen.',
+  if (now === 'test' && doneBy && last.status === 'fertig' && (!on || stAbDone(e))) return box('Selbst testen', stRound(e, 'test').length ? 'Der Tester ist durch. Probier es aus, dann geht es zu den Kollegen.' : 'Probier es aus. Danach geht es zu den Kollegen.',
     go('test', 'Zum Testen') || stGate(doneBy, 'Selbst getestet, weiter zu den Kollegen', 'big'));
   if (now === 'peers') { const m = xMrs(e).find(x => x.draft) || xMrs(e).find(x => !(x.reviewers || []).length && !(x.approved_by || []).length);
     if (!xMrs(e).length || !m || xOpen(e)) return '';

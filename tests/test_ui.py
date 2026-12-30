@@ -925,12 +925,27 @@ class ReviewTeam(UiCase):
         ok = dict(plan, gate="ok")
         self.assertEqual(self.stages(ok), "develop")
         self.assertEqual(self.stages(ok, dev), "review")
+        self.assertEqual(self.stages(ok, dev, crew={"develop": ["bert"], "review": ["anna"]}), "review")
+        self.assertEqual(self.stages(ok, dev, crew={"develop": ["bert"]}), "test", "ohne Reviewer folgt der eigene Test")
+        self.assertEqual(pg.locator("#wMain .wdec [data-wgate='2']").count(), 1)
         self.assertEqual(self.stages(ok, dev, {"id": 3, "phase": "review", "agent": "anna"}), "test")
         # Kollegen erst nach dem eigenen Test: Abnahme steht bei «Du bist dran» und öffnet die Station
         self.assertIn("Selbst testen", pg.locator("#wMain .wdec").first.inner_text())
         self.assertEqual(pg.locator("#wMain .wdec [data-wgate='2']").count(), 1)
-        self.assertEqual(self.stages(ok, dict(dev, gate="ok"), {"id": 3, "phase": "review", "agent": "anna"}), "peers")
-        self.assertEqual(self.stages(ok, dict(dev, gate="ok"), {"id": 3, "phase": "develop", "agent": "bert"}), "review", "neuer Stand: wieder von vorn")
+        mine = dict(dev, gate="ok", gate_note="selbst getestet, weiter zu den Kollegen")
+        self.assertEqual(self.stages(ok, mine, {"id": 3, "phase": "review", "agent": "anna"}), "peers")
+        self.assertEqual(self.stages(ok, mine, {"id": 3, "phase": "develop", "agent": "bert"}), "review", "neuer Stand: wieder von vorn")
+        # Freigabe des Codes im Lauf-Dialog heisst «weiter ins Review», nicht «selbst getestet»
+        self.assertEqual(self.stages(ok, dict(dev, gate="ok"), {"id": 3, "phase": "review", "agent": "anna"}), "test")
+        self.assertEqual(self.stages(ok, mine, {"id": 3, "phase": "review", "agent": "anna", "findings": [{"severity": "hoch", "path": "A", "line": 1, "text": "x"}]}), "review", "spätere Befunde heben die Abnahme auf")
+        self.assertEqual(self.stages(ok, dev, {"id": 3, "phase": "test", "agent": "cara", "gate": "ok"}), "peers")
+        # Mit eingeschaltetem Ablauf erst, wenn er durch ist
+        self.assertEqual(self.stages(ok, dev, {"id": 3, "phase": "test", "agent": "cara"}), "test")
+        for do, who, n in (("start", "", 0), ("wait", "agent", 0), ("done", "du", 1), ("wait", "du", 1)):
+            got = pg.evaluate("""([d, who]) => { WAB[WSEL] = { on: true, next: { do: d, why: 'x', who } }; renderWeiche();
+              return document.querySelectorAll("#wMain .wdec [data-wgate='3']").length; }""", [do, who])
+            self.assertEqual(got, n, do + who)
+        pg.evaluate("delete WAB[WSEL]")
         bad = {"id": 3, "phase": "review", "agent": "anna", "findings": [{"severity": "hoch", "path": "A.java", "line": 3, "text": "Das `x` ist **falsch** <img src=x onerror=alert(1)>"}]}
         self.assertEqual(self.stages(ok, dev, bad), "review")
         self.assertEqual(pg.locator("#wMain .stgrid .stf b").inner_text(), "falsch")
@@ -974,7 +989,7 @@ class ReviewTeam(UiCase):
         self.assertTrue(pg.locator("[data-xsend]").first.is_disabled(), "solange ein Agent arbeitet, geht nichts an den Entwickler")
         pg.evaluate("AG().runs[1].active = false; AG().runs[1].status = 'fertig'; BM.sig[WSEL] = '1fertig,2fertig'; renderWeiche()")
         self.assertIn("Selbst testen", pg.locator("#wMain .wdec").first.inner_text(), "der eigene Test geht den Kollegen vor")
-        pg.evaluate("AG().runs[0].gate = 'ok'; renderWeiche()")
+        pg.evaluate("AG().runs[0].gate = 'ok'; AG().runs[0].gate_note = ST_SELF; renderWeiche()")
         self.assertIn("3 offene Punkte von Kollegen", pg.locator("#wMain .wdec").first.inner_text())
         n = pg.locator(".xsq .xfind li").count()
         pg.locator(".xsq [data-xpick]").first.uncheck()
