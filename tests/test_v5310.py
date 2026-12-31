@@ -263,6 +263,13 @@ class InApp(unittest.TestCase):
         with self.assertRaisesRegex(UserError, "«Koordinieren»"):         # derselbe Weg über «Mit Vorschau …»
             self.app.agent_action("prompt", {"agent": "ko", "followup": self.co, "note": "x", "key": "T-1"})
 
+    def test_no_review_or_test_of_coordinator(self):
+        """2026.53.13: ein Koordinator-Lauf hat keinen Code; Review oder Test darauf lehnt tinyops ab, statt seinen Branch zu prüfen."""
+        self.app.store.agent_run_update(self.co, out_branch="agent/T-1-1")
+        for ph in ("review", "test"):
+            with self.assertRaisesRegex(UserError, "keinen Code"):
+                self.app.agent_action("prompt", {"agent": "dev", "phase": ph, "parent": self.co, "key": "T-1"})
+
     def test_prompt_carries_report(self):
         svc, got = self.app.agents, {}
 

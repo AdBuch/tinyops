@@ -533,6 +533,8 @@ class AgentArea:
         ov = svc.run_view(old)
         if ov["phase"] == "plan":
             raise UserError("Ein Plan hat keinen Code. Zuerst umsetzen lassen.")
+        if ov["phase"] == coordinator.PHASE:            # 2026.53.13: der Koordinator ändert keinen Code, da gibt es nichts zu prüfen
+            raise UserError("Der Koordinator hat keinen Code. Zuerst planen oder entwickeln lassen.")
         base = ov.get("taken") or (ov.get("out_branch") if ov.get("mode") == "worktree" else "")
         if not base and ov["phase"] in ("review", "test") and ov.get("parent"):      # Review/Test ändern nichts: zurück zum Lauf mit dem Code
             src = svc.store.agent_run(self._rid({"run": ov["parent"]}))
