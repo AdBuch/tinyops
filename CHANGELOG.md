@@ -5,6 +5,17 @@ Bis 0.49.1 galt Semantic Versioning (minor für neue Funktionen, patch für Korr
 Die Version steht in `server.py` (`VERSION`), im Git-Tag `vX.Y.Z`, im Docker-Tag und oben rechts im Panel.
 Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** und enthält alles davon.
 
+## [2026.53.13]
+
+**Korrektur** zur Rolle Koordinator (2026.53.12, `e-coordinator`), aus dem nicht mehr gepushten Rest der Review-Runden vom 30.12. Ein Koordinator-Lauf liess sich über den Dialog als Grundlage für Review oder Test wählen. Dann prüfte ein zweiter Agent den Branch des Koordinators, auf dem es nichts zu prüfen gibt.
+
+### Behoben
+- Review und Test eines Koordinator-Laufs lehnt tinyops jetzt ab, mit dem Hinweis «Der Koordinator hat keinen Code. Zuerst planen oder entwickeln lassen.», wie schon bei einem Plan. Der Ablauf hat das nie getan; es ging nur von Hand über den Auftragsdialog.
+
+### Intern
+- Regel `coordinator.no_code` im Fachbereich Agentenläufe. `area_agents` reicht nur durch: beim Auftrag (`_phase_prompt`) und beim Start (`start`), damit auch ein direkter Start über die API nicht durchkommt. Keine Migration, keine neue Route.
+- Tests: `test_v5310.InApp.test_no_review_or_test_of_coordinator` (Auftrag und Start), `.test_no_code_rule`.
+
 ## [2026.53.12]
 
 **Endspurt A, achter und letzter Teil** (Stück `e-coordinator`, E27), gebaut von der Pipeline im zusätzlichen Feature-Lauf vom 30.12. (Lauf G). Es gab keine offene Korrektur und keinen offenen PR der Pipeline; das private Repo mit dem Wochenbericht war für diesen Lauf nicht freigegeben, darum gilt die Reihenfolge aus `docs/roadmap.json`, und oben steht weiter `e-coordinator`. Dieser Teil bringt die **Rolle Koordinator** (`/coordinator`), die die Werkzeuge der letzten Teile (`tinyops-branch`, `tinyops-env anlegen`, `tinyops-env starten`) zusammen nutzt.

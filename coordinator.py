@@ -86,6 +86,17 @@ def fresh_refused(run, why=""):
         " (%s)" % why.rstrip(".") if why else "")
 
 
+CHECKS = ("review", "test")      # Schritte, die Code eines Vorgängers prüfen
+
+
+def no_code(phase, parent):
+    """Warum ein Review oder Test nicht auf diesem Vorgänger aufsetzen kann, sonst ''. parent: Zeile des Vorgänger-Laufs oder None.
+    Der Koordinator ändert keinen Code; sein Branch hat nichts zu prüfen (2026.53.13)."""
+    if phase in CHECKS and parent and parent.get("phase") == PHASE:
+        return "Der Koordinator hat keinen Code. Zuerst planen oder entwickeln lassen."
+    return ""
+
+
 FOLLOW = ("plan", "develop")    # nur diese Schritte folgen auf den Koordinator; Review und Test brauchen Code
 
 

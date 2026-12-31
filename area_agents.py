@@ -165,6 +165,8 @@ class AgentArea:
                 if phase not in agents.PHASES:
                     raise UserError("Unbekannte Phase.")
                 parent = self._rid({"run": b.get("parent")}) if b.get("parent") not in (None, "") else None
+                if parent and (why := coordinator.no_code(phase, svc.store.agent_run(parent))):      # 2026.53.13: auch beim Start, nicht nur im Prompt
+                    raise UserError(why)
                 rid = svc.start(self._rid(b), b.get("prompt"), self._pid(b.get("project_id")), b.get("branch"), phase=phase, parent=parent)
                 self._talk_mark(svc, b.get("prompt"), rid)
                 return {"id": rid}
@@ -533,6 +535,8 @@ class AgentArea:
         ov = svc.run_view(old)
         if ov["phase"] == "plan":
             raise UserError("Ein Plan hat keinen Code. Zuerst umsetzen lassen.")
+        if why := coordinator.no_code(phase, old):         # 2026.53.13: Regel im Fachbereich
+            raise UserError(why)
         base = ov.get("taken") or (ov.get("out_branch") if ov.get("mode") == "worktree" else "")
         if not base and ov["phase"] in ("review", "test") and ov.get("parent"):      # Review/Test ändern nichts: zurück zum Lauf mit dem Code
             src = svc.store.agent_run(self._rid({"run": ov["parent"]}))
