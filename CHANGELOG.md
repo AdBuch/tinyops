@@ -13,8 +13,8 @@ Die frühere Zählung (1.0 bis 2.6) endet hier; **0.7.0 ist der neue Anfang** un
 - Review und Test eines Koordinator-Laufs lehnt tinyops jetzt ab, mit dem Hinweis «Der Koordinator hat keinen Code. Zuerst planen oder entwickeln lassen.», wie schon bei einem Plan. Der Ablauf hat das nie getan; es ging nur von Hand über den Auftragsdialog.
 
 ### Intern
-- `area_agents._phase_prompt` prüft die Phase des Vorgängers wie beim Plan. Keine Migration, keine neue Route.
-- Test: `test_v5310.InApp.test_no_review_or_test_of_coordinator`.
+- Regel `coordinator.no_code` im Fachbereich Agentenläufe. `area_agents` reicht nur durch: beim Auftrag (`_phase_prompt`) und beim Start (`start`), damit auch ein direkter Start über die API nicht durchkommt. Keine Migration, keine neue Route.
+- Tests: `test_v5310.InApp.test_no_review_or_test_of_coordinator` (Auftrag und Start), `.test_no_code_rule`.
 
 ## [2026.53.12]
 

@@ -269,6 +269,23 @@ class InApp(unittest.TestCase):
         for ph in ("review", "test"):
             with self.assertRaisesRegex(UserError, "keinen Code"):
                 self.app.agent_action("prompt", {"agent": "dev", "phase": ph, "parent": self.co, "key": "T-1"})
+        started = []
+        self.app.agents.start = lambda *a, **k: started.append(k.get("phase")) or 99
+        rid = self.app.store.agent_run_add("dev", "T-1", 7, "feature/T-1", "Titel")
+        for ph in ("review", "test"):                                    # derselbe Weg direkt über «start» (Review vom 31.12.)
+            with self.assertRaisesRegex(UserError, "keinen Code"):
+                self.app.agent_action("start", {"run": rid, "prompt": "P", "phase": ph, "parent": self.co, "project_id": 7, "branch": "feature/T-1"})
+        self.assertEqual(started, [])
+        self.app.agent_action("start", {"run": rid, "prompt": "P", "phase": "develop", "parent": self.co, "project_id": 7, "branch": "feature/T-1"})
+        self.assertEqual(started, ["develop"], "Entwickeln nach dem Koordinator bleibt erlaubt")
+
+    def test_no_code_rule(self):
+        k = {"id": 1, "phase": "coordinate"}
+        self.assertIn("keinen Code", coordinator.no_code("review", k))
+        self.assertIn("keinen Code", coordinator.no_code("test", k))
+        self.assertEqual(coordinator.no_code("develop", k), "")
+        self.assertEqual(coordinator.no_code("review", {"id": 2, "phase": "develop"}), "")
+        self.assertEqual(coordinator.no_code("review", None), "")
 
     def test_prompt_carries_report(self):
         svc, got = self.app.agents, {}
