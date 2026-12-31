@@ -101,6 +101,12 @@ Endet eine Zeile mit `[auto: test_modul.Klasse]`, prüft das ein automatischer T
 - [ ] `r211-04` Launcher mit `--where` → zeigt Ordner, Repo `AdBuch/tinyops`, Version v0.21.1 und dein Python [auto: test_launcher.Launcher]
 - [ ] `r211-06` `python3 tinyops-launcher.pyz --demo` → wie der Launcher, mit Demo-Daten [auto: test_launcher.Launcher]
 
+## 2026.53.13
+
+Korrektur: kein Review und kein Test auf einem Koordinator-Lauf.
+
+- [ ] `r5313-01` Review und Test mit einem Koordinator-Lauf als Grundlage werden abgelehnt, mit Grund [auto: test_v5310.InApp]
+
 ## 2026.53.12
 
 Endspurt A, achter Teil: die Rolle Koordinator (E27). `r5303-01` geht in `r5310-01` auf.
